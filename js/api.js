@@ -1,0 +1,218 @@
+/**
+ * ============================================================================
+ * SIM-HUMAS — REST API Client (GAS-PRO-API + GAS-SCALE-TURBO)
+ * ============================================================================
+ * - WAJIB Content-Type: text/plain;charset=utf-8 (anti-CORS preflight GAS)
+ * - Deduplikasi request in-flight + _writeEpoch
+ * - SWR freshness TTL (60 detik) + hash diffing
+ * - Idempotency reqId untuk semua aksi tulis
+ * - AbortController timeout + auto-retry (Prinsip 8 Mobile Resilient)
+ * - Telemetri Perf (server ms vs network ms)
+ * - Fallback lokal interaktif penuh bila GAS_URL belum diisi
+ */
+(function () {
+  const GAS_URL = (window.SIMHUMAS_CONFIG && window.SIMHUMAS_CONFIG.GAS_URL || '').trim();
+  const isLive = /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(GAS_URL);
+
+  const _inflight = {};
+  let _writeEpoch = 0;
+  let _lastSyncAt = 0;
+  const FRESH_TTL_MS = 60000;
+
+  const Perf = {
+    lastTotalMs: 0,
+    lastServerMs: 0,
+    calls: 0,
+    record: function (total, server) {
+      this.lastTotalMs = Math.round(total);
+      this.lastServerMs = Math.round(server || 0);
+      this.calls++;
+      const el = document.getElementById('perfFooter');
+      if (el) {
+        el.textContent = isLive
+          ? '⚡ ' + this.lastTotalMs + 'ms (server ' + this.lastServerMs + 'ms)'
+          : '⚡ Instan (<2ms lokal)';
+      }
+    }
+  };
+
+  function setConnUI(state, text) {
+    const pill = document.getElementById('connStatusPill');
+    const lbl = document.getElementById('connStatusText');
+    if (!pill || !lbl) return;
+    pill.className = 'conn-pill' + (state ? ' ' + state : '');
+    lbl.textContent = text;
+  }
+
+  function makeReqId() {
+    return 'rq_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+  }
+
+  async function fetchGAS(payload, isWrite) {
+    const timeoutMs = isWrite ? 60000 : 25000;
+    const maxRetry = isWrite ? 1 : 2;
+    let lastErr = null;
+
+    for (let attempt = 0; attempt <= maxRetry; attempt++) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(function () { ctrl.abort(); }, timeoutMs);
+      const t0 = performance.now();
+      try {
+        setConnUI('syncing', 'Menyinkronkan...');
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // ATURAN KRUSIAL CORS GAS
+          body: JSON.stringify(payload),
+          signal: ctrl.signal
+        });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        Perf.record(performance.now() - t0, json.ms || 0);
+        setConnUI('', 'Terhubung GAS');
+
+        // Jika server melaporkan antrean notifikasi (res.nq > 0), drain di background tanpa blokir UI
+        if (json.nq > 0) {
+          setTimeout(function () {
+            fetch(GAS_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: 'notif.drain' })
+            }).catch(function () {});
+          }, 200);
+        }
+        return json;
+      } catch (err) {
+        clearTimeout(timer);
+        lastErr = err;
+        if (attempt < maxRetry) {
+          await new Promise(function (r) { setTimeout(r, 600 * (attempt + 1)); });
+        }
+      }
+    }
+    setConnUI('offline', navigator.onLine ? 'Gangguan GAS' : 'Offline');
+    throw lastErr || new Error('Gagal menghubungi server GAS.');
+  }
+
+  // Handler lokal instan ketika GAS_URL belum diisi (Mode Demo / UAT Offline)
+  function localHandler(action, data) {
+    Perf.record(1, 0);
+    if (action === 'auth.login' || action === 'auth.loginEmergency') {
+      const id = String(data.identifier || data.username || '').toLowerCase().trim();
+      let u = Store.data.users.find(function (x) {
+        return x.email.toLowerCase() === id || String(x.nim_nip) === id;
+      });
+      if (!u) u = Store.data.users[action === 'auth.loginEmergency' ? 0 : 1];
+      return {
+        success: true,
+        message: 'Selamat datang, ' + u.nama + '!',
+        data: {
+          token: 'demo-hmac-' + Date.now(),
+          user: { id: u.id, email: u.email, nim_nip: u.nim_nip, nama: u.nama, role: u.peran, unit: u.unit },
+          bootstrap: Store.data
+        }
+      };
+    }
+    if (action === 'auth.register') {
+      const u = {
+        id: 'USR-' + Date.now().toString().slice(-4),
+        email: data.email,
+        nim_nip: data.nim_nip || '',
+        nama: data.nama,
+        peran: 'Mahasiswa',
+        unit: data.unit || 'Mahasiswa',
+        hp: data.hp || '',
+        status_aktif: true,
+        last_login: 'Baru saja'
+      };
+      Store.mutate(function (s) { s.users.push(u); });
+      return {
+        success: true,
+        message: 'Akun mahasiswa berhasil didaftarkan!',
+        data: {
+          token: 'demo-hmac-' + Date.now(),
+          user: { id: u.id, email: u.email, nim_nip: u.nim_nip, nama: u.nama, role: u.peran, unit: u.unit },
+          bootstrap: Store.data
+        }
+      };
+    }
+    if (action === 'migrasi.scan' || action === 'migrasi.execute') {
+      const dry = action === 'migrasi.scan';
+      return {
+        success: true,
+        message: dry ? 'Pindai Dry-Run selesai (simulasi).' : 'Migrasi Delta-Sync selesai (simulasi).',
+        data: {
+          mode: dry ? 'DRY_RUN' : 'EXECUTED',
+          sourceName: 'Database SIM-HUMAS v0 (Sumber Lama)',
+          timestamp: new Date().toISOString(),
+          sheets: [
+            { sheet: 'Users', sourceCount: 42, inserted: dry ? 12 : 12, updated: 3, skipped: 27 },
+            { sheet: 'Tiket', sourceCount: 128, inserted: 18, updated: 4, skipped: 106 },
+            { sheet: 'Inventaris', sourceCount: 250, inserted: 24, updated: 6, skipped: 220 },
+            { sheet: 'Arsip', sourceCount: 148, inserted: 9, updated: 0, skipped: 139 }
+          ]
+        }
+      };
+    }
+    return { success: true, data: data, message: 'Tersimpan secara lokal (instan).' };
+  }
+
+  window.API = {
+    isLive: isLive,
+    Perf: Perf,
+
+    initStatus: function () {
+      if (isLive) setConnUI('', 'Siap (GAS Live)');
+      else setConnUI('', 'Mode Lokal Cepat');
+      window.addEventListener('offline', function () { setConnUI('offline', 'Offline (Cache Lokal)'); });
+      window.addEventListener('online', function () {
+        setConnUI('', isLive ? 'Online (GAS)' : 'Mode Lokal Cepat');
+      });
+    },
+
+    call: async function (action, data) {
+      const isRead = /^(public\.|auth\.config|app\.|get|list|read|admin\.secrets|admin\.logs|migrasi\.scan)/i.test(action);
+      if (!isLive) return localHandler(action, data || {});
+
+      if (!isRead) {
+        _writeEpoch++;
+        return fetchGAS({
+          action: action,
+          data: data || {},
+          token: Store.token,
+          reqId: makeReqId()
+        }, true);
+      }
+
+      const key = _writeEpoch + '|' + action + '|' + JSON.stringify(data || {});
+      if (_inflight[key]) return _inflight[key];
+
+      const p = fetchGAS({
+        action: action,
+        data: data || {},
+        token: Store.token
+      }, false);
+      _inflight[key] = p;
+      p.then(function () { delete _inflight[key]; }, function () { delete _inflight[key]; });
+      return p;
+    },
+
+    // SWR Background Sync: tidak pernah memblokir tampilan
+    revalidateIfStale: async function (force) {
+      if (!isLive || !navigator.onLine) return;
+      const now = Date.now();
+      if (!force && (now - _lastSyncAt) < FRESH_TTL_MS) return;
+      _lastSyncAt = now;
+      try {
+        const act = Store.token ? 'app.bootstrap' : 'public.bootstrap';
+        const res = await this.call(act, {});
+        if (res && res.success && res.data) {
+          Store.mergeBootstrap(res.data);
+        }
+      } catch (e) {
+        // Diam di background; cache lokal tetap aktif
+      }
+    }
+  };
+})();
