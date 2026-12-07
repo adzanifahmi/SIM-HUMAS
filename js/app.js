@@ -102,11 +102,11 @@
         });
 
         desktopNav.innerHTML = `
-          <a href="#/admin-dashboard" class="nav-item" data-nav="admin-dashboard">${icon('grid')} Dashboard Pantau</a>
+          <a href="#/admin-dashboard" class="nav-item" data-nav="admin-dashboard">${icon('grid')} Dashboard</a>
           ${Object.keys(groups).map((gName, idx) => `
             <div class="nav-dropdown" data-group="grp-${idx}">
               <button type="button" class="nav-item nav-drop-btn" aria-expanded="false">
-                <span>${UIHelpers.esc(gName)}</span>
+                <span>${UIHelpers.esc(gName === 'Sarana & Prasarana' ? 'Sarpras' : (gName === 'Manajerial & Sistem' ? 'Manajerial' : gName))}</span>
                 <span class="chev">${icon('chevron-down')}</span>
               </button>
               <div class="dropdown-menu">
@@ -310,6 +310,7 @@
       return;
     }
     const initials = String(u.nama || 'U').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    const avatarUrl = Store.getAvatar(u);
     const isInternal = Store.isInternal();
     // Di produksi GAS Live, switcher simulasi HANYA tampil jika login sebagai Super Admin (agar akun Mahasiswa asli bersih 100%)
     const showUatSwitcher = !API.isLive || u.role === 'Super Admin';
@@ -317,7 +318,9 @@
     area.innerHTML = `
       <div class="user-menu-wrap" id="userMenuWrap">
         <button type="button" class="user-pill" onclick="document.getElementById('userMenuWrap').classList.toggle('open')">
-          <span class="user-avatar" style="${isInternal ? 'background:var(--navy);color:var(--gold);' : 'background:#087E85;color:#fff;'}">${initials}</span>
+          <span class="user-avatar" style="${isInternal ? 'background:var(--navy);color:var(--gold);' : 'background:#087E85;color:#fff;'}overflow:hidden;">
+            ${avatarUrl ? `<img src="${avatarUrl}" alt="Foto" style="width:100%;height:100%;object-fit:cover;"/>` : initials}
+          </span>
           <span class="user-meta hide-sm">
             <strong>${UIHelpers.esc(u.nama)}</strong>
             <small>${UIHelpers.esc(u.role)}</small>
@@ -348,6 +351,7 @@
             </div>
           ` : ''}
 
+          <a href="#/profil" class="drop-item" style="padding:8px;">${icon('user')} <span>Profil &amp; E-SimHumas Card</span></a>
           ${isInternal
             ? `<a href="#/${Store.getHomeRoute()}" class="drop-item" style="padding:8px;">${icon('grid')} <span>Buka Dashboard Internal</span></a>`
             : `<a href="#/lacak-tiket" class="drop-item" style="padding:8px;">${icon('ticket')} <span>Tiket Pengajuan Saya</span></a>`}

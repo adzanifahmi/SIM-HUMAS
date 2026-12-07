@@ -366,7 +366,31 @@
       if (!_session || !_session.user) return;
       _session.user = Object.assign({}, _session.user, patch);
       saveJSON('session', _session);
+      if (_session.user.email) {
+        const extra = {
+          foto_profil: _session.user.foto_profil || '',
+          jabatan: _session.user.jabatan || '',
+          alamat: _session.user.alamat || ''
+        };
+        try { localStorage.setItem('simhumas:profile_extra:' + _session.user.email.toLowerCase(), JSON.stringify(extra)); } catch (e) {}
+      }
       this.emit('auth');
+    },
+
+    getProfileExtra: function (email) {
+      if (!email) return {};
+      try {
+        const raw = localStorage.getItem('simhumas:profile_extra:' + String(email).toLowerCase());
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) { return {}; }
+    },
+
+    getAvatar: function (u) {
+      const usr = u || this.user;
+      if (!usr) return '';
+      if (usr.foto_profil) return usr.foto_profil;
+      const ex = this.getProfileExtra(usr.email);
+      return ex.foto_profil || '';
     },
 
     getDefaultApplicantType: function () {
@@ -446,6 +470,14 @@
     },
 
     setSession: function (sess) {
+      if (sess && sess.user && sess.user.email) {
+        const extra = this.getProfileExtra(sess.user.email);
+        sess.user = Object.assign({}, extra, sess.user, {
+          foto_profil: sess.user.foto_profil || extra.foto_profil || '',
+          jabatan: sess.user.jabatan || extra.jabatan || '',
+          alamat: sess.user.alamat || extra.alamat || ''
+        });
+      }
       _session = sess;
       saveJSON('session', sess);
       this.emit('auth');

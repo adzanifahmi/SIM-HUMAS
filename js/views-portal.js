@@ -60,7 +60,39 @@ window.Views = window.Views || {};
     return `<svg width="${px}" height="${px}" viewBox="0 0 ${px} ${px}" style="background:#fff;padding:8px;border:1px solid #D5DFE7;border-radius:8px;flex-shrink:0;">${rects}</svg>`;
   }
 
-  window.UIHelpers = { esc: esc, statusPill: statusPill, originPill: originPill, makeTicketQrSvg: makeTicketQrSvg };
+  // Generator Barcode 1D Code-39 SVG murni tanpa library eksternal
+  const CODE39 = {
+    '0':'nnnwwnwnn','1':'wnnwnnnnw','2':'nnwwnnnnw','3':'wnwwnnnnn','4':'nnnwwnnnw',
+    '5':'wnnwwnnnn','6':'nnwwwnnnn','7':'nnnwnnwnw','8':'wnnwnnwnn','9':'nnwwnnwnn',
+    'A':'wnnnnwnnw','B':'nnwnnwnnw','C':'wnwnnwnnn','D':'nnnnwwnnw','E':'wnnnwwnnn',
+    'F':'nnwnwwnnn','G':'nnnnnwwnw','H':'wnnnnwwnn','I':'nnwnnwwnn','J':'nnnnwwwnn',
+    'K':'wnnnnnnww','L':'nnwnnnnww','M':'wnwnnnnwn','N':'nnnnwnnww','O':'wnnnwnnwn',
+    'P':'nnwnwnnwn','Q':'nnnnnnwww','R':'wnnnnnwwn','S':'nnwnnnwwn','T':'nnnnwnwwn',
+    'U':'wwnnnnnnw','V':'nwwnnnnnw','W':'wwwnnnnnn','X':'nwnnwnnnw','Y':'wwnnwnnnn',
+    'Z':'nwwnwnnnn','-':'nwnnnnwnw','.':'wwnnnnwnn',' ':'nwwnnnwnn','*':'nwnnwnwnn'
+  };
+  function makeBarcodeSvg(text, opts) {
+    const clean = ('*' + String(text || 'SIMHUMAS').toUpperCase().replace(/[^0-9A-Z\-\. ]/g, '') + '*');
+    const h = (opts && opts.height) || 42;
+    const nw = (opts && opts.narrow) || 1.6;
+    const ww = nw * 2.5;
+    let x = 4;
+    let bars = '';
+    for (let i = 0; i < clean.length; i++) {
+      const pat = CODE39[clean[i]] || CODE39['-'];
+      for (let j = 0; j < 9; j++) {
+        const w = pat[j] === 'w' ? ww : nw;
+        if (j % 2 === 0) bars += `<rect x="${x.toFixed(1)}" y="2" width="${w.toFixed(1)}" height="${h}" fill="#0B2945"/>`;
+        x += w;
+      }
+      x += nw;
+    }
+    const totalW = Math.ceil(x + 4);
+    const label = String(text || 'SIMHUMAS').toUpperCase();
+    return `<svg viewBox="0 0 ${totalW} ${h + 18}" width="100%" height="${h + 18}" style="max-width:${totalW}px;background:#fff;border-radius:6px;display:block;">${bars}<text x="${(totalW / 2).toFixed(1)}" y="${h + 14}" text-anchor="middle" font-family="monospace" font-size="10" font-weight="700" fill="#0B2945" letter-spacing="1.5">${esc(label)}</text></svg>`;
+  }
+
+  window.UIHelpers = { esc: esc, statusPill: statusPill, originPill: originPill, makeTicketQrSvg: makeTicketQrSvg, makeBarcodeSvg: makeBarcodeSvg };
 
   const SERVICE_META = {
     'Peminjaman Ruangan':             { ico: 'building', bg: 'bg-green-soft', desc: 'Reservasi aula utama, ruang sidang, ruang rapat & laboratorium.' },
@@ -239,11 +271,17 @@ window.Views = window.Views || {};
               </div>
             </div>
 
-            <div class="grid grid-3">
+            <div class="grid grid-2">
               <div class="form-group">
-                <label class="form-label">Nama Pemohon *</label>
-                <input class="input" id="tkPemohon" value="${esc(u.nama)}" required />
+                <label class="form-label">Nama Lengkap Pemohon ${icon('lock')} *</label>
+                <input class="input" id="tkPemohon" value="${esc(u.nama)}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;" title="Terkunci sesuai identitas akun" />
               </div>
+              <div class="form-group">
+                <label class="form-label">NIM / NIP ${icon('lock')}</label>
+                <input class="input" id="tkNimNip" value="${esc(u.nim_nip || '-')}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;" title="Terkunci sesuai identitas akun" />
+              </div>
+            </div>
+            <div class="grid grid-2">
               <div class="form-group">
                 <label class="form-label">${statusPemohon === 'Eksternal' ? 'Instansi / Perusahaan *' : 'Unit / Prodi / Organisasi *'}</label>
                 <input class="input" id="tkUnit" value="${esc(unitClean)}" required />
@@ -253,6 +291,7 @@ window.Views = window.Views || {};
                 <input type="tel" class="input" id="tkHp" value="${esc(u.hp || '')}" required placeholder="Contoh: 081234567890" />
               </div>
             </div>
+            <small style="display:block;margin:-8px 0 14px;color:var(--text-muted);font-size:12px;">ℹ️ Nama &amp; NIM/NIP terkunci otomatis sesuai akun Anda. Jika ada perubahan, perbarui melalui menu <a href="#/profil" style="color:var(--navy);font-weight:700;text-decoration:underline;">Profil &amp; E-Card</a>.</small>
 
             <div class="form-group">
               <label class="form-label">Judul / Perihal Permohonan *</label>
@@ -567,7 +606,8 @@ window.Views = window.Views || {};
     const katPemohon = document.getElementById('tkKatPemohon').value;
     const jenis = document.getElementById('tkJenis').value;
     const urgensi = document.getElementById('tkUrgensi').value;
-    const pemohon = document.getElementById('tkPemohon').value.trim();
+    const pemohon = (Store.user && Store.user.nama) ? Store.user.nama : document.getElementById('tkPemohon').value.trim();
+    const nimNip = (Store.user && Store.user.nim_nip) ? Store.user.nim_nip : (document.getElementById('tkNimNip')?.value.trim() || '');
     const rawUnit = document.getElementById('tkUnit').value.trim();
     const hp = document.getElementById('tkHp').value.trim();
     const email = Store.user ? Store.user.email : (document.getElementById('tkEmailPub')?.value.trim() || '');
@@ -585,7 +625,7 @@ window.Views = window.Views || {};
         return val ? `${el.dataset.label || id}: ${val}` : '';
       })
       .filter(Boolean);
-    const deskripsi = (extras.length ? '[' + extras.join(' | ') + ']\n' : '') + deskripsiRaw;
+    const deskripsi = (nimNip && nimNip !== '-' ? '[NIM/NIP: ' + nimNip + '] ' : '') + (extras.length ? '[' + extras.join(' | ') + ']\n' : '') + deskripsiRaw;
 
     if (ruang && Store.checkRoomConflict(ruang, tgl, slot)) {
       App.toast('Ruangan yang dipilih sedang terisi pada jam tersebut. Silakan pilih jam/ruangan lain.', 'err');
@@ -1125,8 +1165,10 @@ window.Views = window.Views || {};
   };
 
   // ==========================================================================
-  // HALAMAN IDENTITAS & PROFIL PEMOHON (#/profil)
+  // HALAMAN PROFIL LENGKAP, FOTO PROFIL (CROP/ZOOM) & E-SIMHUMAS CARD (#/profil)
   // ==========================================================================
+  let _cropImg = null;
+
   window.Views.profil = function () {
     const u = Store.user;
     if (!u) {
@@ -1135,63 +1177,308 @@ window.Views = window.Views || {};
           <div class="card" style="padding:28px;text-align:center;">
             <h2>Masuk Terlebih Dahulu</h2>
             <p style="color:var(--text-secondary);">Silakan masuk atau daftar akun untuk melengkapi identitas pemohon.</p>
-            <a href="#/login" class="btn btn-navy" data-nav="login">${icon('login')} Masuk / Daftar Akun</a>
+            <a href="#/login" class="btn btn-navy" data-nav="login">${icon('log-in')} Masuk / Daftar Akun</a>
           </div>
         </div>
       `;
     }
-    const curRole = Store.APPLICANT_STATUSES.includes(u.role) ? u.role : 'Mahasiswa';
+    const extra = Store.getProfileExtra(u.email);
+    const avatarUrl = Store.getAvatar(u);
+    const curRole = Store.APPLICANT_STATUSES.includes(u.role) ? u.role : (Store.isInternal() ? u.role : 'Mahasiswa');
     const curUnit = (u.unit && u.unit !== 'Belum Diisi') ? u.unit : '';
+    const curJabatan = u.jabatan || extra.jabatan || '';
+    const curAlamat = u.alamat || extra.alamat || '';
+    const initials = String(u.nama || 'U').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    const cardCode = ('SH-' + (u.nim_nip || u.id || u.email.split('@')[0])).toUpperCase().replace(/[^0-9A-Z\-]/g, '').slice(0, 16);
+
     return `
-      <div class="container" style="max-width:640px;">
+      <div class="container" style="max-width:1080px;">
         <div class="page-header">
           <div>
-            <div class="page-eyebrow">IDENTITAS PEMOHON SIM-HUMAS</div>
-            <h1 class="page-title">Lengkapi Identitas Anda</h1>
-            <p class="page-sub">Identitas ini digunakan agar sistem &amp; Admin otomatis mengenali status Anda saat mengajukan layanan.</p>
+            <div class="page-eyebrow">PROFIL PENGGUNA &amp; KARTU DIGITAL</div>
+            <h1 class="page-title">Profil Saya &amp; E-SimHumas Card</h1>
+            <p class="page-sub">Kelola identitas resmi, foto profil yang dapat disesuaikan, dan kartu anggota digital ber-barcode.</p>
           </div>
           ${!Store.isProfileIncomplete() ? `<a href="#/ajukan" class="btn btn-outline btn-sm" data-nav="ajukan">${icon('file-plus')} Kembali ke Ajukan Layanan</a>` : ''}
         </div>
 
-        <div class="card" style="padding:28px;">
-          ${Store.isProfileIncomplete() ? `
-            <div class="info-banner" style="margin-bottom:18px;">
-              ${icon('shield-check')}
-              <div><strong>Langkah Wajib Pertama:</strong> Pilih status Anda (Mahasiswa, Dosen &amp; Tendik, atau Eksternal) dan lengkapi unit/instansi sebelum mengajukan layanan.</div>
-            </div>
-          ` : ''}
-          <form onsubmit="Views.saveProfil(event)">
-            <div class="form-group">
-              <label class="form-label">Status Pemohon *</label>
-              <select class="select" id="profStatus" required>
-                ${Store.APPLICANT_STATUSES.map(st => `<option value="${esc(st)}" ${curRole === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
-              </select>
-            </div>
-            <div class="grid grid-2">
-              <div class="form-group">
-                <label class="form-label">Nama Lengkap *</label>
-                <input class="input" id="profNama" required value="${esc(u.nama || '')}"/>
+        ${Store.isProfileIncomplete() ? `
+          <div class="info-banner" style="margin-bottom:18px;">
+            ${icon('shield-check')}
+            <div><strong>Langkah Wajib Pertama:</strong> Pilih status Anda (Mahasiswa, Dosen &amp; Tendik, atau Eksternal) dan lengkapi unit/instansi sebelum mengajukan layanan.</div>
+          </div>
+        ` : ''}
+
+        <div class="grid grid-2" style="align-items:start;gap:20px;">
+          <!-- KOLOM KIRI: E-SIMHUMAS CARD & UPLOAD FOTO -->
+          <div style="display:flex;flex-direction:column;gap:18px;">
+            <!-- E-SIMHUMAS DIGITAL CARD -->
+            <div class="card" style="padding:20px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                <div>
+                  <strong style="font-size:15px;">E-SimHumas Card Resmi</strong>
+                  <small style="display:block;color:var(--text-muted);font-size:12px;">Kartu identitas digital untuk layanan kampus &amp; peminjaman fasilitas</small>
+                </div>
+                <span class="pill pill-ok">Aktif</span>
               </div>
-              <div class="form-group">
-                <label class="form-label">NIM / NIP (Opsional bagi Eksternal)</label>
-                <input class="input" id="profNim" value="${esc(u.nim_nip || '')}" placeholder="Contoh: 2023101045 / NIP"/>
+
+              <div id="eSimHumasCard" style="background:linear-gradient(135deg,#0B2945 0%,#143F68 65%,#0E3152 100%);color:#fff;border-radius:16px;padding:18px;position:relative;overflow:hidden;box-shadow:0 12px 28px rgba(11,41,69,0.22);border:1px solid rgba(245,196,67,0.35);">
+                <div style="position:absolute;top:0;left:0;right:0;height:5px;background:linear-gradient(90deg,#F5C443,#FFE28A,#F5C443);"></div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-top:4px;">
+                  <div style="display:flex;align-items:center;gap:9px;">
+                    <span style="width:32px;height:32px;border-radius:8px;background:var(--gold);color:var(--navy-deep);display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;">SH</span>
+                    <div>
+                      <div style="font-size:12.5px;font-weight:800;letter-spacing:0.06em;color:var(--gold);">E-SIMHUMAS CARD</div>
+                      <div style="font-size:10px;color:rgba(255,255,255,0.75);">Portal Layanan Terpadu Kampus</div>
+                    </div>
+                  </div>
+                  <span style="background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.22);padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;color:#FFE28A;">${esc(curRole)}</span>
+                </div>
+
+                <div style="display:flex;gap:14px;align-items:center;margin-bottom:14px;">
+                  <div id="cardAvatarBox" style="width:74px;height:88px;border-radius:10px;background:rgba(255,255,255,0.12);border:2px solid var(--gold);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;color:var(--gold);flex-shrink:0;">
+                    ${avatarUrl ? `<img src="${avatarUrl}" alt="Foto Profil" style="width:100%;height:100%;object-fit:cover;"/>` : initials}
+                  </div>
+                  <div style="min-width:0;flex:1;">
+                    <div style="font-size:16px;font-weight:800;line-height:1.2;margin-bottom:4px;word-break:break-word;">${esc(u.nama)}</div>
+                    <div style="font-size:12px;color:#FFE28A;font-weight:700;margin-bottom:4px;">NIM/NIP: ${esc(u.nim_nip || '-')}</div>
+                    <div style="font-size:11.5px;color:rgba(255,255,255,0.85);">${esc(curUnit || 'Unit belum diisi')}${curJabatan ? ' • ' + esc(curJabatan) : ''}</div>
+                    <div style="font-size:11px;color:rgba(255,255,255,0.7);margin-top:2px;">WA: ${esc(u.hp || '-')} • ID: ${esc(cardCode)}</div>
+                  </div>
+                </div>
+
+                <div style="background:#fff;border-radius:10px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                  <div style="flex:1;min-width:0;">${UIHelpers.makeBarcodeSvg(cardCode, { height: 34, narrow: 1.4 })}</div>
+                  <div style="flex-shrink:0;transform:scale(0.62);transform-origin:right center;margin:-18px 0 -18px -18px;">
+                    ${UIHelpers.makeTicketQrSvg(cardCode + '|' + u.email + '|' + curRole)}
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;" class="no-print">
+                <button type="button" class="btn btn-navy btn-sm" onclick="Views.downloadECard()">${icon('download')} Unduh Kartu (PNG)</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">${icon('printer')} Cetak Kartu</button>
               </div>
             </div>
-            <div class="grid grid-2">
-              <div class="form-group">
-                <label class="form-label">Prodi / Unit / Nama Instansi *</label>
-                <input class="input" id="profUnit" required value="${esc(curUnit)}" placeholder="Contoh: Prodi PAI / BEM / PT Mitra"/>
-              </div>
-              <div class="form-group">
-                <label class="form-label">No. WhatsApp Aktif *</label>
-                <input class="input" id="profHp" required value="${esc(u.hp || '')}" placeholder="081234567890"/>
+
+            <!-- UPLOAD & PENYESUAIAN FOTO PROFIL -->
+            <div class="card no-print" style="padding:20px;">
+              <strong style="font-size:15px;display:block;margin-bottom:4px;">Foto Profil (Bisa Disesuaikan)</strong>
+              <small style="color:var(--text-muted);display:block;margin-bottom:12px;">Unggah foto, lalu atur zoom dan posisi sebelum diterapkan ke akun &amp; E-SimHumas Card.</small>
+
+              <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+                <canvas id="profCropCanvas" width="120" height="120" style="width:96px;height:96px;border-radius:50%;border:2px solid var(--border);background:var(--bg-subtle);flex-shrink:0;"></canvas>
+                <div style="flex:1;min-width:200px;">
+                  <input type="file" id="profPhotoInput" accept="image/*" class="input" style="padding:6px 10px;font-size:12.5px;margin-bottom:8px;" onchange="Views.onProfilePhotoSelect(event)"/>
+                  <div id="profAdjustControls" style="display:none;flex-direction:column;gap:6px;">
+                    <label style="font-size:11.5px;display:flex;justify-content:space-between;"><span>Zoom</span><input type="range" id="cropZoom" min="1" max="2.6" step="0.05" value="1.1" oninput="Views.renderCropPreview()" style="width:65%;"/></label>
+                    <label style="font-size:11.5px;display:flex;justify-content:space-between;"><span>Geser Kiri/Kanan</span><input type="range" id="cropX" min="-80" max="80" step="2" value="0" oninput="Views.renderCropPreview()" style="width:65%;"/></label>
+                    <label style="font-size:11.5px;display:flex;justify-content:space-between;"><span>Geser Atas/Bawah</span><input type="range" id="cropY" min="-80" max="80" step="2" value="0" oninput="Views.renderCropPreview()" style="width:65%;"/></label>
+                    <div style="display:flex;gap:6px;margin-top:4px;">
+                      <button type="button" class="btn btn-gold btn-xs" onclick="Views.applyCroppedPhoto()">${icon('check')} Terapkan Foto</button>
+                      <button type="button" class="btn btn-outline btn-xs" onclick="Views.removeProfilePhoto()">Hapus Foto</button>
+                    </div>
+                  </div>
+                  ${avatarUrl ? `<button type="button" class="btn btn-outline btn-xs" id="btnRemoveExistPhoto" onclick="Views.removeProfilePhoto()" style="margin-top:4px;">Hapus Foto Saat Ini</button>` : ''}
+                </div>
               </div>
             </div>
-            <button type="submit" class="btn btn-gold btn-block">${icon('check-circle')} Simpan Identitas &amp; Lanjutkan</button>
-          </form>
+          </div>
+
+          <!-- KOLOM KANAN: FORM KELENGKAPAN PROFIL -->
+          <div class="card" style="padding:24px;">
+            <strong style="font-size:16px;display:block;margin-bottom:4px;">Kelengkapan Data Identitas</strong>
+            <small style="color:var(--text-muted);display:block;margin-bottom:16px;">Data Nama &amp; NIM/NIP akan terkunci otomatis saat Anda mengajukan layanan.</small>
+
+            <form onsubmit="Views.saveProfil(event)">
+              <div class="grid grid-2">
+                <div class="form-group">
+                  <label class="form-label">Email Akun ${icon('lock')}</label>
+                  <input class="input" value="${esc(u.email || '')}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Status Pemohon *</label>
+                  ${Store.isInternal()
+                    ? `<input class="input" id="profStatus" value="${esc(u.role)}" readonly style="background:var(--bg-subtle);" />`
+                    : `<select class="select" id="profStatus" required>${Store.APPLICANT_STATUSES.map(st => `<option value="${esc(st)}" ${curRole === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}</select>`}
+                </div>
+              </div>
+
+              <div class="grid grid-2">
+                <div class="form-group">
+                  <label class="form-label">Nama Lengkap *</label>
+                  <input class="input" id="profNama" required value="${esc(u.nama || '')}"/>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">NIM / NIP (Opsional bagi Eksternal)</label>
+                  <input class="input" id="profNim" value="${esc(u.nim_nip || '')}" placeholder="Contoh: 2077011628"/>
+                </div>
+              </div>
+
+              <div class="grid grid-2">
+                <div class="form-group">
+                  <label class="form-label">Prodi / Unit / Nama Instansi *</label>
+                  <input class="input" id="profUnit" required value="${esc(curUnit)}" placeholder="Contoh: Prodi PAI / BEM / PT Mitra"/>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">No. WhatsApp Aktif *</label>
+                  <input class="input" id="profHp" required value="${esc(u.hp || '')}" placeholder="081234567890"/>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Jabatan / Organisasi / Keterangan (Opsional)</label>
+                <input class="input" id="profJabatan" value="${esc(curJabatan)}" placeholder="Contoh: Mahasiswa Aktif / Ketua UKM / Staf Humas"/>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Alamat / Domisili (Opsional)</label>
+                <input class="input" id="profAlamat" value="${esc(curAlamat)}" placeholder="Contoh: Jl. Kampus Raya No. 10"/>
+              </div>
+
+              <button type="submit" class="btn btn-gold btn-block">${icon('check-circle')} Simpan Profil &amp; Perbarui E-Card</button>
+            </form>
+          </div>
         </div>
       </div>
     `;
+  };
+
+  window.Views.onProfilePhotoSelect = function (e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+      const img = new Image();
+      img.onload = function () {
+        _cropImg = img;
+        const ctrl = document.getElementById('profAdjustControls');
+        const btnRem = document.getElementById('btnRemoveExistPhoto');
+        if (ctrl) ctrl.style.display = 'flex';
+        if (btnRem) btnRem.style.display = 'none';
+        Views.renderCropPreview();
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  window.Views.renderCropPreview = function () {
+    const canvas = document.getElementById('profCropCanvas');
+    if (!canvas || !_cropImg) return;
+    const ctx = canvas.getContext('2d');
+    const zoom = parseFloat(document.getElementById('cropZoom')?.value || '1.1');
+    const ox = parseFloat(document.getElementById('cropX')?.value || '0');
+    const oy = parseFloat(document.getElementById('cropY')?.value || '0');
+    const cw = canvas.width, ch = canvas.height;
+    ctx.clearRect(0, 0, cw, ch);
+    const scale = Math.max(cw / _cropImg.width, ch / _cropImg.height) * zoom;
+    const dw = _cropImg.width * scale;
+    const dh = _cropImg.height * scale;
+    const dx = (cw - dw) / 2 + ox;
+    const dy = (ch - dh) / 2 + oy;
+    ctx.drawImage(_cropImg, dx, dy, dw, dh);
+  };
+
+  window.Views.applyCroppedPhoto = function () {
+    const canvas = document.getElementById('profCropCanvas');
+    if (!canvas || !_cropImg) return;
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    Store.updateProfileLocal({ foto_profil: dataUrl });
+    App.toast('Foto profil berhasil diterapkan ke Akun & E-SimHumas Card!', 'ok');
+    App.rerenderActive();
+  };
+
+  window.Views.removeProfilePhoto = function () {
+    _cropImg = null;
+    Store.updateProfileLocal({ foto_profil: '' });
+    App.toast('Foto profil dihapus.', 'ok');
+    App.rerenderActive();
+  };
+
+  window.Views.downloadECard = function () {
+    const u = Store.user;
+    if (!u) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 840;
+    canvas.height = 500;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 840, 500);
+    grad.addColorStop(0, '#0B2945');
+    grad.addColorStop(1, '#143F68');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 840, 500);
+    ctx.fillStyle = '#F5C443';
+    ctx.fillRect(0, 0, 840, 12);
+
+    ctx.fillStyle = '#F5C443';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText('E-SIMHUMAS DIGITAL CARD', 40, 62);
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.font = '16px sans-serif';
+    ctx.fillText('Portal Resmi Layanan Media, Humas & Sarpras Kampus', 40, 88);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.fillText(String(u.nama || ''), 220, 175);
+    ctx.fillStyle = '#FFE28A';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('NIM / NIP: ' + (u.nim_nip || '-'), 220, 212);
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.font = '18px sans-serif';
+    ctx.fillText('Status: ' + (u.role || '-') + ' • ' + (u.unit || '-'), 220, 246);
+    ctx.fillText('WhatsApp: ' + (u.hp || '-'), 220, 276);
+
+    const cardCode = ('SH-' + (u.nim_nip || u.id || u.email.split('@')[0])).toUpperCase().replace(/[^0-9A-Z\-]/g, '').slice(0, 16);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(40, 340, 760, 120);
+    // Gambar barcode sederhana di canvas unduhan
+    const clean = '*' + cardCode + '*';
+    let bx = 70;
+    for (let i = 0; i < clean.length; i++) {
+      const pat = CODE39[clean[i]] || CODE39['-'];
+      for (let j = 0; j < 9; j++) {
+        const bw = pat[j] === 'w' ? 6 : 2.5;
+        if (j % 2 === 0) {
+          ctx.fillStyle = '#0B2945';
+          ctx.fillRect(bx, 355, bw, 68);
+        }
+        bx += bw;
+      }
+      bx += 2.5;
+    }
+    ctx.fillStyle = '#0B2945';
+    ctx.font = 'bold 18px monospace';
+    ctx.fillText(cardCode, 70, 446);
+
+    const finishDownload = function () {
+      const a = document.createElement('a');
+      a.download = 'E-SimHumas-Card-' + (u.nim_nip || 'User') + '.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      App.toast('E-SimHumas Card berhasil diunduh!', 'ok');
+    };
+
+    const avatarUrl = Store.getAvatar(u);
+    if (avatarUrl) {
+      const img = new Image();
+      img.onload = function () {
+        ctx.strokeStyle = '#F5C443';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(40, 130, 150, 175);
+        ctx.drawImage(img, 42, 132, 146, 171);
+        finishDownload();
+      };
+      img.src = avatarUrl;
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      ctx.fillRect(40, 130, 150, 175);
+      ctx.fillStyle = '#F5C443';
+      ctx.font = 'bold 48px sans-serif';
+      const ini = String(u.nama || 'U').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+      ctx.fillText(ini, 84, 232);
+      finishDownload();
+    }
   };
 
   window.Views.saveProfil = async function (e) {
@@ -1201,19 +1488,27 @@ window.Views = window.Views || {};
     const nim_nip = document.getElementById('profNim').value.trim();
     const unit = document.getElementById('profUnit').value.trim();
     const hp = document.getElementById('profHp').value.trim();
+    const jabatan = document.getElementById('profJabatan')?.value.trim() || '';
+    const alamat = document.getElementById('profAlamat')?.value.trim() || '';
+    const avatarUrl = Store.getAvatar();
     try {
       const res = await API.call('auth.updateProfile', { role, nama, nim_nip, unit, hp });
       if (res && res.success && res.data) {
         if (res.data.token && res.data.user) {
-          Store.setSession({ token: res.data.token, user: Object.assign({}, res.data.user, { profil_lengkap: true }) });
-        } else {
-          Store.updateProfileLocal({ role, nama, nim_nip, unit, hp });
+          Store.setSession({
+            token: res.data.token,
+            user: Object.assign({}, res.data.user, {
+              profil_lengkap: true,
+              foto_profil: avatarUrl,
+              jabatan: jabatan,
+              alamat: alamat
+            })
+          });
         }
-      } else {
-        Store.updateProfileLocal({ role, nama, nim_nip, unit, hp });
       }
-      App.toast('Identitas tersimpan sebagai ' + role + '!', 'ok');
-      App.go('ajukan');
+      Store.updateProfileLocal({ role, nama, nim_nip, unit, hp, jabatan, alamat, foto_profil: avatarUrl, profil_lengkap: true });
+      App.toast('Profil & E-SimHumas Card berhasil diperbarui!', 'ok');
+      App.rerenderActive();
     } catch (err) {
       App.toast(err.message, 'err');
     }
