@@ -9,7 +9,7 @@
  *    -> Workspace bersidebar kiri dengan filter 3 pintu pemohon & indikator SLA.
  */
 (function () {
-  const NS = 'simhumas:v21:';
+  const NS = 'simhumas:v22:';
   const GAS_URL = (window.SIMHUMAS_CONFIG && window.SIMHUMAS_CONFIG.GAS_URL || '').trim();
   const IS_LIVE_GAS = /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(GAS_URL);
 
@@ -22,6 +22,7 @@
     'Teknisi',
     'Dosen & Tendik',
     'Mahasiswa',
+    'Eksternal',
     'Pimpinan Kampus'
   ];
 
@@ -43,7 +44,7 @@
   ];
 
   // Rute yang diizinkan: publik/mahasiswa/dosen HANYA 4 halaman layanan + login!
-  const PUBLIC_FOUR_ROUTES = ['servicedesk', 'ajukan', 'lacak-tiket', 'booking', 'login', 'beranda', 'pengajuan-saya'];
+  const PUBLIC_FOUR_ROUTES = ['servicedesk', 'ajukan', 'lacak-tiket', 'booking', 'login', 'beranda', 'pengajuan-saya', 'profil'];
 
   const ROLE_ACCESS = {
     'Eksternal':       PUBLIC_FOUR_ROUTES,
@@ -59,31 +60,22 @@
     'Pimpinan Kampus': PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'dasbor', 'manajemen', 'analytics', 'laporan', 'arsip'])
   };
 
-  // Katalog layanan per kategori pemohon 3-in-1
+  // Katalog layanan: SATU daftar yang sama untuk semua pemohon.
+  // Status pemohon (Mahasiswa / Dosen & Tendik / Eksternal) dikenali dari profil akun, bukan dari pilihan menu.
+  const SERVICES_ALL = [
+    'Peminjaman Ruangan',
+    'Peminjaman Barang',
+    'Laporan Kerusakan',
+    'Permintaan Desain',
+    'Publikasi Berita',
+    'Dokumentasi/Kerjasama Kegiatan',
+    'Layanan Lainnya'
+  ];
+  const APPLICANT_STATUSES = ['Mahasiswa', 'Dosen & Tendik', 'Eksternal'];
   const SERVICES_BY_APPLICANT = {
-    'Mahasiswa': [
-      'Surat dan Undangan',
-      'Peminjaman Ruangan',
-      'Peminjaman Barang',
-      'Dokumentasi Kegiatan',
-      'Laporan Kerusakan'
-    ],
-    'Dosen & Tendik': [
-      'Surat dan Undangan',
-      'Permintaan Desain',
-      'Dokumentasi Kegiatan',
-      'Publikasi Berita',
-      'Peminjaman Ruangan',
-      'Peminjaman Barang',
-      'Laporan Kerusakan'
-    ],
-    'Eksternal': [
-      'Kunjungan & Studi Banding',
-      'Kerja Sama & Kemitraan',
-      'Permohonan Liputan / Media',
-      'Peminjaman Fasilitas Umum',
-      'Pengaduan & Aspirasi Masyarakat'
-    ]
+    'Mahasiswa': SERVICES_ALL,
+    'Dosen & Tendik': SERVICES_ALL,
+    'Eksternal': SERVICES_ALL
   };
 
   // Katalog modul internal untuk Sidebar Kepala Unit, Staf, & Admin
@@ -134,7 +126,7 @@
           catatan_keputusan: '', created_at: '2026-12-05T04:00:00Z'
         },
         {
-          no_tiket: 'SH-2026-0136', no_agenda: 'AG-0136', jenis_layanan: 'Kunjungan & Studi Banding',
+          no_tiket: 'SH-2026-0136', no_agenda: 'AG-0136', jenis_layanan: 'Layanan Lainnya',
           kategori: 'Humas', kategori_pemohon: 'Eksternal',
           pemohon: 'Drs. Hendarto, M.Pd.', email_pemohon: 'humas@sman1kota.sch.id', hp_pemohon: '081299887766',
           unit: '[Eksternal] SMA Negeri 1 Kota', judul: 'Kunjungan Edukasi & Pengenalan Kampus (120 Siswa)',
@@ -154,7 +146,7 @@
           status: 'Diproses', konflik_info: '', catatan_keputusan: 'Brief disetujui, sedang proses layout.', created_at: '2026-12-06T08:00:00Z'
         },
         {
-          no_tiket: 'SH-2026-0139', no_agenda: 'AG-0139', jenis_layanan: 'Kerja Sama & Kemitraan',
+          no_tiket: 'SH-2026-0139', no_agenda: 'AG-0139', jenis_layanan: 'Dokumentasi/Kerjasama Kegiatan',
           kategori: 'Humas', kategori_pemohon: 'Eksternal',
           pemohon: 'Ir. Bambang Wibowo', email_pemohon: 'bambang@energinusantara.co.id', hp_pemohon: '081190234411',
           unit: '[Eksternal] PT Energi Nusantara', judul: 'Penjajakan MoU Beasiswa & Magang Industri',
@@ -164,7 +156,7 @@
           status: 'Disetujui', konflik_info: '', catatan_keputusan: 'Disetujui Kepala Unit. Jadwal audiensi ditetapkan di Ruang Rapat Senat pukul 10.00 WIB.', created_at: '2026-12-04T06:00:00Z'
         },
         {
-          no_tiket: 'SH-2026-0105', no_agenda: 'AG-0105', jenis_layanan: 'Surat dan Undangan',
+          no_tiket: 'SH-2026-0105', no_agenda: 'AG-0105', jenis_layanan: 'Layanan Lainnya',
           kategori: 'Humas', kategori_pemohon: 'Mahasiswa',
           pemohon: 'Raka Pratama', email_pemohon: 'raka.mhs@student.kampus.ac.id', hp_pemohon: '081200008845',
           unit: '[Mahasiswa] BEM Fakultas Teknik', judul: 'Surat Izin Kegiatan Pekan Inovasi Mahasiswa',
@@ -287,7 +279,7 @@
   function loadJSON(key, fallback) {
     try {
       // Baca juga sesi dari simhumas:v1: atau simhumas:v2: agar user yang sudah login tidak ter-logout!
-      const raw = localStorage.getItem(NS + key) || (key === 'session' ? (localStorage.getItem('simhumas:v2:session') || localStorage.getItem('simhumas:v1:session')) : null);
+      const raw = localStorage.getItem(NS + key) || (key === 'session' ? (localStorage.getItem('simhumas:v21:session') || localStorage.getItem('simhumas:v2:session') || localStorage.getItem('simhumas:v1:session')) : null);
       return raw ? JSON.parse(raw) : fallback;
     } catch (e) {
       return fallback;
@@ -346,8 +338,35 @@
       return list.indexOf('*') > -1 || list.indexOf(route) > -1;
     },
 
-    getServicesForApplicant: function (applicantType) {
-      return SERVICES_BY_APPLICANT[applicantType] || SERVICES_BY_APPLICANT['Mahasiswa'];
+    getServicesForApplicant: function () {
+      return SERVICES_ALL;
+    },
+
+    getServices: function () {
+      return SERVICES_ALL;
+    },
+
+    APPLICANT_STATUSES: APPLICANT_STATUSES,
+
+    // Layanan dirutekan otomatis ke bidang yang menangani
+    kategoriForService: function (jenis) {
+      if (/Kerusakan|Peminjaman/.test(jenis)) return 'Sarpras';
+      if (/Desain/.test(jenis)) return 'Media';
+      return 'Humas';
+    },
+
+    // Akun publik baru wajib melengkapi identitas (status, unit/instansi, WhatsApp) sebelum mengajukan layanan
+    isProfileIncomplete: function () {
+      const u = this.user;
+      if (!u || this.isInternal()) return false;
+      return !u.unit || !u.hp || !u.profil_lengkap;
+    },
+
+    updateProfileLocal: function (patch) {
+      if (!_session || !_session.user) return;
+      _session.user = Object.assign({}, _session.user, patch);
+      saveJSON('session', _session);
+      this.emit('auth');
     },
 
     getDefaultApplicantType: function () {
@@ -357,14 +376,20 @@
       return 'Eksternal';
     },
 
-    // Deteksi asal pintu pemohon (Mahasiswa / Dosen & Tendik / Eksternal)
+    // Asal pemohon dibaca dari status akun yang tercatat di tiket (awalan [Status] pada kolom unit)
     getTicketOrigin: function (t) {
       if (!t) return 'Mahasiswa';
       if (t.kategori_pemohon) return t.kategori_pemohon;
-      const u = String(t.unit || '').toLowerCase();
+      const u = String(t.unit || '');
+      const m = u.match(/^\[(Mahasiswa|Dosen & Tendik|Eksternal)\]/i);
+      if (m) {
+        const v = m[1].toLowerCase();
+        return v.indexOf('dosen') === 0 ? 'Dosen & Tendik' : (v === 'eksternal' ? 'Eksternal' : 'Mahasiswa');
+      }
+      const ul = u.toLowerCase();
       const em = String(t.email_pemohon || '').toLowerCase();
-      if (u.indexOf('[eksternal]') > -1 || u.indexOf('pt ') > -1 || u.indexOf('sma') > -1 || u.indexOf('mitra') > -1) return 'Eksternal';
-      if (u.indexOf('[dosen') > -1 || u.indexOf('fakultas') > -1 || u.indexOf('lppm') > -1 || u.indexOf('prodi') > -1 || em.indexOf('dosen') > -1) return 'Dosen & Tendik';
+      if (ul.indexOf('pt ') > -1 || ul.indexOf('sma') > -1 || ul.indexOf('mitra') > -1) return 'Eksternal';
+      if (ul.indexOf('fakultas') > -1 || ul.indexOf('lppm') > -1 || ul.indexOf('prodi') > -1 || em.indexOf('dosen') > -1) return 'Dosen & Tendik';
       if (em && em.indexOf('kampus.ac.id') === -1) return 'Eksternal';
       return 'Mahasiswa';
     },
@@ -448,7 +473,9 @@
           nim_nip: found.nim_nip,
           nama: found.nama,
           role: found.peran,
-          unit: found.unit
+          unit: found.unit,
+          hp: found.hp || '0812000000',
+          profil_lengkap: true
         }
       });
     },

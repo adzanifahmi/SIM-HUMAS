@@ -11,7 +11,7 @@
  */
 (function () {
   const ROUTES = [
-    'servicedesk', 'ajukan', 'lacak-tiket', 'booking', 'login',
+    'servicedesk', 'ajukan', 'lacak-tiket', 'booking', 'login', 'profil',
     'beranda', 'portal', 'pengajuan-saya',
     'admin-dashboard', 'dasbor', 'tiket',
     'media', 'dam', 'analytics', 'humas',
@@ -244,6 +244,11 @@
     if (route !== 'login' && !Store.canAccess(route)) {
       App.toast('Halaman tersebut khusus internal pengelola.', 'err');
       route = Store.getHomeRoute();
+    }
+
+    if (Store.user && !Store.isInternal() && Store.isProfileIncomplete() && route !== 'profil' && route !== 'login') {
+      App.toast('Lengkapi identitas Anda terlebih dahulu sebelum mengajukan layanan.', 'warn');
+      route = 'profil';
     }
 
     _activeRoute = route;
