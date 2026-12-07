@@ -783,31 +783,35 @@ window.Views = window.Views || {};
           <div class="login-right">
             <div class="grid grid-2 mb-16" style="background:var(--bg-subtle);padding:4px;border-radius:10px;gap:4px;">
               <button type="button" class="btn btn-navy btn-sm" id="tabLoginBtn" onclick="Views.switchAuthTab('login')">${icon('log-in')} Masuk Akun</button>
-              <button type="button" class="btn btn-outline btn-sm" style="border:none;background:transparent;" id="tabRegBtn" onclick="Views.switchAuthTab('reg')">${icon('plus')} Daftar Mahasiswa</button>
+              <button type="button" class="btn btn-outline btn-sm" style="border:none;background:transparent;" id="tabRegBtn" onclick="Views.switchAuthTab('reg')">${icon('plus')} Daftar Akun</button>
             </div>
 
             <div id="authLoginPane">
               <h2 style="margin:0 0 4px;">Masuk ke SIM-HUMAS</h2>
-              <p style="margin:0 0 16px;color:var(--text-secondary);font-size:13px;">Gunakan NIM/NIP atau Email Kampus Anda.</p>
-
-              <div class="tab-bar mb-16">
-                <button type="button" class="tab-btn active" id="modePinBtn" onclick="Views.switchLoginMode('pin')">NIM/NIP + PIN</button>
-                <button type="button" class="tab-btn" id="modePassBtn" onclick="Views.switchLoginMode('password')">Email + Password</button>
-                <button type="button" class="tab-btn" id="modeDaruratBtn" onclick="Views.switchLoginMode('emergency')">Akses Darurat</button>
-              </div>
+              <p style="margin:0 0 18px;color:var(--text-secondary);font-size:13px;">Satu pintu untuk Mahasiswa, Dosen, Kepala Unit, &amp; Admin.</p>
 
               <form onsubmit="Views.doLogin(event)">
-                <input type="hidden" id="loginModeVal" value="pin" />
+                <input type="hidden" id="loginModeVal" value="password" />
                 <div class="form-group">
-                  <label class="form-label" id="loginIdLabel">NIM / NIP / Email Kampus</label>
-                  <input type="text" class="input" id="loginId" placeholder="Contoh: 2023101045 atau email@kampus.ac.id" required />
+                  <label class="form-label" id="loginIdLabel">Username / Email / NIM / NIP</label>
+                  <input type="text" class="input" id="loginId" placeholder="Contoh: email@kampus.ac.id, NIM, atau username" required />
                 </div>
                 <div class="form-group">
-                  <label class="form-label" id="loginSecLabel">PIN 6-Digit</label>
-                  <input type="password" class="input" id="loginSecret" placeholder="Masukkan PIN 6 digit" required />
+                  <label class="form-label" id="loginSecLabel">Password</label>
+                  <input type="password" class="input" id="loginSecret" placeholder="Masukkan password Anda" required />
                 </div>
                 <button type="submit" class="btn btn-gold btn-block">${icon('log-in')} Masuk Sekarang</button>
               </form>
+
+              <div style="display:flex;align-items:center;gap:10px;margin:16px 0 12px;">
+                <div style="flex:1;height:1px;background:var(--border-light);"></div>
+                <small style="color:var(--text-muted);font-size:12px;">atau</small>
+                <div style="flex:1;height:1px;background:var(--border-light);"></div>
+              </div>
+
+              <button type="button" class="btn btn-outline btn-block btn-sm" id="btnTogglePinLogin" onclick="Views.togglePinLogin()">
+                ${icon('lock')} Login dengan PIN 6-Digit
+              </button>
 
               ${!API.isLive ? `
                 <div style="background:var(--bg-subtle);padding:12px;border-radius:10px;margin-top:16px;">
@@ -822,16 +826,19 @@ window.Views = window.Views || {};
             </div>
 
             <div id="authRegPane" style="display:none;">
-              <h2 style="margin:0 0 4px;">Daftar Akun Mahasiswa</h2>
-              <p style="margin:0 0 16px;color:var(--text-secondary);font-size:13px;">Daftarkan NIM &amp; Email kampus Anda untuk melacak pengajuan secara otomatis.</p>
+              <h2 style="margin:0 0 4px;">Daftar Akun Baru</h2>
+              <p style="margin:0 0 16px;color:var(--text-secondary);font-size:13px;">Buat akun untuk melacak pengajuan Anda secara otomatis.</p>
               <form onsubmit="Views.doRegister(event)">
-                <div class="form-group"><label class="form-label">Nama Lengkap</label><input class="input" id="regNama" required placeholder="Nama sesuai KTM"/></div>
+                <div class="form-group"><label class="form-label">Nama Lengkap</label><input class="input" id="regNama" required placeholder="Nama lengkap Anda"/></div>
                 <div class="grid grid-2">
-                  <div class="form-group"><label class="form-label">NIM</label><input class="input" id="regNim" required placeholder="2023101045"/></div>
+                  <div class="form-group"><label class="form-label">NIM / NIP</label><input class="input" id="regNim" required placeholder="2023101045"/></div>
                   <div class="form-group"><label class="form-label">Buat PIN 6 Digit</label><input type="password" maxlength="6" pattern="\\d{6}" class="input" id="regPin" required placeholder="6 angka"/></div>
                 </div>
-                <div class="form-group"><label class="form-label">Email Kampus</label><input type="email" class="input" id="regEmail" required placeholder="nama@student.kampus.ac.id"/></div>
-                <div class="form-group"><label class="form-label">Program Studi / Organisasi</label><input class="input" id="regUnit" required placeholder="Contoh: Prodi Informatika / BEM"/></div>
+                <div class="grid grid-2">
+                  <div class="form-group"><label class="form-label">Email Kampus</label><input type="email" class="input" id="regEmail" required placeholder="nama@kampus.ac.id"/></div>
+                  <div class="form-group"><label class="form-label">Password</label><input type="password" class="input" id="regPass" required placeholder="Minimal 6 karakter"/></div>
+                </div>
+                <div class="form-group"><label class="form-label">Program Studi / Unit / Organisasi</label><input class="input" id="regUnit" required placeholder="Contoh: Prodi Informatika / BEM"/></div>
                 <button type="submit" class="btn btn-gold btn-block">${icon('check-circle')} Daftar &amp; Masuk</button>
               </form>
             </div>
@@ -848,23 +855,24 @@ window.Views = window.Views || {};
     document.getElementById('tabRegBtn').className = t === 'reg' ? 'btn btn-navy btn-sm' : 'btn btn-outline btn-sm';
   };
 
-  window.Views.switchLoginMode = function (mode) {
-    document.getElementById('loginModeVal').value = mode;
-    ['modePinBtn','modePassBtn','modeDaruratBtn'].forEach(id => document.getElementById(id).classList.remove('active'));
-    if (mode === 'pin') {
-      document.getElementById('modePinBtn').classList.add('active');
-      document.getElementById('loginIdLabel').textContent = 'NIM / NIP / Email Kampus';
-      document.getElementById('loginSecLabel').textContent = 'PIN 6-Digit';
-    } else if (mode === 'password') {
-      document.getElementById('modePassBtn').classList.add('active');
-      document.getElementById('loginIdLabel').textContent = 'Email Kampus';
-      document.getElementById('loginSecLabel').textContent = 'Kata Sandi';
+  window.Views.togglePinLogin = function () {
+    const modeInp = document.getElementById('loginModeVal');
+    const lblSec = document.getElementById('loginSecLabel');
+    const inpSec = document.getElementById('loginSecret');
+    const btn = document.getElementById('btnTogglePinLogin');
+    const nextMode = modeInp.value === 'password' ? 'pin' : 'password';
+    modeInp.value = nextMode;
+    if (nextMode === 'pin') {
+      lblSec.textContent = 'PIN 6-Digit';
+      inpSec.placeholder = 'Masukkan PIN 6 digit';
+      btn.innerHTML = icon('lock') + ' Kembali ke Password';
     } else {
-      document.getElementById('modeDaruratBtn').classList.add('active');
-      document.getElementById('loginIdLabel').textContent = 'Username Darurat';
-      document.getElementById('loginSecLabel').textContent = 'Sandi Akses Darurat (Script Properties)';
-      document.getElementById('loginId').value = 'darurat';
+      lblSec.textContent = 'Password';
+      inpSec.placeholder = 'Masukkan password Anda';
+      btn.innerHTML = icon('lock') + ' Login dengan PIN 6-Digit';
     }
+    inpSec.value = '';
+    inpSec.focus();
   };
 
   window.Views.doLogin = async function (e) {
@@ -873,8 +881,9 @@ window.Views = window.Views || {};
     const id = document.getElementById('loginId').value.trim();
     const sec = document.getElementById('loginSecret').value;
     try {
-      const action = mode === 'emergency' ? 'auth.loginEmergency' : 'auth.login';
-      const payload = mode === 'emergency' ? { username: id, password: sec } : { identifier: id, secret: sec, mode: mode };
+      const isEmergency = (mode === 'password' && id.toLowerCase() === 'darurat');
+      const action = isEmergency ? 'auth.loginEmergency' : 'auth.login';
+      const payload = isEmergency ? { username: id, password: sec } : { identifier: id, secret: sec, mode: mode };
       const res = await API.call(action, payload);
       if (!res.success) throw new Error(res.message);
       Store.setSession({ token: res.data.token, user: res.data.user });
@@ -893,6 +902,7 @@ window.Views = window.Views || {};
         nama: document.getElementById('regNama').value.trim(),
         nim_nip: document.getElementById('regNim').value.trim(),
         pin: document.getElementById('regPin').value.trim(),
+        password: document.getElementById('regPass')?.value || '',
         email: document.getElementById('regEmail').value.trim(),
         unit: document.getElementById('regUnit').value.trim()
       });
