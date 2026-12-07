@@ -256,38 +256,14 @@ window.Views = window.Views || {};
 
             <div class="form-group">
               <label class="form-label">Judul / Perihal Permohonan *</label>
-              <input class="input" id="tkJudul" required placeholder="Contoh: Peminjaman Ruang Sidang B-101 untuk Seminar" />
+              <input class="input" id="tkJudul" required placeholder="Contoh: Seminar Nasional Prodi di Aula Utama" />
             </div>
 
-            <!-- Cek Bentrok Ruangan Real-Time -->
-            <div id="roomCheckSection" style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;margin-bottom:14px;border:1px solid var(--border-light);">
-              <div class="grid grid-3">
-                <div class="form-group" style="margin-bottom:8px;">
-                  <label class="form-label">Fasilitas / Lokasi Kegiatan</label>
-                  <select class="select" id="tkRuangSelect" onchange="Views.liveCheckRoom()">
-                    <option value="">— Tanpa Reservasi Ruangan —</option>
-                    ${ruangList.map(r => `<option value="${esc(r.nama)}" ${selectedJenis === 'Peminjaman Ruangan' && r.nama === 'Aula Utama' ? 'selected' : ''}>${esc(r.nama)} (Kap. ${r.kapasitas})</option>`).join('')}
-                  </select>
-                </div>
-                <div class="form-group" style="margin-bottom:8px;">
-                  <label class="form-label">Tanggal Kegiatan / Target Selesai *</label>
-                  <input type="date" class="input" id="tkTarget" value="${new Date(Date.now() + 86400000).toISOString().slice(0, 10)}" required onchange="Views.liveCheckRoom()" />
-                </div>
-                <div class="form-group" style="margin-bottom:8px;">
-                  <label class="form-label">Slot Jam Pemakaian</label>
-                  <select class="select" id="tkSlotJam" onchange="Views.liveCheckRoom()">
-                    <option value="08:00 - 10:00">08:00 - 10:00 WIB</option>
-                    <option value="10:30 - 12:30">10:30 - 12:30 WIB</option>
-                    <option value="13:30 - 15:30">13:30 - 15:30 WIB</option>
-                    <option value="16:00 - 18:00">16:00 - 18:00 WIB</option>
-                  </select>
-                </div>
-              </div>
-              <div id="roomAvailabilityAlert" style="font-size:12.5px;font-weight:600;margin-top:4px;"></div>
-            </div>
+            <!-- Field Dinamis Khusus Sesuai Jenis Layanan -->
+            <div id="tkDynamicFields" style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;margin-bottom:14px;border:1px solid var(--border-light);"></div>
 
             <div class="form-group">
-              <label class="form-label">Rincian Kebutuhan / Deskripsi Lengkap *</label>
+              <label class="form-label" id="tkDeskLabel">Rincian Kebutuhan / Deskripsi Lengkap *</label>
               <textarea class="textarea" id="tkDesk" required placeholder="Jelaskan detail kegiatan, jumlah peserta, peralatan tambahan, atau spesifikasi layanan yang dibutuhkan..."></textarea>
             </div>
 
@@ -301,13 +277,271 @@ window.Views = window.Views || {};
     `;
   };
 
-  window.Views.onFormJenisChange = function () {
-    const jenis = document.getElementById('tkJenis')?.value || '';
-    const sel = document.getElementById('tkRuangSelect');
-    if (sel && jenis === 'Peminjaman Ruangan' && !sel.value) {
-      sel.value = 'Aula Utama';
+  const SERVICE_FORM_CONFIG = {
+    'Peminjaman Ruangan': {
+      judulPh: 'Contoh: Seminar Nasional Prodi di Aula Utama',
+      deskLabel: 'Susunan Singkat Acara & Kebutuhan Tata Letak *',
+      deskPh: 'Tuliskan rincian acara, kebutuhan kursi/meja, atau perlengkapan tambahan...'
+    },
+    'Peminjaman Barang': {
+      judulPh: 'Contoh: Peminjaman Proyektor & Mikrofon untuk Rapat BEM',
+      deskLabel: 'Daftar Barang Tambahan & Penanggung Jawab *',
+      deskPh: 'Sebutkan daftar barang jika lebih dari satu, rencana pengambilan & pengembalian...'
+    },
+    'Laporan Kerusakan': {
+      judulPh: 'Contoh: AC Ruang 204 Mati Total / Proyektor Tidak Menyala',
+      deskLabel: 'Kronologi & Kondisi Kerusakan *',
+      deskPh: 'Jelaskan kondisi kerusakan secara spesifik, kode aset (jika ada), dan sejak kapan terjadi...'
+    },
+    'Permintaan Desain': {
+      judulPh: 'Contoh: Desain Poster & Backdrop Wisuda Sarjana 2026',
+      deskLabel: 'Teks Wajib di Desain & Preferensi Konsep *',
+      deskPh: 'Tuliskan judul, tanggal, pemateri, teks wajib yang harus dimuat, serta nuansa warna...'
+    },
+    'Publikasi Berita': {
+      judulPh: 'Contoh: Rilis Berita Mahasiswa Raih Juara 1 Nasional',
+      deskLabel: 'Ringkasan Berita (5W+1H) / Draf Naskah *',
+      deskPh: 'Tuliskan poin utama berita (Apa, Siapa, Kapan, Di mana, Mengapa, Bagaimana) atau draf naskah...'
+    },
+    'Dokumentasi/Kerjasama Kegiatan': {
+      judulPh: 'Contoh: Liputan Seminar / Kunjungan Studi Banding SMAN 1',
+      deskLabel: 'Susunan Acara & Kebutuhan Tim Humas *',
+      deskPh: 'Jelaskan rundown singkat, jumlah tamu/peserta, serta kebutuhan fotografer/videografer/protokoler...'
+    },
+    'Layanan Lainnya': {
+      judulPh: 'Contoh: Permohonan Surat Pengantar Observasi Lapangan',
+      deskLabel: 'Rincian Permohonan Lengkap *',
+      deskPh: 'Jelaskan kebutuhan Anda secara rinci agar tim dapat memproses dengan tepat...'
     }
-    Views.liveCheckRoom();
+  };
+
+  window.Views.onFormJenisChange = function () {
+    const jenis = document.getElementById('tkJenis')?.value || 'Peminjaman Ruangan';
+    const box = document.getElementById('tkDynamicFields');
+    if (!box) return;
+    const cfg = SERVICE_FORM_CONFIG[jenis] || SERVICE_FORM_CONFIG['Layanan Lainnya'];
+    const inpJudul = document.getElementById('tkJudul');
+    const lblDesk = document.getElementById('tkDeskLabel');
+    const inpDesk = document.getElementById('tkDesk');
+    if (inpJudul) inpJudul.placeholder = cfg.judulPh;
+    if (lblDesk) lblDesk.textContent = cfg.deskLabel;
+    if (inpDesk) inpDesk.placeholder = cfg.deskPh;
+
+    const besok = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    const lusa = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+    const ruangList = Store.data.fasilitas.filter(f => f.jenis === 'Ruangan');
+    const barangList = Store.data.fasilitas.filter(f => f.jenis !== 'Ruangan');
+
+    if (jenis === 'Peminjaman Ruangan') {
+      box.innerHTML = `
+        <div class="grid grid-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Pilih Ruangan *</label>
+            <select class="select" id="tkRuangSelect" required onchange="Views.liveCheckRoom()">
+              ${ruangList.map(r => `<option value="${esc(r.nama)}">${esc(r.nama)} (Kap. ${r.kapasitas})</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Estimasi Jumlah Peserta *</label>
+            <input type="number" min="1" class="input" id="tkExtra1" data-label="Jumlah Peserta" required placeholder="Contoh: 80" />
+          </div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Tanggal Pemakaian *</label>
+            <input type="date" class="input" id="tkTarget" value="${besok}" required onchange="Views.liveCheckRoom()" />
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Slot Jam Pemakaian *</label>
+            <select class="select" id="tkSlotJam" onchange="Views.liveCheckRoom()">
+              <option value="08:00 - 10:00">08:00 - 10:00 WIB</option>
+              <option value="10:30 - 12:30">10:30 - 12:30 WIB</option>
+              <option value="13:30 - 15:30">13:30 - 15:30 WIB</option>
+              <option value="16:00 - 18:00">16:00 - 18:00 WIB</option>
+            </select>
+          </div>
+        </div>
+        <div id="roomAvailabilityAlert" style="font-size:12.5px;font-weight:600;margin-top:4px;"></div>
+      `;
+      Views.liveCheckRoom();
+    } else if (jenis === 'Peminjaman Barang') {
+      box.innerHTML = `
+        <div class="grid grid-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Barang / Peralatan Utama *</label>
+            <select class="select" id="tkExtra1" data-label="Barang Dipinjam" required>
+              ${barangList.map(b => `<option value="${esc(b.nama)}">${esc(b.nama)} (Stok: ${b.kapasitas})</option>`).join('')}
+              <option value="Peralatan Lainnya">Peralatan Lainnya (tulis di rincian)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Jumlah Unit *</label>
+            <input type="number" min="1" class="input" id="tkExtra2" data-label="Jumlah Unit" value="1" required />
+          </div>
+        </div>
+        <div class="grid grid-3">
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Tanggal Pinjam *</label>
+            <input type="date" class="input" id="tkTarget" value="${besok}" required />
+          </div>
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Tanggal Kembali *</label>
+            <input type="date" class="input" id="tkExtra3" data-label="Tanggal Kembali" value="${lusa}" required />
+          </div>
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Lokasi Penggunaan *</label>
+            <input class="input" id="tkLokasiManual" required placeholder="Contoh: Ruang Sidang B-101" />
+          </div>
+        </div>
+      `;
+    } else if (jenis === 'Laporan Kerusakan') {
+      box.innerHTML = `
+        <div class="grid grid-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Kategori Fasilitas Rusak *</label>
+            <select class="select" id="tkExtra1" data-label="Kategori Fasilitas" required>
+              <option value="AC / Pendingin Ruangan">AC / Pendingin Ruangan</option>
+              <option value="Proyektor / Audio">Proyektor / Audio</option>
+              <option value="Listrik / Lampu">Listrik / Lampu</option>
+              <option value="Jaringan / WiFi">Jaringan / WiFi</option>
+              <option value="Sanitasi / Air">Sanitasi / Air</option>
+              <option value="Furnitur / Pintu / Jendela">Furnitur / Pintu / Jendela</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Lokasi / Gedung / Ruang *</label>
+            <input class="input" id="tkLokasiManual" required placeholder="Contoh: Gedung B Ruang 204" />
+          </div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Target Perbaikan Diharapkan *</label>
+            <input type="date" class="input" id="tkTarget" value="${besok}" required />
+          </div>
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Dampak Kerusakan *</label>
+            <select class="select" id="tkExtra2" data-label="Dampak">
+              <option value="Mengganggu Perkuliahan/Acara">Mengganggu Perkuliahan / Acara</option>
+              <option value="Berbahaya / Darurat">Berbahaya / Darurat</option>
+              <option value="Pemeliharaan Rutin">Pemeliharaan Rutin</option>
+            </select>
+          </div>
+        </div>
+      `;
+    } else if (jenis === 'Permintaan Desain') {
+      box.innerHTML = `
+        <div class="grid grid-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Jenis Media Desain *</label>
+            <select class="select" id="tkExtra1" data-label="Jenis Media" required>
+              <option value="Poster / Flyer">Poster / Flyer</option>
+              <option value="Feeds / Story Instagram">Feeds / Story Instagram</option>
+              <option value="Spanduk / Banner">Spanduk / Banner</option>
+              <option value="Backdrop Panggung">Backdrop Panggung</option>
+              <option value="Sertifikat / ID Card">Sertifikat / ID Card</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Ukuran / Format File *</label>
+            <input class="input" id="tkExtra2" data-label="Ukuran/Format" required placeholder="Contoh: A3 / 1080x1350 px / 3x2 meter" />
+          </div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Batas Waktu (Deadline) *</label>
+            <input type="date" class="input" id="tkTarget" value="${lusa}" required />
+          </div>
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Link Logo / Bahan / Referensi (Opsional)</label>
+            <input class="input" id="tkExtra3" data-label="Link Referensi" placeholder="https://drive.google.com/..." />
+          </div>
+        </div>
+      `;
+    } else if (jenis === 'Publikasi Berita') {
+      box.innerHTML = `
+        <div class="grid grid-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Kanal Publikasi *</label>
+            <select class="select" id="tkExtra1" data-label="Kanal Publikasi" required>
+              <option value="Website Resmi + Instagram">Website Resmi + Instagram</option>
+              <option value="Website Resmi Kampus">Website Resmi Kampus</option>
+              <option value="Instagram & TikTok Resmi">Instagram &amp; TikTok Resmi</option>
+              <option value="Press Release Media Luar">Press Release Media Luar</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Tanggal Terbit / Kegiatan *</label>
+            <input type="date" class="input" id="tkTarget" value="${besok}" required />
+          </div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Narasumber / Kontak Liputan</label>
+            <input class="input" id="tkExtra2" data-label="Narasumber" placeholder="Contoh: Dr. Ahmad (Ketua Panitia)" />
+          </div>
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Link Foto / Draf Berita (Opsional)</label>
+            <input class="input" id="tkExtra3" data-label="Link Bahan" placeholder="https://drive.google.com/..." />
+          </div>
+        </div>
+      `;
+    } else if (jenis === 'Dokumentasi/Kerjasama Kegiatan') {
+      box.innerHTML = `
+        <div class="grid grid-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Jenis Kebutuhan *</label>
+            <select class="select" id="tkExtra1" data-label="Jenis Kebutuhan" required>
+              <option value="Liputan Foto & Video Kegiatan">Liputan Foto &amp; Video Kegiatan</option>
+              <option value="Kerja Sama / MoU / Audiensi">Kerja Sama / MoU / Audiensi</option>
+              <option value="Kunjungan / Studi Banding">Kunjungan / Studi Banding</option>
+              <option value="Liputan + Kerja Sama">Liputan + Kerja Sama</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Lokasi / Tempat Kegiatan *</label>
+            <input class="input" id="tkLokasiManual" required placeholder="Contoh: Aula Utama / Ruang Rapat Rektorat" />
+          </div>
+        </div>
+        <div class="grid grid-3">
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Tanggal Kegiatan *</label>
+            <input type="date" class="input" id="tkTarget" value="${besok}" required />
+          </div>
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Jam Pelaksanaan *</label>
+            <input class="input" id="tkExtra2" data-label="Jam Pelaksanaan" required placeholder="09:00 - 12:00 WIB" />
+          </div>
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Instansi Mitra (Jika Kerjasama)</label>
+            <input class="input" id="tkExtra3" data-label="Instansi Mitra" placeholder="Opsional" />
+          </div>
+        </div>
+      `;
+    } else {
+      box.innerHTML = `
+        <div class="grid grid-3">
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Kategori Kebutuhan *</label>
+            <select class="select" id="tkExtra1" data-label="Kategori">
+              <option value="Permohonan Surat / Izin">Permohonan Surat / Izin</option>
+              <option value="Informasi Kehumasan">Informasi Kehumasan</option>
+              <option value="Pengaduan Layanan">Pengaduan Layanan</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Target Waktu Selesai *</label>
+            <input type="date" class="input" id="tkTarget" value="${lusa}" required />
+          </div>
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Lokasi / Unit Terkait (Opsional)</label>
+            <input class="input" id="tkLokasiManual" placeholder="Opsional" />
+          </div>
+        </div>
+      `;
+    }
   };
 
   window.Views.liveCheckRoom = function () {
@@ -339,9 +573,19 @@ window.Views = window.Views || {};
     const email = Store.user ? Store.user.email : (document.getElementById('tkEmailPub')?.value.trim() || '');
     const judul = document.getElementById('tkJudul').value.trim();
     const ruang = document.getElementById('tkRuangSelect')?.value || '';
-    const tgl = document.getElementById('tkTarget').value;
+    const lokasiManual = document.getElementById('tkLokasiManual')?.value.trim() || '';
+    const tgl = document.getElementById('tkTarget')?.value || '';
     const slot = document.getElementById('tkSlotJam')?.value || '';
-    const deskripsi = document.getElementById('tkDesk').value.trim();
+    const deskripsiRaw = document.getElementById('tkDesk').value.trim();
+
+    const extras = ['tkExtra1', 'tkExtra2', 'tkExtra3']
+      .map(id => {
+        const el = document.getElementById(id);
+        const val = el ? el.value.trim() : '';
+        return val ? `${el.dataset.label || id}: ${val}` : '';
+      })
+      .filter(Boolean);
+    const deskripsi = (extras.length ? '[' + extras.join(' | ') + ']\n' : '') + deskripsiRaw;
 
     if (ruang && Store.checkRoomConflict(ruang, tgl, slot)) {
       App.toast('Ruangan yang dipilih sedang terisi pada jam tersebut. Silakan pilih jam/ruangan lain.', 'err');
@@ -352,7 +596,7 @@ window.Views = window.Views || {};
     const noTiket = 'SH-2026-' + seq;
     const noAgenda = 'AG-' + seq;
     const unitFormatted = '[' + katPemohon + '] ' + rawUnit;
-    const lokasiFormatted = ruang ? (ruang + ' • ' + tgl + ' (' + slot + ')') : '-';
+    const lokasiFormatted = ruang ? (ruang + ' • ' + tgl + ' (' + slot + ')') : (lokasiManual || '-');
 
     const newTiket = {
       no_tiket: noTiket,

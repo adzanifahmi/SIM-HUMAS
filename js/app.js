@@ -46,7 +46,7 @@
   }
 
   function postRenderHook(route) {
-    if (route === 'ajukan' && Views.liveCheckRoom) Views.liveCheckRoom();
+    if (route === 'ajukan' && Views.onFormJenisChange) Views.onFormJenisChange();
     if (route === 'tiket' && Views.renderTiketRows) Views.renderTiketRows();
     if (route === 'inventaris' && Views.renderAsetRows) Views.renderAsetRows();
     if (route === 'dam' && Views.renderDamGrid) Views.renderDamGrid();
