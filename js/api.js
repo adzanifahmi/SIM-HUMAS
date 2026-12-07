@@ -137,6 +137,18 @@
         }
       };
     }
+    if (action === 'public.trackTiket') {
+      const kode = String(data.kode || '').trim().toUpperCase();
+      const verif = String(data.verif || '').trim().toLowerCase();
+      const found = Store.data.tiket.find(function (t) {
+        const m = String(t.no_tiket || '').toUpperCase() === kode || String(t.no_agenda || '').toUpperCase() === kode;
+        if (!m) return false;
+        const hay = (String(t.email_pemohon || '') + ' ' + String(t.hp_pemohon || '') + ' ' + String(t.deskripsi || '')).toLowerCase();
+        return verif.length >= 3 && hay.indexOf(verif) > -1;
+      });
+      if (!found) return { success: false, message: 'Tiket tidak ditemukan atau 4 digit WA / Email tidak cocok.' };
+      return { success: true, data: found };
+    }
     if (action === 'migrasi.scan' || action === 'migrasi.execute') {
       const dry = action === 'migrasi.scan';
       return {
@@ -172,7 +184,7 @@
     },
 
     call: async function (action, data) {
-      const isRead = /^(public\.|auth\.config|app\.|get|list|read|admin\.secrets|admin\.logs|migrasi\.scan)/i.test(action);
+      const isRead = /^(public\.bootstrap|public\.trackTiket|auth\.config|app\.|get|list|read|admin\.secrets|admin\.logs|migrasi\.scan)/i.test(action);
       if (!isLive) return localHandler(action, data || {});
 
       if (!isRead) {

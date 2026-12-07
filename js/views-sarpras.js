@@ -362,11 +362,12 @@ window.Views = window.Views || {};
       <div class="container">
         <div class="page-header">
           <div>
-            <div class="page-eyebrow">KALENDER SUMBER DAYA MINGGUAN</div>
+            <div class="page-eyebrow">KALENDER SUMBER DAYA MINGGUAN • MODE PEMOHON</div>
             <h1 class="page-title">Jadwal &amp; Ketersediaan Fasilitas</h1>
             <p class="page-sub">Pantau ketersediaan ruangan dan peralatan kampus secara waktu nyata beserta jeda persiapan 30 menit.</p>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            ${Store.canAccess('kelola-fasilitas') ? `<a href="#/kelola-fasilitas" class="btn btn-navy btn-sm">${icon('settings')} Kelola Fasilitas &amp; Stok (Staf)</a>` : ''}
             <span class="pill pill-ok">● Disetujui</span>
             <span class="pill pill-warn">● Menunggu</span>
             <span class="pill pill-info">● Internal</span>
@@ -418,38 +419,233 @@ window.Views = window.Views || {};
 
   window.Views.setBookingRuang = function (r) { _selectedRuang = r; App.rerenderActive(); };
   window.Views.openBookSlotModal = function (ruang, hari, slot) {
+    const u = Store.user;
     App.openModal('Ajukan Booking — ' + ruang, `
       <div style="background:var(--bg-subtle);padding:10px 12px;border-radius:8px;margin-bottom:14px;font-size:13px;">
-        <strong>${esc(ruang)}</strong> • ${esc(hari)} • Slot <strong>${esc(slot)}</strong>
+        <strong>✅ Slot Tersedia: ${esc(ruang)}</strong> • ${esc(hari)} • Pukul <strong>${esc(slot)}</strong>
       </div>
       <form id="frmBook" onsubmit="Views.confirmBooking(event,'${esc(ruang)}','${esc(hari)}','${esc(slot)}')">
-        <div class="form-group"><label class="form-label">Unit / Organisasi *</label><input class="input" id="bkUnit" value="${esc((Store.user && Store.user.unit) || '')}" required placeholder="Contoh: BEM Fakultas Teknik"/></div>
-        <div class="form-group"><label class="form-label">Keperluan Kegiatan *</label><input class="input" id="bkKep" required placeholder="Contoh: Rapat Kerja Pengurus"/></div>
-        <div class="form-group"><label class="form-label">Peralatan Tambahan</label><input class="input" id="bkAlat" placeholder="Proyektor, 2 Mikrofon Nirkabel"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Nama Pemohon *</label><input class="input" id="bkNama" value="${esc(u ? u.nama : '')}" required placeholder="Nama penanggung jawab"/></div>
+          <div class="form-group"><label class="form-label">Kategori Pemohon</label><select class="select" id="bkKatPemohon"><option ${Store.role==='Mahasiswa'?'selected':''}>Mahasiswa</option><option ${Store.role==='Dosen & Tendik'?'selected':''}>Dosen &amp; Tendik</option><option ${!u?'selected':''}>Eksternal</option></select></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Organisasi / Unit / Instansi *</label><input class="input" id="bkUnit" value="${esc(u ? String(u.unit || '').replace(/^\[[^\]]+\]\s*/, '') : '')}" required placeholder="Contoh: BEM FT / SMA Negeri 1"/></div>
+          <div class="form-group"><label class="form-label">No. WhatsApp Pemohon *</label><input class="input" id="bkHp" required placeholder="081234567890"/></div>
+        </div>
+        <div class="form-group"><label class="form-label">Keperluan Kegiatan *</label><input class="input" id="bkKep" required placeholder="Contoh: Seminar / Rapat Kerja"/></div>
+        <div class="form-group"><label class="form-label">Peralatan Tambahan</label><input class="input" id="bkAlat" placeholder="Proyektor, Mikrofon Nirkabel"/></div>
       </form>
-    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmBook').requestSubmit()">Konfirmasi Booking</button>`);
+    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmBook').requestSubmit()">Kirim Booking &amp; Buat Tiket</button>`);
   };
 
   window.Views.confirmBooking = function (e, ruang, hari, slot) {
     e.preventDefault();
+    const nama = document.getElementById('bkNama').value.trim();
+    const katP = document.getElementById('bkKatPemohon').value;
+    const rawUnit = document.getElementById('bkUnit').value.trim();
+    const hp = document.getElementById('bkHp').value.trim();
+    const kep = document.getElementById('bkKep').value.trim();
+    const alat = document.getElementById('bkAlat').value.trim() || '-';
+    const seq = String(Store.data.tiket.length + 150).padStart(4, '0');
+    const noTiket = 'SH-2026-' + seq;
+    const noAgenda = 'AG-' + seq;
+    const tgl = new Date().toISOString().slice(0, 10);
+
     const item = {
-      id: 'BKG-' + String(Store.data.booking.length + 1).padStart(3, '0'),
-      no_agenda: 'AG-' + String(Store.data.booking.length + 140).padStart(4, '0'),
+      id: 'BKG-' + seq,
+      no_agenda: noAgenda,
       fasilitas: ruang,
       hari: hari,
-      tanggal: new Date().toISOString().slice(0, 10),
+      tanggal: tgl,
       slot_jam: slot,
-      pemohon: (Store.user && Store.user.nama) || 'Pemohon',
-      unit: document.getElementById('bkUnit').value.trim(),
-      keperluan: document.getElementById('bkKep').value.trim(),
-      peralatan: document.getElementById('bkAlat').value.trim() || '-',
+      pemohon: nama,
+      unit: rawUnit,
+      keperluan: kep,
+      peralatan: alat,
       status: 'Menunggu'
     };
-    Store.mutate(function (s) { s.booking.push(item); });
+    const newTiket = {
+      no_tiket: noTiket,
+      no_agenda: noAgenda,
+      jenis_layanan: 'Peminjaman Ruangan',
+      kategori: 'Sarpras',
+      kategori_pemohon: katP,
+      pemohon: nama,
+      email_pemohon: (Store.user && Store.user.email) || hp,
+      hp_pemohon: hp,
+      unit: '[' + katP + '] ' + rawUnit,
+      judul: 'Booking ' + ruang + ' — ' + kep,
+      deskripsi: 'Reservasi ' + ruang + ' (' + hari + ', ' + slot + '). Alat: ' + alat + ' (WA: ' + hp + ')',
+      lokasi: ruang + ' • ' + hari + ', ' + slot,
+      urgensi: 'Sedang',
+      target_selesai: hari,
+      pic: 'Staf Sarpras',
+      status: 'Menunggu',
+      created_at: new Date().toISOString()
+    };
+
+    Store.mutate(function (s) {
+      s.booking.push(item);
+      s.tiket.unshift(newTiket);
+    });
+    try { localStorage.setItem('simhumas:last_submitted', JSON.stringify(newTiket)); } catch (err) {}
     App.closeModal();
     App.rerenderActive();
-    App.toast('Booking ' + ruang + ' (' + hari + ' ' + slot + ') berhasil diajukan!', 'ok');
-    API.call('booking.create', item).catch(function () {});
+    if (Store.token) API.call('booking.create', item).catch(function () {});
+    else API.call('public.createTiket', { kategori_pemohon: katP, jenis_layanan: 'Peminjaman Ruangan', kategori: 'Sarpras', pemohon: nama, kontak: hp, hp: hp, unit: rawUnit, judul: newTiket.judul, lokasi: newTiket.lokasi, target_selesai: tgl, deskripsi: newTiket.deskripsi }).catch(function () {});
+    setTimeout(function () { Views.openReceiptModal(newTiket); }, 80);
+  };
+
+  // --------------------------------------------------------------------------
+  // 3B. KELOLA FASILITAS & STOK UNIT (Khusus Staf Sarpras & Admin — Stitch #9)
+  // --------------------------------------------------------------------------
+  let _staffBlockMode = 'Pemeliharaan';
+
+  window.Views['kelola-fasilitas'] = function () {
+    const d = Store.data;
+    const ruangList = d.fasilitas.filter(f => f.jenis === 'Ruangan');
+    const alatList = d.fasilitas.filter(f => f.jenis === 'Peralatan');
+    const blokirCount = d.booking.filter(b => b.status === 'Pemeliharaan').length;
+    const internalCount = d.booking.filter(b => b.status === 'Kegiatan Internal').length;
+    const totalLayak = alatList.reduce((acc, x) => acc + Number(x.layak_pakai ?? x.jumlah_unit ?? 0), 0);
+    const totalKapasitasAlat = alatList.reduce((acc, x) => acc + Number(x.jumlah_unit || 0), 0);
+
+    return `
+      <div class="container">
+        <div class="page-header">
+          <div>
+            <div class="page-eyebrow">OTORITAS SARANA &amp; PRASARANA</div>
+            <h1 class="page-title">Kelola Fasilitas, Blokir &amp; Stok Unit</h1>
+            <p class="page-sub">Atur blokir jadwal pemeliharaan ruangan, reservasi kegiatan internal pimpinan, dan stok unit peralatan layak pakai.</p>
+          </div>
+          <div class="page-actions">
+            <span class="pill pill-navy">${icon('shield-check')} Mode Staf Berwenang (${esc(Store.role)})</span>
+            <a href="#/booking" class="btn btn-outline btn-sm">${icon('eye')} Lihat Tampilan Pemohon</a>
+          </div>
+        </div>
+
+        <div class="grid grid-4 mb-24">
+          <div class="card stat-card"><span class="stat-label">Total Ruangan</span><div class="stat-bot"><span class="stat-val tabular">${14 + ruangList.length}</span><span class="pill pill-ok">Aktif</span></div></div>
+          <div class="card stat-card"><span class="stat-label">Unit Alat Layak Pakai</span><div class="stat-bot"><span class="stat-val tabular">${totalLayak}</span><small style="color:var(--text-muted);">/ ${totalKapasitasAlat} unit</small></div></div>
+          <div class="card stat-card"><span class="stat-label">Blokir Pemeliharaan</span><div class="stat-bot"><span class="stat-val tabular" style="color:var(--err-text);">${blokirCount}</span><span class="pill pill-err">Bulan Ini</span></div></div>
+          <div class="card stat-card"><span class="stat-label">Pemesanan Internal</span><div class="stat-bot"><span class="stat-val tabular" style="color:var(--info-text);">${internalCount}</span><span class="pill pill-info">Terjadwal</span></div></div>
+        </div>
+
+        <div class="grid grid-3-2">
+          <div class="card">
+            <div class="sec-head">
+              <h2 class="sec-title">Stok Unit Layak Pakai</h2>
+              <small style="color:var(--text-muted);">Klik tombol +/- untuk menyesuaikan stok siap pinjam</small>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              ${alatList.map(a => {
+                const cur = Number(a.layak_pakai ?? a.jumlah_unit ?? 0);
+                const max = Number(a.jumlah_unit || 1);
+                const pct = Math.min(100, Math.round((cur / max) * 100));
+                return `
+                  <div style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:16px;">
+                    <div style="flex:1;">
+                      <strong style="font-size:14.5px;display:block;">${esc(a.nama)}</strong>
+                      <small style="color:var(--text-secondary);display:block;margin-bottom:8px;">${esc(a.lokasi)} • Kapasitas Total: ${max} unit</small>
+                      <div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:var(--navy);"></div></div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                      <button type="button" class="icon-btn" onclick="Views.adjustAlatStok('${esc(a.id)}', -1)">−</button>
+                      <div style="min-width:44px;text-align:center;">
+                        <strong class="tabular" style="font-size:18px;display:block;">${cur}</strong>
+                        <small style="font-size:10.5px;color:var(--text-muted);">unit</small>
+                      </div>
+                      <button type="button" class="icon-btn" onclick="Views.adjustAlatStok('${esc(a.id)}', 1)">+</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:16px;">
+            <div class="card">
+              <h2 class="sec-title mb-16">Panel Tindakan Staf</h2>
+              <div class="grid grid-2 mb-16" style="background:var(--bg-subtle);padding:4px;border-radius:10px;gap:4px;">
+                <button type="button" class="btn ${_staffBlockMode === 'Pemeliharaan' ? 'btn-navy' : 'btn-outline'} btn-sm" style="${_staffBlockMode !== 'Pemeliharaan' ? 'border:none;background:transparent;' : ''}" onclick="Views.setStaffBlockMode('Pemeliharaan')">${icon('wrench')} Blokir Pemeliharaan</button>
+                <button type="button" class="btn ${_staffBlockMode === 'Kegiatan Internal' ? 'btn-navy' : 'btn-outline'} btn-sm" style="${_staffBlockMode !== 'Kegiatan Internal' ? 'border:none;background:transparent;' : ''}" onclick="Views.setStaffBlockMode('Kegiatan Internal')">${icon('calendar')} Pemesanan Internal</button>
+              </div>
+              <form id="frmStaffBlock" onsubmit="Views.saveStaffBlock(event)">
+                <div class="form-group">
+                  <label class="form-label">Fasilitas / Ruangan</label>
+                  <select class="select" id="sbRuang">
+                    ${ruangList.map(r => `<option value="${esc(r.nama)}">${esc(r.nama)}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="grid grid-2">
+                  <div class="form-group">
+                    <label class="form-label">Hari</label>
+                    <select class="select" id="sbHari"><option>Senin</option><option>Selasa</option><option>Rabu</option><option selected>Kamis</option><option>Jumat</option><option>Sabtu</option></select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Slot Waktu</label>
+                    <select class="select" id="sbSlot"><option>08:00 - 10:00</option><option>10:30 - 12:30</option><option>13:30 - 15:30</option><option selected>16:00 - 18:00</option></select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Alasan / Keperluan *</label>
+                  <input class="input" id="sbAlasan" required value="${_staffBlockMode === 'Pemeliharaan' ? 'Perawatan sistem tata suara & kalibrasi proyektor' : 'Rapat Koordinasi Pimpinan Rektorat'}" />
+                </div>
+                <div class="card-navy" style="padding:14px;border-radius:10px;margin-bottom:12px;">
+                  <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                    <small style="color:var(--gold);font-weight:700;">PRATINJAU DAMPAK SEBELUM SIMPAN</small>
+                    <span class="pill pill-ok" style="font-size:10.5px;">Langsung Aktif</span>
+                  </div>
+                  <small style="display:block;">Slot yang diblokir otomatis tertutup bagi pengajuan peminjaman mahasiswa &amp; dosen pada kalender ketersediaan.</small>
+                </div>
+                <button type="submit" class="btn btn-gold btn-block">${icon('check-circle')} Konfirmasi &amp; Simpan Perubahan</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  window.Views.setStaffBlockMode = function (m) { _staffBlockMode = m; App.rerenderActive(); };
+  window.Views.adjustAlatStok = function (id, delta) {
+    Store.mutate(function (s) {
+      const f = s.fasilitas.find(x => x.id === id);
+      if (!f) return;
+      const max = Number(f.jumlah_unit || 1);
+      const cur = Number(f.layak_pakai ?? max);
+      f.layak_pakai = Math.max(0, Math.min(max, cur + delta));
+    });
+    App.rerenderActive();
+    App.toast('Stok unit layak pakai diperbarui!', 'ok');
+  };
+  window.Views.saveStaffBlock = function (e) {
+    e.preventDefault();
+    const ruang = document.getElementById('sbRuang').value;
+    const hari = document.getElementById('sbHari').value;
+    const slot = document.getElementById('sbSlot').value;
+    const alasan = document.getElementById('sbAlasan').value.trim();
+    Store.mutate(function (s) {
+      const idx = s.booking.findIndex(b => b.fasilitas === ruang && b.hari === hari && b.slot_jam === slot);
+      const entry = {
+        id: 'BLK-' + Date.now().toString().slice(-4),
+        no_agenda: 'INT-' + Date.now().toString().slice(-3),
+        fasilitas: ruang,
+        hari: hari,
+        tanggal: new Date().toISOString().slice(0, 10),
+        slot_jam: slot,
+        pemohon: (Store.user && Store.user.nama) || 'Staf Sarpras',
+        unit: 'Sarpras',
+        keperluan: alasan,
+        status: _staffBlockMode
+      };
+      if (idx > -1) s.booking[idx] = entry;
+      else s.booking.push(entry);
+    });
+    _selectedRuang = ruang;
+    App.toast(_staffBlockMode + ' disimpan untuk ' + ruang + ' (' + hari + ' ' + slot + ')', 'ok');
+    App.go('booking');
   };
 
   // --------------------------------------------------------------------------

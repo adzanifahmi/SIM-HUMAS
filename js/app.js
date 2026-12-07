@@ -1,50 +1,43 @@
 /**
  * ============================================================================
- * SIM-HUMAS — SPA Router Instan, Navbar, Global Search (Ctrl+K),
- *             Dark Mode, ID/EN i18n, Modal/Toast, & Adaptive Polling
+ * SIM-HUMAS v2.0 — Router Portal 3-in-1 (4 Menu Bersih) & Backoffice Internal
  * ============================================================================
+ * - Web Publik / Mahasiswa / Dosen / Eksternal: MURNI 4 MENU SAJA:
+ *   1. SIM-HUMAS Servicedesk (#/servicedesk)
+ *   2. Ajukan Layanan (#/ajukan)
+ *   3. Pelacakan Tiket (#/lacak-tiket)
+ *   4. Jadwal & Booking (#/booking)
+ * - Kepala Unit / Super Admin / Staf / Teknisi: Workspace Internal Bersidebar.
  */
 (function () {
   const ROUTES = [
-    'beranda', 'portal', 'login', 'servicedesk', 'ajukan', 'tiket',
+    'servicedesk', 'ajukan', 'lacak-tiket', 'booking', 'login',
+    'beranda', 'portal', 'pengajuan-saya',
+    'admin-dashboard', 'dasbor', 'tiket',
     'media', 'dam', 'analytics', 'humas',
-    'inventaris', 'maintenance', 'booking', 'procurement',
-    'dasbor', 'manajemen', 'arsip', 'laporan', 'admin'
+    'inventaris', 'kelola-fasilitas', 'maintenance', 'procurement',
+    'manajemen', 'arsip', 'laporan', 'admin'
   ];
 
-  const NAV_GROUP = {
-    portal: 'layanan', servicedesk: 'layanan', ajukan: 'layanan', tiket: 'layanan',
-    media: 'media-humas', dam: 'media-humas', analytics: 'media-humas', humas: 'media-humas',
-    inventaris: 'sarpras', maintenance: 'sarpras', booking: 'sarpras', procurement: 'sarpras',
-    dasbor: 'manajerial', manajemen: 'manajerial', arsip: 'manajerial', laporan: 'manajerial', admin: 'manajerial'
-  };
-
   const I18N = {
-    id: {
-      topStripLeft: 'Portal Resmi Layanan Administrasi & Sarana Prasarana Kampus',
-      topStripRight: 'Sistem Informasi Terpadu',
-      navHome: 'Beranda', navServices: 'Layanan', navMediaHumas: 'Media & Humas',
-      navSarpras: 'Sarpras', navManagerial: 'Manajerial',
-      btnSubmitTicket: 'Ajukan Tiket', btnLogin: 'Masuk'
-    },
-    en: {
-      topStripLeft: 'Official Campus Administration, Media & Facilities Portal',
-      topStripRight: 'Integrated Information System',
-      navHome: 'Home', navServices: 'Services', navMediaHumas: 'Media & PR',
-      navSarpras: 'Facilities', navManagerial: 'Management',
-      btnSubmitTicket: 'New Ticket', btnLogin: 'Sign In'
-    }
+    id: { topStripLeft: 'Portal Resmi Layanan Media, Humas & Sarana Prasarana Kampus' },
+    en: { topStripLeft: 'Official Campus Media, PR & Facilities Service Portal' }
   };
 
-  let _activeRoute = 'portal';
+  let _activeRoute = '';
   let _activeParams = {};
   const _viewNodes = {};
 
   function parseHash() {
-    const raw = (location.hash || '#/portal').replace(/^#\/?/, '');
+    const fallback = Store.getHomeRoute();
+    const raw = (location.hash || ('#/' + fallback)).replace(/^#\/?/, '');
     const parts = raw.split('?');
-    let route = (parts[0] || 'portal').toLowerCase();
-    if (ROUTES.indexOf(route) === -1) route = 'portal';
+    let route = (parts[0] || fallback).toLowerCase();
+    // Alias kompatibilitas rute lama ke 4 menu baru
+    if (route === 'beranda') route = 'servicedesk';
+    if (route === 'pengajuan-saya') route = 'lacak-tiket';
+    if (route === 'portal') route = Store.getHomeRoute();
+    if (ROUTES.indexOf(route) === -1) route = fallback;
     const params = {};
     if (parts[1]) {
       new URLSearchParams(parts[1]).forEach(function (v, k) { params[k] = v; });
@@ -53,11 +46,190 @@
   }
 
   function postRenderHook(route) {
-    if (route === 'tiket') Views.renderTiketRows();
-    if (route === 'inventaris') Views.renderAsetRows();
-    if (route === 'dam') Views.renderDamGrid();
-    if (route === 'arsip') Views.renderArsipRows();
-    if (route === 'laporan') Views.renderLaporanRows();
+    if (route === 'ajukan' && Views.liveCheckRoom) Views.liveCheckRoom();
+    if (route === 'tiket' && Views.renderTiketRows) Views.renderTiketRows();
+    if (route === 'inventaris' && Views.renderAsetRows) Views.renderAsetRows();
+    if (route === 'dam' && Views.renderDamGrid) Views.renderDamGrid();
+    if (route === 'arsip' && Views.renderArsipRows) Views.renderArsipRows();
+    if (route === 'laporan' && Views.renderLaporanRows) Views.renderLaporanRows();
+  }
+
+  // ==========================================================================
+  // RENDER NAVIGASI: 4 MENU BERSIH (PUBLIK/USER) VS WORKSPACE INTERNAL (ADMIN)
+  // ==========================================================================
+  function renderNavigationForRole() {
+    const u = Store.user;
+    const isInternal = Store.isInternal();
+    const desktopNav = document.getElementById('desktopNav');
+    const sidebar = document.getElementById('adminSidebar');
+    const drawer = document.getElementById('mobileDrawerLinks');
+    const bottomNav = document.getElementById('mobileBottomNav');
+    const ctaSlot = document.getElementById('primaryCtaSlot');
+    const roleInd = document.getElementById('topRoleIndicator');
+    const brandLink = document.getElementById('brandHomeLink');
+    const brandText = document.getElementById('brandTitleText');
+
+    if (roleInd) {
+      roleInd.textContent = u
+        ? (isInternal ? '🛡️ Workspace Internal: ' + u.role : '👤 Akun ' + u.role)
+        : 'Portal Layanan 3-in-1 (Mahasiswa • Dosen • Eksternal)';
+    }
+    if (brandLink) brandLink.setAttribute('href', '#/' + (isInternal ? Store.getHomeRoute() : 'servicedesk'));
+    if (brandText) {
+      brandText.innerHTML = isInternal
+        ? 'SIM-HUMAS <small style="font-size:10.5px;background:var(--gold);color:var(--navy-deep);padding:2px 6px;border-radius:5px;margin-left:4px;vertical-align:middle;">INTERNAL</small>'
+        : 'SIM-HUMAS';
+    }
+
+    // 1. DESKTOP NAVBAR
+    if (desktopNav) {
+      if (!isInternal) {
+        // TEPAT 4 MENU SESUAI PERMINTAAN PENGGUNA — BERSIH 100% DARI FITUR KEPALA UNIT & ADMIN!
+        const myCount = u ? Store.getMyTickets().length : 0;
+        desktopNav.innerHTML = `
+          <a href="#/servicedesk" class="nav-item" data-nav="servicedesk">${icon('headset')} SIM-HUMAS Servicedesk</a>
+          <a href="#/ajukan" class="nav-item" data-nav="ajukan">${icon('file-plus')} Ajukan Layanan</a>
+          <a href="#/lacak-tiket" class="nav-item" data-nav="lacak-tiket">${icon('ticket')} Pelacakan Tiket ${myCount ? `<span class="pill pill-warn" style="padding:1px 7px;font-size:11px;">${myCount}</span>` : ''}</a>
+          <a href="#/booking" class="nav-item" data-nav="booking">${icon('calendar-check')} Jadwal &amp; Booking</a>
+        `;
+      } else {
+        const allowed = Store.getAllowedAdminModules();
+        const groups = {};
+        allowed.forEach(m => {
+          if (m.route === 'admin-dashboard') return;
+          if (!groups[m.group]) groups[m.group] = [];
+          groups[m.group].push(m);
+        });
+
+        desktopNav.innerHTML = `
+          <a href="#/admin-dashboard" class="nav-item" data-nav="admin-dashboard">${icon('grid')} Dashboard Pantau</a>
+          ${Object.keys(groups).map((gName, idx) => `
+            <div class="nav-dropdown" data-group="grp-${idx}">
+              <button type="button" class="nav-item nav-drop-btn" aria-expanded="false">
+                <span>${UIHelpers.esc(gName)}</span>
+                <span class="chev">${icon('chevron-down')}</span>
+              </button>
+              <div class="dropdown-menu">
+                ${groups[gName].map(m => `
+                  <a href="#/${m.route}" class="drop-item" data-nav="${m.route}">
+                    <span class="drop-ico ${m.bg}">${icon(m.ico)}</span>
+                    <div><strong>${UIHelpers.esc(m.title)}</strong><small>${UIHelpers.esc(m.sub)}</small></div>
+                  </a>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+          <a href="#/servicedesk" class="nav-item" data-nav="servicedesk" title="Lihat tampilan Portal 3-in-1 Publik">Portal Publik</a>
+        `;
+
+        desktopNav.querySelectorAll('.nav-drop-btn').forEach(btn => {
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            const wrap = btn.parentElement;
+            const wasOpen = wrap.classList.contains('open');
+            closeAllDropdowns();
+            if (!wasOpen) wrap.classList.add('open');
+          });
+        });
+      }
+    }
+
+    // 2. PRIMARY CTA DI KANAN ATAS
+    if (ctaSlot) {
+      if (!isInternal) {
+        ctaSlot.innerHTML = ''; // Sudah ada menu "Ajukan Layanan" yang jelas di 4 menu utama agar navbar makin lega & bersih!
+      } else {
+        ctaSlot.innerHTML = Store.usesAdminShell(_activeRoute)
+          ? `<a href="#/ajukan" class="btn btn-navy btn-sm" data-nav="ajukan">${icon('plus')} Input Tiket</a>`
+          : `<a href="#/${Store.getHomeRoute()}" class="btn btn-gold btn-sm">${icon('shield-check')} Kembali ke Dashboard</a>`;
+      }
+    }
+
+    // 3. SIDEBAR KIRI PERMANEN KHUSUS KEPALA UNIT, STAF & ADMIN
+    if (sidebar) {
+      if (!isInternal) {
+        sidebar.innerHTML = '';
+      } else {
+        const allowed = Store.getAllowedAdminModules();
+        const grouped = {};
+        allowed.forEach(m => {
+          if (!grouped[m.group]) grouped[m.group] = [];
+          grouped[m.group].push(m);
+        });
+        sidebar.innerHTML = `
+          <div>
+            <div class="sb-role-box">
+              <span class="sb-role-tag">${UIHelpers.esc(u.role)}</span>
+              <strong style="display:block;font-size:13.5px;color:#fff;">${UIHelpers.esc(u.nama)}</strong>
+              <small style="color:rgba(255,255,255,0.68);font-size:11.5px;">${UIHelpers.esc(u.unit)}</small>
+            </div>
+            ${Object.keys(grouped).map(g => `
+              <div class="sb-group-label">${UIHelpers.esc(g)}</div>
+              ${grouped[g].map(m => {
+                const badge = m.badgeFn ? m.badgeFn(Store.data) : 0;
+                return `
+                  <a href="#/${m.route}" class="sb-link" data-nav="${m.route}">
+                    <span class="sb-link-left">${icon(m.ico)} <span>${UIHelpers.esc(m.title)}</span></span>
+                    ${badge ? `<span class="sb-badge">${badge}</span>` : ''}
+                  </a>
+                `;
+              }).join('')}
+            `).join('')}
+          </div>
+          <div style="border-top:1px solid rgba(255,255,255,0.1);padding-top:12px;">
+            <a href="#/servicedesk" class="sb-link" data-nav="servicedesk">
+              <span class="sb-link-left">${icon('eye')} <span>Lihat Web Publik (4 Menu)</span></span>
+            </a>
+          </div>
+        `;
+      }
+    }
+
+    // 4. MOBILE DRAWER & BOTTOM NAV (4 Menu Bersih untuk Publik/Mahasiswa/Dosen!)
+    if (drawer) {
+      if (!isInternal) {
+        const items = [
+          ['servicedesk', 'SIM-HUMAS Servicedesk', 'headset'],
+          ['ajukan', 'Ajukan Layanan (3-in-1)', 'file-plus'],
+          ['lacak-tiket', 'Pelacakan Tiket', 'ticket'],
+          ['booking', 'Jadwal & Booking Fasilitas', 'calendar-check'],
+          ...(!u ? [['login', 'Masuk Akun Kampus', 'log-in']] : [])
+        ];
+        drawer.innerHTML = `
+          <div style="padding:8px 10px;font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Portal Layanan SIM-HUMAS</div>
+          ${items.map(it => `<a href="#/${it[0]}" class="drop-item" data-nav="${it[0]}">${icon(it[2])} <strong>${it[1]}</strong></a>`).join('')}
+        `;
+      } else {
+        const allowed = Store.getAllowedAdminModules();
+        drawer.innerHTML = `
+          <div style="padding:8px 10px;font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Workspace ${UIHelpers.esc(u.role)}</div>
+          ${allowed.map(m => `<a href="#/${m.route}" class="drop-item" data-nav="${m.route}">${icon(m.ico)} <strong>${UIHelpers.esc(m.title)}</strong></a>`).join('')}
+          <hr style="border:none;border-top:1px solid var(--border-light);margin:8px 0;"/>
+          <a href="#/servicedesk" class="drop-item" data-nav="servicedesk">${icon('eye')} <strong>Lihat Web Publik</strong></a>
+        `;
+      }
+    }
+
+    if (bottomNav) {
+      if (!isInternal) {
+        bottomNav.innerHTML = `
+          <a href="#/servicedesk" class="mb-item" data-nav="servicedesk">${icon('headset')}<span>Servicedesk</span></a>
+          <a href="#/ajukan" class="mb-item" data-nav="ajukan">${icon('file-plus')}<span>Ajukan</span></a>
+          <a href="#/lacak-tiket" class="mb-item" data-nav="lacak-tiket">${icon('ticket')}<span>Lacak Tiket</span></a>
+          <a href="#/booking" class="mb-item" data-nav="booking">${icon('calendar-check')}<span>Booking</span></a>
+          <a href="#/${u ? 'lacak-tiket' : 'login'}" class="mb-item" data-nav="${u ? 'lacak-tiket' : 'login'}">${icon('user')}<span>${u ? 'Akun' : 'Masuk'}</span></a>
+        `;
+      } else {
+        const firstMod = (Store.getAllowedAdminModules()[1] || { route: 'tiket', ico: 'ticket' });
+        bottomNav.innerHTML = `
+          <a href="#/admin-dashboard" class="mb-item" data-nav="admin-dashboard">${icon('grid')}<span>Pantau</span></a>
+          <a href="#/${Store.canAccess('dasbor') ? 'dasbor' : firstMod.route}" class="mb-item" data-nav="${Store.canAccess('dasbor') ? 'dasbor' : firstMod.route}">${icon('shield-check')}<span>Keputusan</span></a>
+          <a href="#/${Store.canAccess('tiket') ? 'tiket' : firstMod.route}" class="mb-item" data-nav="${Store.canAccess('tiket') ? 'tiket' : firstMod.route}">${icon('ticket')}<span>Tiket</span></a>
+          <a href="#/booking" class="mb-item" data-nav="booking">${icon('calendar-check')}<span>Jadwal</span></a>
+          <a href="#/servicedesk" class="mb-item" data-nav="servicedesk">${icon('eye')}<span>Publik</span></a>
+        `;
+      }
+    }
   }
 
   function mountAndShow(route, params) {
@@ -65,14 +237,22 @@
     const root = document.getElementById('appRoot');
     if (!root) return;
 
-    // RBAC Check lembut di client (validasi ketat tetap di server GAS)
+    if (route === 'beranda') route = 'servicedesk';
+    if (route === 'pengajuan-saya') route = 'lacak-tiket';
+    if (route === 'portal') route = Store.getHomeRoute();
+
     if (route !== 'login' && !Store.canAccess(route)) {
-      App.toast('Peran "' + (Store.user ? Store.user.role : 'Tamu') + '" diarahkan ke halaman yang diizinkan.', 'err');
-      route = Store.user ? 'servicedesk' : 'login';
+      App.toast('Halaman tersebut khusus internal pengelola.', 'err');
+      route = Store.getHomeRoute();
     }
 
     _activeRoute = route;
     _activeParams = params || {};
+
+    const useShell = Store.usesAdminShell(route);
+    document.body.classList.toggle('mode-admin-shell', useShell);
+
+    renderNavigationForRole();
 
     Object.keys(_viewNodes).forEach(function (k) {
       _viewNodes[k].classList.remove('active');
@@ -100,21 +280,20 @@
     const elapsed = Math.max(1, Math.round(performance.now() - t0));
     if (!API.isLive) {
       const pf = document.getElementById('perfFooter');
-      if (pf) pf.textContent = '⚡ Render ' + elapsed + 'ms (Instan)';
+      if (pf) pf.textContent = '⚡ Render ' + elapsed + 'ms';
     }
 
-    // Revalidasi SWR senyap di background (tidak pernah memblokir render)
     API.revalidateIfStale(false);
   }
 
   function updateNavHighlight(route) {
-    document.querySelectorAll('.nav-item, .drop-item, .mb-item').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.nav-item, .drop-item, .mb-item, .sb-link').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('[data-nav="' + route + '"]').forEach(el => el.classList.add('active'));
-    const grp = NAV_GROUP[route];
-    if (grp) {
-      const btn = document.querySelector('.nav-dropdown[data-group="' + grp + '"] .nav-drop-btn');
-      if (btn) btn.classList.add('active');
-    }
+    document.querySelectorAll('.nav-dropdown').forEach(dd => {
+      if (dd.querySelector('.drop-item.active')) {
+        dd.querySelector('.nav-drop-btn')?.classList.add('active');
+      }
+    });
   }
 
   function renderAuthArea() {
@@ -122,60 +301,58 @@
     if (!area) return;
     const u = Store.user;
     if (!u) {
-      area.innerHTML = '<a href="#/login" class="btn btn-gold btn-sm" data-nav="login">Masuk</a>';
+      area.innerHTML = `<a href="#/login" class="btn btn-gold btn-sm" data-nav="login">${icon('log-in')} Masuk</a>`;
       return;
     }
     const initials = String(u.nama || 'U').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    const isInternal = Store.isInternal();
+    // Di produksi GAS Live, switcher simulasi HANYA tampil jika login sebagai Super Admin (agar akun Mahasiswa asli bersih 100%)
+    const showUatSwitcher = !API.isLive || u.role === 'Super Admin';
+
     area.innerHTML = `
       <div class="user-menu-wrap" id="userMenuWrap">
         <button type="button" class="user-pill" onclick="document.getElementById('userMenuWrap').classList.toggle('open')">
-          <span class="user-avatar">${initials}</span>
-          <span class="user-meta hide-sm"><strong>${UIHelpers.esc(u.nama)}</strong><small>${UIHelpers.esc(u.role)}</small></span>
+          <span class="user-avatar" style="${isInternal ? 'background:var(--navy);color:var(--gold);' : 'background:#087E85;color:#fff;'}">${initials}</span>
+          <span class="user-meta hide-sm">
+            <strong>${UIHelpers.esc(u.nama)}</strong>
+            <small>${UIHelpers.esc(u.role)}</small>
+          </span>
         </button>
         <div class="user-dropdown">
           <div style="padding:8px;border-bottom:1px solid var(--border-light);margin-bottom:8px;">
+            <span class="pill ${isInternal ? 'pill-navy' : 'pill-ok'}" style="margin-bottom:4px;">${isInternal ? 'Pengelola Internal' : 'Pemohon Terdaftar'}</span>
             <strong style="display:block;font-size:13.5px;">${UIHelpers.esc(u.nama)}</strong>
-            <small style="color:var(--text-muted);">${UIHelpers.esc(u.email)} • ${UIHelpers.esc(u.role)}</small>
+            <small style="color:var(--text-muted);">${UIHelpers.esc(u.email)} • ${UIHelpers.esc(u.unit)}</small>
           </div>
-          <div style="padding:4px 8px 8px;">
-            <small style="color:var(--text-muted);display:block;margin-bottom:6px;font-weight:700;">Ganti Peran Cepat (UAT):</small>
-            <select class="select" style="height:34px;font-size:12.5px;" onchange="Views.quickDemoRole(this.value)">
-              ${Store.ROLES_LIST.map(r => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${r}</option>`).join('')}
-            </select>
-          </div>
-          <a href="#/admin" class="drop-item" style="padding:8px;">${icon('settings')} <span>Pengaturan &amp; Super Admin</span></a>
-          <button type="button" class="drop-item" style="width:100%;border:none;background:transparent;color:var(--danger);padding:8px;" onclick="App.doLogout()">${icon('log-out')} <span>Keluar</span></button>
+
+          ${showUatSwitcher ? `
+            <div style="padding:4px 8px 8px;border-bottom:1px solid var(--border-light);margin-bottom:6px;">
+              <small style="color:var(--text-muted);display:block;margin-bottom:6px;font-weight:700;">Simulasi Peran (UAT):</small>
+              <select class="select" style="height:34px;font-size:12.5px;" onchange="Views.quickDemoRole(this.value)">
+                <optgroup label="🌐 Portal 3-in-1 (4 Menu Bersih)">
+                  <option value="Mahasiswa" ${u.role === 'Mahasiswa' ? 'selected' : ''}>Mahasiswa</option>
+                  <option value="Dosen & Tendik" ${u.role === 'Dosen & Tendik' ? 'selected' : ''}>Dosen &amp; Tendik</option>
+                  <option value="Eksternal">Tamu Eksternal (Tanpa Login)</option>
+                </optgroup>
+                <optgroup label="🛡️ Backoffice Kepala Unit &amp; Admin">
+                  ${['Kepala Unit','Super Admin','Staf Media','Staf Humas','Staf Sarpras','Teknisi','Pimpinan Kampus'].map(r => `
+                    <option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>
+                  `).join('')}
+                </optgroup>
+              </select>
+            </div>
+          ` : ''}
+
+          ${isInternal
+            ? `<a href="#/${Store.getHomeRoute()}" class="drop-item" style="padding:8px;">${icon('grid')} <span>Buka Dashboard Internal</span></a>`
+            : `<a href="#/lacak-tiket" class="drop-item" style="padding:8px;">${icon('ticket')} <span>Tiket Pengajuan Saya</span></a>`}
+          ${Store.canAccess('admin')
+            ? `<a href="#/admin" class="drop-item" style="padding:8px;">${icon('settings')} <span>Pengaturan Super Admin</span></a>`
+            : ''}
+          <button type="button" class="drop-item" style="width:100%;border:none;background:transparent;color:var(--danger);padding:8px;" onclick="App.doLogout()">${icon('log-out')} <span>Keluar Akun</span></button>
         </div>
       </div>
     `;
-  }
-
-  function buildMobileDrawer() {
-    const box = document.getElementById('mobileDrawerLinks');
-    if (!box) return;
-    const items = [
-      ['beranda', 'Beranda', 'home'],
-      ['portal', 'Portal Utama (12 Modul)', 'grid'],
-      ['servicedesk', 'Servicedesk & FAQ', 'headset'],
-      ['ajukan', 'Ajukan Tiket / Surat', 'file-plus'],
-      ['tiket', 'Daftar & Lacak Tiket', 'ticket'],
-      ['media', 'Media Center', 'clapperboard'],
-      ['dam', 'Digital Asset Management', 'images'],
-      ['analytics', 'Media Analytics', 'trending-up'],
-      ['humas', 'Humas Center', 'megaphone'],
-      ['inventaris', 'Inventaris & QR Aset', 'box'],
-      ['maintenance', 'Papan Pemeliharaan', 'wrench'],
-      ['booking', 'Jadwal & Booking Fasilitas', 'calendar-check'],
-      ['procurement', 'Procurement Management', 'shopping-cart'],
-      ['dasbor', 'Dasbor Kepala Unit', 'shield-check'],
-      ['manajemen', 'Tugas, Anggaran & KPI', 'check-square'],
-      ['arsip', 'E-Arsip & Surat Keluar', 'folder-archive'],
-      ['laporan', 'Laporan & Ekspor', 'bar-chart'],
-      ['admin', 'Pengaturan & Super Admin', 'settings']
-    ];
-    box.innerHTML = items.map(it => `
-      <a href="#/${it[0]}" class="drop-item" data-nav="${it[0]}">${icon(it[2])} <strong>${it[1]}</strong></a>
-    `).join('');
   }
 
   function closeAllDropdowns() {
@@ -188,8 +365,9 @@
   }
 
   function openGlobalSearch() {
-    App.openModal('Pencarian Cepat SIM-HUMAS (Ctrl + K)', `
-      <input type="search" class="input mb-16" id="gsInput" placeholder="Ketik nama modul, nomor tiket (AG-0128), atau nama aset..." autofocus oninput="App.runGlobalSearch(this.value)" />
+    const label = Store.isInternal() ? 'Pencarian Workspace ' + Store.role : 'Pencarian Cepat Layanan';
+    App.openModal(label + ' (Ctrl + K)', `
+      <input type="search" class="input mb-16" id="gsInput" placeholder="${Store.isInternal() ? 'Cari modul kerja, nomor tiket, atau kode aset...' : 'Cari jenis layanan atau jadwal ruangan...'}" autofocus oninput="App.runGlobalSearch(this.value)" />
       <div id="gsResults" style="display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto;"></div>
     `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup (Esc)</button>`);
     App.runGlobalSearch('');
@@ -215,7 +393,12 @@
 
   window.App = {
     go: function (route, query) {
-      location.hash = '#/' + route + (query ? '?' + query : '');
+      const target = '#/' + route + (query ? '?' + query : '');
+      if (location.hash === target) {
+        mountAndShow(route, {});
+      } else {
+        location.hash = target;
+      }
     },
 
     rerenderActive: function () {
@@ -225,7 +408,7 @@
     doLogout: function () {
       Store.logout();
       App.toast('Anda telah keluar dari sesi.', 'ok');
-      App.go('login');
+      App.go('servicedesk');
     },
 
     openModal: function (title, bodyHtml, footHtml) {
@@ -270,23 +453,33 @@
       if (!box) return;
       const s = String(q || '').toLowerCase().trim();
       const hits = [];
-      const modList = [
-        ['portal', 'Portal Utama (App Launcher)', 'Modul'],
-        ['dasbor', 'Dasbor Kepala Unit & Keputusan', 'Modul'],
-        ['servicedesk', 'SIM-HUMAS Servicedesk', 'Modul'],
-        ['media', 'Media Center & Content Planner', 'Modul'],
-        ['humas', 'Humas Center & Press Release', 'Modul'],
-        ['inventaris', 'Inventaris & QR Aset Kampus', 'Modul'],
-        ['maintenance', 'Papan Pemeliharaan & Perbaikan', 'Modul'],
-        ['booking', 'Jadwal & Booking Fasilitas', 'Modul'],
-        ['procurement', 'Procurement Management', 'Modul'],
-        ['arsip', 'E-Arsip & Surat Keluar', 'Modul'],
-        ['laporan', 'Laporan & Reporting Center', 'Modul'],
-        ['admin', 'Pengaturan, Script Properties & Migrasi', 'Modul']
-      ];
-      modList.forEach(m => { if (!s || m[1].toLowerCase().includes(s)) hits.push({ label: m[1], sub: m[2], route: m[0] }); });
-      Store.data.tiket.forEach(t => { if (s && (t.no_tiket + ' ' + t.no_agenda + ' ' + t.judul).toLowerCase().includes(s)) hits.push({ label: t.no_agenda + ' — ' + t.judul, sub: 'Tiket • ' + t.status, route: 'tiket' }); });
-      Store.data.inventaris.forEach(a => { if (s && (a.kode_aset + ' ' + a.nama + ' ' + a.lokasi).toLowerCase().includes(s)) hits.push({ label: a.kode_aset + ' — ' + a.nama, sub: 'Aset • ' + a.lokasi, route: 'inventaris' }); });
+
+      if (!Store.isInternal()) {
+        // Hanya 4 menu publik — nol kebocoran modul admin!
+        const publicMenus = [
+          ['servicedesk', 'SIM-HUMAS Servicedesk & FAQ', 'Menu Utama'],
+          ['ajukan', 'Ajukan Layanan (Mahasiswa / Dosen / Eksternal)', 'Formulir'],
+          ['lacak-tiket', 'Pelacakan Status Tiket & Unduh Surat', 'Pelacakan'],
+          ['booking', 'Jadwal & Booking Ruangan Kampus', 'Fasilitas']
+        ];
+        publicMenus.forEach(m => { if (!s || m[1].toLowerCase().includes(s)) hits.push({ label: m[1], sub: m[2], route: m[0] }); });
+        Store.getMyTickets().forEach(t => {
+          if (s && (t.no_tiket + ' ' + t.no_agenda + ' ' + t.judul).toLowerCase().includes(s)) {
+            hits.push({ label: t.no_tiket + ' — ' + t.judul, sub: 'Tiket Saya • ' + t.status, route: 'lacak-tiket' });
+          }
+        });
+      } else {
+        Store.getAllowedAdminModules().forEach(m => {
+          if (!s || (m.title + ' ' + m.sub).toLowerCase().includes(s)) {
+            hits.push({ label: m.title, sub: 'Modul ' + m.group, route: m.route });
+          }
+        });
+        Store.getScopedAdminTickets().forEach(t => {
+          if (s && (t.no_tiket + ' ' + t.no_agenda + ' ' + t.judul + ' ' + t.pemohon).toLowerCase().includes(s)) {
+            hits.push({ label: t.no_tiket + ' — ' + t.judul, sub: Store.getTicketOrigin(t) + ' • ' + t.status, route: Store.canAccess('tiket') ? 'tiket' : 'dasbor' });
+          }
+        });
+      }
 
       box.innerHTML = hits.slice(0, 10).map(h => `
         <button type="button" class="decision-row" style="text-align:left;width:100%;display:flex;justify-content:space-between;align-items:center;" onclick="App.closeModal();App.go('${h.route}')">
@@ -297,32 +490,18 @@
     }
   };
 
-  // --- BOOTSTRAP INIT ---
   document.addEventListener('DOMContentLoaded', function () {
     hydrateIcons();
-    buildMobileDrawer();
     API.initStatus();
     renderAuthArea();
 
     applyTheme(localStorage.getItem('simhumas:theme') || 'light');
     applyLang(localStorage.getItem('simhumas:lang') || 'id');
 
-    // Dropdown click toggle (untuk layar sentuh & klik cepat)
-    document.querySelectorAll('.nav-drop-btn').forEach(btn => {
-      btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        const wrap = btn.parentElement;
-        const wasOpen = wrap.classList.contains('open');
-        closeAllDropdowns();
-        if (!wasOpen) wrap.classList.add('open');
-      });
-    });
-
     document.addEventListener('click', function (e) {
       if (!e.target.closest('.nav-dropdown') && !e.target.closest('.user-menu-wrap')) closeAllDropdowns();
     });
 
-    // Mobile drawer
     document.getElementById('btnMobileMenu')?.addEventListener('click', function () {
       document.getElementById('mobileDrawer').classList.add('open');
       document.getElementById('mobileDrawerBackdrop').classList.add('open');
@@ -330,7 +509,6 @@
     document.getElementById('btnCloseMobileMenu')?.addEventListener('click', closeMobileDrawer);
     document.getElementById('mobileDrawerBackdrop')?.addEventListener('click', closeMobileDrawer);
 
-    // Theme, Language, Global Search & Modal close
     document.getElementById('btnThemeToggle')?.addEventListener('click', function () {
       applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
     });
@@ -347,10 +525,21 @@
     });
 
     Store.subscribe(function (reason) {
-      if (reason === 'auth') renderAuthArea();
+      if (reason === 'auth') {
+        renderAuthArea();
+        renderNavigationForRole();
+      }
+      if (reason === 'data' && _activeRoute) {
+        // Segarkan tampilan aktif ketika bootstrap selesai dari GAS Live
+        const node = _viewNodes[_activeRoute];
+        const renderer = window.Views && window.Views[_activeRoute];
+        if (node && renderer && !document.querySelector('.modal-backdrop.open')) {
+          node.innerHTML = renderer(_activeParams);
+          postRenderHook(_activeRoute);
+        }
+      }
     });
 
-    // Hash routing instan
     window.addEventListener('hashchange', function () {
       const h = parseHash();
       mountAndShow(h.route, h.params);
@@ -359,10 +548,12 @@
     const init = parseHash();
     mountAndShow(init.route, init.params);
 
-    // Adaptive Polling (Prinsip 4.3 Scale Turbo — hanya aktif saat tab visible & GAS Live)
+    // Segera tarik bootstrap terbaru dari GAS saat halaman pertama dimuat
+    API.revalidateIfStale(true);
+
     if (API.isLive) {
-      let idleMs = 20000;
-      document.addEventListener('mousemove', () => { idleMs = 20000; }, { passive: true });
+      let idleMs = 25000;
+      document.addEventListener('mousemove', () => { idleMs = 25000; }, { passive: true });
       setInterval(function () {
         if (document.visibilityState === 'visible') {
           API.revalidateIfStale(false);

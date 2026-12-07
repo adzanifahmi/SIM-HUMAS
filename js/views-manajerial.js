@@ -12,7 +12,177 @@ window.Views = window.Views || {};
   function rpJt(n) { return 'Rp ' + (Number(n || 0) / 1e6).toFixed(1).replace('.0', '') + ' jt'; }
 
   // --------------------------------------------------------------------------
-  // 1. DASBOR KEPALA UNIT & RUANG KERJA KEPUTUSAN (Sesuai Stitch #6)
+  // 0. DASHBOARD ADMIN & WORKSPACE INTERNAL TERDEDIKASI (#/admin-dashboard)
+  // --------------------------------------------------------------------------
+  let _admTriageOrigin = 'Semua';
+
+  window.Views['admin-dashboard'] = function () {
+    const d = Store.data;
+    const u = Store.user || { nama: 'Admin', role: 'Super Admin', unit: 'Pusat Sistem' };
+    const allowedMods = Store.getAllowedAdminModules().filter(m => m.route !== 'admin-dashboard');
+    const scopedTickets = Store.getScopedAdminTickets();
+    const pendingTickets = scopedTickets.filter(t => t.status === 'Menunggu' || t.status === 'Ditinjau');
+    const slaAlerts = scopedTickets.filter(t => Store.isSlaAlert(t));
+    const mhsCount = scopedTickets.filter(t => Store.getTicketOrigin(t) === 'Mahasiswa').length;
+    const dsnCount = scopedTickets.filter(t => Store.getTicketOrigin(t) === 'Dosen & Tendik').length;
+    const eksCount = scopedTickets.filter(t => Store.getTicketOrigin(t) === 'Eksternal').length;
+
+    const triageRows = scopedTickets.filter(t => {
+      if (_admTriageOrigin === 'SLA') return Store.isSlaAlert(t);
+      if (_admTriageOrigin !== 'Semua') return Store.getTicketOrigin(t) === _admTriageOrigin;
+      return true;
+    });
+
+    return `
+      <div class="container">
+        <div class="card card-navy mb-24" style="padding:26px 28px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+              <span class="hero-badge hero-badge-gold">${icon('shield-check')} BACKOFFICE INTERNAL • ${esc(u.role.toUpperCase())}</span>
+              <span class="pill" style="background:rgba(255,255,255,0.14);color:#fff;">${allowedMods.length} Modul Wewenang</span>
+              ${slaAlerts.length ? `<span class="pill pill-err">🚨 ${slaAlerts.length} Peringatan SLA</span>` : ''}
+            </div>
+            <h1 style="margin:0 0 6px;font-size:26px;font-weight:800;">Pusat Pantau 3-in-1 — ${esc(u.nama)}</h1>
+            <p style="margin:0;color:rgba(255,255,255,0.82);max-width:640px;font-size:13.5px;">
+              Memantau seluruh permohonan masuk dari <strong>Mahasiswa</strong>, <strong>Dosen/Tendik</strong>, dan <strong>Tamu Eksternal</strong> secara terpusat. Menu internal ini tersembunyi 100% dari web publik.
+            </p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            ${Store.canAccess('dasbor') ? `<a href="#/dasbor" class="btn btn-gold btn-sm">${icon('shield-check')} Ruang Keputusan (${pendingTickets.length})</a>` : ''}
+            ${Store.canAccess('admin') ? `<a href="#/admin" class="btn btn-white btn-sm">${icon('settings')} Pengaturan Sistem</a>` : ''}
+            <a href="#/servicedesk" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.08);color:#fff;border-color:rgba(255,255,255,0.25);">${icon('eye')} Lihat Web Publik (4 Menu)</a>
+          </div>
+        </div>
+
+        <!-- 4 Kartu Pemantauan 3 Pintu Masuk + Peringatan SLA -->
+        <div class="grid grid-4 mb-24">
+          <div class="card stat-card card-hover" onclick="Views.setAdmTriageOrigin('Mahasiswa')" style="cursor:pointer;border-left:4px solid #0B2945;">
+            <div class="stat-top"><span class="stat-label">Pintu 1: Mahasiswa</span><span class="drop-ico bg-navy-soft">${icon('user')}</span></div>
+            <div class="stat-bot"><span class="stat-val tabular">${mhsCount}</span><span class="pill pill-muted">🎓 Kemahasiswaan</span></div>
+          </div>
+          <div class="card stat-card card-hover" onclick="Views.setAdmTriageOrigin('Dosen & Tendik')" style="cursor:pointer;border-left:4px solid #1D4ED8;">
+            <div class="stat-top"><span class="stat-label">Pintu 2: Dosen &amp; Tendik</span><span class="drop-ico bg-blue-soft">${icon('users')}</span></div>
+            <div class="stat-bot"><span class="stat-val tabular">${dsnCount}</span><span class="pill pill-info">👨‍🏫 Akademik/Unit</span></div>
+          </div>
+          <div class="card stat-card card-hover" onclick="Views.setAdmTriageOrigin('Eksternal')" style="cursor:pointer;border-left:4px solid var(--gold);">
+            <div class="stat-top"><span class="stat-label">Pintu 3: Tamu Eksternal</span><span class="drop-ico bg-gold-soft">${icon('building')}</span></div>
+            <div class="stat-bot"><span class="stat-val tabular">${eksCount}</span><span class="pill pill-warn">🌐 Mitra &amp; Umum</span></div>
+          </div>
+          <div class="card stat-card card-hover" onclick="Views.setAdmTriageOrigin('SLA')" style="cursor:pointer;border-left:4px solid #B42318;">
+            <div class="stat-top"><span class="stat-label">Melewati / Dekat SLA</span><span class="drop-ico bg-rose-soft">${icon('alert')}</span></div>
+            <div class="stat-bot"><span class="stat-val tabular" style="color:var(--err-text);">${slaAlerts.length}</span><span class="pill pill-err">⏰ Prioritas Tindakan</span></div>
+          </div>
+        </div>
+
+        <!-- Modul Kerja Sesuai Hak Akses Peran Ini -->
+        <div class="sec-head">
+          <h2 class="sec-title">Modul Kerja Wewenang ${esc(u.role)} (${allowedMods.length} Modul)</h2>
+          <small style="color:var(--text-muted);">Hanya muncul di akun internal</small>
+        </div>
+        <div class="grid grid-4 app-tile-grid-mobile mb-24">
+          ${allowedMods.map(m => {
+            const b = m.badgeFn ? m.badgeFn(d) : 0;
+            return `
+              <a href="#/${m.route}" class="app-tile">
+                ${b ? `<span class="tile-badge">${b}</span>` : ''}
+                <span class="app-tile-ico ${m.bg}">${icon(m.ico)}</span>
+                <div>
+                  <strong>${esc(m.title)}</strong>
+                  <small style="display:block;margin-top:2px;">${esc(m.sub)}</small>
+                </div>
+              </a>
+            `;
+          }).join('')}
+        </div>
+
+        <!-- Triage Antrean Cepat 3 Pintu + Status Sistem -->
+        <div class="grid grid-2-1">
+          <div class="card">
+            <div class="sec-head">
+              <h2 class="sec-title">Triage Tiket Masuk 3 Pintu</h2>
+              <div class="tab-bar">
+                ${['Semua', 'Mahasiswa', 'Dosen & Tendik', 'Eksternal', 'SLA'].map(f => `
+                  <button type="button" class="tab-btn ${_admTriageOrigin === f ? 'active' : ''}" onclick="Views.setAdmTriageOrigin('${f}')">${f === 'SLA' ? '🚨 SLA' : f}</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>No. Tiket</th><th>Pintu</th><th>Perihal &amp; Pemohon</th><th>Status &amp; SLA</th><th>Aksi Cepat</th></tr></thead>
+                <tbody>
+                  ${triageRows.slice(0, 6).map(t => `
+                    <tr>
+                      <td class="tabular"><strong>${esc(t.no_tiket)}</strong></td>
+                      <td>${UIHelpers.originPill(t)}</td>
+                      <td><strong>${esc(t.judul)}</strong><small style="display:block;color:var(--text-muted);">${esc(t.pemohon)} • ${esc(t.unit)}</small></td>
+                      <td>
+                        ${pill(t.status)}
+                        ${Store.isSlaAlert(t) ? `<span class="pill pill-err" style="font-size:10px;margin-left:4px;">⏰ SLA</span>` : ''}
+                      </td>
+                      <td>
+                        <div style="display:flex;gap:6px;">
+                          ${(t.status === 'Menunggu' || t.status === 'Ditinjau') && u.role !== 'Pimpinan Kampus'
+                            ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.quickApproveAdmin('${esc(t.no_tiket)}')">✓ Setujui</button>`
+                            : ''}
+                          <button type="button" class="btn btn-outline btn-xs" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')">Kelola</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('') || '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-muted);">Tidak ada tiket pada filter pintu ini.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="sec-title mb-16">Status Sistem &amp; Audit Terkini</h2>
+            <div style="background:var(--bg-subtle);padding:12px;border-radius:10px;margin-bottom:14px;font-size:12.5px;">
+              <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>Mode Backend</span><strong>${API.isLive ? 'GAS REST Live' : 'Simulasi Lokal Cepat'}</strong></div>
+              <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>Web Publik</span><strong style="color:var(--ok-text);">4 Menu Bersih Aktif</strong></div>
+              <div style="display:flex;justify-content:space-between;"><span>Total Akun Terdaftar</span><strong>${d.users.length} Pengguna</strong></div>
+            </div>
+            <strong style="font-size:12.5px;display:block;margin-bottom:8px;color:var(--text-secondary);">Aktivitas Sistem Terbaru:</strong>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${d.logs.slice(0, 4).map(l => `
+                <div style="padding:8px 10px;border:1px solid var(--border-light);border-radius:8px;font-size:12px;">
+                  <div style="display:flex;justify-content:space-between;"><strong>${esc(l.peran)}</strong><small style="color:var(--text-muted);">${esc(l.timestamp)}</small></div>
+                  <span style="color:var(--text-secondary);">${esc(l.aksi)} — ${esc(l.detail)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  window.Views.setAdmTriageOrigin = function (f) { _admTriageOrigin = f; App.rerenderActive(); };
+
+  window.Views.quickApproveAdmin = function (noTiket) {
+    Store.mutate(function (s) {
+      const t = s.tiket.find(x => x.no_tiket === noTiket);
+      if (t) {
+        t.status = 'Disetujui';
+        t.perlu_konfirmasi_user = '';
+        t.catatan_keputusan = 'Disetujui resmi oleh ' + (Store.user ? Store.user.nama : 'Kepala Unit / Admin') + '. Surat persetujuan ber-QR siap diunduh.';
+      }
+      s.logs.unshift({
+        timestamp: new Date().toLocaleTimeString('id-ID'),
+        email: (Store.user && Store.user.email) || 'admin@kampus.ac.id',
+        peran: Store.role,
+        aksi: 'APPROVE_SURAT_QR',
+        modul: 'ADMIN_DASHBOARD',
+        target_id: noTiket,
+        detail: 'Disetujui & surat QR terbit'
+      });
+    });
+    App.rerenderActive();
+    App.toast('Tiket ' + noTiket + ' disetujui & Surat QR otomatis aktif untuk pemohon!', 'ok');
+    API.call('tiket.updateStatus', { no_tiket: noTiket, status: 'Disetujui', catatan_keputusan: 'Disetujui resmi. Surat persetujuan ber-QR siap diunduh.' }).catch(function () {});
+  };
+
+  // --------------------------------------------------------------------------
+  // 1. DASBOR KEPALA UNIT & RUANG KERJA KEPUTUSAN (Filter 3 Pintu + SLA)
   // --------------------------------------------------------------------------
   let _decFilter = 'Semua';
   let _selectedDecId = null;
@@ -21,7 +191,10 @@ window.Views = window.Views || {};
     const pendingAll = Store.data.tiket.filter(t => t.status === 'Menunggu' || t.status === 'Ditinjau');
     const filtered = pendingAll.filter(t => {
       if (_decFilter === 'Konflik') return !!t.konflik_info;
-      if (_decFilter === 'Mendesak') return t.urgensi === 'Urgent' || t.urgensi === 'Tinggi';
+      if (_decFilter === 'SLA') return Store.isSlaAlert(t);
+      if (_decFilter === 'Mahasiswa' || _decFilter === 'Dosen & Tendik' || _decFilter === 'Eksternal') {
+        return Store.getTicketOrigin(t) === _decFilter;
+      }
       return true;
     });
     const active = filtered.find(t => t.no_tiket === _selectedDecId) || filtered[0] || pendingAll[0];
@@ -30,11 +203,11 @@ window.Views = window.Views || {};
     return `
       <div class="container">
         <div class="sec-head">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <h1 class="sec-title" style="font-size:16px;">PERLU KEPUTUSAN ANDA</h1>
-            <span class="pill pill-warn">${pendingAll.length} Menunggu</span>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h1 class="sec-title" style="font-size:16px;">DASBOR KEPUTUSAN KEPALA UNIT (3 PINTU PEMOHON)</h1>
+            <span class="pill pill-warn">${pendingAll.length} Menunggu Keputusan</span>
           </div>
-          <small style="color:var(--text-muted);">Diperbarui: Hari ini • Klik baris untuk membuka ruang kerja</small>
+          <small style="color:var(--text-muted);">Klik baris untuk membuka Ruang Kerja Keputusan</small>
         </div>
 
         <div class="grid grid-2-1 mb-24">
@@ -42,31 +215,36 @@ window.Views = window.Views || {};
             <div class="sec-head" style="margin-bottom:14px;">
               <div class="tab-bar">
                 <button type="button" class="tab-btn ${_decFilter === 'Semua' ? 'active' : ''}" onclick="Views.setDecFilter('Semua')">Semua (${pendingAll.length})</button>
-                <button type="button" class="tab-btn ${_decFilter === 'Konflik' ? 'active' : ''}" onclick="Views.setDecFilter('Konflik')">Konflik Sarpras (${pendingAll.filter(x => x.konflik_info).length})</button>
-                <button type="button" class="tab-btn ${_decFilter === 'Mendesak' ? 'active' : ''}" onclick="Views.setDecFilter('Mendesak')">Mendesak (${pendingAll.filter(x => x.urgensi === 'Urgent' || x.urgensi === 'Tinggi').length})</button>
+                <button type="button" class="tab-btn ${_decFilter === 'Mahasiswa' ? 'active' : ''}" onclick="Views.setDecFilter('Mahasiswa')">🎓 Mahasiswa (${pendingAll.filter(x => Store.getTicketOrigin(x) === 'Mahasiswa').length})</button>
+                <button type="button" class="tab-btn ${_decFilter === 'Dosen & Tendik' ? 'active' : ''}" onclick="Views.setDecFilter('Dosen & Tendik')">👨‍🏫 Dosen (${pendingAll.filter(x => Store.getTicketOrigin(x) === 'Dosen & Tendik').length})</button>
+                <button type="button" class="tab-btn ${_decFilter === 'Eksternal' ? 'active' : ''}" onclick="Views.setDecFilter('Eksternal')">🌐 Eksternal (${pendingAll.filter(x => Store.getTicketOrigin(x) === 'Eksternal').length})</button>
+                <button type="button" class="tab-btn ${_decFilter === 'SLA' ? 'active' : ''}" onclick="Views.setDecFilter('SLA')">🚨 SLA (${pendingAll.filter(x => Store.isSlaAlert(x)).length})</button>
               </div>
-              <small style="color:var(--text-muted);">Pilih baris untuk memeriksa</small>
             </div>
 
             <div style="display:flex;flex-direction:column;gap:10px;">
               ${filtered.map(t => `
                 <div class="decision-row ${active && active.no_tiket === t.no_tiket ? 'active' : ''}" onclick="Views.selectDec('${esc(t.no_tiket)}')">
                   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
-                    <div style="display:flex;align-items:center;gap:8px;">
-                      <span class="pill pill-navy">${esc(t.no_agenda || t.no_tiket)}</span>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <span class="pill pill-navy">${esc(t.no_tiket)}</span>
+                      ${UIHelpers.originPill(t)}
                       <strong style="font-size:15px;">${esc(t.judul)}</strong>
                     </div>
-                    ${t.konflik_info ? `<span class="pill pill-err">⚠ Konflik Terdeteksi</span>` : pill(t.status)}
+                    <div style="display:flex;gap:6px;align-items:center;">
+                      ${Store.isSlaAlert(t) ? `<span class="pill pill-err">⏰ SLA</span>` : ''}
+                      ${t.konflik_info ? `<span class="pill pill-err">⚠ Konflik</span>` : pill(t.status)}
+                    </div>
                   </div>
                   <div style="font-size:12.5px;color:var(--text-secondary);margin-bottom:6px;">
-                    Organisasi: <strong>${esc(t.unit)}</strong> &nbsp;•&nbsp; Penangan: <strong>${esc(t.pic)}</strong>
+                    Pemohon: <strong>${esc(t.pemohon)}</strong> (${esc(t.unit)}) &nbsp;•&nbsp; PIC: <strong>${esc(t.pic)}</strong>
                   </div>
                   <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
-                    <span style="color:var(--err-text);font-weight:600;">Batas balasan: ${esc(t.target_selesai)}</span>
+                    <span style="color:var(--err-text);font-weight:600;">Target / Batas: ${esc(t.target_selesai)}</span>
                     <strong style="color:var(--navy);">Buka Ruang Kerja →</strong>
                   </div>
                 </div>
-              `).join('') || '<div style="text-align:center;padding:36px;color:var(--text-muted);">🎉 Semua pengajuan sudah diputuskan!</div>'}
+              `).join('') || '<div style="text-align:center;padding:36px;color:var(--text-muted);">🎉 Tidak ada antrean keputusan pada kategori ini!</div>'}
             </div>
           </div>
 

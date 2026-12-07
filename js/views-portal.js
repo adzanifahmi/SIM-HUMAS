@@ -1,8 +1,14 @@
 /**
  * ============================================================================
- * SIM-HUMAS — Views: Beranda, Portal App Launcher, Login, Servicedesk,
- *             Ajukan Layanan (8 Formulir), & Daftar/Detail Tiket
+ * SIM-HUMAS v2.0 — Portal Layanan 3-in-1 (Mahasiswa, Dosen, Eksternal)
+ *                  + Antrean Tiket Internal
  * ============================================================================
+ * 4 Menu Bersih di Web Publik:
+ * 1. SIM-HUMAS Servicedesk (#/servicedesk)
+ * 2. Ajukan Layanan (#/ajukan) -> 3-in-1 + Cek Bentrok Ruangan Otomatis + Bukti QR
+ * 3. Pelacakan Tiket (#/lacak-tiket) -> Lacak No.Tiket+4Digit WA/Email + Daftar Saya + Surat PDF QR
+ * 4. Jadwal & Booking (#/booking -> ada di views-sarpras.js)
+ * + Satu Pintu Login Cerdas (#/login)
  */
 window.Views = window.Views || {};
 
@@ -19,288 +25,728 @@ window.Views = window.Views || {};
     if (/ditolak|urgent|berat|sedang|prioritas|pemeliharaan/i.test(s)) return '<span class="pill pill-err">' + esc(s) + '</span>';
     return '<span class="pill pill-info">' + esc(s) + '</span>';
   }
-  window.UIHelpers = { esc: esc, statusPill: statusPill };
 
-  // --------------------------------------------------------------------------
-  // 1. BERANDA PUBLIK (Sesuai Stitch #1: Beranda Desktop)
-  // --------------------------------------------------------------------------
-  window.Views.beranda = function () {
-    const d = Store.data;
-    const u = Store.user;
-    const suratCount = 1280 + d.arsip.length;
-    const ruangCount = 36 + d.fasilitas.length;
-    return `
-      <div class="container">
-        <div class="hero-banner" style="border-radius:16px 16px 0 0;">
-          <span class="hero-badge"><span style="width:8px;height:8px;border-radius:50%;background:var(--gold);display:inline-block;"></span> PORTAL LAYANAN TERPADU</span>
-          <h1>Layanan Surat dan Fasilitas Kampus</h1>
-          <p>Ajukan surat resmi, izin kegiatan kemahasiswaan, permintaan desain media, serta peminjaman ruangan dan peralatan kampus dalam satu pintu yang transparan dan terukur.</p>
-          <div style="display:flex;gap:12px;flex-wrap:wrap;">
-            <a href="#/ajukan" class="btn btn-gold">${icon('file-plus')} Ajukan Surat &amp; Layanan</a>
-            <a href="#/booking" class="btn btn-white">${icon('calendar-check')} Cek Ketersediaan</a>
-            <a href="#/portal" class="btn btn-outline" style="background:rgba(255,255,255,0.1);color:#fff;border-color:rgba(255,255,255,0.28);">${icon('grid')} Buka App Launcher</a>
-          </div>
-        </div>
-        <div class="quick-bar mb-24">
-          <div class="quick-links">
-            <a href="#/servicedesk" class="quick-link">${icon('headset')} Layanan</a>
-            <a href="#/manajemen" class="quick-link">${icon('check-square')} Tugas</a>
-            <a href="#/booking" class="quick-link">${icon('calendar-check')} Booking</a>
-            <a href="#/laporan" class="quick-link">${icon('bar-chart')} Laporan</a>
-            <a href="#/inventaris" class="quick-link">${icon('box')} Inventaris</a>
-          </div>
-          ${u
-            ? `<a href="#/portal" class="btn btn-gold btn-sm">${icon('grid')} Ruang Kerja ${esc(u.nama)}</a>`
-            : `<a href="#/login" class="btn btn-gold btn-sm">${icon('log-in')} Masuk dengan akun kampus</a>`}
-        </div>
+  function originPill(t) {
+    const orig = Store.getTicketOrigin(t);
+    if (orig === 'Eksternal') return '<span class="pill pill-gold" style="background:var(--gold-soft);color:#854D0E;">🌐 Eksternal</span>';
+    if (orig === 'Dosen & Tendik') return '<span class="pill pill-info">👨‍🏫 Dosen/Tendik</span>';
+    return '<span class="pill pill-muted">🎓 Mahasiswa</span>';
+  }
 
-        <div class="sec-head">
-          <div>
-            <h2 class="sec-title">Layanan Utama Kampus</h2>
-            <p class="page-sub" style="margin-top:4px;">Pilih layanan untuk memulai pengajuan atau pantau status tiket secara langsung.</p>
-          </div>
-          <a href="#/servicedesk" class="btn btn-outline btn-sm">Semua 8 Layanan ${icon('arrow-right')}</a>
-        </div>
+  // Generator SVG QR Code ringan untuk Bukti Pengajuan & Surat Persetujuan
+  function makeTicketQrSvg(code, sz) {
+    let hash = 2166136261;
+    const str = String(code || 'SIMHUMAS');
+    for (let i = 0; i < str.length; i++) {
+      hash ^= str.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const size = 21, cell = sz || 5;
+    let rects = '';
+    function finder(ox, oy) {
+      return `<rect x="${ox * cell}" y="${oy * cell}" width="${7 * cell}" height="${7 * cell}" fill="#0B2945"/>` +
+             `<rect x="${(ox + 1) * cell}" y="${(oy + 1) * cell}" width="${5 * cell}" height="${5 * cell}" fill="#FFFFFF"/>` +
+             `<rect x="${(ox + 2) * cell}" y="${(oy + 2) * cell}" width="${3 * cell}" height="${3 * cell}" fill="#0B2945"/>`;
+    }
+    rects += finder(0, 0) + finder(size - 7, 0) + finder(0, size - 7);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if ((x < 8 && y < 8) || (x >= size - 8 && y < 8) || (x < 8 && y >= size - 8)) continue;
+        hash = Math.imul(hash ^ (x * 31 + y * 17), 16777619);
+        if ((hash >>> 0) % 2 === 0) rects += `<rect x="${x * cell}" y="${y * cell}" width="${cell}" height="${cell}" fill="#0B2945"/>`;
+      }
+    }
+    const px = size * cell;
+    return `<svg width="${px}" height="${px}" viewBox="0 0 ${px} ${px}" style="background:#fff;padding:8px;border:1px solid #D5DFE7;border-radius:8px;flex-shrink:0;">${rects}</svg>`;
+  }
 
-        <div class="grid grid-4 mb-24">
-          ${[
-            { no: '01', ico: 'mail', title: 'Surat dan Undangan', desc: 'Permohonan surat keterangan aktif, pengantar penelitian, dan undangan resmi unit kerja.', act: 'Surat dan Undangan' },
-            { no: '02', ico: 'shield-check', title: 'Izin Kegiatan & Liputan', desc: 'Pengajuan izin penyelenggaraan seminar, lokakarya, dokumentasi, dan publikasi berita.', act: 'Dokumentasi Kegiatan' },
-            { no: '03', ico: 'building', title: 'Peminjaman Ruangan', desc: 'Cek jadwal dan reservasi ruang kuliah umum, auditorium, serta ruang rapat fakultas.', act: 'Peminjaman Ruangan' },
-            { no: '04', ico: 'box', title: 'Peminjaman Alat & Desain', desc: 'Peminjaman proyektor, tata suara, perangkat konferensi, serta permintaan desain media.', act: 'Permintaan Desain' }
-          ].map(c => `
-            <div class="card card-hover" style="border-top:3px solid var(--gold);display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
-              <div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-                  <span class="drop-ico bg-navy-soft">${icon(c.ico)}</span>
-                  <span class="tabular" style="font-size:12px;font-weight:700;color:var(--text-muted);">${c.no}</span>
-                </div>
-                <h3 style="margin:0 0 6px;font-size:16px;">${c.title}</h3>
-                <p style="margin:0;font-size:13px;color:var(--text-secondary);">${c.desc}</p>
-              </div>
-              <a href="#/ajukan?jenis=${encodeURIComponent(c.act)}" style="display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px;color:var(--navy);padding-top:10px;border-top:1px solid var(--border-light);">
-                <span>Pilih Layanan</span> ${icon('arrow-right')}
-              </a>
-            </div>
-          `).join('')}
-        </div>
+  window.UIHelpers = { esc: esc, statusPill: statusPill, originPill: originPill, makeTicketQrSvg: makeTicketQrSvg };
 
-        <div class="grid grid-1-2">
-          <div class="card">
-            <h2 class="sec-title mb-16">Kinerja Layanan</h2>
-            <div style="display:flex;align-items:center;gap:18px;margin-bottom:16px;">
-              <svg width="78" height="78" viewBox="0 0 80 80" style="flex-shrink:0;">
-                <circle cx="40" cy="40" r="32" fill="none" stroke="var(--bg-muted)" stroke-width="8"/>
-                <circle cx="40" cy="40" r="32" fill="none" stroke="var(--gold)" stroke-width="8" stroke-dasharray="185 201" stroke-linecap="round" transform="rotate(-90 40 40)"/>
-                <text x="40" y="45" text-anchor="middle" font-size="16" font-weight="800" fill="currentColor">92%</text>
-              </svg>
-              <div>
-                <strong style="font-size:15px;">Penyelesaian Tepat Waktu</strong>
-                <p style="margin:4px 0 0;font-size:12.5px;color:var(--text-secondary);">Rata-rata waktu verifikasi surat dan fasilitas kurang dari 1×24 jam kerja.</p>
-              </div>
-            </div>
-            <div class="grid grid-2">
-              <div style="background:var(--bg-subtle);padding:12px;border-radius:10px;">
-                <small style="color:var(--text-muted);display:block;">Surat Terbit</small>
-                <strong class="tabular" style="font-size:20px;">${suratCount.toLocaleString('id-ID')}</strong>
-              </div>
-              <div style="background:var(--bg-subtle);padding:12px;border-radius:10px;">
-                <small style="color:var(--text-muted);display:block;">Fasilitas Aktif</small>
-                <strong class="tabular" style="font-size:20px;">${ruangCount} Unit</strong>
-              </div>
-            </div>
-          </div>
-
-          <div class="card card-navy" style="display:flex;flex-direction:column;justify-content:space-between;gap:18px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
-              <div>
-                <small style="color:var(--gold);font-weight:700;letter-spacing:0.05em;">AKSES TERINTEGRASI SSO</small>
-                <h2 style="margin:6px 0;font-size:24px;">Siap Mengajukan Layanan?</h2>
-                <p style="margin:0;color:rgba(255,255,255,0.8);max-width:440px;">Masuk menggunakan akun kampus Anda untuk melacak status pengajuan secara real-time dan mengunduh surat bertanda tangan elektronik.</p>
-              </div>
-              <a href="${u ? '#/tiket' : '#/login'}" class="btn btn-gold">${icon('user')} ${u ? 'Pantau Tiket Saya' : 'Masuk dengan akun kampus'}</a>
-            </div>
-            <div class="grid grid-3">
-              <div style="background:rgba(255,255,255,0.08);padding:10px 12px;border-radius:10px;display:flex;align-items:center;gap:8px;">
-                <span class="pill pill-ok">Disetujui</span> <span style="font-size:12.5px;">Auditorium Utama</span>
-              </div>
-              <div style="background:rgba(255,255,255,0.08);padding:10px 12px;border-radius:10px;display:flex;align-items:center;gap:8px;">
-                <span class="pill pill-info">Ditinjau</span> <span style="font-size:12.5px;">Surat Izin Riset</span>
-              </div>
-              <div style="background:rgba(255,255,255,0.08);padding:10px 12px;border-radius:10px;display:flex;align-items:center;gap:8px;">
-                <span class="pill pill-warn">Menunggu</span> <span style="font-size:12.5px;">Proyektor &amp; Audio</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
+  const SERVICE_META = {
+    'Surat dan Undangan':            { ico: 'file-text', bg: 'bg-navy-soft', desc: 'Surat izin kegiatan, keterangan aktif, pengantar riset & undangan resmi.' },
+    'Peminjaman Ruangan':            { ico: 'building', bg: 'bg-green-soft', desc: 'Reservasi aula utama, ruang sidang, ruang rapat & laboratorium.' },
+    'Peminjaman Barang':             { ico: 'box', bg: 'bg-blue-soft', desc: 'Proyektor, mikrofon nirkabel, kamera, sound system & perlengkapan acara.' },
+    'Dokumentasi Kegiatan':          { ico: 'clapperboard', bg: 'bg-teal-soft', desc: 'Penugasan fotografer, videografer & liputan kegiatan kampus.' },
+    'Laporan Kerusakan':             { ico: 'wrench', bg: 'bg-rose-soft', desc: 'Lapor kendala AC, proyektor, listrik, jaringan WiFi & sanitasi.' },
+    'Permintaan Desain':             { ico: 'palette', bg: 'bg-blue-soft', desc: 'Desain poster, banner, backdrop panggung, flyer & materi publikasi.' },
+    'Publikasi Berita':              { ico: 'megaphone', bg: 'bg-gold-soft', desc: 'Rilis berita ke portal kampus, press release & media sosial resmi.' },
+    'Kunjungan & Studi Banding':     { ico: 'building', bg: 'bg-teal-soft', desc: 'Permohonan kunjungan sekolah, instansi luar, studi banding & audiensi.' },
+    'Kerja Sama & Kemitraan':        { ico: 'shield-check', bg: 'bg-navy-soft', desc: 'Penjajakan MoU, sponsorship kegiatan, magang & kemitraan industri.' },
+    'Permohonan Liputan / Media':    { ico: 'megaphone', bg: 'bg-gold-soft', desc: 'Permohonan wawancara narasumber kampus & konfirmasi rilis media luar.' },
+    'Peminjaman Fasilitas Umum':     { ico: 'calendar-check', bg: 'bg-green-soft', desc: 'Permohonan pemakaian auditorium atau fasilitas umum oleh mitra eksternal.' },
+    'Pengaduan & Aspirasi Masyarakat':{ ico: 'headset', bg: 'bg-rose-soft', desc: 'Penyampaian masukan, keluhan layanan publik, atau informasi kehumasan.' }
   };
 
-  // --------------------------------------------------------------------------
-  // 2. PORTAL UTAMA / APP LAUNCHER (Sesuai Stitch #11 + Referensi THE HUB)
-  // --------------------------------------------------------------------------
-  window.Views.portal = function () {
-    const d = Store.data;
-    const u = Store.user || { nama: 'Kepala Unit', role: 'Kepala Unit' };
-    const tiketBaru = d.tiket.filter(t => t.status === 'Menunggu' || t.status === 'Ditinjau').length;
-    const kontenAktif = d.konten.length;
-    const asetCount = 244 + d.inventaris.length;
-    const perbaikanAktif = d.perbaikan.filter(p => p.status !== 'Selesai').length;
+  // ==========================================================================
+  // MENU 1: SIM-HUMAS SERVICEDESK (Beranda Utama Portal 3-in-1)
+  // ==========================================================================
+  let _srvTab = '';
 
-    const tiles = [
-      { route: 'dasbor', ico: 'grid', bg: 'bg-blue-soft', title: 'Dashboard', sub: 'Ruang kerja keputusan', badge: tiketBaru },
-      { route: 'media', ico: 'clapperboard', bg: 'bg-blue-soft', title: 'Media Center', sub: 'Kalender & produksi', badge: kontenAktif },
-      { route: 'humas', ico: 'megaphone', bg: 'bg-teal-soft', title: 'Humas Center', sub: 'Berita & relasi media' },
-      { route: 'inventaris', ico: 'building', bg: 'bg-green-soft', title: 'Sarpras', sub: 'Inventaris & QR Aset' },
-      { route: 'dam', ico: 'images', bg: 'bg-rose-soft', title: 'Digital Assets', sub: 'Galeri foto & template' },
-      { route: 'analytics', ico: 'trending-up', bg: 'bg-gold-soft', title: 'Media Analytics', sub: 'Performa kanal digital' },
-      { route: 'servicedesk', ico: 'headset', bg: 'bg-blue-soft', title: 'Helpdesk', sub: 'Layanan satu pintu', badge: tiketBaru },
-      { route: 'manajemen', ico: 'check-square', bg: 'bg-green-soft', title: 'Manajemen Tugas', sub: 'Tugas, RKA & KPI' },
-      { route: 'booking', ico: 'calendar-check', bg: 'bg-gold-soft', title: 'Booking Ruangan', sub: 'Jadwal & ketersediaan' },
-      { route: 'procurement', ico: 'wallet', bg: 'bg-gold-soft', title: 'Pengadaan', sub: '6 tahap & vendor' },
-      { route: 'arsip', ico: 'folder-archive', bg: 'bg-navy-soft', title: 'E-Arsip', sub: 'Surat keluar digital' },
-      { route: 'laporan', ico: 'bar-chart', bg: 'bg-blue-soft', title: 'Laporan Kinerja', sub: 'Grafik & Excel/PDF' }
+  window.Views.servicedesk = function () {
+    const u = Store.user;
+    const isInternal = Store.isInternal();
+    const activeTab = _srvTab || (u && !isInternal ? u.role : 'Mahasiswa');
+    const services = Store.getServicesForApplicant(activeTab);
+
+    const faqs = [
+      { q: 'Siapa saja yang dapat menggunakan portal SIM-HUMAS ini?', a: 'Portal ini adalah layanan 3-in-1 untuk Mahasiswa, Dosen & Tendik, serta Pihak Eksternal (sekolah, mitra industri, media, dan masyarakat umum).' },
+      { q: 'Apakah Pihak Eksternal harus membuat akun / punya NIM terlebih dahulu?', a: 'Tidak perlu. Pihak Eksternal dapat langsung membuka menu "Ajukan Layanan", memilih tab "Eksternal / Mitra", dan sesudah mengirim akan langsung mendapatkan Bukti Tiket ber-QR untuk dilacak di menu "Pelacakan Tiket".' },
+      { q: 'Bagaimana cara mengunduh surat izin atau bukti persetujuan?', a: 'Buka menu "Pelacakan Tiket". Begitu permohonan Anda disetujui Kepala Unit, tombol "Unduh Surat / Bukti Persetujuan (PDF Ber-QR)" otomatis tersedia pada tiket Anda.' },
+      { q: 'Bagaimana agar pengajuan ruangan tidak ditolak karena jadwal bentrok?', a: 'Anda dapat memeriksa kalender di menu "Jadwal & Booking", atau langsung memilih ruangan di form "Ajukan Layanan" — sistem otomatis mengecek ketersediaan jam secara langsung sebelum dikirim.' }
     ];
 
-    const ann = d.pengumuman[0] || { judul: 'Selamat Datang di SIM-HUMAS', penulis: 'Tim Pengelola', tanggal: 'Hari ini', isi: 'Semua modul layanan kini terhubung dalam satu portal.', praise: 12 };
-
     return `
       <div class="container">
-        <div class="hero-banner mb-24" style="display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap;">
+        <!-- Hero Utama Portal 3-in-1 -->
+        <div class="hero-banner mb-24">
+          <span class="hero-badge hero-badge-gold">● PORTAL LAYANAN SATU PINTU 3-IN-1</span>
+          <h1>Selamat Datang di SIM-HUMAS Servicedesk</h1>
+          <p>Pusat layanan resmi Media, Humas, dan Sarana Prasarana untuk <strong>Mahasiswa</strong>, <strong>Dosen &amp; Tendik</strong>, serta <strong>Mitra Eksternal</strong>. Jam operasional: ${esc(Store.data.settings.JAM_LAYANAN)}.</p>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;">
+            <a href="#/ajukan" class="btn btn-gold">${icon('file-plus')} Ajukan Layanan Sekarang</a>
+            <a href="#/lacak-tiket" class="btn btn-white">${icon('ticket')} Lacak Status Tiket ${u && !isInternal ? '(' + Store.getMyTickets().length + ')' : ''}</a>
+            <a href="#/booking" class="btn btn-outline" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.3);">${icon('calendar-check')} Cek Jadwal &amp; Booking</a>
+            ${isInternal ? `<a href="#/${Store.getHomeRoute()}" class="btn btn-gold">${icon('shield-check')} Kembali ke Dashboard ${esc(u.role)}</a>` : ''}
+          </div>
+        </div>
+
+        <!-- Pemilih Katalog Layanan 3-in-1 -->
+        <div class="sec-head">
           <div>
-            <span class="hero-badge hero-badge-gold">${icon('shield-check')} PORTAL KERJA TERPADU</span>
-            <h1>Selamat datang, ${esc(u.nama)}!</h1>
-            <p>Kelola pekerjaan, layanan, publikasi, dan fasilitas kampus dalam satu platform terpadu. Peran aktif: <strong>${esc(u.role)}</strong>.</p>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;">
-              <a href="#/dasbor" class="btn btn-gold">${icon('grid')} Dashboard Operasional Kampus</a>
-              <a href="#/maintenance" class="btn btn-white">${icon('wrench')} Papan Pemeliharaan (${perbaikanAktif})</a>
-            </div>
+            <h2 class="sec-title">Katalog Layanan Berdasarkan Kategori Pemohon</h2>
+            <p class="page-sub" style="margin-top:4px;">Pilih kategori Anda untuk melihat formulir layanan yang sesuai.</p>
           </div>
-          <div style="background:rgba(0,20,41,0.5);border:1px solid rgba(255,255,255,0.16);border-radius:14px;padding:18px 22px;display:flex;align-items:center;gap:18px;min-width:265px;">
-            <div>
-              <small style="letter-spacing:0.06em;font-weight:700;color:rgba(255,255,255,0.68);">STATUS SISTEM</small>
-              <div style="font-size:17px;font-weight:800;margin:2px 0;">Operasional Normal</div>
-              <small style="color:var(--gold);">12 Modul Terhubung</small>
-            </div>
-            <svg width="58" height="58" viewBox="0 0 64 64">
-              <circle cx="32" cy="32" r="25" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="6"/>
-              <circle cx="32" cy="32" r="25" fill="none" stroke="#F5C443" stroke-width="6" stroke-dasharray="152 157" stroke-linecap="round" transform="rotate(-90 32 32)"/>
-              <text x="32" y="36" text-anchor="middle" font-size="13" font-weight="800" fill="#FFFFFF">98%</text>
-            </svg>
-          </div>
+          ${u && !isInternal
+            ? `<span class="pill pill-ok">✓ Login sebagai ${esc(u.role)}</span>`
+            : `<div class="tab-bar">
+                <button type="button" class="tab-btn ${activeTab === 'Mahasiswa' ? 'active' : ''}" onclick="Views.setSrvTab('Mahasiswa')">🎓 Mahasiswa</button>
+                <button type="button" class="tab-btn ${activeTab === 'Dosen & Tendik' ? 'active' : ''}" onclick="Views.setSrvTab('Dosen & Tendik')">👨‍🏫 Dosen &amp; Tendik</button>
+                <button type="button" class="tab-btn ${activeTab === 'Eksternal' ? 'active' : ''}" onclick="Views.setSrvTab('Eksternal')">🌐 Eksternal / Mitra</button>
+               </div>`}
         </div>
 
-        <div class="sec-head">
-          <h2 class="sec-title">Ringkasan Aktivitas</h2>
-          <small style="color:var(--text-muted);">Pembaruan terkini hari ini</small>
-        </div>
-
-        <div class="grid grid-4 mb-24">
-          <div class="card stat-card card-hover" onclick="App.go('tiket')" style="cursor:pointer;">
-            <div class="stat-top"><span class="stat-label">Permintaan Masuk</span><span class="drop-ico bg-blue-soft">${icon('ticket')}</span></div>
-            <div class="stat-bot"><span class="stat-val tabular">${d.tiket.length + 7}</span><span class="pill pill-info">Baru</span></div>
-          </div>
-          <div class="card stat-card card-hover" onclick="App.go('media')" style="cursor:pointer;">
-            <div class="stat-top"><span class="stat-label">Konten Diproses</span><span class="drop-ico bg-gold-soft">${icon('clapperboard')}</span></div>
-            <div class="stat-bot"><span class="stat-val tabular">${kontenAktif + 3}</span><span class="pill pill-warn">Berjalan</span></div>
-          </div>
-          <div class="card stat-card card-hover" onclick="App.go('inventaris')" style="cursor:pointer;">
-            <div class="stat-top"><span class="stat-label">Inventaris Aset</span><span class="drop-ico bg-green-soft">${icon('box')}</span></div>
-            <div class="stat-bot"><span class="stat-val tabular">${asetCount}</span><span class="pill pill-ok">Terdata</span></div>
-          </div>
-          <div class="card stat-card card-hover" onclick="App.go('maintenance')" style="cursor:pointer;">
-            <div class="stat-top"><span class="stat-label">Perbaikan Tertunda</span><span class="drop-ico bg-rose-soft">${icon('wrench')}</span></div>
-            <div class="stat-bot"><span class="stat-val tabular">${perbaikanAktif}</span><span class="pill pill-err">Prioritas</span></div>
-          </div>
-        </div>
-
-        <div class="sec-head">
-          <h2 class="sec-title">Aplikasi Saya</h2>
-          <div style="display:flex;align-items:center;gap:10px;">
-            <input type="search" class="input" id="portalTileSearch" placeholder="Cari modul cepat..." style="height:36px;width:210px;" oninput="Views.filterPortalTiles(this.value)" />
-            <small style="color:var(--text-muted);">12 Modul Layanan</small>
-          </div>
-        </div>
-
-        <div class="grid grid-4 app-tile-grid-mobile mb-24" id="portalTilesGrid">
-          ${tiles.map(t => `
-            <a href="#/${t.route}" class="app-tile" data-tile="${esc(t.title.toLowerCase() + ' ' + t.sub.toLowerCase())}">
-              ${t.badge ? `<span class="tile-badge">${t.badge}</span>` : ''}
-              <span class="app-tile-ico ${t.bg}">${icon(t.ico)}</span>
-              <div><strong>${t.title}</strong><small style="display:block;margin-top:2px;">${t.sub}</small></div>
-            </a>
-          `).join('')}
-        </div>
-
-        <!-- Intranet Hub Widgets (THE HUB): Pengumuman, Agenda & Umpan Balik -->
-        <div class="grid grid-3">
-          <div class="card">
-            <h2 class="sec-title mb-16">Kabar &amp; Apresiasi Unit</h2>
-            <div style="font-weight:700;margin-bottom:4px;">${esc(ann.judul)}</div>
-            <small style="color:var(--text-muted);display:block;margin-bottom:10px;">${esc(ann.penulis)} • ${esc(ann.tanggal)}</small>
-            <p style="margin:0 0 14px;color:var(--text-secondary);font-size:13px;">${esc(ann.isi)}</p>
-            <button type="button" class="btn btn-navy btn-sm" onclick="Views.praiseAnn()">
-              ${icon('check-circle')} Beri Apresiasi (<span id="annPraiseNum">${ann.praise || 18}</span>)
-            </button>
-          </div>
-
-          <div class="card">
-            <h2 class="sec-title mb-16">Agenda Terdekat</h2>
-            <div style="display:flex;flex-direction:column;gap:10px;">
-              ${d.kegiatan.map(k => `
-                <div style="background:var(--bg-subtle);padding:10px 12px;border-radius:9px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                  <div>
-                    <strong style="font-size:13px;display:block;">${esc(k.nama)}</strong>
-                    <small style="color:var(--text-muted);">${esc(k.lokasi)} • ${esc(k.tanggal)}</small>
+        <div class="grid grid-3 mb-24" id="serviceCardsGrid">
+          ${services.map(name => {
+            const m = SERVICE_META[name] || { ico: 'file-text', bg: 'bg-blue-soft', desc: 'Permohonan layanan resmi kampus.' };
+            return `
+              <a href="#/ajukan?pemohon=${encodeURIComponent(activeTab)}&jenis=${encodeURIComponent(name)}" class="card card-hover" style="border-top:3px solid var(--gold);display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                    <span class="drop-ico ${m.bg}">${icon(m.ico)}</span>
+                    <span class="pill pill-muted" style="font-size:11px;">${esc(activeTab)}</span>
                   </div>
-                  ${statusPill(k.status)}
+                  <h3 style="margin:0 0 6px;font-size:15.5px;">${esc(name)}</h3>
+                  <p style="margin:0;font-size:13px;color:var(--text-secondary);">${esc(m.desc)}</p>
                 </div>
-              `).join('')}
-            </div>
-          </div>
+                <span style="font-size:13px;font-weight:700;color:var(--navy);display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
+                  <span>Buka Formulir</span> ${icon('arrow-right')}
+                </span>
+              </a>
+            `;
+          }).join('')}
+        </div>
 
-          <div class="card">
-            <h2 class="sec-title mb-16">Umpan Balik Cepat</h2>
-            <form onsubmit="Views.submitFeedback(event)">
-              <textarea class="textarea mb-16" id="fbText" placeholder="Ada kebutuhan modul atau masukan untuk portal SIM-HUMAS? Sampaikan di sini..." required></textarea>
-              <button type="submit" class="btn btn-gold btn-sm btn-block">${icon('mail')} Kirim Masukan</button>
-            </form>
+        <!-- Panduan Alur 3 Langkah + FAQ -->
+        <div class="grid grid-3 mb-24">
+          <div class="card" style="display:flex;gap:14px;align-items:flex-start;">
+            <span class="drop-ico bg-gold-soft"><strong>01</strong></span>
+            <div><strong style="display:block;margin-bottom:4px;">Isi Form &amp; Cek Jadwal</strong><small style="color:var(--text-secondary);">Pilih layanan sesuai kategori Anda. Ketersediaan ruang dicek otomatis.</small></div>
           </div>
+          <div class="card" style="display:flex;gap:14px;align-items:flex-start;">
+            <span class="drop-ico bg-blue-soft"><strong>02</strong></span>
+            <div><strong style="display:block;margin-bottom:4px;">Simpan Bukti Tiket QR</strong><small style="color:var(--text-secondary);">Dapatkan nomor tiket unik (mis. SH-2026-0136) sesaat setelah pengajuan dikirim.</small></div>
+          </div>
+          <div class="card" style="display:flex;gap:14px;align-items:flex-start;">
+            <span class="drop-ico bg-green-soft"><strong>03</strong></span>
+            <div><strong style="display:block;margin-bottom:4px;">Pantau &amp; Unduh Surat</strong><small style="color:var(--text-secondary);">Cek progres di menu Pelacakan Tiket dan unduh surat persetujuan ber-QR.</small></div>
+          </div>
+        </div>
+
+        <div class="sec-head"><h2 class="sec-title">Pertanyaan Umum (FAQ)</h2></div>
+        <div>
+          ${faqs.map((f, i) => `
+            <div class="faq-item ${i === 0 ? 'open' : ''}">
+              <button type="button" class="faq-q" onclick="this.parentElement.classList.toggle('open')">
+                <span style="display:flex;align-items:center;gap:12px;">
+                  <span class="drop-ico bg-blue-soft" style="width:30px;height:30px;">${icon('headset')}</span>
+                  <span>${f.q}</span>
+                </span>
+                ${icon('chevron-down')}
+              </button>
+              <div class="faq-a">${f.a}</div>
+            </div>
+          `).join('')}
         </div>
       </div>
     `;
   };
 
-  window.Views.filterPortalTiles = function (q) {
-    const s = String(q || '').toLowerCase().trim();
-    document.querySelectorAll('#portalTilesGrid .app-tile').forEach(function (el) {
-      el.style.display = (!s || el.getAttribute('data-tile').indexOf(s) > -1) ? '' : 'none';
-    });
+  window.Views.beranda = window.Views.servicedesk;
+  window.Views.setSrvTab = function (t) { _srvTab = t; App.rerenderActive(); };
+
+  // ==========================================================================
+  // MENU 2: AJUKAN LAYANAN (3-in-1 + Cek Bentrok Otomatis + Bukti QR Instan)
+  // ==========================================================================
+  let _formApplicant = '';
+
+  window.Views.ajukan = function (params) {
+    const u = Store.user;
+    const isInternal = Store.isInternal();
+    const lockedRole = (u && !isInternal) ? u.role : '';
+    const applicant = lockedRole || (params && params.pemohon) || _formApplicant || (isInternal ? 'Dosen & Tendik' : 'Eksternal');
+    _formApplicant = applicant;
+
+    const options = Store.getServicesForApplicant(applicant);
+    const reqJenis = params && params.jenis;
+    const selectedJenis = (reqJenis && options.indexOf(reqJenis) > -1) ? reqJenis : options[0];
+    const ruangList = Store.data.fasilitas.filter(f => f.jenis === 'Ruangan');
+    const needLoginNotice = !u && (applicant === 'Mahasiswa' || applicant === 'Dosen & Tendik');
+
+    return `
+      <div class="container" style="max-width:880px;">
+        <div class="page-header">
+          <div>
+            <div class="page-eyebrow">FORMULIR LAYANAN 3-IN-1</div>
+            <h1 class="page-title">Ajukan Layanan Resmi SIM-HUMAS</h1>
+            <p class="page-sub">Pilih kategori pemohon, lengkapi rincian kebutuhan, dan dapatkan bukti tiket ber-QR secara instan.</p>
+          </div>
+          <a href="#/lacak-tiket" class="btn btn-outline btn-sm">${icon('ticket')} Pelacakan Tiket</a>
+        </div>
+
+        ${!lockedRole ? `
+          <div class="card mb-16" style="padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div>
+              <strong style="font-size:13.5px;display:block;">Saya Mengajukan Sebagai:</strong>
+              <small style="color:var(--text-muted);">Pihak Eksternal / Mitra dapat langsung mengisi formulir tanpa perlu login akun kampus.</small>
+            </div>
+            <div class="tab-bar">
+              <button type="button" class="tab-btn ${applicant === 'Mahasiswa' ? 'active' : ''}" onclick="Views.setFormApplicant('Mahasiswa')">🎓 Mahasiswa</button>
+              <button type="button" class="tab-btn ${applicant === 'Dosen & Tendik' ? 'active' : ''}" onclick="Views.setFormApplicant('Dosen & Tendik')">👨‍🏫 Dosen &amp; Tendik</button>
+              <button type="button" class="tab-btn ${applicant === 'Eksternal' ? 'active' : ''}" onclick="Views.setFormApplicant('Eksternal')">🌐 Eksternal / Mitra</button>
+            </div>
+          </div>
+        ` : ''}
+
+        ${needLoginNotice ? `
+          <div class="role-Banner-strip">
+            <div>
+              <strong>Login Direkomendasikan untuk ${esc(applicant)}</strong>
+              <small style="display:block;color:var(--text-secondary);">Masuk dengan akun kampus agar tiket otomatis tersimpan di daftar riwayat akun Anda, atau tetap lanjut isi di bawah dengan verifikasi Email/WA.</small>
+            </div>
+            <a href="#/login" class="btn btn-navy btn-sm">${icon('log-in')} Masuk Akun ${esc(applicant)}</a>
+          </div>
+        ` : ''}
+
+        <div class="card">
+          <form onsubmit="Views.submitTiket(event)">
+            <input type="hidden" id="tkKatPemohon" value="${esc(applicant)}" />
+
+            <div class="grid grid-2">
+              <div class="form-group">
+                <label class="form-label">Jenis Layanan (${esc(applicant)}) *</label>
+                <select class="select" id="tkJenis" onchange="Views.onFormJenisChange()">
+                  ${options.map(o => `<option value="${esc(o)}" ${o === selectedJenis ? 'selected' : ''}>${esc(o)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Tingkat Urgensi *</label>
+                <select class="select" id="tkUrgensi">
+                  <option value="Rendah">Rendah (Standar)</option>
+                  <option value="Sedang" selected>Sedang</option>
+                  <option value="Tinggi">Tinggi</option>
+                  <option value="Urgent">Urgent (Mendesak / H-1)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-3">
+              <div class="form-group">
+                <label class="form-label">Nama Lengkap Pemohon *</label>
+                <input class="input" id="tkPemohon" value="${esc(u ? u.nama : '')}" required placeholder="Nama lengkap penanggung jawab" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">${applicant === 'Eksternal' ? 'Nama Instansi / Sekolah / Perusahaan *' : 'Unit / Prodi / Organisasi *'}</label>
+                <input class="input" id="tkUnit" value="${esc(u ? String(u.unit || '').replace(/^\[[^\]]+\]\s*/, '') : '')}" required placeholder="${applicant === 'Eksternal' ? 'Contoh: SMA Negeri 1 / PT Mitra' : 'Contoh: BEM FT / Prodi Informatika'}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">No. WhatsApp Aktif (Untuk Lacak Tiket) *</label>
+                <input type="tel" class="input" id="tkHp" required placeholder="Contoh: 081234567890" />
+              </div>
+            </div>
+
+            ${!u ? `
+              <div class="form-group">
+                <label class="form-label">Alamat Email Pemohon *</label>
+                <input type="email" class="input" id="tkEmailPub" required placeholder="email@instansi.com (untuk pengiriman bukti tiket)" />
+              </div>
+            ` : ''}
+
+            <div class="form-group">
+              <label class="form-label">Judul / Perihal Permohonan *</label>
+              <input class="input" id="tkJudul" required placeholder="Contoh: Permohonan Kunjungan Edukasi / Peminjaman Ruang Sidang B-101" />
+            </div>
+
+            <!-- Blok Cek Bentrok Ruangan Real-Time (Masukan #2) -->
+            <div id="roomCheckSection" style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;margin-bottom:14px;border:1px solid var(--border-light);">
+              <div class="grid grid-3">
+                <div class="form-group" style="margin-bottom:8px;">
+                  <label class="form-label">Fasilitas / Lokasi Kegiatan</label>
+                  <select class="select" id="tkRuangSelect" onchange="Views.liveCheckRoom()">
+                    <option value="">— Tanpa Reservasi Ruangan Khusus —</option>
+                    ${ruangList.map(r => `<option value="${esc(r.nama)}" ${/Ruangan|Fasilitas|Kunjungan/.test(selectedJenis) && r.nama === 'Aula Utama' ? 'selected' : ''}>${esc(r.nama)} (Kap. ${r.kapasitas})</option>`).join('')}
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom:8px;">
+                  <label class="form-label">Tanggal Kegiatan / Target Selesai *</label>
+                  <input type="date" class="input" id="tkTarget" value="2026-12-08" required onchange="Views.liveCheckRoom()" />
+                </div>
+                <div class="form-group" style="margin-bottom:8px;">
+                  <label class="form-label">Slot Jam Pemakaian</label>
+                  <select class="select" id="tkSlotJam" onchange="Views.liveCheckRoom()">
+                    <option value="08:00 - 10:00">08:00 - 10:00 WIB</option>
+                    <option value="10:30 - 12:30">10:30 - 12:30 WIB</option>
+                    <option value="13:30 - 15:30">13:30 - 15:30 WIB</option>
+                    <option value="16:00 - 18:00">16:00 - 18:00 WIB</option>
+                  </select>
+                </div>
+              </div>
+              <div id="roomAvailabilityAlert" style="font-size:12.5px;font-weight:600;margin-top:4px;"></div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Rincian Kebutuhan / Deskripsi Lengkap *</label>
+              <textarea class="textarea" id="tkDesk" required placeholder="Jelaskan detail kegiatan, jumlah peserta, peralatan tambahan, atau spesifikasi layanan yang dibutuhkan..."></textarea>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:12px;border-top:1px solid var(--border-light);">
+              <a href="#/servicedesk" class="btn btn-outline">Batal</a>
+              <button type="submit" class="btn btn-gold" id="btnSubmitFormTiket">${icon('check-circle')} Kirim Pengajuan &amp; Terbitkan Tiket</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
   };
 
-  window.Views.praiseAnn = function () {
-    Store.mutate(function (s) {
-      if (s.pengumuman[0]) s.pengumuman[0].praise = (s.pengumuman[0].praise || 18) + 1;
-    });
-    const el = document.getElementById('annPraiseNum');
-    if (el) el.textContent = Store.data.pengumuman[0].praise;
-    App.toast('Apresiasi terkirim untuk tim unit!', 'ok');
+  window.Views.setFormApplicant = function (ap) {
+    _formApplicant = ap;
+    App.go('ajukan', 'pemohon=' + encodeURIComponent(ap));
   };
 
-  window.Views.submitFeedback = function (e) {
+  window.Views.onFormJenisChange = function () {
+    const jenis = document.getElementById('tkJenis')?.value || '';
+    const sel = document.getElementById('tkRuangSelect');
+    if (sel && /Ruangan|Fasilitas|Kunjungan/.test(jenis) && !sel.value) {
+      sel.value = 'Aula Utama';
+    }
+    Views.liveCheckRoom();
+  };
+
+  window.Views.liveCheckRoom = function () {
+    const box = document.getElementById('roomAvailabilityAlert');
+    const ruang = document.getElementById('tkRuangSelect')?.value || '';
+    const tgl = document.getElementById('tkTarget')?.value || '';
+    const slot = document.getElementById('tkSlotJam')?.value || '';
+    if (!box) return;
+    if (!ruang) {
+      box.innerHTML = '<span style="color:var(--text-muted);">ℹ️ Pilih ruangan di atas jika permohonan Anda memerlukan pemakaian ruang kampus.</span>';
+      return;
+    }
+    const conflict = Store.checkRoomConflict(ruang, tgl, slot);
+    if (conflict) {
+      box.innerHTML = `<div style="background:var(--err-bg);color:var(--err-text);padding:8px 12px;border-radius:8px;">⚠️ <strong>JADWAL TERISI:</strong> ${esc(ruang)} pada ${esc(tgl)} (${esc(slot)}) sudah tercatat untuk <em>"${esc(conflict.keperluan)}" (${esc(conflict.status)})</em>. Silakan pilih slot jam atau ruangan lain agar langsung disetujui!</div>`;
+    } else {
+      box.innerHTML = `<div style="background:var(--ok-bg);color:var(--ok-text);padding:8px 12px;border-radius:8px;">✅ <strong>TERSEDIA:</strong> ${esc(ruang)} kosong pada ${esc(tgl)} pukul ${esc(slot)} WIB dan siap dipesan.</div>`;
+    }
+  };
+
+  window.Views.submitTiket = async function (e) {
     e.preventDefault();
-    const ta = document.getElementById('fbText');
-    const pesan = ta.value.trim();
-    if (!pesan) return;
-    ta.value = '';
-    App.toast('Terima kasih! Masukan Anda langsung dicatat.', 'ok');
-    API.call('umpanBalik.create', { pesan: pesan }).catch(function () {});
+    const katPemohon = document.getElementById('tkKatPemohon').value;
+    const jenis = document.getElementById('tkJenis').value;
+    const urgensi = document.getElementById('tkUrgensi').value;
+    const pemohon = document.getElementById('tkPemohon').value.trim();
+    const rawUnit = document.getElementById('tkUnit').value.trim();
+    const hp = document.getElementById('tkHp').value.trim();
+    const email = Store.user ? Store.user.email : (document.getElementById('tkEmailPub')?.value.trim() || '');
+    const judul = document.getElementById('tkJudul').value.trim();
+    const ruang = document.getElementById('tkRuangSelect')?.value || '';
+    const tgl = document.getElementById('tkTarget').value;
+    const slot = document.getElementById('tkSlotJam')?.value || '';
+    const deskripsi = document.getElementById('tkDesk').value.trim();
+
+    if (ruang && Store.checkRoomConflict(ruang, tgl, slot)) {
+      App.toast('Ruangan yang dipilih sedang terisi pada jam tersebut. Silakan pilih jam/ruangan lain.', 'err');
+      return;
+    }
+
+    const seq = String(Store.data.tiket.length + 142).padStart(4, '0');
+    const noTiket = 'SH-2026-' + seq;
+    const noAgenda = 'AG-' + seq;
+    const unitFormatted = '[' + katPemohon + '] ' + rawUnit;
+    const lokasiFormatted = ruang ? (ruang + ' • ' + tgl + ' (' + slot + ')') : '-';
+
+    const newTiket = {
+      no_tiket: noTiket,
+      no_agenda: noAgenda,
+      jenis_layanan: jenis,
+      kategori: /Kerusakan|Peminjaman/.test(jenis) ? 'Sarpras' : (/Desain|Dokumentasi/.test(jenis) ? 'Media' : 'Humas'),
+      kategori_pemohon: katPemohon,
+      pemohon: pemohon,
+      email_pemohon: email,
+      hp_pemohon: hp,
+      unit: unitFormatted,
+      judul: judul,
+      deskripsi: deskripsi + ' (WA: ' + hp + ')',
+      lokasi: lokasiFormatted,
+      urgensi: urgensi,
+      target_selesai: tgl,
+      pic: 'Menunggu Penugasan',
+      status: 'Menunggu',
+      konflik_info: '',
+      catatan_keputusan: '',
+      created_at: new Date().toISOString()
+    };
+
+    // Simpan ke memori lokal & antrean booking jika pakai ruang
+    Store.mutate(function (s) {
+      s.tiket.unshift(newTiket);
+      if (ruang) {
+        const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        const dt = new Date(tgl + 'T08:00:00');
+        s.booking.push({
+          id: 'BKG-' + seq,
+          no_agenda: noAgenda,
+          fasilitas: ruang,
+          hari: !isNaN(dt.getTime()) ? dayNames[dt.getDay()] : 'Senin',
+          tanggal: tgl,
+          slot_jam: slot,
+          pemohon: pemohon,
+          unit: rawUnit,
+          keperluan: judul,
+          status: 'Menunggu'
+        });
+      }
+      if (jenis === 'Laporan Kerusakan') {
+        s.perbaikan.unshift({
+          id: 'MNT-' + (206 + s.perbaikan.length),
+          no_tiket: noTiket,
+          judul: judul,
+          lokasi: lokasiFormatted,
+          kategori: 'Fasilitas',
+          urgensi: urgensi,
+          teknisi: '',
+          status: 'Laporan Masuk',
+          estimasi_biaya: 0,
+          estimasi_selesai: tgl
+        });
+      }
+    });
+
+    // Simpan tiket terakhir yang diajukan di browser ini agar mudah dilacak oleh Tamu Eksternal!
+    try { localStorage.setItem('simhumas:last_submitted', JSON.stringify(newTiket)); } catch (err) {}
+
+    // Kirim ke server GAS di latar belakang (pakai endpoint login atau publik sesuai sesi)
+    const apiAction = Store.token ? 'tiket.create' : 'public.createTiket';
+    API.call(apiAction, {
+      kategori_pemohon: katPemohon,
+      jenis_layanan: jenis,
+      kategori: newTiket.kategori,
+      urgensi: urgensi,
+      pemohon: pemohon,
+      kontak: email,
+      hp: hp,
+      unit: Store.token ? unitFormatted : rawUnit,
+      judul: judul,
+      lokasi: lokasiFormatted,
+      target_selesai: tgl,
+      deskripsi: newTiket.deskripsi
+    }).then(function (res) {
+      if (res && res.success && res.data && res.data.no_tiket) {
+        newTiket.no_tiket = res.data.no_tiket;
+      }
+    }).catch(function () {});
+
+    App.go('lacak-tiket');
+    setTimeout(function () { Views.openReceiptModal(newTiket); }, 80);
   };
 
-  // --------------------------------------------------------------------------
-  // 3. LOGIN & REGISTRASI (Sesuai Stitch #16 + Akses Darurat R4/R9)
-  // --------------------------------------------------------------------------
+  // Modal Kartu Bukti Pengajuan Ber-QR (Masukan #1)
+  window.Views.openReceiptModal = function (t) {
+    const last4 = String(t.hp_pemohon || t.email_pemohon || '').replace(/\D/g, '').slice(-4) || String(t.email_pemohon || '').slice(0, 4);
+    App.openModal('Bukti Pengajuan Tiket Berhasil Diterbitkan', `
+      <div style="border:2px dashed #0B2945;border-radius:14px;padding:20px;background:#FFFFFF;color:#0F2334;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:1px solid #E2E8F0;padding-bottom:14px;margin-bottom:14px;">
+          <div>
+            <small style="font-weight:800;color:#775A00;letter-spacing:0.05em;">KARTU BUKTI TIKET SIM-HUMAS</small>
+            <div class="tabular" style="font-size:24px;font-weight:800;color:#0B2945;">${esc(t.no_tiket)}</div>
+            <small style="color:#4B5D6B;">Agenda: ${esc(t.no_agenda)} • Kategori: ${esc(Store.getTicketOrigin(t))}</small>
+          </div>
+          ${makeTicketQrSvg(t.no_tiket, 4)}
+        </div>
+        <div style="font-size:13px;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+          <div><small style="color:#6C7D8B;display:block;">Pemohon</small><strong>${esc(t.pemohon)}</strong></div>
+          <div><small style="color:#6C7D8B;display:block;">Layanan</small><strong>${esc(t.jenis_layanan)}</strong></div>
+          <div style="grid-column:1/-1;"><small style="color:#6C7D8B;display:block;">Perihal</small><strong>${esc(t.judul)}</strong></div>
+        </div>
+        <div style="background:#FEF9C3;color:#854D0E;padding:10px 12px;border-radius:8px;font-size:12px;">
+          <strong>Simpan Nomor Tiket Ini!</strong> Untuk mengecek status tanpa login di menu <em>Pelacakan Tiket</em>, masukkan Nomor Tiket <strong>${esc(t.no_tiket)}</strong> dan kode verifikasi <strong>${esc(last4)}</strong> (4 digit akhir WA / Email Anda).
+        </div>
+      </div>
+    `, `
+      <button class="btn btn-outline btn-sm" onclick="App.closeModal()">Selesai</button>
+      <button class="btn btn-gold btn-sm" onclick="window.print()">${icon('printer')} Cetak / Simpan Bukti PDF</button>
+    `);
+  };
+
+  // ==========================================================================
+  // MENU 3: PELACAKAN TIKET (Lacak Cepat Eksternal + Daftar Tiket Saya + Surat QR)
+  // ==========================================================================
+  let _trackedResult = null;
+  let _myStatusFilter = 'Semua';
+
+  window.Views['lacak-tiket'] = function () {
+    const u = Store.user;
+    const myTickets = u ? Store.getMyTickets() : [];
+    let lastLocal = null;
+    try { lastLocal = JSON.parse(localStorage.getItem('simhumas:last_submitted') || 'null'); } catch (e) {}
+
+    // sinkronkan status terbaru dari Store jika ada
+    if (lastLocal) {
+      const updated = Store.data.tiket.find(x => x.no_tiket === lastLocal.no_tiket);
+      if (updated) lastLocal = updated;
+    }
+
+    const displayTicket = _trackedResult || (!u ? lastLocal : null);
+    const needAction = myTickets.find(t => t.perlu_konfirmasi_user || t.status === 'Ditolak');
+    const filteredMy = myTickets.filter(t => _myStatusFilter === 'Semua' || t.status === _myStatusFilter);
+
+    return `
+      <div class="container">
+        <div class="page-header">
+          <div>
+            <div class="page-eyebrow">PELACAKAN TRANSPARAN 3-IN-1</div>
+            <h1 class="page-title">Pelacakan Status Tiket &amp; Unduh Surat</h1>
+            <p class="page-sub">Lacak progres permohonan menggunakan Nomor Tiket (untuk Umum/Eksternal) atau pantau seluruh tiket akun Anda.</p>
+          </div>
+          <a href="#/ajukan" class="btn btn-gold btn-sm">${icon('file-plus')} Ajukan Layanan Baru</a>
+        </div>
+
+        <!-- Kotak Lacak Nomor Tiket Cepat + Verifikasi Privasi 4 Digit (Masukan #1) -->
+        <div class="card mb-24" style="border-top:3px solid var(--navy);">
+          <div class="sec-head" style="margin-bottom:10px;">
+            <h2 class="sec-title">Cek Cepat Nomor Tiket (Tanpa Login / Eksternal)</h2>
+            <small style="color:var(--text-muted);">Contoh uji: <code>SH-2026-0139</code> dengan kode <code>4411</code></small>
+          </div>
+          <form onsubmit="Views.doPublicTrack(event)" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+            <div style="flex:1.2;min-width:200px;">
+              <label class="form-label">Nomor Tiket / No. Agenda *</label>
+              <input class="input" id="trkKode" required placeholder="Contoh: SH-2026-0139 atau AG-0139" />
+            </div>
+            <div style="flex:1;min-width:200px;">
+              <label class="form-label">4 Digit Terakhir WA / Potongan Email *</label>
+              <input class="input" id="trkVerif" required placeholder="Contoh: 4411 (proteksi privasi pemohon)" />
+            </div>
+            <button type="submit" class="btn btn-navy">${icon('search')} Lacak Tiket</button>
+          </form>
+
+          ${displayTicket ? `
+            <div style="margin-top:18px;padding:18px;border-radius:12px;background:var(--bg-subtle);border:1px solid var(--border);">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+                <div>
+                  <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px;flex-wrap:wrap;">
+                    <span class="pill pill-navy tabular">${esc(displayTicket.no_tiket)}</span>
+                    ${originPill(displayTicket)}
+                    ${statusPill(displayTicket.status)}
+                  </div>
+                  <h3 style="margin:4px 0;font-size:17px;">${esc(displayTicket.judul)}</h3>
+                  <small style="color:var(--text-secondary);">Pemohon: <strong>${esc(displayTicket.pemohon)}</strong> (${esc(displayTicket.unit)}) • PIC: <strong>${esc(displayTicket.pic)}</strong></small>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-outline btn-sm" onclick="Views.openReceiptModal(Store.data.tiket.find(x=>x.no_tiket==='${esc(displayTicket.no_tiket)}') || _trackedResult)">${icon('qr')} Bukti Tiket</button>
+                  ${displayTicket.status === 'Disetujui'
+                    ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openApprovalLetter('${esc(displayTicket.no_tiket)}')">${icon('download')} Unduh Surat Persetujuan (PDF QR)</button>`
+                    : ''}
+                </div>
+              </div>
+              ${displayTicket.catatan_keputusan ? `<div style="background:var(--bg-surface);padding:10px 12px;border-radius:8px;font-size:13px;border-left:3px solid var(--gold);"><strong>Catatan Resmi Unit:</strong> ${esc(displayTicket.catatan_keputusan)}</div>` : '<small style="color:var(--text-muted);">Status saat ini sedang dalam antrean verifikasi petugas unit.</small>'}
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- Daftar Riwayat Tiket Akun (Jika Mahasiswa / Dosen sudah login) -->
+        ${u ? `
+          ${needAction ? `
+            <div class="card card-navy mb-24" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+              <div>
+                <span class="hero-badge hero-badge-gold">${icon('alert')} TINDAKAN DIPERLUKAN (${esc(needAction.no_agenda)})</span>
+                <h3 style="margin:8px 0 4px;font-size:18px;">${esc(needAction.judul)}</h3>
+                <small style="color:rgba(255,255,255,0.85);">${esc(needAction.perlu_konfirmasi_user || needAction.catatan_keputusan)}</small>
+              </div>
+              <button type="button" class="btn btn-gold btn-sm" onclick="Views.openUserActionModal('${esc(needAction.no_tiket)}')">Konfirmasi Sekarang ${icon('arrow-right')}</button>
+            </div>
+          ` : ''}
+
+          <div class="card">
+            <div class="sec-head">
+              <h2 class="sec-title">Riwayat Tiket Akun Saya — ${esc(u.nama)} (${myTickets.length})</h2>
+              <div class="tab-bar">
+                ${['Semua', 'Menunggu', 'Ditinjau', 'Diproses', 'Disetujui', 'Ditolak'].map(st => `
+                  <button type="button" class="tab-btn ${_myStatusFilter === st ? 'active' : ''}" onclick="Views.setMyStatusFilter('${st}')">${st}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              ${filteredMy.map(t => `
+                <div class="decision-row" style="cursor:default;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
+                      <span class="pill pill-navy tabular">${esc(t.no_tiket)}</span>
+                      <small style="color:var(--text-muted);">${esc(t.jenis_layanan)} • Target: ${esc(t.target_selesai)} • PIC: ${esc(t.pic)}</small>
+                    </div>
+                    <strong style="font-size:15px;display:block;">${esc(t.judul)}</strong>
+                    ${t.catatan_keputusan ? `<small style="color:var(--text-secondary);display:block;margin-top:3px;">Catatan: ${esc(t.catatan_keputusan)}</small>` : ''}
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    ${statusPill(t.status)}
+                    ${t.status === 'Disetujui'
+                      ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openApprovalLetter('${esc(t.no_tiket)}')">${icon('printer')} Unduh Surat (QR)</button>`
+                      : t.perlu_konfirmasi_user || t.status === 'Ditolak'
+                        ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openUserActionModal('${esc(t.no_tiket)}')">Tindak Lanjut</button>`
+                        : `<button type="button" class="btn btn-outline btn-sm" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')">Detail</button>`}
+                  </div>
+                </div>
+              `).join('') || '<div style="text-align:center;padding:28px;color:var(--text-muted);">Belum ada tiket pada status ini.</div>'}
+            </div>
+          </div>
+        ` : `
+          <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+            <div>
+              <strong>Mahasiswa atau Dosen Kampus?</strong>
+              <p style="margin:4px 0 0;color:var(--text-secondary);font-size:13px;">Masuk dengan akun kampus untuk melihat seluruh daftar riwayat pengajuan Anda secara otomatis tanpa mengetik nomor tiket satu per satu.</p>
+            </div>
+            <a href="#/login" class="btn btn-outline btn-sm">${icon('log-in')} Masuk Akun Kampus</a>
+          </div>
+        `}
+      </div>
+    `;
+  };
+
+  window.Views['pengajuan-saya'] = window.Views['lacak-tiket'];
+  window.Views.setMyStatusFilter = function (st) { _myStatusFilter = st; App.rerenderActive(); };
+
+  window.Views.doPublicTrack = async function (e) {
+    e.preventDefault();
+    const kode = document.getElementById('trkKode').value.trim().toUpperCase();
+    const verif = document.getElementById('trkVerif').value.trim().toLowerCase();
+
+    // Cek lokal dulu (agar tiket yang baru dibuat atau contoh seed langsung ketemu <2ms)
+    const localHit = Store.data.tiket.find(function (t) {
+      const m = String(t.no_tiket || '').toUpperCase() === kode || String(t.no_agenda || '').toUpperCase() === kode;
+      if (!m) return false;
+      const hay = (String(t.email_pemohon || '') + ' ' + String(t.hp_pemohon || '') + ' ' + String(t.deskripsi || '')).toLowerCase();
+      return verif.length >= 3 && hay.indexOf(verif) > -1;
+    });
+
+    if (localHit) {
+      _trackedResult = localHit;
+      App.rerenderActive();
+      App.toast('Tiket ' + localHit.no_tiket + ' ditemukan!', 'ok');
+      return;
+    }
+
+    try {
+      const res = await API.call('public.trackTiket', { kode: kode, verif: verif });
+      if (!res.success) throw new Error(res.message);
+      _trackedResult = res.data;
+      App.rerenderActive();
+      App.toast('Tiket ' + res.data.no_tiket + ' ditemukan!', 'ok');
+    } catch (err) {
+      App.toast(err.message || 'Tiket tidak ditemukan / verifikasi tidak cocok.', 'err');
+    }
+  };
+
+  // Modal Surat / Bukti Persetujuan Resmi Ber-QR (Masukan #5)
+  window.Views.openApprovalLetter = function (noTiket) {
+    const t = Store.data.tiket.find(x => x.no_tiket === noTiket) || _trackedResult;
+    if (!t) return;
+    const hashVerif = 'HMAC-' + t.no_tiket.replace(/[^A-Z0-9]/g, '') + '-OK';
+    App.openModal('Surat / Bukti Persetujuan Resmi — ' + t.no_tiket, `
+      <div style="border:1px solid #CBD5E1;padding:24px;border-radius:12px;background:#FFFFFF;color:#0F2334;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px double #0B2945;padding-bottom:12px;margin-bottom:16px;">
+          <div>
+            <strong style="font-size:15px;display:block;color:#0B2945;">${esc(Store.data.settings.NAMA_KAMPUS)}</strong>
+            <small style="color:#4B5D6B;">${esc(Store.data.settings.NAMA_UNIT)}</small>
+          </div>
+          <span class="pill pill-ok">DISETUJUI RESMI</span>
+        </div>
+        <div style="text-align:center;margin-bottom:16px;">
+          <strong style="font-size:15px;text-decoration:underline;display:block;">BUKTI PERSETUJUAN LAYANAN &amp; FASILITAS</strong>
+          <small class="tabular">Nomor Registrasi: ${esc(t.no_tiket)} / Agenda ${esc(t.no_agenda || '-')}</small>
+        </div>
+        <div style="font-size:13px;line-height:1.65;margin-bottom:16px;">
+          <div><strong>Pemohon:</strong> ${esc(t.pemohon)} (${esc(t.unit)})</div>
+          <div><strong>Jenis Layanan:</strong> ${esc(t.jenis_layanan)}</div>
+          <div><strong>Perihal:</strong> ${esc(t.judul)}</div>
+          <div><strong>Lokasi / Jadwal:</strong> ${esc(t.lokasi)}</div>
+          <div style="margin-top:8px;padding:10px;background:#F8FAFC;border-radius:8px;">
+            <strong>Keputusan / Arahan Kepala Unit:</strong><br/>
+            ${esc(t.catatan_keputusan || 'Permohonan telah diverifikasi dan disetujui untuk dilaksanakan sesuai prosedur kampus.')}
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;padding-top:12px;border-top:1px solid #E2E8F0;">
+          <div style="font-size:11.5px;color:#4B5D6B;">
+            <strong>Ditandatangani Secara Elektronik</strong><br/>
+            Kepala Unit SIM-HUMAS<br/>
+            <span class="tabular" style="color:#166534;font-weight:700;">Kode Verifikasi: ${esc(hashVerif)}</span>
+          </div>
+          ${makeTicketQrSvg(hashVerif, 4)}
+        </div>
+      </div>
+    `, `
+      <button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
+      <button class="btn btn-gold btn-sm" onclick="window.print()">${icon('printer')} Cetak / Unduh PDF</button>
+    `);
+  };
+
+  window.Views.openUserActionModal = function (noTiket) {
+    const t = Store.data.tiket.find(x => x.no_tiket === noTiket);
+    if (!t) return;
+    const isRevisi = t.status === 'Ditolak';
+    App.openModal((isRevisi ? 'Perbaiki Pengajuan ' : 'Konfirmasi Pemohon ') + (t.no_agenda || t.no_tiket), `
+      <div style="background:var(--bg-subtle);padding:12px;border-radius:10px;margin-bottom:14px;font-size:13px;">
+        <strong>${esc(t.judul)}</strong>
+        <p style="margin:4px 0 0;color:var(--text-secondary);">${esc(t.perlu_konfirmasi_user || t.catatan_keputusan || '')}</p>
+      </div>
+      <div class="form-group">
+        <label class="form-label">${isRevisi ? 'Catatan Perbaikan Berkas *' : 'Jawaban Konfirmasi Anda *'}</label>
+        <textarea class="textarea" id="usrActNote">${isRevisi ? 'Berkas pendukung sudah dilengkapi, mohon ditinjau kembali.' : 'Setuju menggunakan fasilitas sesuai ketersediaan unit.'}</textarea>
+      </div>
+    `, `
+      <button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
+      <button class="btn btn-gold btn-sm" onclick="Views.submitUserAction('${esc(t.no_tiket)}')">${icon('check-circle')} Kirim Konfirmasi</button>
+    `);
+  };
+
+  window.Views.submitUserAction = function (noTiket) {
+    const note = document.getElementById('usrActNote').value.trim();
+    Store.mutate(function (s) {
+      const t = s.tiket.find(x => x.no_tiket === noTiket);
+      if (t) {
+        t.perlu_konfirmasi_user = '';
+        t.status = 'Ditinjau';
+        t.catatan_keputusan = 'Konfirmasi Pemohon: ' + note;
+      }
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Konfirmasi terkirim! Status tiket diperbarui ke Ditinjau.', 'ok');
+  };
+
+  // ==========================================================================
+  // SATU PINTU LOGIN CERDAS (Masukan #4 — Otomatis Pisahkan Pemohon vs Internal)
+  // ==========================================================================
   window.Views.login = function () {
     return `
       <div class="container">
@@ -311,39 +757,41 @@ window.Views = window.Views || {};
                 <span style="width:36px;height:36px;border-radius:9px;background:rgba(255,255,255,0.14);display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:var(--gold);">SH</span>
                 <strong style="font-size:18px;">SIM-HUMAS</strong>
               </div>
-              <div class="page-eyebrow" style="color:var(--gold);">PORTAL TERPADU</div>
-              <h1 style="margin:6px 0 10px;font-size:26px;line-height:1.25;">Akses Layanan Administrasi &amp; Sarpras Kampus</h1>
-              <p style="margin:0;color:rgba(255,255,255,0.78);font-size:13.5px;">Satu pintu terintegrasi untuk pengajuan surat, peminjaman fasilitas, publikasi media, dan pemantauan kinerja unit.</p>
+              <div class="page-eyebrow" style="color:var(--gold);">SATU PINTU LOGIN CERDAS</div>
+              <h1 style="margin:6px 0 10px;font-size:26px;line-height:1.25;">Akses Akun Sivitas &amp; Pengelola Kampus</h1>
+              <p style="margin:0;color:rgba(255,255,255,0.8);font-size:13.5px;">Sistem otomatis mengenali akun Anda: Mahasiswa &amp; Dosen masuk ke Portal Layanan, sedangkan Kepala Unit &amp; Admin langsung masuk ke Dashboard Internal.</p>
             </div>
             <div style="display:flex;flex-direction:column;gap:10px;">
-              <small style="letter-spacing:0.06em;font-weight:700;color:rgba(255,255,255,0.6);">PEMISAHAN HAK AKSES PORTAL</small>
-              <div class="role-card-mini">
-                <span class="drop-ico" style="background:var(--gold);color:var(--navy-deep);">${icon('user')}</span>
-                <div><strong style="font-size:13px;display:block;">Umum / Mahasiswa / Dosen</strong><small>Layanan publik, surat resmi, booking &amp; pelacakan tiket.</small></div>
+              <div class="role-card-mini" style="border-color:rgba(245,196,67,0.45);background:rgba(245,196,67,0.12);">
+                <span class="drop-ico" style="background:var(--gold);color:var(--navy-deep);">${icon('arrow-right')}</span>
+                <div>
+                  <strong style="font-size:13px;display:block;color:var(--gold);">Tamu Eksternal / Mitra? Tidak Perlu Login!</strong>
+                  <small>Langsung gunakan menu <a href="#/ajukan?pemohon=Eksternal" style="text-decoration:underline;color:#fff;font-weight:700;">Ajukan Layanan</a> atau <a href="#/lacak-tiket" style="text-decoration:underline;color:#fff;font-weight:700;">Pelacakan Tiket</a>.</small>
+                </div>
               </div>
               <div class="role-card-mini">
-                <span class="drop-ico" style="background:rgba(255,255,255,0.16);color:#fff;">${icon('users')}</span>
-                <div><strong style="font-size:13px;display:block;">Tim Bidang &amp; Teknisi</strong><small>Operasional Media Center, Humas Center, &amp; Sarpras.</small></div>
+                <span class="drop-ico" style="background:rgba(255,255,255,0.16);color:#fff;">${icon('user')}</span>
+                <div><strong style="font-size:13px;display:block;">Mahasiswa &amp; Dosen / Tendik</strong><small>Riwayat tiket tersimpan otomatis &amp; unduh surat ber-QR.</small></div>
               </div>
               <div class="role-card-mini">
-                <span class="drop-ico" style="background:rgba(255,255,255,0.16);color:#fff;">${icon('bar-chart')}</span>
-                <div><strong style="font-size:13px;display:block;">Kepala Unit &amp; Super Admin</strong><small>Monitoring eksekutif, keputusan konflik, &amp; evaluasi KPI.</small></div>
+                <span class="drop-ico" style="background:rgba(255,255,255,0.16);color:#fff;">${icon('shield-check')}</span>
+                <div><strong style="font-size:13px;display:block;">Kepala Unit &amp; Tim Internal</strong><small>Masuk menggunakan akun resmi untuk membuka Backoffice.</small></div>
               </div>
             </div>
           </div>
 
           <div class="login-right">
             <div class="grid grid-2 mb-16" style="background:var(--bg-subtle);padding:4px;border-radius:10px;gap:4px;">
-              <button type="button" class="btn btn-navy btn-sm" id="tabLoginBtn" onclick="Views.switchAuthTab('login')">${icon('log-in')} Masuk (Login)</button>
+              <button type="button" class="btn btn-navy btn-sm" id="tabLoginBtn" onclick="Views.switchAuthTab('login')">${icon('log-in')} Masuk Akun</button>
               <button type="button" class="btn btn-outline btn-sm" style="border:none;background:transparent;" id="tabRegBtn" onclick="Views.switchAuthTab('reg')">${icon('plus')} Daftar Mahasiswa</button>
             </div>
 
             <div id="authLoginPane">
-              <h2 style="margin:0 0 4px;">Selamat Datang Kembali</h2>
-              <p style="margin:0 0 16px;color:var(--text-secondary);font-size:13px;">Pilih metode masuk yang paling nyaman untuk mengakses akun Anda.</p>
+              <h2 style="margin:0 0 4px;">Masuk ke SIM-HUMAS</h2>
+              <p style="margin:0 0 16px;color:var(--text-secondary);font-size:13px;">Gunakan NIM/NIP atau Email Kampus Anda.</p>
 
               <div class="tab-bar mb-16">
-                <button type="button" class="tab-btn active" id="modePinBtn" onclick="Views.switchLoginMode('pin')">Login Cepat (NIM + PIN)</button>
+                <button type="button" class="tab-btn active" id="modePinBtn" onclick="Views.switchLoginMode('pin')">NIM/NIP + PIN</button>
                 <button type="button" class="tab-btn" id="modePassBtn" onclick="Views.switchLoginMode('password')">Email + Password</button>
                 <button type="button" class="tab-btn" id="modeDaruratBtn" onclick="Views.switchLoginMode('emergency')">Akses Darurat</button>
               </div>
@@ -351,35 +799,39 @@ window.Views = window.Views || {};
               <form onsubmit="Views.doLogin(event)">
                 <input type="hidden" id="loginModeVal" value="pin" />
                 <div class="form-group">
-                  <label class="form-label" id="loginIdLabel">Nomor Induk Mahasiswa (NIM) / Email</label>
-                  <input type="text" class="input" id="loginId" placeholder="Contoh: 2023101045 atau kepala.unit@kampus.ac.id" value="kepala.unit@kampus.ac.id" required />
+                  <label class="form-label" id="loginIdLabel">NIM / NIP / Email Kampus</label>
+                  <input type="text" class="input" id="loginId" placeholder="Contoh: 2023101045 atau email@kampus.ac.id" required />
                 </div>
                 <div class="form-group">
                   <label class="form-label" id="loginSecLabel">PIN 6-Digit</label>
-                  <input type="password" class="input" id="loginSecret" placeholder="Masukkan PIN 6 digit" value="123456" required />
+                  <input type="password" class="input" id="loginSecret" placeholder="Masukkan PIN 6 digit" required />
                 </div>
-                <button type="submit" class="btn btn-gold btn-block mb-16" id="btnSubmitLogin">Masuk Sekarang ${icon('arrow-right')}</button>
+                <button type="submit" class="btn btn-gold btn-block">${icon('log-in')} Masuk Sekarang</button>
               </form>
 
-              <div style="text-align:center;color:var(--text-muted);font-size:12px;margin:14px 0;">— atau pilih peran cepat (UAT Mode Lokal) —</div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
-                ${['Super Admin','Kepala Unit','Staf Media','Staf Humas','Staf Sarpras','Teknisi','Mahasiswa'].map(r => `
-                  <button type="button" class="btn btn-outline btn-xs" onclick="Views.quickDemoRole('${r}')">${r}</button>
-                `).join('')}
-              </div>
+              ${!API.isLive ? `
+                <div style="background:var(--bg-subtle);padding:12px;border-radius:10px;margin-top:16px;">
+                  <small style="color:var(--text-secondary);font-weight:700;display:block;margin-bottom:6px;">Pratinjau Cepat (Mode Offline Lokal):</small>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    ${['Mahasiswa','Dosen & Tendik','Kepala Unit','Super Admin','Staf Sarpras'].map(r => `
+                      <button type="button" class="btn btn-outline btn-xs" onclick="Views.quickDemoRole('${r}')">${r}</button>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
             </div>
 
             <div id="authRegPane" style="display:none;">
               <h2 style="margin:0 0 4px;">Daftar Akun Mahasiswa</h2>
-              <p style="margin:0 0 16px;color:var(--text-secondary);font-size:13px;">Buat akun untuk mengajukan surat, booking fasilitas, dan melacak tiket.</p>
+              <p style="margin:0 0 16px;color:var(--text-secondary);font-size:13px;">Daftarkan NIM &amp; Email kampus Anda untuk melacak pengajuan secara otomatis.</p>
               <form onsubmit="Views.doRegister(event)">
                 <div class="form-group"><label class="form-label">Nama Lengkap</label><input class="input" id="regNama" required placeholder="Nama sesuai KTM"/></div>
                 <div class="grid grid-2">
                   <div class="form-group"><label class="form-label">NIM</label><input class="input" id="regNim" required placeholder="2023101045"/></div>
-                  <div class="form-group"><label class="form-label">PIN 6 Digit</label><input type="password" maxlength="6" pattern="\\d{6}" class="input" id="regPin" required placeholder="6 angka"/></div>
+                  <div class="form-group"><label class="form-label">Buat PIN 6 Digit</label><input type="password" maxlength="6" pattern="\\d{6}" class="input" id="regPin" required placeholder="6 angka"/></div>
                 </div>
                 <div class="form-group"><label class="form-label">Email Kampus</label><input type="email" class="input" id="regEmail" required placeholder="nama@student.kampus.ac.id"/></div>
-                <div class="form-group"><label class="form-label">Program Studi / Organisasi</label><input class="input" id="regUnit" required placeholder="Contoh: BEM Fakultas Teknik"/></div>
+                <div class="form-group"><label class="form-label">Program Studi / Organisasi</label><input class="input" id="regUnit" required placeholder="Contoh: Prodi Informatika / BEM"/></div>
                 <button type="submit" class="btn btn-gold btn-block">${icon('check-circle')} Daftar &amp; Masuk</button>
               </form>
             </div>
@@ -401,7 +853,7 @@ window.Views = window.Views || {};
     ['modePinBtn','modePassBtn','modeDaruratBtn'].forEach(id => document.getElementById(id).classList.remove('active'));
     if (mode === 'pin') {
       document.getElementById('modePinBtn').classList.add('active');
-      document.getElementById('loginIdLabel').textContent = 'Nomor Induk Mahasiswa (NIM) / Email';
+      document.getElementById('loginIdLabel').textContent = 'NIM / NIP / Email Kampus';
       document.getElementById('loginSecLabel').textContent = 'PIN 6-Digit';
     } else if (mode === 'password') {
       document.getElementById('modePassBtn').classList.add('active');
@@ -428,7 +880,7 @@ window.Views = window.Views || {};
       Store.setSession({ token: res.data.token, user: res.data.user });
       if (res.data.bootstrap) Store.mergeBootstrap(res.data.bootstrap);
       App.toast(res.message || 'Berhasil masuk!', 'ok');
-      App.go('portal');
+      App.go(Store.getHomeRoute());
     } catch (err) {
       App.toast(err.message, 'err');
     }
@@ -447,7 +899,7 @@ window.Views = window.Views || {};
       if (!res.success) throw new Error(res.message);
       Store.setSession({ token: res.data.token, user: res.data.user });
       App.toast(res.message, 'ok');
-      App.go('portal');
+      App.go('servicedesk');
     } catch (err) {
       App.toast(err.message, 'err');
     }
@@ -455,251 +907,49 @@ window.Views = window.Views || {};
 
   window.Views.quickDemoRole = function (role) {
     Store.switchRoleDemo(role);
-    App.toast('Berhasil masuk sebagai ' + role + ' (Mode UAT)', 'ok');
-    App.go('portal');
+    const dest = Store.getHomeRoute();
+    App.toast('Beralih ke "' + role + '"', 'ok');
+    App.go(dest);
   };
 
-  // --------------------------------------------------------------------------
-  // 4. SIM-HUMAS SERVICEDESK (Sesuai Stitch #23 + 8 Layanan PRD)
-  // --------------------------------------------------------------------------
-  window.Views.servicedesk = function () {
-    const services = [
-      { ico: 'palette', bg: 'bg-blue-soft', title: 'Permintaan Desain', desc: 'Poster, banner, flyer, feeds medsos & materi visual kegiatan.' },
-      { ico: 'clapperboard', bg: 'bg-teal-soft', title: 'Dokumentasi Kegiatan', desc: 'Penugasan fotografer, videografer & liputan acara kampus.' },
-      { ico: 'megaphone', bg: 'bg-gold-soft', title: 'Publikasi Berita', desc: 'Rilis berita portal kampus, press release & media sosial.' },
-      { ico: 'wrench', bg: 'bg-rose-soft', title: 'Laporan Kerusakan', desc: 'Lapor kendala AC, proyektor, listrik, WiFi & sanitasi.' },
-      { ico: 'building', bg: 'bg-green-soft', title: 'Peminjaman Ruangan', desc: 'Reservasi aula, ruang sidang, ruang rapat & laboratorium.' },
-      { ico: 'box', bg: 'bg-blue-soft', title: 'Peminjaman Barang', desc: 'Proyektor, kamera, sound system & kendaraan operasional.' },
-      { ico: 'shopping-cart', bg: 'bg-gold-soft', title: 'Pengajuan Barang', desc: 'Usulan pengadaan sarana & perlengkapan unit kerja.' },
-      { ico: 'file-text', bg: 'bg-navy-soft', title: 'Surat dan Undangan', desc: 'Surat izin kegiatan, pengantar, dan layanan administrasi lainnya.' }
-    ];
-    const faqs = [
-      { q: 'Apa itu SIM-HUMAS Servicedesk?', a: 'Pusat layanan terpadu satu pintu bagi sivitas akademika untuk mengajukan kebutuhan Media, Humas, dan Sarana Prasarana dengan nomor tiket, PIC, dan pelacakan status transparan.' },
-      { q: 'Bagaimana cara melacak status tiket pengajuan saya?', a: 'Buka menu Layanan → Daftar & Pelacakan Tiket. Masukkan nomor tiket (misal SH-2026-0128) untuk melihat progres, penanggung jawab, hingga bukti penyelesaian.' },
-      { q: 'Berapa lama estimasi penyelesaian permintaan desain atau perbaikan?', a: 'Permintaan desain standar selesai dalam 2–3 hari kerja. Laporan kerusakan fasilitas berkategori Urgent ditangani teknisi maksimal 1×24 jam.' },
-      { q: 'Apakah booking ruangan otomatis mendeteksi bentrok jadwal?', a: 'Ya. Sistem memeriksa jadwal di dalam LockService server secara atomik sehingga tidak ada dua pemohon yang dapat memesan ruangan pada slot waktu yang sama.' }
-    ];
+  // ==========================================================================
+  // INTERNAL: SEMUA TIKET MASUK 3 PINTU + FILTER SLA (Untuk Kepala Unit & Admin)
+  // ==========================================================================
+  let _admOriginFilter = 'Semua';
 
-    return `
-      <div class="container">
-        <div class="card mb-24" style="background:linear-gradient(180deg,var(--bg-subtle) 0%, var(--bg-surface) 100%);padding:32px;">
-          <span class="pill pill-ok mb-16">● Portal Layanan Terpadu Kampus</span>
-          <h1 class="page-title" style="font-size:32px;">Selamat Datang di SIM-HUMAS Servicedesk</h1>
-          <p class="page-sub mb-16">Sampaikan permintaan layanan desain, publikasi, peminjaman fasilitas, atau laporan kerusakan. Jam layanan: <strong>${esc(Store.data.settings.JAM_LAYANAN)}</strong>.</p>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;">
-            <a href="#/ajukan" class="btn btn-gold">${icon('file-plus')} Ajukan Tiket Baru</a>
-            <a href="#/tiket" class="btn btn-outline">${icon('ticket')} Lacak Tiket Saya</a>
-          </div>
-          <input type="search" class="input" placeholder="Cari jenis layanan atau panduan cepat..." oninput="Views.filterServiceCards(this.value)" />
-        </div>
-
-        <div class="sec-head">
-          <h2 class="sec-title">8 Layanan Satu Pintu (Campus Service Center)</h2>
-          <small style="color:var(--text-muted);">Klik kartu untuk langsung membuka formulir</small>
-        </div>
-
-        <div class="grid grid-4 mb-24" id="serviceCardsGrid">
-          ${services.map(s => `
-            <a href="#/ajukan?jenis=${encodeURIComponent(s.title)}" class="card card-hover" data-srv="${esc((s.title + ' ' + s.desc).toLowerCase())}" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
-              <div>
-                <span class="drop-ico ${s.bg} mb-16">${icon(s.ico)}</span>
-                <h3 style="margin:0 0 6px;font-size:15px;">${s.title}</h3>
-                <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">${s.desc}</p>
-              </div>
-              <span style="font-size:12.5px;font-weight:700;color:var(--navy);display:inline-flex;align-items:center;gap:4px;">Ajukan sekarang ${icon('chevron-right')}</span>
-            </a>
-          `).join('')}
-        </div>
-
-        <div class="sec-head"><h2 class="sec-title">FAQ (Pertanyaan Umum)</h2></div>
-        <div>
-          ${faqs.map((f, i) => `
-            <div class="faq-item ${i === 0 ? 'open' : ''}">
-              <button type="button" class="faq-q" onclick="this.parentElement.classList.toggle('open')">
-                <span style="display:flex;align-items:center;gap:12px;">
-                  <span class="drop-ico bg-blue-soft" style="width:30px;height:30px;">${icon('headset')}</span>
-                  <span>${f.q}</span>
-                </span>
-                ${icon('chevron-down')}
-              </button>
-              <div class="faq-a">${f.a}</div>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    `;
-  };
-
-  window.Views.filterServiceCards = function (q) {
-    const s = String(q || '').toLowerCase().trim();
-    document.querySelectorAll('#serviceCardsGrid [data-srv]').forEach(el => {
-      el.style.display = (!s || el.getAttribute('data-srv').indexOf(s) > -1) ? '' : 'none';
-    });
-  };
-
-  // --------------------------------------------------------------------------
-  // 5. FORMULIR PENGAJUAN LAYANAN DINAMIS (8 JENIS LAYANAN)
-  // --------------------------------------------------------------------------
-  window.Views.ajukan = function (params) {
-    const jenis = (params && params.jenis) || 'Permintaan Desain';
-    const u = Store.user || { nama: '', unit: '', email: '' };
-    const options = [
-      'Permintaan Desain', 'Dokumentasi Kegiatan', 'Publikasi Berita',
-      'Laporan Kerusakan', 'Peminjaman Ruangan', 'Peminjaman Barang',
-      'Pengajuan Barang', 'Surat dan Undangan'
-    ];
-    return `
-      <div class="container" style="max-width:860px;">
-        <div class="page-header">
-          <div>
-            <div class="page-eyebrow">CAMPUS SERVICE CENTER</div>
-            <h1 class="page-title">Formulir Pengajuan Layanan &amp; Surat</h1>
-            <p class="page-sub">Setiap pengajuan otomatis memperoleh nomor tiket, penugasan PIC, dan notifikasi progres.</p>
-          </div>
-          <a href="#/tiket" class="btn btn-outline btn-sm">${icon('ticket')} Daftar Tiket</a>
-        </div>
-
-        <div class="card">
-          <form onsubmit="Views.submitTiket(event)">
-            <div class="grid grid-2">
-              <div class="form-group">
-                <label class="form-label">Jenis Layanan *</label>
-                <select class="select" id="tkJenis" onchange="Views.toggleFormExtra(this.value)">
-                  ${options.map(o => `<option value="${esc(o)}" ${o === jenis ? 'selected' : ''}>${esc(o)}</option>`).join('')}
-                </select>
-              </div>
-              <div class="form-group">
-                <label class="form-label">Tingkat Urgensi *</label>
-                <select class="select" id="tkUrgensi">
-                  <option value="Rendah">Rendah (Standar)</option>
-                  <option value="Sedang" selected>Sedang</option>
-                  <option value="Tinggi">Tinggi</option>
-                  <option value="Urgent">Urgent (Prioritas Cepat)</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="grid grid-2">
-              <div class="form-group">
-                <label class="form-label">Nama Pemohon *</label>
-                <input class="input" id="tkPemohon" value="${esc(u.nama)}" required placeholder="Nama lengkap pemohon" />
-              </div>
-              <div class="form-group">
-                <label class="form-label">Unit / Program Studi / Organisasi *</label>
-                <input class="input" id="tkUnit" value="${esc(u.unit)}" required placeholder="Contoh: BEM Fakultas Teknik / Prodi Informatika" />
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label">Judul Permintaan *</label>
-              <input class="input" id="tkJudul" required placeholder="Contoh: Poster Seminar Nasional AI / AC Ruang 203 Tidak Dingin" />
-            </div>
-
-            <div class="grid grid-2">
-              <div class="form-group">
-                <label class="form-label" id="tkLokasiLabel">Lokasi / Fasilitas</label>
-                <input class="input" id="tkLokasi" placeholder="Contoh: Ruang Sidang B-101 / Gedung A Lt. 2" />
-              </div>
-              <div class="form-group">
-                <label class="form-label">Target Penyelesaian / Tanggal Kegiatan *</label>
-                <input type="date" class="input" id="tkTarget" value="${new Date(Date.now() + 86400000 * 2).toISOString().slice(0,10)}" required />
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label">Deskripsi Kebutuhan Lengkap *</label>
-              <textarea class="textarea" id="tkDesk" required placeholder="Jelaskan detail ukuran/spesifikasi desain, kronologi kerusakan, atau rundown peminjaman..."></textarea>
-            </div>
-
-            <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:12px;border-top:1px solid var(--border-light);">
-              <a href="#/servicedesk" class="btn btn-outline">Batal</a>
-              <button type="submit" class="btn btn-gold">${icon('check-circle')} Kirim Pengajuan Tiket</button>
-            </div>
-          </form>
-        </div>
-      </div>
-    `;
-  };
-
-  window.Views.toggleFormExtra = function (jenis) {
-    const lbl = document.getElementById('tkLokasiLabel');
-    if (!lbl) return;
-    lbl.textContent = jenis === 'Laporan Kerusakan' ? 'Lokasi Kerusakan (Gedung & Ruangan) *'
-      : (jenis.indexOf('Peminjaman') > -1 ? 'Nama Ruangan / Peralatan *' : 'Lokasi / Kanal Publikasi');
-  };
-
-  window.Views.submitTiket = function (e) {
-    e.preventDefault();
-    const payload = {
-      jenis_layanan: document.getElementById('tkJenis').value,
-      urgensi: document.getElementById('tkUrgensi').value,
-      pemohon: document.getElementById('tkPemohon').value.trim(),
-      unit: document.getElementById('tkUnit').value.trim(),
-      judul: document.getElementById('tkJudul').value.trim(),
-      lokasi: document.getElementById('tkLokasi').value.trim() || '-',
-      target_selesai: document.getElementById('tkTarget').value,
-      deskripsi: document.getElementById('tkDesk').value.trim()
-    };
-    const seq = String(Store.data.tiket.length + 142).padStart(4, '0');
-    const newTiket = Object.assign({
-      no_tiket: 'SH-2026-' + seq,
-      no_agenda: 'AG-' + seq,
-      kategori: /Kerusakan|Peminjaman|Pengajuan/.test(payload.jenis_layanan) ? 'Sarpras' : (/Desain|Dokumentasi/.test(payload.jenis_layanan) ? 'Media' : 'Humas'),
-      email_pemohon: (Store.user && Store.user.email) || 'pemohon@kampus.ac.id',
-      pic: 'Menunggu Penugasan',
-      status: 'Menunggu',
-      konflik_info: '',
-      catatan_keputusan: '',
-      created_at: new Date().toISOString()
-    }, payload);
-
-    // Optimistic UI Instan (<2ms)
-    Store.mutate(function (s) {
-      s.tiket.unshift(newTiket);
-      if (payload.jenis_layanan === 'Laporan Kerusakan') {
-        s.perbaikan.unshift({
-          id: 'MNT-' + (206 + s.perbaikan.length),
-          no_tiket: newTiket.no_tiket,
-          judul: payload.judul,
-          lokasi: payload.lokasi,
-          kategori: 'Fasilitas',
-          urgensi: payload.urgensi,
-          teknisi: '',
-          status: 'Laporan Masuk',
-          estimasi_biaya: 0,
-          estimasi_selesai: payload.target_selesai
-        });
-      }
-    });
-
-    App.toast('Tiket ' + newTiket.no_tiket + ' berhasil diajukan!', 'ok');
-    App.go('tiket');
-    API.call('tiket.create', payload).catch(function (err) {
-      App.toast('Gagal sinkron ke server: ' + err.message, 'err');
-    });
-  };
-
-  // --------------------------------------------------------------------------
-  // 6. DAFTAR & PELACAKAN TIKET (Filter Instan + Modal Detail + Ekspor CSV)
-  // --------------------------------------------------------------------------
   window.Views.tiket = function () {
-    const list = Store.data.tiket;
+    const r = Store.role;
+    const all = Store.getScopedAdminTickets();
+    const slaCount = all.filter(t => Store.isSlaAlert(t)).length;
+
     return `
       <div class="container">
         <div class="page-header">
           <div>
-            <div class="page-eyebrow">PELACAKAN LAYANAN</div>
-            <h1 class="page-title">Daftar &amp; Pelacakan Tiket</h1>
-            <p class="page-sub">Filter tiket secara instan berdasarkan nomor, layanan, status, atau unit pengaju.</p>
+            <div class="page-eyebrow">BACKOFFICE INTERNAL • ${esc(r.toUpperCase())}</div>
+            <h1 class="page-title">Semua Tiket Masuk (3 Pintu Pemohon)</h1>
+            <p class="page-sub">Pantau permohonan dari Mahasiswa, Dosen/Tendik, dan Tamu Eksternal lengkap dengan indikator SLA.</p>
           </div>
           <div class="page-actions">
-            <button type="button" class="btn btn-outline btn-sm" onclick="App.exportCSV('tiket-sim-humas.csv', Store.data.tiket)">${icon('download')} Ekspor Excel (CSV)</button>
-            <a href="#/ajukan" class="btn btn-gold btn-sm">${icon('plus')} Pengajuan Baru</a>
+            <button type="button" class="btn btn-outline btn-sm" onclick="App.exportCSV('tiket-3in1-sim-humas.csv', Store.getScopedAdminTickets())">${icon('download')} Ekspor Excel (CSV)</button>
           </div>
+        </div>
+
+        <!-- Tab Filter 3 Pintu + SLA (Masukan #3) -->
+        <div class="tab-bar mb-16">
+          ${[
+            ['Semua', 'Semua Pintu (' + all.length + ')'],
+            ['Mahasiswa', '🎓 Mahasiswa (' + all.filter(t => Store.getTicketOrigin(t) === 'Mahasiswa').length + ')'],
+            ['Dosen & Tendik', '👨‍🏫 Dosen & Tendik (' + all.filter(t => Store.getTicketOrigin(t) === 'Dosen & Tendik').length + ')'],
+            ['Eksternal', '🌐 Eksternal / Mitra (' + all.filter(t => Store.getTicketOrigin(t) === 'Eksternal').length + ')'],
+            ['SLA', '🚨 Peringatan SLA (' + slaCount + ')']
+          ].map(tab => `
+            <button type="button" class="tab-btn ${_admOriginFilter === tab[0] ? 'active' : ''}" onclick="Views.setAdmOriginFilter('${tab[0]}')">${tab[1]}</button>
+          `).join('')}
         </div>
 
         <div class="filter-bar">
-          <input type="search" class="input" id="tkSearch" placeholder="Cari nomor tiket, judul, atau pemohon..." oninput="Views.renderTiketRows()" />
+          <input type="search" class="input" id="tkSearch" placeholder="Cari nomor tiket, judul, instansi, atau pemohon..." oninput="Views.renderTiketRows()" />
           <select class="select" id="tkFilterStatus" onchange="Views.renderTiketRows()">
             <option value="">Semua Status</option>
             <option value="Menunggu">Menunggu</option>
@@ -720,13 +970,13 @@ window.Views = window.Views || {};
           <table class="data-table">
             <thead>
               <tr>
-                <th>No. Tiket / Agenda</th>
-                <th>Layanan &amp; Judul</th>
-                <th>Pemohon / Unit</th>
-                <th>PIC</th>
-                <th>Target</th>
+                <th>No. Tiket</th>
+                <th>Asal Pintu</th>
+                <th>Layanan &amp; Perihal</th>
+                <th>Pemohon / Instansi</th>
+                <th>Target &amp; SLA</th>
                 <th>Status</th>
-                <th>Aksi</th>
+                <th>Tindakan</th>
               </tr>
             </thead>
             <tbody id="tiketTableBody"></tbody>
@@ -736,6 +986,8 @@ window.Views = window.Views || {};
     `;
   };
 
+  window.Views.setAdmOriginFilter = function (f) { _admOriginFilter = f; App.rerenderActive(); };
+
   window.Views.renderTiketRows = function () {
     const tbody = document.getElementById('tiketTableBody');
     if (!tbody) return;
@@ -743,7 +995,9 @@ window.Views = window.Views || {};
     const st = document.getElementById('tkFilterStatus')?.value || '';
     const kat = document.getElementById('tkFilterKat')?.value || '';
 
-    const rows = Store.data.tiket.filter(t => {
+    const rows = Store.getScopedAdminTickets().filter(t => {
+      if (_admOriginFilter === 'SLA' && !Store.isSlaAlert(t)) return false;
+      if (_admOriginFilter !== 'Semua' && _admOriginFilter !== 'SLA' && Store.getTicketOrigin(t) !== _admOriginFilter) return false;
       if (st && t.status !== st) return false;
       if (kat && t.kategori !== kat) return false;
       if (q && !(t.no_tiket + ' ' + t.no_agenda + ' ' + t.judul + ' ' + t.pemohon + ' ' + t.unit).toLowerCase().includes(q)) return false;
@@ -751,38 +1005,47 @@ window.Views = window.Views || {};
     });
 
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text-muted);">Tidak ada tiket yang cocok dengan filter.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text-muted);">Tidak ada tiket pada filter ini.</td></tr>';
       return;
     }
 
-    tbody.innerHTML = rows.map(t => `
-      <tr>
-        <td class="tabular">
-          <strong style="color:var(--navy);">${esc(t.no_tiket)}</strong>
-          <small style="display:block;color:var(--text-muted);">${esc(t.no_agenda || '')}</small>
-        </td>
-        <td>
-          <strong>${esc(t.judul)}</strong>
-          <small style="display:block;color:var(--text-muted);">${esc(t.jenis_layanan)} • ${esc(t.kategori)}</small>
-        </td>
-        <td>${esc(t.pemohon)}<small style="display:block;color:var(--text-muted);">${esc(t.unit)}</small></td>
-        <td>${esc(t.pic)}</td>
-        <td class="tabular">${esc(t.target_selesai)}</td>
-        <td>${statusPill(t.status)}</td>
-        <td>
-          <button type="button" class="btn btn-outline btn-xs" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')">${icon('eye')} Detail</button>
-        </td>
-      </tr>
-    `).join('');
+    tbody.innerHTML = rows.map(t => {
+      const sla = Store.isSlaAlert(t);
+      return `
+        <tr>
+          <td class="tabular">
+            <strong style="color:var(--navy);">${esc(t.no_tiket)}</strong>
+            <small style="display:block;color:var(--text-muted);">${esc(t.no_agenda || '')}</small>
+          </td>
+          <td>${originPill(t)}</td>
+          <td>
+            <strong>${esc(t.judul)}</strong>
+            <small style="display:block;color:var(--text-muted);">${esc(t.jenis_layanan)} • PIC: ${esc(t.pic)}</small>
+          </td>
+          <td>${esc(t.pemohon)}<small style="display:block;color:var(--text-muted);">${esc(t.unit)}</small></td>
+          <td class="tabular">
+            ${esc(t.target_selesai)}
+            ${sla ? `<span class="pill pill-err" style="display:inline-flex;margin-top:3px;font-size:10.5px;">⏰ Prioritas SLA</span>` : ''}
+          </td>
+          <td>${statusPill(t.status)}</td>
+          <td>
+            <button type="button" class="btn btn-navy btn-xs" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')">${icon('eye')} Kelola</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
   };
 
   window.Views.openTiketDetail = function (noTiket) {
     const t = Store.data.tiket.find(x => x.no_tiket === noTiket);
     if (!t) return;
-    const canDecide = Store.user && ['Super Admin','Kepala Unit','Staf Media','Staf Humas','Staf Sarpras'].includes(Store.user.role);
-    App.openModal('Detail Tiket ' + t.no_tiket, `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-        <span class="pill pill-navy">${esc(t.no_agenda || t.no_tiket)}</span>
+    const canDecide = Store.isInternal() && Store.role !== 'Pimpinan Kampus';
+    App.openModal((canDecide ? 'Kelola Tiket ' : 'Rincian Tiket ') + t.no_tiket, `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="pill pill-navy">${esc(t.no_tiket)}</span>
+          ${originPill(t)}
+        </div>
         ${statusPill(t.status)}
       </div>
       <h3 style="margin:0 0 8px;">${esc(t.judul)}</h3>
@@ -793,32 +1056,44 @@ window.Views = window.Views || {};
         <div><small style="color:var(--text-muted);display:block;">PIC Penangan</small><strong>${esc(t.pic)}</strong></div>
         <div><small style="color:var(--text-muted);display:block;">Urgensi / Target</small><strong>${esc(t.urgensi)} • ${esc(t.target_selesai)}</strong></div>
       </div>
-      ${t.konflik_info ? `<div style="background:var(--err-bg);color:var(--err-text);padding:10px 12px;border-radius:8px;font-size:13px;margin-bottom:14px;"><strong>Konflik Terdeteksi:</strong> ${esc(t.konflik_info)}</div>` : ''}
       ${canDecide ? `
-        <div class="form-group">
-          <label class="form-label">Perbarui Status &amp; Catatan</label>
-          <select class="select mb-16" id="mdTiketStatus">
-            ${['Menunggu','Ditinjau','Diproses','Disetujui','Ditolak'].map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}
-          </select>
-          <textarea class="textarea" id="mdTiketNote" placeholder="Tambahkan catatan keputusan atau arahan untuk pemohon...">${esc(t.catatan_keputusan || '')}</textarea>
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label class="form-label">Keputusan Status</label>
+            <select class="select" id="mdTiketStatus">
+              ${['Menunggu','Ditinjau','Diproses','Disetujui','Ditolak'].map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tugaskan PIC</label>
+            <input class="input" id="mdTiketPic" value="${esc(t.pic)}" />
+          </div>
         </div>
-      ` : (t.catatan_keputusan ? `<div class="card" style="padding:12px;"><small>Catatan Petugas:</small><p style="margin:4px 0 0;">${esc(t.catatan_keputusan)}</p></div>` : '')}
+        <div class="form-group">
+          <label class="form-label">Catatan Keputusan / Isi Surat Persetujuan</label>
+          <textarea class="textarea" id="mdTiketNote" placeholder="Catatan ini akan tampil pada Surat Persetujuan Ber-QR yang diunduh pemohon...">${esc(t.catatan_keputusan || '')}</textarea>
+        </div>
+      ` : ''}
     `, canDecide ? `
       <button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
-      <button class="btn btn-gold btn-sm" onclick="Views.saveTiketStatus('${esc(t.no_tiket)}')">${icon('check')} Simpan Perubahan</button>
-    ` : `<button class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button>`);
+      ${t.status === 'Disetujui' ? `<button class="btn btn-outline btn-sm" onclick="Views.openApprovalLetter('${esc(t.no_tiket)}')">${icon('printer')} Lihat Surat QR</button>` : ''}
+      <button class="btn btn-gold btn-sm" onclick="Views.saveTiketStatus('${esc(t.no_tiket)}')">${icon('check')} Simpan &amp; Terbitkan</button>
+    ` : `
+      <button class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button>
+    `);
   };
 
   window.Views.saveTiketStatus = function (noTiket) {
     const status = document.getElementById('mdTiketStatus').value;
+    const pic = document.getElementById('mdTiketPic')?.value.trim() || '';
     const catatan = document.getElementById('mdTiketNote').value.trim();
     Store.mutate(function (s) {
       const t = s.tiket.find(x => x.no_tiket === noTiket);
-      if (t) { t.status = status; t.catatan_keputusan = catatan; }
+      if (t) { t.status = status; if (pic) t.pic = pic; t.catatan_keputusan = catatan; }
     });
     App.closeModal();
-    Views.renderTiketRows();
-    App.toast('Tiket ' + noTiket + ' diubah ke "' + status + '"', 'ok');
-    API.call('tiket.updateStatus', { no_tiket: noTiket, status: status, catatan_keputusan: catatan }).catch(function () {});
+    App.rerenderActive();
+    App.toast('Tiket ' + noTiket + ' diperbarui ke "' + status + '"', 'ok');
+    API.call('tiket.updateStatus', { no_tiket: noTiket, status: status, pic: pic, catatan_keputusan: catatan }).catch(function () {});
   };
 })();

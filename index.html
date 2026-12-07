@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SIM-HUMAS — Sistem Informasi Media, Humas, Sarana &amp; Prasarana</title>
-  <meta name="description" content="Portal kerja terpadu kampus untuk layanan Media, Humas, Sarana dan Prasarana, serta Manajerial." />
+  <meta name="description" content="Portal layanan sivitas kampus dan workspace admin terpadu untuk Media, Humas, Sarana dan Prasarana." />
   <meta name="theme-color" content="#0B2945" />
 
-  <!-- Preconnect GAS & Font untuk pangkas latensi koneksi awal (Prinsip 9) -->
+  <!-- Preconnect GAS & Font untuk pangkas latensi koneksi awal -->
   <link rel="preconnect" href="https://script.google.com" crossorigin />
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -20,25 +20,25 @@
   <!-- Top Institutional Micro-Strip -->
   <div class="top-strip">
     <div class="container top-strip-inner">
-      <span data-i18n="topStripLeft">Portal Resmi Layanan Administrasi &amp; Sarana Prasarana Kampus</span>
+      <span id="topModeLabel" data-i18n="topStripLeft">Portal Resmi Layanan Administrasi &amp; Sarana Prasarana Kampus</span>
       <div class="top-strip-right">
         <span id="connStatusPill" class="conn-pill" title="Status Koneksi & Mode Data">
           <span class="conn-dot"></span>
           <span id="connStatusText">Mode Lokal Cepat</span>
         </span>
-        <span class="hide-sm" data-i18n="topStripRight">Sistem Informasi Terpadu</span>
+        <span class="hide-sm" id="topRoleIndicator">Sistem Informasi Terpadu</span>
       </div>
     </div>
   </div>
 
-  <!-- Main Sticky Navbar -->
+  <!-- Main Sticky Navbar (Dirender dinamis sesuai Peran: User vs Admin) -->
   <header class="navbar" id="mainNavbar">
     <div class="container navbar-inner">
       <div class="navbar-left">
         <button class="icon-btn mobile-only" id="btnMobileMenu" aria-label="Buka Menu">
           <span data-icon="menu"></span>
         </button>
-        <a href="#/beranda" class="brand" data-nav="beranda">
+        <a href="#/beranda" class="brand" id="brandHomeLink">
           <span class="brand-logo" aria-hidden="true">
             <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
               <rect width="28" height="28" rx="7" fill="#0B2945"/>
@@ -47,120 +47,15 @@
               <circle cx="14" cy="14" r="2" fill="#FFFFFF"/>
             </svg>
           </span>
-          <span class="brand-text">SIM-HUMAS</span>
+          <span class="brand-text" id="brandTitleText">SIM-HUMAS</span>
         </a>
 
-        <nav class="nav-links" id="desktopNav" aria-label="Navigasi Utama">
-          <a href="#/beranda" class="nav-item" data-nav="beranda" data-i18n="navHome">Beranda</a>
-
-          <div class="nav-dropdown" data-group="layanan">
-            <button type="button" class="nav-item nav-drop-btn" aria-expanded="false">
-              <span data-i18n="navServices">Layanan</span>
-              <span class="chev" data-icon="chevron-down"></span>
-            </button>
-            <div class="dropdown-menu">
-              <a href="#/portal" class="drop-item" data-nav="portal">
-                <span class="drop-ico bg-navy-soft" data-icon="grid"></span>
-                <div><strong>Portal Utama (App Launcher)</strong><small>12 modul kerja terpadu</small></div>
-              </a>
-              <a href="#/servicedesk" class="drop-item" data-nav="servicedesk">
-                <span class="drop-ico bg-blue-soft" data-icon="headset"></span>
-                <div><strong>SIM-HUMAS Servicedesk</strong><small>Layanan satu pintu &amp; FAQ</small></div>
-              </a>
-              <a href="#/ajukan" class="drop-item" data-nav="ajukan">
-                <span class="drop-ico bg-gold-soft" data-icon="file-plus"></span>
-                <div><strong>Ajukan Layanan / Surat</strong><small>8 formulir permintaan resmi</small></div>
-              </a>
-              <a href="#/tiket" class="drop-item" data-nav="tiket">
-                <span class="drop-ico bg-green-soft" data-icon="ticket"></span>
-                <div><strong>Daftar &amp; Pelacakan Tiket</strong><small>Pantau status &amp; bukti selesai</small></div>
-              </a>
-            </div>
-          </div>
-
-          <div class="nav-dropdown" data-group="media-humas">
-            <button type="button" class="nav-item nav-drop-btn" aria-expanded="false">
-              <span data-i18n="navMediaHumas">Media &amp; Humas</span>
-              <span class="chev" data-icon="chevron-down"></span>
-            </button>
-            <div class="dropdown-menu">
-              <a href="#/media" class="drop-item" data-nav="media">
-                <span class="drop-ico bg-blue-soft" data-icon="clapperboard"></span>
-                <div><strong>Media Center &amp; Planner</strong><small>Kalender editorial &amp; persetujuan</small></div>
-              </a>
-              <a href="#/dam" class="drop-item" data-nav="dam">
-                <span class="drop-ico bg-rose-soft" data-icon="images"></span>
-                <div><strong>Digital Asset Management</strong><small>Galeri foto, video, logo &amp; template</small></div>
-              </a>
-              <a href="#/analytics" class="drop-item" data-nav="analytics">
-                <span class="drop-ico bg-gold-soft" data-icon="trending-up"></span>
-                <div><strong>Media Analytics</strong><small>Performa kanal &amp; engagement</small></div>
-              </a>
-              <a href="#/humas" class="drop-item" data-nav="humas">
-                <span class="drop-ico bg-teal-soft" data-icon="megaphone"></span>
-                <div><strong>Humas Center &amp; Agenda</strong><small>Berita, press release, kontak &amp; event</small></div>
-              </a>
-            </div>
-          </div>
-
-          <div class="nav-dropdown" data-group="sarpras">
-            <button type="button" class="nav-item nav-drop-btn" aria-expanded="false">
-              <span data-i18n="navSarpras">Sarpras</span>
-              <span class="chev" data-icon="chevron-down"></span>
-            </button>
-            <div class="dropdown-menu">
-              <a href="#/inventaris" class="drop-item" data-nav="inventaris">
-                <span class="drop-ico bg-green-soft" data-icon="box"></span>
-                <div><strong>Inventaris &amp; Aset QR</strong><small>250+ aset, kondisi &amp; label QR</small></div>
-              </a>
-              <a href="#/maintenance" class="drop-item" data-nav="maintenance">
-                <span class="drop-ico bg-rose-soft" data-icon="wrench"></span>
-                <div><strong>Papan Pemeliharaan</strong><small>Kanban laporan kerusakan &amp; teknisi</small></div>
-              </a>
-              <a href="#/booking" class="drop-item" data-nav="booking">
-                <span class="drop-ico bg-gold-soft" data-icon="calendar-check"></span>
-                <div><strong>Jadwal &amp; Booking Fasilitas</strong><small>Ketersediaan ruangan &amp; peralatan</small></div>
-              </a>
-              <a href="#/procurement" class="drop-item" data-nav="procurement">
-                <span class="drop-ico bg-blue-soft" data-icon="shopping-cart"></span>
-                <div><strong>Procurement Management</strong><small>Pengadaan 6 tahap &amp; komparasi vendor</small></div>
-              </a>
-            </div>
-          </div>
-
-          <div class="nav-dropdown" data-group="manajerial">
-            <button type="button" class="nav-item nav-drop-btn" aria-expanded="false">
-              <span data-i18n="navManagerial">Manajerial</span>
-              <span class="chev" data-icon="chevron-down"></span>
-            </button>
-            <div class="dropdown-menu">
-              <a href="#/dasbor" class="drop-item" data-nav="dasbor">
-                <span class="drop-ico bg-navy-soft" data-icon="shield-check"></span>
-                <div><strong>Dasbor Kepala Unit</strong><small>Ruang kerja keputusan &amp; konflik</small></div>
-              </a>
-              <a href="#/manajemen" class="drop-item" data-nav="manajemen">
-                <span class="drop-ico bg-green-soft" data-icon="check-square"></span>
-                <div><strong>Tugas, Anggaran &amp; KPI</strong><small>Progres bidang &amp; serapan RKA</small></div>
-              </a>
-              <a href="#/arsip" class="drop-item" data-nav="arsip">
-                <span class="drop-ico bg-teal-soft" data-icon="folder-archive"></span>
-                <div><strong>E-Arsip &amp; Surat Keluar</strong><small>Konfirmasi digital &amp; PDF resmi</small></div>
-              </a>
-              <a href="#/laporan" class="drop-item" data-nav="laporan">
-                <span class="drop-ico bg-blue-soft" data-icon="bar-chart"></span>
-                <div><strong>Laporan &amp; Reporting Center</strong><small>Grafik, filter &amp; ekspor Excel/PDF</small></div>
-              </a>
-              <a href="#/admin" class="drop-item" data-nav="admin">
-                <span class="drop-ico bg-gold-soft" data-icon="settings"></span>
-                <div><strong>Pengaturan &amp; Super Admin</strong><small>RBAC, Script Properties &amp; Migrasi</small></div>
-              </a>
-            </div>
-          </div>
-        </nav>
+        <!-- Navigasi Horizontal Dinamis (hanya merender menu yang diizinkan peran) -->
+        <nav class="nav-links" id="desktopNav" aria-label="Navigasi Utama"></nav>
       </div>
 
       <div class="navbar-right">
-        <a href="#/ajukan" class="btn btn-navy btn-sm hide-md" data-nav="ajukan" data-i18n="btnSubmitTicket">Ajukan Tiket</a>
+        <div id="primaryCtaSlot" class="hide-md"></div>
 
         <button class="icon-btn" id="btnGlobalSearch" title="Cari Cepat (Ctrl+K)" aria-label="Cari Cepat">
           <span data-icon="search"></span>
@@ -175,18 +70,16 @@
           <span data-icon="moon" id="themeIcon"></span>
         </button>
 
-        <div id="authArea">
-          <a href="#/login" class="btn btn-gold btn-sm" data-nav="login" data-i18n="btnLogin">Masuk</a>
-        </div>
+        <div id="authArea"></div>
       </div>
     </div>
   </header>
 
-  <!-- Mobile Slide Drawer -->
+  <!-- Mobile Slide Drawer (Dirender dinamis sesuai peran) -->
   <div class="drawer-backdrop" id="mobileDrawerBackdrop"></div>
   <aside class="mobile-drawer" id="mobileDrawer" aria-label="Menu Mobile">
     <div class="drawer-header">
-      <span class="brand-text">SIM-HUMAS</span>
+      <span class="brand-text" id="drawerTitleText">SIM-HUMAS</span>
       <button class="icon-btn" id="btnCloseMobileMenu" aria-label="Tutup Menu">
         <span data-icon="x"></span>
       </button>
@@ -194,8 +87,11 @@
     <div class="drawer-body" id="mobileDrawerLinks"></div>
   </aside>
 
-  <!-- SPA Live View Container (Halaman di-mount & tetap hidup agar 0ms perpindahan) -->
-  <main id="appRoot" class="app-main" role="main"></main>
+  <!-- Dual-Shell Workspace: Sidebar Admin (aktif hanya untuk peran internal di rute kerja) + Main SPA -->
+  <div class="app-workspace">
+    <aside class="admin-sidebar no-print" id="adminSidebar" aria-label="Menu Workspace Admin"></aside>
+    <main id="appRoot" class="app-main" role="main"></main>
+  </div>
 
   <!-- Footer -->
   <footer class="site-footer">
@@ -208,14 +104,8 @@
     </div>
   </footer>
 
-  <!-- Mobile Bottom Navigation -->
-  <nav class="mobile-bottom-nav" aria-label="Navigasi Cepat Ponsel">
-    <a href="#/beranda" class="mb-item" data-nav="beranda"><span data-icon="home"></span><span>Beranda</span></a>
-    <a href="#/portal" class="mb-item" data-nav="portal"><span data-icon="grid"></span><span>Portal</span></a>
-    <a href="#/ajukan" class="mb-item" data-nav="ajukan"><span data-icon="file-plus"></span><span>Ajukan</span></a>
-    <a href="#/booking" class="mb-item" data-nav="booking"><span data-icon="calendar-check"></span><span>Booking</span></a>
-    <a href="#/dasbor" class="mb-item" data-nav="dasbor"><span data-icon="shield-check"></span><span>Dasbor</span></a>
-  </nav>
+  <!-- Mobile Bottom Navigation (Dirender dinamis sesuai peran) -->
+  <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navigasi Cepat Ponsel"></nav>
 
   <!-- Reusable Modal & Toast Host -->
   <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
@@ -231,7 +121,7 @@
 
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-  <!-- Scripts (Modular, zero heavy external dependencies) -->
+  <!-- Scripts -->
   <script src="js/config.js"></script>
   <script src="js/icons.js"></script>
   <script src="js/store.js"></script>
