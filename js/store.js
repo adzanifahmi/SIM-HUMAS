@@ -321,7 +321,15 @@
             colors: ['#0B2945', '#087E85', '#D97706', '#15803D', '#B42318', '#6D28D9'],
             teams: ['Rina Setiawati', 'Dimas Aditya', 'Bagus Pratama', 'Andi Editor']
           }
-        }
+        },
+        profiles: [
+          { id: 'PRF-01', platform: 'Instagram', handle: '@kampus.official', url: 'https://instagram.com/kampus.official', nama_akun: 'Kampus Official IG', auto_mode: 'Rekap Konten + CSV/AI (Tgl 1)', followers: 28400, total_views: 582000, last_sync: '2026-12-01T08:00:00Z', status: 'Aktif' },
+          { id: 'PRF-02', platform: 'TikTok', handle: '@pmb.kampus', url: 'https://tiktok.com/@pmb.kampus', nama_akun: 'PMB Kampus TikTok', auto_mode: 'Rekap Konten + CSV/AI (Tgl 1)', followers: 19200, total_views: 310000, last_sync: '2026-12-01T08:00:00Z', status: 'Aktif' }
+        ],
+        snapshots: [
+          { id: 'SNP-202611-PRF01', bulan: '2026-11', profile_id: 'PRF-01', platform: 'Instagram', handle: '@kampus.official', followers: 27100, reach: 495000, engagement: 28400, er_persen: 5.74, total_posts: 14, top_content: 'Aftermovie Pengukuhan Maba', catatan: 'Rekap otomatis tgl 1', sumber: 'Otomatis Tgl 1' },
+          { id: 'SNP-202612-PRF01', bulan: '2026-12', profile_id: 'PRF-01', platform: 'Instagram', handle: '@kampus.official', followers: 28400, reach: 582000, engagement: 46950, er_persen: 8.07, total_posts: 3, top_content: 'Aftermovie Prosesi Wisuda Periode II', catatan: 'Pertumbuhan +4.8% followers', sumber: 'Sinkronisasi Manual' }
+        ]
       }
     };
   }

@@ -1029,10 +1029,13 @@
   // ==========================================================================
   let _anF = { camp: '', acc: '', plat: '', from: '', to: '' };
   let _anGran = 'month';
+  let _anTab = 'overview'; // 'overview' | 'profiles'
 
   window.Views.analytics = function () {
     const d = md();
     const s = mSet();
+    const profiles = d.profiles || [];
+    const snapshots = d.snapshots || [];
     const rows = (d.contents || []).filter(c => {
       if (_anF.camp && c.campaignId !== _anF.camp) return false;
       if (_anF.acc && c.account !== _anF.acc) return false;
@@ -1089,9 +1092,84 @@
           </div>
           <div class="page-actions">
             <button type="button" class="btn btn-outline btn-sm" onclick="Views.openTargetModal()">${icon('target')} Target Akun</button>
+            <button type="button" class="btn btn-navy btn-sm" onclick="Views.openSocialProfileModal()">${icon('plus')} Daftarkan Link Sosmed</button>
             <button type="button" class="btn btn-gold btn-sm" onclick="window.print()">${icon('printer')} Export Laporan PDF</button>
           </div>
         </div>
+
+        <div class="tab-bar mb-16 no-print">
+          <button type="button" class="tab-btn ${_anTab === 'overview' ? 'active' : ''}" onclick="Views.setAnTab('overview')">Analisis Konten &amp; Performa</button>
+          <button type="button" class="tab-btn ${_anTab === 'profiles' ? 'active' : ''}" onclick="Views.setAnTab('profiles')">Profil Sosmed Terpantau &amp; Rekap Tgl 1 (${profiles.length})</button>
+        </div>
+
+        ${_anTab === 'profiles' ? `
+          <div class="card mb-24" style="border-left:4px solid var(--gold);display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
+            <div>
+              <span class="pill pill-gold">OTOMATIS TIAP TANGGAL 1 (08:00 WIB)</span>
+              <h3 style="margin:6px 0 2px;font-size:16px;">Analisis Bulanan Profil Sosmed Terdaftar</h3>
+              <small style="color:var(--text-secondary);">Daftarkan link profil sosmed sekali saja. Setiap tanggal 1, sistem GAS otomatis merekap performa bulan lalu &amp; mengirim ringkasan ke email unit. Anda juga bisa impor CSV ekspor Meta/TikTok/YouTube kapan saja.</small>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="Views.runMonthlyAuditNow()">${icon('refresh')} Jalankan Rekap Sekarang</button>
+              <button type="button" class="btn btn-gold btn-sm" onclick="Views.openSocialProfileModal()">${icon('plus')} Tambah Link Profil</button>
+            </div>
+          </div>
+
+          <div class="grid grid-3 mb-24">
+            ${profiles.map(pr => `
+              <div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <span class="pill pill-navy">${esc(pr.platform)}</span>
+                    <span class="pill pill-ok">${esc(pr.status || 'Aktif')}</span>
+                  </div>
+                  <h3 style="margin:0 0 2px;font-size:16px;">${esc(pr.handle)}</h3>
+                  <small style="color:var(--text-muted);display:block;margin-bottom:8px;">${esc(pr.nama_akun || pr.handle)}</small>
+                  <a href="${esc(pr.url)}" target="_blank" rel="noopener" style="font-size:12px;color:var(--navy);text-decoration:underline;word-break:break-all;">${esc(pr.url)}</a>
+                  <div class="grid grid-2" style="margin-top:12px;padding:10px;background:var(--bg-subtle);border-radius:8px;">
+                    <div><small style="color:var(--text-muted);display:block;">Followers</small><strong class="tabular">${fmtNum(pr.followers)}</strong></div>
+                    <div><small style="color:var(--text-muted);display:block;">Total Views/Reach</small><strong class="tabular">${fmtNum(pr.total_views)}</strong></div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--border-light);">
+                  <button type="button" class="btn btn-navy btn-xs" onclick="Views.syncSocialProfile('${esc(pr.id)}')">${icon('refresh')} Sinkron</button>
+                  <label class="btn btn-outline btn-xs" style="cursor:pointer;margin:0;">
+                    📥 Import CSV
+                    <input type="file" accept=".csv" hidden onchange="Views.importSocialCsv('${esc(pr.id)}', this)" />
+                  </label>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="Views.openSnapshotModal('${esc(pr.id)}')">+ Snapshot</button>
+                  <button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteSocialProfile('${esc(pr.id)}')" style="margin-left:auto;">Hapus</button>
+                </div>
+              </div>
+            `).join('') || '<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-muted);">Belum ada link profil sosmed yang didaftarkan.</div>'}
+          </div>
+
+          <div class="card">
+            <div class="sec-head">
+              <div><h2 class="sec-title">Riwayat Snapshot Analisis Bulanan (${snapshots.length})</h2><small style="color:var(--text-muted);">Rekap otomatis tiap tanggal 1, hasil import CSV, atau input manual.</small></div>
+              <button type="button" class="btn btn-outline btn-xs" onclick="App.exportCSV('snapshot-bulanan-sosmed.csv', Store.data.mediaData.snapshots)">${icon('download')} Unduh CSV</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Bulan</th><th>Akun &amp; Platform</th><th style="text-align:right;">Followers</th><th style="text-align:right;">Reach/Views</th><th style="text-align:right;">Engagement</th><th style="text-align:right;">ER</th><th style="text-align:right;">Konten</th><th>Sumber</th></tr></thead>
+                <tbody>
+                  ${snapshots.slice().sort((a, b) => String(b.bulan).localeCompare(String(a.bulan))).map(sn => `
+                    <tr>
+                      <td class="tabular"><strong>${esc(sn.bulan)}</strong></td>
+                      <td><strong>${esc(sn.handle)}</strong><small style="display:block;color:var(--text-muted);">${esc(sn.platform)} • Top: ${esc(sn.top_content || '-')}</small></td>
+                      <td class="tabular" style="text-align:right;">${fmtNum(sn.followers)}</td>
+                      <td class="tabular" style="text-align:right;">${fmtNum(sn.reach)}</td>
+                      <td class="tabular" style="text-align:right;">${fmtNum(sn.engagement)}</td>
+                      <td class="tabular" style="text-align:right;color:var(--ok-text);font-weight:700;">${Number(sn.er_persen || 0).toFixed(2)}%</td>
+                      <td class="tabular" style="text-align:right;">${sn.total_posts || 0}</td>
+                      <td><span class="pill pill-info">${esc(sn.sumber || '-')}</span></td>
+                    </tr>
+                  `).join('') || '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted);">Belum ada snapshot bulanan.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ` : `
 
         <div class="pv-toolbar">
           <select class="select" onchange="Views.setAnFilter('camp', this.value)"><option value="">Semua campaign</option>${(d.campaigns || []).map(c => `<option value="${esc(c.id)}" ${_anF.camp === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
@@ -1183,6 +1261,7 @@
             </div>
           </div>
         </div>
+        `}
       </div>
     `;
   };
@@ -1190,6 +1269,236 @@
   window.Views.setAnFilter = function (k, v) { _anF[k] = v; App.rerenderActive(); };
   window.Views.resetAnFilter = function () { _anF = { camp: '', acc: '', plat: '', from: '', to: '' }; App.rerenderActive(); };
   window.Views.setAnGran = function (g) { _anGran = g; App.rerenderActive(); };
+  window.Views.setAnTab = function (t) { _anTab = t; App.rerenderActive(); };
+
+  window.Views.openSocialProfileModal = function () {
+    const s = mSet();
+    App.openModal('Daftarkan Link Profil Sosmed', `
+      <form id="frmSocProf" onsubmit="Views.saveSocialProfile(event)">
+        <div class="form-group">
+          <label class="form-label">Link Profil Media Sosial *</label>
+          <input type="url" class="input" id="spUrl" required placeholder="https://instagram.com/kampus.official atau https://tiktok.com/@pmb.kampus" oninput="Views.autoDetectSocialUrl(this.value)" />
+          <small style="color:var(--text-muted);font-size:11.5px;">Platform &amp; @username akan terdeteksi otomatis dari link.</small>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Platform</label><select class="select" id="spPlat">${s.platforms.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Username / Handle *</label><input class="input" id="spHandle" required placeholder="@kampus.official"/></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Nama Tampilan Akun</label><input class="input" id="spName" placeholder="Mis. Instagram Resmi Kampus"/></div>
+          <div class="form-group"><label class="form-label">Followers / Subscribers Saat Ini</label><input type="number" min="0" class="input" id="spFollowers" value="0"/></div>
+        </div>
+      </form>
+    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmSocProf').requestSubmit()">Simpan &amp; Pantau</button>`);
+  };
+
+  window.Views.autoDetectSocialUrl = function (url) {
+    const u = String(url || '').trim();
+    const platEl = document.getElementById('spPlat');
+    const handEl = document.getElementById('spHandle');
+    if (!platEl || !handEl) return;
+    if (/instagram\.com/i.test(u)) platEl.value = 'Instagram';
+    else if (/tiktok\.com/i.test(u)) platEl.value = 'TikTok';
+    else if (/youtube\.com|youtu\.be/i.test(u)) platEl.value = 'YouTube';
+    else if (/facebook\.com|fb\.com/i.test(u)) platEl.value = 'Facebook';
+    else if (/threads\.net/i.test(u)) platEl.value = 'Threads';
+    const m = u.match(/(?:instagram\.com|tiktok\.com|youtube\.com|facebook\.com|threads\.net)\/(@?[A-Za-z0-9._-]+)/i);
+    if (m && m[1] && !/^(channel|c|user|pages)$/i.test(m[1])) {
+      handEl.value = m[1].startsWith('@') ? m[1] : '@' + m[1];
+    }
+  };
+
+  window.Views.saveSocialProfile = async function (e) {
+    e.preventDefault();
+    const item = {
+      id: 'PRF' + Date.now().toString(36).toUpperCase(),
+      url: document.getElementById('spUrl').value.trim(),
+      platform: document.getElementById('spPlat').value,
+      handle: document.getElementById('spHandle').value.trim(),
+      nama_akun: document.getElementById('spName').value.trim() || document.getElementById('spHandle').value.trim(),
+      followers: Number(document.getElementById('spFollowers').value || 0),
+      total_views: 0,
+      auto_mode: 'Rekap Otomatis Tgl 1 + CSV',
+      status: 'Aktif'
+    };
+    Store.mutate(function (s) {
+      if (!s.mediaData.profiles) s.mediaData.profiles = [];
+      s.mediaData.profiles.unshift(item);
+    });
+    _anTab = 'profiles';
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Profil ' + item.handle + ' berhasil didaftarkan untuk pantauan bulanan!', 'ok');
+    API.call('media.saveProfile', item).catch(function () {});
+  };
+
+  window.Views.deleteSocialProfile = function (id) {
+    Store.mutate(function (s) {
+      s.mediaData.profiles = (s.mediaData.profiles || []).filter(x => x.id !== id);
+    });
+    App.rerenderActive();
+    App.toast('Profil sosmed dihapus.', 'ok');
+    API.call('media.deleteProfile', { id: id }).catch(function () {});
+  };
+
+  window.Views.syncSocialProfile = async function (id) {
+    const pr = (md().profiles || []).find(x => x.id === id);
+    if (!pr) return;
+    const ym = todayIso().slice(0, 7);
+    if (API.isLive) {
+      try {
+        const res = await API.call('media.syncProfileNow', { id: id, bulan: ym });
+        if (res && res.success && res.data) {
+          Store.mutate(function (s) {
+            if (!s.mediaData.snapshots) s.mediaData.snapshots = [];
+            const idx = s.mediaData.snapshots.findIndex(x => x.id === res.data.id);
+            if (idx >= 0) s.mediaData.snapshots[idx] = res.data;
+            else s.mediaData.snapshots.unshift(res.data);
+          });
+          App.rerenderActive();
+          App.toast(res.message || 'Snapshot diperbarui!', 'ok');
+          return;
+        }
+      } catch (err) {
+        App.toast(err.message || 'Gagal sinkronisasi.', 'err');
+        return;
+      }
+    }
+    // Fallback lokal
+    const allC = (md().contents || []).filter(c => c.platform === pr.platform || c.account === pr.handle);
+    const reach = allC.reduce((a, c) => a + (Number(c.reach) || 0), 0);
+    const eng = allC.reduce((a, c) => a + engOf(c), 0);
+    const snap = {
+      id: 'SNP-' + ym.replace('-', '') + '-' + pr.id, bulan: ym, profile_id: pr.id,
+      platform: pr.platform, handle: pr.handle, followers: pr.followers || 0, reach: reach,
+      engagement: eng, er_persen: reach > 0 ? Number(((eng / reach) * 100).toFixed(2)) : 0,
+      total_posts: allC.length, top_content: (allC[0] && allC[0].title) || '-', sumber: 'Sinkronisasi Manual'
+    };
+    Store.mutate(function (s) {
+      if (!s.mediaData.snapshots) s.mediaData.snapshots = [];
+      const idx = s.mediaData.snapshots.findIndex(x => x.id === snap.id);
+      if (idx >= 0) s.mediaData.snapshots[idx] = snap;
+      else s.mediaData.snapshots.unshift(snap);
+    });
+    App.rerenderActive();
+    App.toast('Snapshot ' + pr.handle + ' bulan ' + ym + ' diperbarui!', 'ok');
+  };
+
+  window.Views.runMonthlyAuditNow = async function () {
+    if (API.isLive) {
+      try {
+        const res = await API.call('media.runMonthlyAudit', {});
+        if (res && res.success) {
+          App.toast(res.message || 'Rekap bulanan selesai!', 'ok');
+          API.revalidateIfStale(true);
+          return;
+        }
+      } catch (err) {
+        App.toast(err.message || 'Gagal menjalankan rekap.', 'err');
+        return;
+      }
+    }
+    const list = md().profiles || [];
+    for (const p of list) await Views.syncSocialProfile(p.id);
+    App.toast('Rekap analisis bulanan selesai untuk ' + list.length + ' profil!', 'ok');
+  };
+
+  window.Views.openSnapshotModal = function (profileId) {
+    const pr = (md().profiles || []).find(x => x.id === profileId);
+    if (!pr) return;
+    const ym = todayIso().slice(0, 7);
+    App.openModal('Catat Snapshot Bulanan — ' + pr.handle, `
+      <form id="frmSnap" onsubmit="Views.saveManualSnapshot(event, '${esc(pr.id)}')">
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Bulan (YYYY-MM) *</label><input class="input" id="snBulan" required value="${ym}"/></div>
+          <div class="form-group"><label class="form-label">Followers / Subscribers</label><input type="number" min="0" class="input" id="snFol" value="${Number(pr.followers || 0)}"/></div>
+          <div class="form-group"><label class="form-label">Total Reach / Views</label><input type="number" min="0" class="input" id="snReach" value="0"/></div>
+          <div class="form-group"><label class="form-label">Total Engagement</label><input type="number" min="0" class="input" id="snEng" value="0"/></div>
+          <div class="form-group"><label class="form-label">Jumlah Konten Tayang</label><input type="number" min="0" class="input" id="snPosts" value="0"/></div>
+          <div class="form-group"><label class="form-label">Konten Terbaik</label><input class="input" id="snTop" placeholder="Judul konten terbaik"/></div>
+        </div>
+      </form>
+    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmSnap').requestSubmit()">Simpan Snapshot</button>`);
+  };
+
+  window.Views.saveManualSnapshot = function (e, profileId) {
+    e.preventDefault();
+    const pr = (md().profiles || []).find(x => x.id === profileId);
+    if (!pr) return;
+    const reach = Number(document.getElementById('snReach').value || 0);
+    const eng = Number(document.getElementById('snEng').value || 0);
+    const snap = {
+      id: 'SNP-' + Date.now().toString(36).toUpperCase(),
+      bulan: document.getElementById('snBulan').value.trim(),
+      profile_id: pr.id, platform: pr.platform, handle: pr.handle,
+      followers: Number(document.getElementById('snFol').value || 0),
+      reach: reach, engagement: eng,
+      er_persen: reach > 0 ? Number(((eng / reach) * 100).toFixed(2)) : 0,
+      total_posts: Number(document.getElementById('snPosts').value || 0),
+      top_content: document.getElementById('snTop').value.trim() || '-',
+      sumber: 'Input Manual'
+    };
+    Store.mutate(function (s) {
+      if (!s.mediaData.snapshots) s.mediaData.snapshots = [];
+      s.mediaData.snapshots.unshift(snap);
+      pr.followers = snap.followers;
+      pr.total_views = snap.reach;
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Snapshot bulanan disimpan!', 'ok');
+    API.call('media.saveSnapshot', snap).catch(function () {});
+  };
+
+  window.Views.importSocialCsv = function (profileId, input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const pr = (md().profiles || []).find(x => x.id === profileId);
+    if (!pr) return;
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+      const lines = String(ev.target.result || '').split(/\r?\n/).filter(Boolean);
+      if (lines.length < 2) { App.toast('File CSV kosong atau format tidak valid.', 'err'); return; }
+      const sep = lines[0].indexOf(';') > -1 ? ';' : ',';
+      const headers = lines[0].split(sep).map(h => h.replace(/"/g, '').trim().toLowerCase());
+      const findCol = re => headers.findIndex(h => re.test(h));
+      const iReach = findCol(/reach|views|impressions|tayangan|jangkauan/);
+      const iLikes = findCol(/like|suka/);
+      const iComm = findCol(/comment|komentar/);
+      const iShare = findCol(/share|bagikan/);
+      const iSave = findCol(/save|simpan/);
+      const iTitle = findCol(/title|judul|caption|description|deskripsi/);
+
+      let reach = 0, eng = 0, topTitle = '-', maxR = -1, posts = 0;
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(sep).map(c => c.replace(/^"|"$/g, '').trim());
+        const r = iReach > -1 ? (Number(cols[iReach].replace(/[^0-9.]/g, '')) || 0) : 0;
+        const eSum = (iLikes > -1 ? (Number(cols[iLikes].replace(/[^0-9.]/g, '')) || 0) : 0) +
+                     (iComm > -1 ? (Number(cols[iComm].replace(/[^0-9.]/g, '')) || 0) : 0) +
+                     (iShare > -1 ? (Number(cols[iShare].replace(/[^0-9.]/g, '')) || 0) : 0) +
+                     (iSave > -1 ? (Number(cols[iSave].replace(/[^0-9.]/g, '')) || 0) : 0);
+        reach += r; eng += eSum; posts++;
+        if (r > maxR && iTitle > -1 && cols[iTitle]) { maxR = r; topTitle = cols[iTitle].slice(0, 60); }
+      }
+      const ym = todayIso().slice(0, 7);
+      const snap = {
+        id: 'SNP-CSV-' + Date.now().toString(36).toUpperCase(),
+        bulan: ym, profile_id: pr.id, platform: pr.platform, handle: pr.handle,
+        followers: pr.followers || 0, reach: reach, engagement: eng,
+        er_persen: reach > 0 ? Number(((eng / reach) * 100).toFixed(2)) : 0,
+        total_posts: posts, top_content: topTitle, sumber: 'Import CSV'
+      };
+      Store.mutate(function (s) {
+        if (!s.mediaData.snapshots) s.mediaData.snapshots = [];
+        s.mediaData.snapshots.unshift(snap);
+        pr.total_views = reach;
+      });
+      App.rerenderActive();
+      App.toast(`Import CSV sukses: ${posts} baris dianalisis (Reach ${fmtNum(reach)}, ER ${snap.er_persen}%)!`, 'ok');
+      API.call('media.saveSnapshot', snap).catch(function () {});
+    };
+    reader.readAsText(file);
+  };
 
   // ==========================================================================
   // 8. MODAL-MODAL PUBLIVIA (Konten, Idea, Acak Idea, Campaign, Resource, Target, Export, Settings, AI)
