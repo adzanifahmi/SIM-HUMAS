@@ -343,8 +343,10 @@
     updateNavHighlight(route);
     closeAllDropdowns();
     closeMobileDrawer();
-    if (window.__lenis) window.__lenis.scrollTo(0, { immediate: true });
-    else window.scrollTo({ top: 0, behavior: 'instant' });
+    if (window.__lenis) {
+      window.__lenis.scrollTo(0, { immediate: true, force: true });
+    }
+    window.scrollTo(0, 0);
 
     const elapsed = Math.max(1, Math.round(performance.now() - t0));
     if (!API.isLive) {
@@ -641,7 +643,7 @@
         if (document.visibilityState === 'visible') {
           API.checkRealtimeSync();
         }
-      }, 5000);
+      }, 12000);
       window.addEventListener('focus', function () { API.checkRealtimeSync(); });
       document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'visible') API.checkRealtimeSync();

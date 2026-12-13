@@ -1374,11 +1374,18 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
 .adm-switch input:checked + .adm-switch-slider::before { transform: translateX(20px); }
 
 /* ===== LENIS SMOOTH SCROLL, LOGO & MOTION POLISH ===== */
-html.lenis, html.lenis body { height: auto; }
+html.lenis, html.lenis body { height: auto; min-height: 100vh; }
 .lenis.lenis-smooth { scroll-behavior: auto !important; }
 .lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
 .brand-logo-img {
   height: 30px; width: auto; max-width: 36px; object-fit: contain; display: block;
+  transition: filter 0.2s ease;
+}
+html[data-theme="light"] .brand-logo-img {
+  filter: brightness(0) saturate(100%) invert(22%) sepia(72%) saturate(1350%) hue-rotate(192deg) brightness(92%) contrast(96%);
+}
+html[data-theme="dark"] .brand-logo-img {
+  filter: none;
 }
 .navbar { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .card, .kpi-card, .service-card, .ecard {

@@ -243,7 +243,12 @@
     checkRealtimeSync: async function () {
       if (!isLive || !navigator.onLine) return;
       try {
-        const res = await this.call('public.version', {});
+        const resp = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'public.version', data: {}, token: Store.token })
+        });
+        const res = await resp.json();
         if (res && res.success && res.data && res.data.v) {
           if (this._lastVer && this._lastVer !== String(res.data.v)) {
             this._lastVer = String(res.data.v);
