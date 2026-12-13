@@ -1047,7 +1047,11 @@
 
     const pub = rows.filter(c => c.status === 'published' || c.reach > 0);
     const totReach = pub.reduce((a, c) => a + (Number(c.reach) || 0), 0);
-    const totEng = pub.reduce((a, c) => a + engOf(c), 0);
+    const totLikes = pub.reduce((a, c) => a + (Number(c.likes) || 0), 0);
+    const totComm = pub.reduce((a, c) => a + (Number(c.comments) || 0), 0);
+    const totShare = pub.reduce((a, c) => a + (Number(c.shares) || 0), 0);
+    const totSave = pub.reduce((a, c) => a + (Number(c.saves) || 0), 0);
+    const totEng = totLikes + totComm + totShare + totSave;
     const avgEr = totReach > 0 ? ((totEng / totReach) * 100) : 0;
 
     // Target akun
@@ -1066,19 +1070,84 @@
     const trendKeys = Object.keys(bucket).sort();
     const maxTrend = Math.max(1, ...Object.values(bucket));
 
-    // Per Platform & Per Campaign
-    const platEng = {};
-    const campEng = {};
+    // Per Platform, Campaign, Format, Pillar
+    const platEng = {}, platCnt = {}, campEng = {}, fmtStats = {}, pilStats = {};
     pub.forEach(c => {
       const p = c.platform || 'Lainnya';
       platEng[p] = (platEng[p] || 0) + engOf(c);
+      platCnt[p] = (platCnt[p] || 0) + 1;
       const cn = campName(c.campaignId);
       campEng[cn] = (campEng[cn] || 0) + engOf(c);
+      const fm = c.type || 'Lainnya';
+      if (!fmtStats[fm]) fmtStats[fm] = { cnt: 0, reach: 0, eng: 0 };
+      fmtStats[fm].cnt++; fmtStats[fm].reach += Number(c.reach) || 0; fmtStats[fm].eng += engOf(c);
+      const pl = c.pillar || 'Umum';
+      if (!pilStats[pl]) pilStats[pl] = { cnt: 0, reach: 0, eng: 0 };
+      pilStats[pl].cnt++; pilStats[pl].reach += Number(c.reach) || 0; pilStats[pl].eng += engOf(c);
+    });
+
+    const bestPlat = Object.keys(platEng).sort((a, b) => platEng[b] - platEng[a])[0] || '—';
+
+    // Evaluasi status konten (Winning >=6%, Good >=3%, Optimasi >=1%, Stop <1%)
+    const evalCounts = { winning: 0, good: 0, opt: 0, stop: 0 };
+    pub.forEach(c => {
+      const e = erOf(c);
+      if (e >= 6) evalCounts.winning++;
+      else if (e >= 3) evalCounts.good++;
+      else if (e >= 1) evalCounts.opt++;
+      else evalCounts.stop++;
+    });
+
+    // Konsistensi produksi
+    const today = todayIso();
+    const scheduledAll = rows.filter(c => c.date);
+    const lateAll = rows.filter(c => c.date && c.date < today && c.status !== 'published');
+    const noUrlAll = pub.filter(c => !c.publishedUrl);
+    const konsPct = scheduledAll.length ? Math.round((pub.length / scheduledAll.length) * 100) : 0;
+
+    // Heatmap waktu posting (Hari x Slot Jam)
+    const heat = {};
+    const dayLbls = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    pub.forEach(c => {
+      if (!c.date || !c.time) return;
+      const dt = new Date(c.date + 'T08:00:00');
+      const dIdx = isNaN(dt.getTime()) ? 1 : dt.getDay();
+      const hr = Number(String(c.time).split(':')[0] || 12);
+      const slot = hr < 11 ? 'Pagi' : hr < 15 ? 'Siang' : hr < 18 ? 'Sore' : 'Malam';
+      const hk = dayLbls[dIdx] + '|' + slot;
+      if (!heat[hk]) heat[hk] = { cnt: 0, erSum: 0 };
+      heat[hk].cnt++; heat[hk].erSum += erOf(c);
     });
 
     const sortedByEr = pub.slice().sort((a, b) => erOf(b) - erOf(a));
+    const sortedByViews = pub.slice().sort((a, b) => (Number(b.reach) || 0) - (Number(a.reach) || 0));
+    const recentPub = pub.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
     const top5 = sortedByEr.slice(0, 5);
     const bottom5 = sortedByEr.slice().reverse().slice(0, 5);
+
+    // SVG Line chart path untuk Tren Views (Meta style)
+    const svgW = 640, svgH = 140;
+    const pts = trendKeys.map((k, i) => {
+      const x = trendKeys.length > 1 ? Math.round((i / (trendKeys.length - 1)) * (svgW - 40) + 20) : svgW / 2;
+      const y = Math.round(svgH - 22 - ((bucket[k] / maxTrend) * (svgH - 42)));
+      return { x, y, k, v: bucket[k] };
+    });
+    const linePath = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p.x + ' ' + p.y).join(' ');
+
+    // Temuan & Rekomendasi otomatis
+    const topFmt = Object.keys(fmtStats).sort((a, b) => fmtStats[b].reach - fmtStats[a].reach)[0];
+    const findings = [];
+    const recs = [];
+    if (pub.length === 0) {
+      findings.push('Belum ada konten tayang dengan data performa pada filter ini.');
+      recs.push('Sinkronkan akun Meta/YouTube, impor CSV insight, atau isi angka reach & interaksi pada konten yang sudah tayang.');
+    } else {
+      findings.push(`Total ${pub.length} konten menghasilkan ${fmtNum(totReach)} views/reach dengan rata-rata ER ${avgEr.toFixed(2)}%.`);
+      if (topFmt) findings.push(`Format paling efektif: ${topFmt} (${fmtNum(fmtStats[topFmt].reach)} reach dari ${fmtStats[topFmt].cnt} konten).`);
+      if (evalCounts.winning > 0) recs.push(`Duplikasi pola dari ${evalCounts.winning} konten berstatus Winning (ER ≥ 6%) untuk jadwal bulan depan.`);
+      if (lateAll.length > 0) recs.push(`Ada ${lateAll.length} konten melewati jadwal tayang — tinjau ulang alur persetujuan di Kalender Konten.`);
+      if (!recs.length) recs.push('Pertahankan konsistensi jam tayang & tingkatkan CTA save/share untuk menaikkan ER.');
+    }
 
     return `
       <div class="container">
@@ -1180,33 +1249,170 @@
           <button type="button" class="btn btn-outline btn-xs" onclick="Views.resetAnFilter()">Reset</button>
         </div>
 
-        <div class="grid grid-4 mb-24">
-          <div class="card stat-card"><span class="stat-label">Total Reach / View</span><div class="stat-val tabular">${fmtNum(totReach)}</div><small style="color:var(--text-muted);">Target: ${fmtNum(tgt.reach)}</small></div>
-          <div class="card stat-card"><span class="stat-label">Total Engagement</span><div class="stat-val tabular">${fmtNum(totEng)}</div><small style="color:var(--text-muted);">Like + Komentar + Share + Save</small></div>
-          <div class="card stat-card"><span class="stat-label">Rata-rata ER</span><div class="stat-val tabular" style="color:var(--ok-text);">${avgEr.toFixed(2)}%</div><small style="color:var(--text-muted);">Target ER: ${tgt.er}%</small></div>
-          <div class="card stat-card"><span class="stat-label">Konten Published</span><div class="stat-val tabular">${pub.length}</div><small style="color:var(--text-muted);">Target: ${tgt.posts} konten/bln</small></div>
+        <!-- 5 KPI Cards ala Publivia -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:20px;">
+          <div class="card card-navy" style="padding:16px;"><span class="stat-label" style="color:rgba(255,255,255,0.75);">KONTEN TAYANG</span><div class="stat-val tabular" style="color:#fff;">${pub.length}</div><small style="color:var(--gold);">Target: ${tgt.posts}/bln</small></div>
+          <div class="card stat-card"><span class="stat-label">TOTAL REACH / VIEW</span><div class="stat-val tabular">${fmtNum(totReach)}</div><small style="color:var(--text-muted);">Target: ${fmtNum(tgt.reach)}</small></div>
+          <div class="card stat-card"><span class="stat-label">TOTAL INTERAKSI</span><div class="stat-val tabular">${fmtNum(totEng)}</div><small style="color:var(--text-muted);">Like • Komen • Share • Save</small></div>
+          <div class="card stat-card" style="border-top:3px solid var(--gold);"><span class="stat-label">RATA-RATA ER</span><div class="stat-val tabular" style="color:var(--ok-text);">${avgEr.toFixed(2)}%</div><small style="color:var(--text-muted);">Target ER: ${tgt.er}%</small></div>
+          <div class="card stat-card"><span class="stat-label">PLATFORM TERBAIK</span><div class="stat-val" style="font-size:20px;">${esc(bestPlat)}</div><small style="color:var(--text-muted);">Engagement tertinggi</small></div>
         </div>
 
+        <!-- Tren Views (Meta Line Chart + Breakdown) -->
         <div class="card mb-24">
           <div class="sec-head">
-            <h2 class="sec-title">Tren Views / Reach</h2>
+            <h2 class="sec-title">Tren Views / Content Overview</h2>
             <div class="tab-bar">
               <button type="button" class="tab-btn ${_anGran === 'day' ? 'active' : ''}" onclick="Views.setAnGran('day')">Harian</button>
               <button type="button" class="tab-btn ${_anGran === 'week' ? 'active' : ''}" onclick="Views.setAnGran('week')">Mingguan</button>
               <button type="button" class="tab-btn ${_anGran === 'month' ? 'active' : ''}" onclick="Views.setAnGran('month')">Bulanan</button>
             </div>
           </div>
-          <div style="display:flex;align-items:flex-end;gap:14px;height:150px;padding:16px;background:var(--bg-subtle);border-radius:10px;overflow-x:auto;">
-            ${trendKeys.map(k => {
-              const h = Math.max(12, Math.round((bucket[k] / maxTrend) * 100));
+          ${pts.length ? `
+            <div style="overflow-x:auto;">
+              <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%;max-height:170px;display:block;">
+                <line x1="16" y1="${svgH - 22}" x2="${svgW - 16}" y2="${svgH - 22}" stroke="var(--border)" stroke-width="1"/>
+                <path d="${linePath}" fill="none" stroke="var(--navy)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                ${pts.map(p => `
+                  <circle cx="${p.x}" cy="${p.y}" r="4.5" fill="var(--gold)" stroke="var(--navy)" stroke-width="2"/>
+                  <text x="${p.x}" y="${p.y - 9}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--text-primary)">${fmtNum(p.v)}</text>
+                  <text x="${p.x}" y="${svgH - 6}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${esc(p.k)}</text>
+                `).join('')}
+              </svg>
+            </div>
+          ` : '<div style="text-align:center;padding:28px;color:var(--text-muted);">Belum ada data views pada filter ini.</div>'}
+        </div>
+
+        <!-- Recent Content & Top Content by Views (Kartu Visual ala Meta Business Suite) -->
+        <div class="card mb-24">
+          <div class="sec-head">
+            <div><h2 class="sec-title">Recent &amp; Top Content by Views</h2><small style="color:var(--text-muted);">Kartu performa konten terbaru &amp; tertinggi (ala Meta Business Suite)</small></div>
+            <a href="#/media-kalender" class="btn btn-outline btn-xs">Lihat Semua Konten</a>
+          </div>
+          <div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;">
+            ${sortedByViews.slice(0, 8).map(c => `
+              <div onclick="Views.openContentModal('${esc(c.id)}')" style="min-width:210px;max-width:210px;border:1px solid var(--border-light);border-radius:12px;overflow:hidden;background:var(--bg-surface);cursor:pointer;flex-shrink:0;">
+                <div style="height:110px;background:linear-gradient(135deg,#0B2945,#1A4B7A);color:#fff;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+                  ${c.thumb_url ? `<img src="${esc(c.thumb_url)}" alt="" style="width:100%;height:100%;object-fit:cover;"/>` : `<strong style="font-size:12px;padding:10px;text-align:center;">${esc(c.type || 'Konten')}</strong>`}
+                  <span class="pill pill-gold" style="position:absolute;top:8px;left:8px;font-size:10px;">${esc(c.platform)}</span>
+                </div>
+                <div style="padding:10px;">
+                  <div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px;">${esc(c.title)}</div>
+                  <small style="color:var(--text-muted);display:block;font-size:11px;margin-bottom:8px;">${esc(c.date || '-')} ${esc(c.time || '')}</small>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:11.5px;color:var(--text-secondary);">
+                    <span>👁 ${fmtNum(c.reach)}</span>
+                    <span>❤ ${fmtNum(c.likes)}</span>
+                    <span>💬 ${fmtNum(c.comments)}</span>
+                    <span>↗ ${fmtNum(c.shares)}</span>
+                  </div>
+                </div>
+              </div>
+            `).join('') || '<div style="padding:20px;color:var(--text-muted);">Belum ada konten tayang.</div>'}
+          </div>
+        </div>
+
+        <!-- Komposisi Interaksi & Porsi Platform -->
+        <div class="grid grid-2 mb-24">
+          <div class="card">
+            <h2 class="sec-title" style="margin-bottom:12px;">Komposisi Interaksi</h2>
+            ${[['Likes', totLikes, '#0B2945'], ['Komentar', totComm, '#087E85'], ['Share', totShare, '#D97706'], ['Save', totSave, '#15803D']].map(it => {
+              const pct = totEng > 0 ? Math.round((it[1] / totEng) * 100) : 0;
               return `
-                <div style="flex:1;min-width:60px;text-align:center;">
-                  <small class="tabular" style="font-size:10.5px;display:block;margin-bottom:4px;">${fmtNum(bucket[k])}</small>
-                  <div style="height:${h}px;background:var(--navy);border-radius:6px 6px 2px 2px;max-width:44px;margin:0 auto;"></div>
-                  <small style="font-size:11px;color:var(--text-muted);display:block;margin-top:4px;">${esc(k)}</small>
+                <div style="margin-bottom:10px;">
+                  <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;"><strong>${it[0]}</strong><span class="tabular">${fmtNum(it[1])} (${pct}%)</span></div>
+                  <div class="pv-prog-bar"><i style="width:${pct}%;background:${it[2]};"></i></div>
                 </div>
               `;
-            }).join('') || '<div style="margin:auto;color:var(--text-muted);">Belum ada data tren.</div>'}
+            }).join('')}
+          </div>
+          <div class="card">
+            <h2 class="sec-title" style="margin-bottom:12px;">Porsi Konten &amp; Format Teratas</h2>
+            ${Object.keys(fmtStats).map(fm => {
+              const mx = Math.max(1, ...Object.values(fmtStats).map(x => x.cnt));
+              return `
+                <div style="margin-bottom:10px;">
+                  <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;"><strong>${esc(fm)}</strong><span class="tabular">${fmtStats[fm].cnt} konten • ${fmtNum(fmtStats[fm].reach)} reach</span></div>
+                  <div class="pv-prog-bar"><i style="width:${Math.round((fmtStats[fm].cnt / mx) * 100)}%;background:var(--gold);"></i></div>
+                </div>
+              `;
+            }).join('') || '<small style="color:var(--text-muted);">Belum ada data format.</small>'}
+          </div>
+        </div>
+
+        <!-- Performa per Format & Performa per Pillar -->
+        <div class="grid grid-2 mb-24">
+          <div class="card">
+            <h2 class="sec-title" style="margin-bottom:10px;">Performa per Format</h2>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Format</th><th style="text-align:right;">Konten</th><th style="text-align:right;">Reach/View</th><th style="text-align:right;">ER</th></tr></thead>
+                <tbody>
+                  ${Object.keys(fmtStats).map(fm => {
+                    const st = fmtStats[fm];
+                    const er = st.reach > 0 ? ((st.eng / st.reach) * 100).toFixed(2) : '0.00';
+                    return `<tr><td><strong>${esc(fm)}</strong></td><td class="tabular" style="text-align:right;">${st.cnt}</td><td class="tabular" style="text-align:right;">${fmtNum(st.reach)}</td><td class="tabular" style="text-align:right;color:var(--ok-text);font-weight:700;">${er}%</td></tr>`;
+                  }).join('') || '<tr><td colspan="4">Belum ada data.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <h2 class="sec-title" style="margin-bottom:10px;">Performa per Pillar</h2>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Pillar</th><th style="text-align:right;">Konten</th><th style="text-align:right;">Reach/View</th><th style="text-align:right;">ER</th></tr></thead>
+                <tbody>
+                  ${Object.keys(pilStats).map(pl => {
+                    const st = pilStats[pl];
+                    const er = st.reach > 0 ? ((st.eng / st.reach) * 100).toFixed(2) : '0.00';
+                    return `<tr><td><strong>${esc(pl)}</strong></td><td class="tabular" style="text-align:right;">${st.cnt}</td><td class="tabular" style="text-align:right;">${fmtNum(st.reach)}</td><td class="tabular" style="text-align:right;color:var(--ok-text);font-weight:700;">${er}%</td></tr>`;
+                  }).join('') || '<tr><td colspan="4">Belum ada data.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Heatmap Waktu Posting Terbaik -->
+        <div class="card mb-24">
+          <div class="sec-head"><h2 class="sec-title">Waktu Posting Terbaik (Heatmap ER)</h2><small style="color:var(--text-muted);">Berdasarkan jam &amp; hari tayang konten Anda</small></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Slot</th>${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(d => `<th style="text-align:center;">${d}</th>`).join('')}</tr></thead>
+              <tbody>
+                ${['Pagi', 'Siang', 'Sore', 'Malam'].map(sl => `
+                  <tr>
+                    <td><strong>${sl}</strong></td>
+                    ${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(dy => {
+                      const cell = heat[dy + '|' + sl];
+                      const avg = cell ? (cell.erSum / cell.cnt).toFixed(1) : '';
+                      const bg = cell ? 'background:var(--ok-bg);color:var(--ok-text);font-weight:700;' : 'color:var(--text-muted);';
+                      return `<td style="text-align:center;${bg}">${cell ? avg + '% (' + cell.cnt + ')' : '—'}</td>`;
+                    }).join('')}
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Konsistensi Produksi & Status Evaluasi Konten -->
+        <div class="grid grid-2 mb-24">
+          <div class="card">
+            <h2 class="sec-title" style="margin-bottom:10px;">Konsistensi Produksi</h2>
+            <div style="font-size:22px;font-weight:800;margin-bottom:8px;" class="tabular">${pub.length} / ${scheduledAll.length} <small style="font-size:13px;font-weight:500;color:var(--text-muted);">konten terjadwal sudah tayang (${konsPct}%)</small></div>
+            <div class="pv-prog-bar" style="margin-bottom:12px;"><i style="width:${konsPct}%;"></i></div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;padding:4px 0;"><span>Terlewat jadwal</span><strong class="tabular" style="color:var(--danger);">${lateAll.length}</strong></div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;padding:4px 0;"><span>Tayang tanpa link publikasi</span><strong class="tabular">${noUrlAll.length}</strong></div>
+          </div>
+          <div class="card">
+            <h2 class="sec-title" style="margin-bottom:10px;">Status Evaluasi Konten</h2>
+            <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+              <div style="display:flex;justify-content:space-between;"><span>🟢 Winning (ER ≥ 6%)</span><strong class="tabular">${evalCounts.winning}</strong></div>
+              <div style="display:flex;justify-content:space-between;"><span>🔵 Good (ER 3% – 5.9%)</span><strong class="tabular">${evalCounts.good}</strong></div>
+              <div style="display:flex;justify-content:space-between;"><span>🟡 Optimasi (ER 1% – 2.9%)</span><strong class="tabular">${evalCounts.opt}</strong></div>
+              <div style="display:flex;justify-content:space-between;"><span>🔴 Stop / Evaluasi (ER &lt; 1%)</span><strong class="tabular">${evalCounts.stop}</strong></div>
+            </div>
           </div>
         </div>
 
@@ -1237,7 +1443,7 @@
           </div>
         </div>
 
-        <div class="grid grid-2">
+        <div class="grid grid-2 mb-24">
           <div class="card">
             <div class="sec-head"><h2 class="sec-title">Top 5 Konten</h2><span class="pill pill-ok">ER Tertinggi</span></div>
             <div class="table-wrap">
@@ -1260,6 +1466,12 @@
               </table>
             </div>
           </div>
+        </div>
+
+        <!-- Temuan Utama & Rekomendasi -->
+        <div class="grid grid-2">
+          <div class="card"><h2 class="sec-title" style="margin-bottom:8px;">Temuan Utama</h2><ul style="margin:0;padding-left:18px;font-size:13px;color:var(--text-secondary);">${findings.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>
+          <div class="card"><h2 class="sec-title" style="margin-bottom:8px;">Rekomendasi</h2><ul style="margin:0;padding-left:18px;font-size:13px;color:var(--text-secondary);">${recs.map(r => `<li>${esc(r)}</li>`).join('')}</ul></div>
         </div>
         `}
       </div>
@@ -1285,8 +1497,12 @@
           <div class="form-group"><label class="form-label">Username / Handle *</label><input class="input" id="spHandle" required placeholder="@kampus.official"/></div>
         </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Nama Tampilan Akun</label><input class="input" id="spName" placeholder="Mis. Instagram Resmi Kampus"/></div>
-          <div class="form-group"><label class="form-label">Followers / Subscribers Saat Ini</label><input type="number" min="0" class="input" id="spFollowers" value="0"/></div>
+          <div class="card" style="padding:12px;"><label class="form-label">Nama Tampilan Akun</label><input class="input" id="spName" placeholder="Mis. Instagram Resmi Kampus"/></div>
+          <div class="card" style="padding:12px;"><label class="form-label">Followers / Subscribers Saat Ini</label><input type="number" min="0" class="input" id="spFollowers" value="0"/></div>
+        </div>
+        <div class="form-group" style="margin-top:8px;">
+          <label class="form-label">Meta IG Business ID / FB Page ID (Opsional untuk Sinkron Realtime)</label>
+          <input class="input" id="spMetaId" placeholder="Contoh: 17841400000000000 (isi META_GRAPH_TOKEN di Super Admin)"/>
         </div>
       </form>
     `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmSocProf').requestSubmit()">Simpan &amp; Pantau</button>`);
@@ -1317,6 +1533,7 @@
       handle: document.getElementById('spHandle').value.trim(),
       nama_akun: document.getElementById('spName').value.trim() || document.getElementById('spHandle').value.trim(),
       followers: Number(document.getElementById('spFollowers').value || 0),
+      meta_id: document.getElementById('spMetaId')?.value.trim() || '',
       total_views: 0,
       auto_mode: 'Rekap Otomatis Tgl 1 + CSV',
       status: 'Aktif'
