@@ -16,24 +16,20 @@
   const ROLES_LIST = [
     'Super Admin',
     'Kepala Unit',
+    'Koordinator Media',
     'Staf Media',
-    'Staf Humas',
     'Staf Sarpras',
-    'Teknisi',
     'Dosen & Tendik',
     'Mahasiswa',
-    'Eksternal',
-    'Pimpinan Kampus'
+    'Eksternal'
   ];
 
   const INTERNAL_ROLES = [
     'Super Admin',
     'Kepala Unit',
+    'Koordinator Media',
     'Staf Media',
-    'Staf Humas',
-    'Staf Sarpras',
-    'Teknisi',
-    'Pimpinan Kampus'
+    'Staf Sarpras'
   ];
 
   const ADMIN_SHELL_ROUTES = [
@@ -44,20 +40,20 @@
   ];
 
   // Rute yang diizinkan: publik/mahasiswa/dosen HANYA 4 halaman layanan + login!
-  const PUBLIC_FOUR_ROUTES = ['servicedesk', 'ajukan', 'lacak-tiket', 'booking', 'login', 'beranda', 'pengajuan-saya', 'profil', 'verifikasi'];
+  const PUBLIC_FOUR_ROUTES = ['servicedesk', 'ajukan', 'lacak-tiket', 'booking', 'login', 'beranda', 'pengajuan-saya', 'profil'];
+
+  const MEDIA_ONLY_ROUTES = ['media', 'media-kalender', 'media-toolkit', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'humas'];
 
   const ROLE_ACCESS = {
-    'Eksternal':       PUBLIC_FOUR_ROUTES,
-    'Tamu':            PUBLIC_FOUR_ROUTES,
-    'Mahasiswa':       PUBLIC_FOUR_ROUTES,
-    'Dosen & Tendik':  PUBLIC_FOUR_ROUTES,
-    'Super Admin':     ['*'],
-    'Kepala Unit':     PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'dasbor', 'tiket', 'media', 'media-kalender', 'media-toolkit', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'humas', 'inventaris', 'kelola-fasilitas', 'maintenance', 'procurement', 'manajemen', 'arsip', 'laporan']),
-    'Staf Media':      PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'tiket', 'media', 'media-kalender', 'media-toolkit', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'manajemen']),
-    'Staf Humas':      PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'tiket', 'humas', 'dam', 'arsip', 'manajemen']),
-    'Staf Sarpras':    PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'tiket', 'inventaris', 'kelola-fasilitas', 'maintenance', 'procurement', 'manajemen']),
-    'Teknisi':         PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'tiket', 'maintenance', 'manajemen']),
-    'Pimpinan Kampus': PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'dasbor', 'manajemen', 'analytics', 'laporan', 'arsip'])
+    'Eksternal':         PUBLIC_FOUR_ROUTES,
+    'Tamu':              PUBLIC_FOUR_ROUTES,
+    'Mahasiswa':         PUBLIC_FOUR_ROUTES,
+    'Dosen & Tendik':    PUBLIC_FOUR_ROUTES,
+    'Super Admin':       ['*'],
+    'Kepala Unit':       PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'dasbor', 'tiket', 'verifikasi', 'media', 'media-kalender', 'media-toolkit', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'humas', 'inventaris', 'kelola-fasilitas', 'maintenance', 'procurement', 'manajemen', 'arsip', 'laporan']),
+    'Koordinator Media': PUBLIC_FOUR_ROUTES.concat(MEDIA_ONLY_ROUTES),
+    'Staf Media':        PUBLIC_FOUR_ROUTES.concat(MEDIA_ONLY_ROUTES),
+    'Staf Sarpras':      PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'tiket', 'verifikasi', 'inventaris', 'kelola-fasilitas', 'maintenance', 'procurement'])
   };
 
   // Katalog layanan: SATU daftar yang sama untuk semua pemohon.
@@ -387,6 +383,7 @@
     getHomeRoute: function () {
       if (this.isInternal()) {
         if (this.role === 'Kepala Unit') return 'dasbor';
+        if (this.role === 'Koordinator Media' || this.role === 'Staf Media') return 'media';
         return 'admin-dashboard';
       }
       return 'servicedesk';
@@ -534,9 +531,8 @@
 
     getScopedAdminTickets: function () {
       const r = this.role;
-      if (r === 'Staf Media') return _state.tiket.filter(t => t.kategori === 'Media');
-      if (r === 'Staf Humas') return _state.tiket.filter(t => t.kategori === 'Humas');
-      if (r === 'Staf Sarpras' || r === 'Teknisi') return _state.tiket.filter(t => t.kategori === 'Sarpras');
+      if (r === 'Koordinator Media' || r === 'Staf Media') return _state.tiket.filter(t => t.kategori === 'Media');
+      if (r === 'Staf Sarpras') return _state.tiket.filter(t => t.kategori === 'Sarpras');
       return _state.tiket;
     },
 
@@ -569,7 +565,14 @@
         this.logout();
         return;
       }
-      const found = _state.users.find(function (u) { return u.peran === role; }) || _state.users[0];
+      const found = _state.users.find(function (u) { return u.peran === role; }) || {
+        id: 'USR-DEMO',
+        email: role.toLowerCase().replace(/\s+/g, '.') + '@simhumas.local',
+        nim_nip: '-',
+        nama: 'Simulasi ' + role,
+        peran: role,
+        unit: 'Unit Media & Humas'
+      };
       this.setSession({
         token: 'demo-' + Date.now(),
         user: {
