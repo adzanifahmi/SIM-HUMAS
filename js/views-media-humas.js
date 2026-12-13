@@ -766,9 +766,9 @@
 
     const backBtn = `<button type="button" class="btn btn-outline btn-sm mb-16" onclick="Views.openToolkitTool('')">← Kembali ke Toolkit</button>`;
     const aiOutBox = (key, extraBtn) => _tkAiOut[key] ? `
-      <div class="card" style="margin-top:16px;background:#F8FAFC;border-color:var(--navy);">
+      <div class="card" style="margin-top:16px;background:var(--bg-subtle);border-color:var(--border);">
         <div class="sec-head">
-          <strong style="color:var(--navy);">${icon('sparkles')} Hasil AI (${esc(_tkAcc)})</strong>
+          <strong style="color:var(--text-primary);">${icon('sparkles')} Hasil AI (${esc(_tkAcc)})</strong>
           <div style="display:flex;gap:6px;">
             <button type="button" class="btn btn-outline btn-xs" onclick="Views.copyToolkitOut('${key}')">Salin</button>
             ${extraBtn || ''}
