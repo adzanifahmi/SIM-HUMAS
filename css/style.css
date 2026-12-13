@@ -1205,21 +1205,22 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
 .ecard {
   position: relative;
   width: 100%;
-  max-width: 520px;
+  max-width: 490px;
+  aspect-ratio: 1.586 / 1;
   margin: 0 auto;
-  border-radius: 20px;
-  padding: 18px 20px 14px;
+  border-radius: 18px;
+  padding: 15px 18px 11px;
   color: #fff;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  justify-content: space-between;
   background:
-    radial-gradient(120% 90% at 100% 0%, rgba(245,196,67,0.26) 0%, rgba(245,196,67,0) 55%),
+    radial-gradient(120% 90% at 100% 0%, rgba(245,196,67,0.28) 0%, rgba(245,196,67,0) 55%),
     radial-gradient(90% 80% at 0% 100%, rgba(56,189,248,0.18) 0%, rgba(56,189,248,0) 60%),
-    linear-gradient(135deg, #051526 0%, #0B2945 50%, #123D66 100%);
-  border: 1.5px solid rgba(245,196,67,0.65);
-  box-shadow: 0 20px 44px rgba(5,21,38,0.42), inset 0 0 0 1px rgba(255,255,255,0.08);
+    linear-gradient(135deg, #041323 0%, #0B2945 52%, #13416B 100%);
+  border: 1.5px solid rgba(245,196,67,0.7);
+  box-shadow: 0 18px 38px rgba(4,19,35,0.42), inset 0 0 0 1px rgba(255,255,255,0.08);
 }
 .ecard::before {
   content: '';
@@ -1256,24 +1257,24 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   padding: 4px 11px; border-radius: 999px; color: #0B2945;
   background: linear-gradient(135deg, #FFE28A, #F5C443);
 }
-.ecard-mid { display: flex; gap: 16px; align-items: center; min-width: 0; }
+.ecard-mid { display: flex; gap: 13px; align-items: center; min-width: 0; }
 .ecard-photo {
-  width: 78px; height: 96px; border-radius: 12px; flex-shrink: 0; overflow: hidden;
+  width: 66px; height: 82px; border-radius: 10px; flex-shrink: 0; overflow: hidden;
   background: rgba(255,255,255,0.1);
-  border: 2px solid #F5C443;
-  box-shadow: 0 0 0 3px rgba(245,196,67,0.18);
+  border: 1.5px solid #F5C443;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.28);
   display: flex; align-items: center; justify-content: center;
-  font-size: 26px; font-weight: 800; color: #F5C443;
+  font-size: 22px; font-weight: 800; color: #F5C443;
 }
 .ecard-photo img { width: 100%; height: 100%; object-fit: cover; }
 .ecard-info { min-width: 0; flex: 1; }
-.ecard-name { font-size: 19px; font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; word-break: break-word; }
-.ecard-line { font-size: 11.5px; color: rgba(255,255,255,0.82); margin-top: 4px; line-height: 1.35; }
+.ecard-name { font-size: 16.5px; font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; word-break: break-word; }
+.ecard-line { font-size: 11px; color: rgba(255,255,255,0.82); margin-top: 3px; line-height: 1.3; }
 .ecard-line b { color: #FFE28A; font-weight: 700; }
-.ecard-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
-.ecard-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; flex: 1; min-width: 0; }
-.ecard-lbl { font-size: 8.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255,226,138,0.85); margin-bottom: 1px; }
-.ecard-val { font-size: 11.5px; font-weight: 700; color: #fff; line-height: 1.25; word-break: break-word; }
+.ecard-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+.ecard-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; flex: 1; min-width: 0; }
+.ecard-lbl { font-size: 8px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255,226,138,0.85); margin-bottom: 1px; }
+.ecard-val { font-size: 10.5px; font-weight: 700; color: #fff; line-height: 1.2; word-break: break-word; }
 .ecard-qrcol { display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
 .ecard-code-pill {
   font-family: 'Courier New', monospace; font-size: 9.5px; font-weight: 800; letter-spacing: 0.08em;
@@ -1303,14 +1304,19 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   box-shadow: 0 4px 14px rgba(0,0,0,0.3);
 }
-.ecard-qr svg { display: block; width: 66px; height: 66px; }
-.ecard-qr span { font-size: 7.5px; font-weight: 800; letter-spacing: 0.08em; color: #0B2945; }
-@media (max-width: 420px) {
-  .ecard { padding: 14px 16px; }
-  .ecard-photo { width: 62px; height: 78px; }
-  .ecard-name { font-size: 16px; }
-  .ecard-qr svg { width: 54px; height: 54px; }
+.ecard-qr svg { display: block; width: 58px; height: 58px; }
+.ecard-qr span { font-size: 7px; font-weight: 800; letter-spacing: 0.08em; color: #0B2945; }
+@media (max-width: 460px) {
+  .ecard { aspect-ratio: auto; padding: 14px; gap: 10px; }
+  .ecard-photo { width: 58px; height: 72px; }
+  .ecard-name { font-size: 15px; }
+  .ecard-qr svg { width: 52px; height: 52px; }
 }
+.crop-stage {
+  width: 140px; height: 175px; border-radius: 12px; border: 2px dashed var(--navy);
+  background: var(--bg-subtle); overflow: hidden; cursor: grab; touch-action: none; flex-shrink: 0;
+}
+.crop-stage:active { cursor: grabbing; }
 .verif-box { border-radius: 14px; padding: 20px; border: 1px solid var(--border); background: var(--bg-surface); }
 
 /* ===== PUBLIVIA MEDIA SUITE (Tema SIM-HUMAS) ===== */

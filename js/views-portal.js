@@ -1351,18 +1351,11 @@ window.Views = window.Views || {};
                       <div class="ecard-lbl">DOMISILI</div>
                       <div class="ecard-val">${esc(curAlamat || 'Belum diisi')}</div>
                     </div>
-                    <div class="ecard-chipwrap" style="grid-column:1/-1;margin-top:2px;">
-                      <span class="ecard-chip" aria-hidden="true"></span>
-                      <div>
-                        <div class="ecard-lbl">KODE UNIK KARTU</div>
-                        <div class="ecard-num">${esc(cardCode)}</div>
-                      </div>
-                    </div>
                   </div>
                   <div class="ecard-qrcol">
                     <span class="ecard-code-pill">${esc(cardCode)}</span>
                     <a href="#/verifikasi?kode=${encodeURIComponent(cardCode)}" class="ecard-qr" title="Pindai atau klik untuk verifikasi kartu (Admin)">
-                      ${UIHelpers.qrSvg(verifyUrl, 68, '#0B2945') || UIHelpers.makeTicketQrSvg(cardCode, 3)}
+                      ${UIHelpers.qrSvg(verifyUrl, 58, '#0B2945') || UIHelpers.makeTicketQrSvg(cardCode, 3)}
                       <span>VERIFIED QR</span>
                     </a>
                   </div>
@@ -1381,22 +1374,31 @@ window.Views = window.Views || {};
               </div>
             </div>
 
-            <!-- UPLOAD & PENYESUAIAN FOTO PROFIL -->
+            <!-- UPLOAD & PENYESUAIAN FOTO PROFIL (GESER LANGSUNG + ZOOM) -->
             <div class="card no-print" style="padding:20px;">
-              <strong style="font-size:15px;display:block;margin-bottom:4px;">Foto Profil (Bisa Disesuaikan)</strong>
-              <small style="color:var(--text-muted);display:block;margin-bottom:12px;">Unggah foto, lalu atur zoom dan posisi sebelum diterapkan ke akun &amp; E-SimHumas Card.</small>
+              <strong style="font-size:15px;display:block;margin-bottom:4px;">Foto Profil (Geser &amp; Perbesar Langsung)</strong>
+              <small style="color:var(--text-muted);display:block;margin-bottom:12px;">Unggah foto, lalu <strong>seret langsung gambar</strong> untuk menggeser posisi dan atur zoom sebelum diterapkan.</small>
 
-              <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
-                <canvas id="profCropCanvas" width="120" height="120" style="width:96px;height:96px;border-radius:50%;border:2px solid var(--border);background:var(--bg-subtle);flex-shrink:0;"></canvas>
+              <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;">
+                <canvas id="profCropCanvas" width="240" height="300" class="crop-stage"
+                        onpointerdown="Views.startCropDrag(event)"
+                        onpointermove="Views.moveCropDrag(event)"
+                        onpointerup="Views.endCropDrag()"
+                        onpointercancel="Views.endCropDrag()"
+                        onwheel="Views.wheelCropZoom(event)"></canvas>
                 <div style="flex:1;min-width:200px;">
-                  <input type="file" id="profPhotoInput" accept="image/*" class="input" style="padding:6px 10px;font-size:12.5px;margin-bottom:8px;" onchange="Views.onProfilePhotoSelect(event)"/>
-                  <div id="profAdjustControls" style="display:none;flex-direction:column;gap:6px;">
-                    <label style="font-size:11.5px;display:flex;justify-content:space-between;"><span>Zoom</span><input type="range" id="cropZoom" min="1" max="2.6" step="0.05" value="1.1" oninput="Views.renderCropPreview()" style="width:65%;"/></label>
-                    <label style="font-size:11.5px;display:flex;justify-content:space-between;"><span>Geser Kiri/Kanan</span><input type="range" id="cropX" min="-80" max="80" step="2" value="0" oninput="Views.renderCropPreview()" style="width:65%;"/></label>
-                    <label style="font-size:11.5px;display:flex;justify-content:space-between;"><span>Geser Atas/Bawah</span><input type="range" id="cropY" min="-80" max="80" step="2" value="0" oninput="Views.renderCropPreview()" style="width:65%;"/></label>
-                    <div style="display:flex;gap:6px;margin-top:4px;">
+                  <input type="file" id="profPhotoInput" accept="image/*" class="input" style="padding:6px 10px;font-size:12.5px;margin-bottom:10px;" onchange="Views.onProfilePhotoSelect(event)"/>
+                  <div id="profAdjustControls" style="display:none;flex-direction:column;gap:8px;">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <button type="button" class="btn btn-outline btn-xs" onclick="Views.stepCropZoom(-0.15)">−</button>
+                      <input type="range" id="cropZoom" min="1" max="3" step="0.05" value="1.1" oninput="Views.renderCropPreview()" style="flex:1;"/>
+                      <button type="button" class="btn btn-outline btn-xs" onclick="Views.stepCropZoom(0.15)">+</button>
+                    </div>
+                    <small style="color:var(--text-muted);font-size:11.5px;">💡 Klik &amp; geser foto di kotak sebelah kiri untuk mengatur posisi.</small>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
                       <button type="button" class="btn btn-gold btn-xs" onclick="Views.applyCroppedPhoto()">${icon('check')} Terapkan Foto</button>
-                      <button type="button" class="btn btn-outline btn-xs" onclick="Views.removeProfilePhoto()">Hapus Foto</button>
+                      <button type="button" class="btn btn-outline btn-xs" onclick="Views.resetCropPos()">Reset Posisi</button>
+                      <button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.removeProfilePhoto()">Hapus</button>
                     </div>
                   </div>
                   ${avatarUrl ? `<button type="button" class="btn btn-outline btn-xs" id="btnRemoveExistPhoto" onclick="Views.removeProfilePhoto()" style="margin-top:4px;">Hapus Foto Saat Ini</button>` : ''}
@@ -1475,6 +1477,8 @@ window.Views = window.Views || {};
     `;
   };
 
+  let _cropX = 0, _cropY = 0, _cropDrag = null;
+
   window.Views.onProfilePhotoSelect = function (e) {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
@@ -1483,6 +1487,9 @@ window.Views = window.Views || {};
       const img = new Image();
       img.onload = function () {
         _cropImg = img;
+        _cropX = 0; _cropY = 0;
+        const z = document.getElementById('cropZoom');
+        if (z) z.value = '1.1';
         const ctrl = document.getElementById('profAdjustControls');
         const btnRem = document.getElementById('btnRemoveExistPhoto');
         if (ctrl) ctrl.style.display = 'flex';
@@ -1494,20 +1501,53 @@ window.Views = window.Views || {};
     reader.readAsDataURL(file);
   };
 
+  window.Views.startCropDrag = function (e) {
+    if (!_cropImg) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    _cropDrag = { x: e.clientX, y: e.clientY, ox: _cropX, oy: _cropY };
+  };
+
+  window.Views.moveCropDrag = function (e) {
+    if (!_cropDrag) return;
+    _cropX = _cropDrag.ox + (e.clientX - _cropDrag.x) * 1.7;
+    _cropY = _cropDrag.oy + (e.clientY - _cropDrag.y) * 1.7;
+    Views.renderCropPreview();
+  };
+
+  window.Views.endCropDrag = function () { _cropDrag = null; };
+
+  window.Views.stepCropZoom = function (d) {
+    const z = document.getElementById('cropZoom');
+    if (!z) return;
+    z.value = String(Math.min(3, Math.max(1, parseFloat(z.value || '1.1') + d)));
+    Views.renderCropPreview();
+  };
+
+  window.Views.wheelCropZoom = function (e) {
+    if (!_cropImg) return;
+    e.preventDefault();
+    Views.stepCropZoom(e.deltaY < 0 ? 0.1 : -0.1);
+  };
+
+  window.Views.resetCropPos = function () {
+    _cropX = 0; _cropY = 0;
+    const z = document.getElementById('cropZoom');
+    if (z) z.value = '1.1';
+    Views.renderCropPreview();
+  };
+
   window.Views.renderCropPreview = function () {
     const canvas = document.getElementById('profCropCanvas');
     if (!canvas || !_cropImg) return;
     const ctx = canvas.getContext('2d');
     const zoom = parseFloat(document.getElementById('cropZoom')?.value || '1.1');
-    const ox = parseFloat(document.getElementById('cropX')?.value || '0');
-    const oy = parseFloat(document.getElementById('cropY')?.value || '0');
     const cw = canvas.width, ch = canvas.height;
     ctx.clearRect(0, 0, cw, ch);
     const scale = Math.max(cw / _cropImg.width, ch / _cropImg.height) * zoom;
     const dw = _cropImg.width * scale;
     const dh = _cropImg.height * scale;
-    const dx = (cw - dw) / 2 + ox;
-    const dy = (ch - dh) / 2 + oy;
+    const dx = (cw - dw) / 2 + _cropX;
+    const dy = (ch - dh) / 2 + _cropY;
     ctx.drawImage(_cropImg, dx, dy, dw, dh);
   };
 
@@ -1535,126 +1575,122 @@ window.Views = window.Views || {};
     const curKeanggotaan = u.keanggotaan || extra.keanggotaan || ('Aktif • ' + new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' }));
     const curAlamat = u.alamat || extra.alamat || 'Belum diisi';
     const canvas = document.createElement('canvas');
-    canvas.width = 960;
-    canvas.height = 600;
+    canvas.width = 856;
+    canvas.height = 540;
     const ctx = canvas.getContext('2d');
 
-    const grad = ctx.createLinearGradient(0, 0, 960, 600);
-    grad.addColorStop(0, '#051526');
-    grad.addColorStop(0.5, '#0B2945');
-    grad.addColorStop(1, '#123D66');
+    const grad = ctx.createLinearGradient(0, 0, 856, 540);
+    grad.addColorStop(0, '#041323');
+    grad.addColorStop(0.52, '#0B2945');
+    grad.addColorStop(1, '#13416B');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 960, 600);
+    ctx.fillRect(0, 0, 856, 540);
 
     ctx.fillStyle = '#F5C443';
-    ctx.fillRect(0, 0, 960, 8);
-    ctx.strokeStyle = 'rgba(245,196,67,0.55)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(10, 10, 940, 580);
+    ctx.fillRect(0, 0, 856, 7);
+    ctx.strokeStyle = 'rgba(245,196,67,0.6)';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(10, 10, 836, 520);
 
     // Header
     ctx.fillStyle = '#F5C443';
-    ctx.fillRect(42, 34, 52, 52);
+    ctx.fillRect(36, 30, 48, 48);
     ctx.fillStyle = '#0B2945';
-    ctx.font = 'bold 22px sans-serif';
-    ctx.fillText('SH', 52, 68);
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('SH', 46, 61);
 
     ctx.fillStyle = '#FFE28A';
-    ctx.font = 'bold 22px sans-serif';
-    ctx.fillText('E-SIMHUMAS CARD', 108, 56);
+    ctx.font = 'bold 21px sans-serif';
+    ctx.fillText('E-SIMHUMAS CARD', 96, 50);
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    ctx.font = '13px sans-serif';
-    ctx.fillText('KARTU IDENTITAS RESMI KAMPUS', 108, 78);
+    ctx.font = '12px sans-serif';
+    ctx.fillText('KARTU IDENTITAS RESMI KAMPUS', 96, 70);
 
     const roleLabel = '✓ TERVERIFIKASI • ' + String(u.role || 'Pengguna').toUpperCase();
-    ctx.font = 'bold 14px sans-serif';
-    const rw = ctx.measureText(roleLabel).width + 32;
+    ctx.font = 'bold 13px sans-serif';
+    const rw = ctx.measureText(roleLabel).width + 28;
     ctx.fillStyle = '#F5C443';
-    ctx.fillRect(918 - rw, 38, rw, 34);
+    ctx.fillRect(820 - rw, 34, rw, 30);
     ctx.fillStyle = '#0B2945';
-    ctx.fillText(roleLabel, 934 - rw, 60);
+    ctx.fillText(roleLabel, 834 - rw, 54);
 
     // Info utama di kanan foto
     ctx.fillStyle = 'rgba(255,226,138,0.85)';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.fillText('NAMA LENGKAP', 235, 145);
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('NAMA LENGKAP', 196, 124);
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 30px sans-serif';
-    ctx.fillText(String(u.nama || '').toUpperCase(), 235, 180);
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText(String(u.nama || '').toUpperCase(), 196, 154);
 
     ctx.fillStyle = 'rgba(255,226,138,0.85)';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.fillText('NOMOR INDUK MAHASISWA', 235, 220);
-    ctx.fillText('PROGRAM STUDI', 540, 220);
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('NOMOR INDUK MAHASISWA', 196, 190);
+    ctx.fillText('PROGRAM STUDI', 470, 190);
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText(String(u.nim_nip || '-'), 235, 246);
-    ctx.fillText(String(u.unit || '-'), 540, 246);
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText(String(u.nim_nip || '-'), 196, 214);
+    ctx.fillText(String(u.unit || '-'), 470, 214);
 
-    // Baris metadata bawah
+    // Baris metadata bawah (tanpa chip)
     ctx.fillStyle = 'rgba(255,226,138,0.85)';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.fillText('TEMPAT / TGL LAHIR', 42, 348);
-    ctx.fillText('KEANGGOTAAN', 360, 348);
-    ctx.fillText('DOMISILI', 42, 412);
-    ctx.fillText('KODE UNIK KARTU', 360, 412);
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('TEMPAT / TGL LAHIR', 36, 302);
+    ctx.fillText('KEANGGOTAAN', 320, 302);
+    ctx.fillText('DOMISILI', 36, 368);
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 17px sans-serif';
-    ctx.fillText(String(curTtl), 42, 372);
-    ctx.fillText(String(curKeanggotaan), 360, 372);
-    ctx.fillText(String(curAlamat).slice(0, 38), 42, 436);
-
-    const cardCode = Store.getCardCode(u);
-    ctx.font = 'bold 19px monospace';
-    ctx.fillText(cardCode, 360, 438);
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText(String(curTtl), 36, 324);
+    ctx.fillText(String(curKeanggotaan), 320, 324);
+    ctx.fillText(String(curAlamat).slice(0, 44), 36, 390);
 
     // Kode unik pill + QR di kanan bawah
+    const cardCode = Store.getCardCode(u);
     ctx.fillStyle = 'rgba(245,196,67,0.22)';
-    ctx.fillRect(745, 326, 173, 28);
+    ctx.fillRect(662, 278, 158, 26);
     ctx.strokeStyle = 'rgba(245,196,67,0.65)';
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(745, 326, 173, 28);
+    ctx.strokeRect(662, 278, 158, 26);
     ctx.fillStyle = '#FFE28A';
-    ctx.font = 'bold 14px monospace';
+    ctx.font = 'bold 13px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(cardCode, 831, 345);
+    ctx.fillText(cardCode, 741, 296);
     ctx.textAlign = 'left';
 
     const verifyUrl = (location.origin !== 'null' ? location.origin + location.pathname : '') + '#/verifikasi?kode=' + encodeURIComponent(cardCode);
     const mat = UIHelpers.qrMatrix(verifyUrl);
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(755, 364, 152, 162);
+    ctx.fillRect(671, 314, 140, 150);
     if (mat) {
       const n = mat.length;
-      const cell = Math.floor(128 / n);
-      const pad = Math.floor((152 - cell * n) / 2);
+      const cell = Math.floor(116 / n);
+      const pad = Math.floor((140 - cell * n) / 2);
       ctx.fillStyle = '#0B2945';
       for (let r = 0; r < n; r++) {
         for (let c = 0; c < n; c++) {
-          if (mat[r][c]) ctx.fillRect(755 + pad + c * cell, 370 + r * cell, cell, cell);
+          if (mat[r][c]) ctx.fillRect(671 + pad + c * cell, 320 + r * cell, cell, cell);
         }
       }
     }
     ctx.fillStyle = '#0B2945';
-    ctx.font = 'bold 11px sans-serif';
+    ctx.font = 'bold 10px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('VERIFIED QR', 831, 518);
+    ctx.fillText('VERIFIED QR', 741, 456);
     ctx.textAlign = 'left';
 
     // Footer alamat
     ctx.strokeStyle = 'rgba(255,255,255,0.16)';
     ctx.beginPath();
-    ctx.moveTo(42, 542);
-    ctx.lineTo(918, 542);
+    ctx.moveTo(36, 486);
+    ctx.lineTo(820, 486);
     ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.78)';
-    ctx.font = '13px sans-serif';
-    ctx.fillText('Jl. Cengger Ayam, No. 24 Lowokwaru Kota Malang', 42, 568);
+    ctx.font = '12.5px sans-serif';
+    ctx.fillText('Jl. Cengger Ayam, No. 24 Lowokwaru Kota Malang', 36, 510);
     ctx.fillStyle = '#FFE28A';
-    ctx.font = 'bold 13px sans-serif';
+    ctx.font = 'bold 12.5px sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText('SIM-HUMAS • KARTU RESMI', 918, 568);
+    ctx.fillText('SIM-HUMAS • KARTU RESMI', 820, 510);
     ctx.textAlign = 'left';
 
     const finishDownload = function () {
@@ -1670,22 +1706,22 @@ window.Views = window.Views || {};
       const img = new Image();
       img.onload = function () {
         ctx.strokeStyle = '#F5C443';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(42, 120, 165, 195);
-        ctx.drawImage(img, 44, 122, 161, 191);
+        ctx.lineWidth = 3;
+        ctx.strokeRect(36, 104, 136, 170);
+        ctx.drawImage(img, 38, 106, 132, 166);
         finishDownload();
       };
       img.src = avatarUrl;
     } else {
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
-      ctx.fillRect(42, 120, 165, 195);
+      ctx.fillRect(36, 104, 136, 170);
       ctx.strokeStyle = '#F5C443';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(42, 120, 165, 195);
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(36, 104, 136, 170);
       ctx.fillStyle = '#F5C443';
-      ctx.font = 'bold 52px sans-serif';
+      ctx.font = 'bold 44px sans-serif';
       const ini = String(u.nama || 'U').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
-      ctx.fillText(ini, 92, 232);
+      ctx.fillText(ini, 78, 202);
       finishDownload();
     }
   };
