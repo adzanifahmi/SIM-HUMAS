@@ -276,7 +276,9 @@
         { key: 'FONNTE_TOKEN', ada: false, tersamar: '' },
         { key: 'GOOGLE_CLIENT_ID', ada: false, tersamar: '' },
         { key: 'WEBHOOK_SECRET', ada: true, tersamar: 'whsc••••••9a1' },
-        { key: 'AI_API_KEY', ada: false, tersamar: '' }
+        { key: 'AI_API_KEY', ada: false, tersamar: '' },
+        { key: 'YOUTUBE_API_KEY', ada: false, tersamar: '' },
+        { key: 'META_GRAPH_TOKEN', ada: false, tersamar: '' }
       ],
       mediaData: {
         campaigns: [

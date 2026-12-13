@@ -767,12 +767,15 @@ window.Views = window.Views || {};
             <p class="page-sub mb-16">Nilai rahasia Kelas A tidak pernah disimpan di Git, Google Sheets, atau dikirim mentah ke browser. Kosongkan input untuk mempertahankan nilai lama, atau ketik <code>__HAPUS__</code> untuk menghapus.</p>
             <form onsubmit="Views.saveSecrets(event)">
               <div class="grid grid-2">
-                ${(d.secretsMeta || []).map(s => `
+                ${['FONNTE_TOKEN', 'GOOGLE_CLIENT_ID', 'WEBHOOK_SECRET', 'AI_API_KEY', 'YOUTUBE_API_KEY', 'META_GRAPH_TOKEN'].map(k => {
+                  const s = (d.secretsMeta || []).find(x => x.key === k) || { key: k, ada: false, tersamar: '' };
+                  return `
                   <div class="form-group">
                     <label class="form-label">${esc(s.key)} ${s.ada ? `<span class="pill pill-ok" style="margin-left:6px;">Tersimpan: ${esc(s.tersamar)}</span>` : '<span class="pill pill-muted" style="margin-left:6px;">Belum diisi</span>'}</label>
                     <input type="password" class="input" data-secret-key="${esc(s.key)}" placeholder="Masukkan nilai baru atau biarkan kosong..." autocomplete="new-password" />
                   </div>
-                `).join('')}
+                `;
+                }).join('')}
               </div>
               <button type="submit" class="btn btn-gold btn-sm">${icon('lock')} Simpan ke Script Properties</button>
             </form>
@@ -828,7 +831,17 @@ window.Views = window.Views || {};
     `;
   };
 
-  window.Views.setAdminTab = function (t) { _adminTab = t; App.rerenderActive(); };
+  window.Views.setAdminTab = function (t) {
+    _adminTab = t;
+    App.rerenderActive();
+    if (t === 'secrets' && API.isLive) {
+      API.call('admin.secrets', {}).then(function (res) {
+        if (res && res.success && Array.isArray(res.data)) {
+          Store.mutate(function (s) { s.secretsMeta = res.data; });
+        }
+      }).catch(function () {});
+    }
+  };
   window.Views.resetDemo = function () {
     Store.resetDemoData();
     App.rerenderActive();
