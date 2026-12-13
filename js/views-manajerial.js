@@ -737,31 +737,76 @@ window.Views = window.Views || {};
           <button type="button" class="tab-btn ${_adminTab === 'logs' ? 'active' : ''}" onclick="Views.setAdminTab('logs')">${icon('shield-check')} Log Aktivitas &amp; Performa</button>
         </div>
 
-        ${_adminTab === 'users' ? `
+        ${_adminTab === 'users' ? (() => {
+          const desainAktif = String(d.settings?.LAYANAN_DESAIN_AKTIF || 'true') !== 'false';
+          return `
+          <div class="card mb-20" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 20px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:15px;">Layanan Opsional: Permintaan Desain</strong>
+                <span class="pill ${desainAktif ? 'pill-green' : 'pill-rose'}">${desainAktif ? 'Aktif di Portal' : 'Dinonaktifkan'}</span>
+              </div>
+              <div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">Aktifkan atau sembunyikan layanan <b>Permintaan Desain</b> di halaman Servicedesk dan form Ajukan Layanan.</div>
+            </div>
+            <label class="adm-switch" title="Aktifkan/nonaktifkan Permintaan Desain">
+              <input type="checkbox" ${desainAktif ? 'checked' : ''} onchange="Views.toggleDesainService(this.checked)"/>
+              <span class="adm-switch-slider"></span>
+            </label>
+          </div>
+
           <div class="card">
             <div class="sec-head">
-              <h2 class="sec-title">Daftar Pengguna Aktif (${d.users.length})</h2>
+              <div>
+                <h2 class="sec-title">Direktori Akun Pengguna (${d.users.length})</h2>
+                <div style="font-size:12.5px;color:var(--text-muted);">Kelola akun civitas, peran RBAC, reset PIN/sandi, dan hak akses admin.</div>
+              </div>
               <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddUserModal()">${icon('plus')} Tambah Pengguna</button>
             </div>
             <div class="table-wrap">
               <table class="data-table">
-                <thead><tr><th>Nama &amp; Email</th><th>NIM / NIP</th><th>Peran (RBAC)</th><th>Unit Kerja</th><th>Status</th><th>UAT</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>NAMA, NIM/NIP &amp; EMAIL</th>
+                    <th>NO. WA</th>
+                    <th>STATUS</th>
+                    <th>PERAN</th>
+                    <th>UNIT / PRODI</th>
+                    <th>IDENTITAS &amp; AKSES</th>
+                    <th>AKSI</th>
+                  </tr>
+                </thead>
                 <tbody>
-                  ${d.users.map(u => `
+                  ${d.users.map(u => {
+                    const isAktif = u.status_aktif !== false && String(u.status_aktif) !== 'false';
+                    const handle = u.nim_nip || u.id || '-';
+                    const aksesLabel = u.peran === 'Super Admin' ? 'Super Admin (Penuh)' : (u.izinkan_hapus ? 'Admin + Hapus Akun' : 'Akses Standar');
+                    return `
                     <tr>
-                      <td><strong>${esc(u.nama)}</strong><small style="display:block;color:var(--text-muted);">${esc(u.email)}</small></td>
-                      <td class="tabular">${esc(u.nim_nip || '-')}</td>
-                      <td><span class="pill pill-navy">${esc(u.peran)}</span></td>
-                      <td>${esc(u.unit)}</td>
-                      <td>${pill(u.status_aktif !== false ? 'Disetujui' : 'Ditolak')}</td>
-                      <td><button type="button" class="btn btn-outline btn-xs" onclick="Views.quickDemoRole('${esc(u.peran)}')">Simulasi Peran</button></td>
-                    </tr>
-                  `).join('')}
+                      <td>
+                        <div><strong>${esc(u.nama)}</strong><span class="adm-handle-pill">@${esc(handle)}</span></div>
+                        <small style="display:block;color:var(--text-muted);margin-top:2px;">${esc(u.email)}</small>
+                      </td>
+                      <td class="tabular">${esc(u.hp || '-')}</td>
+                      <td><span class="pill ${isAktif ? 'pill-green' : 'pill-rose'}">${isAktif ? 'Aktif' : 'Nonaktif'}</span></td>
+                      <td>${esc(u.peran)}</td>
+                      <td>${esc(u.unit || '-')}</td>
+                      <td>
+                        <div style="font-size:12.5px;">${esc(u.keanggotaan || 'Civitas Aktif')}</div>
+                        <span class="adm-sub-badge">${esc(aksesLabel)}</span>
+                      </td>
+                      <td>
+                        <div class="adm-act-col">
+                          <button type="button" class="btn btn-outline btn-xs" onclick="Views.openEditUserModal('${esc(u.id)}')">Detail / Edit</button>
+                          <button type="button" class="adm-btn-danger" onclick="Views.deleteUser('${esc(u.id)}')">${icon('trash')} Hapus</button>
+                        </div>
+                      </td>
+                    </tr>`;
+                  }).join('')}
                 </tbody>
               </table>
             </div>
-          </div>
-        ` : _adminTab === 'secrets' ? `
+          </div>`;
+        })() : _adminTab === 'secrets' ? `
           <div class="card">
             <h2 class="sec-title mb-16">Brankas Rahasia — Wajib Script Properties (Aturan R1–R13)</h2>
             <p class="page-sub mb-16">Nilai rahasia Kelas A tidak pernah disimpan di Git, Google Sheets, atau dikirim mentah ke browser. Kosongkan input untuk mempertahankan nilai lama, atau ketik <code>__HAPUS__</code> untuk menghapus.</p>
@@ -893,8 +938,12 @@ window.Views = window.Views || {};
           <div class="form-group"><label class="form-label">NIM / NIP</label><input class="input" id="usNim"/></div>
         </div>
         <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">No. WA</label><input class="input" id="usHp" placeholder="08xxxxxxxxxx"/></div>
+          <div class="form-group"><label class="form-label">Unit / Prodi</label><input class="input" id="usUnit" value="Unit Humas"/></div>
+        </div>
+        <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Peran (RBAC)</label><select class="select" id="usRole">${Store.ROLES_LIST.map(r => `<option>${r}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label">Unit Kerja</label><input class="input" id="usUnit" value="Unit Humas"/></div>
+          <div class="form-group"><label class="form-label">PIN Awal (6 Digit)</label><input class="input" id="usPin" value="123456" maxlength="6"/></div>
         </div>
       </form>
     `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmUser').requestSubmit()">Simpan Pengguna</button>`);
@@ -906,8 +955,10 @@ window.Views = window.Views || {};
       nama: document.getElementById('usNama').value.trim(),
       email: document.getElementById('usEmail').value.trim().toLowerCase(),
       nim_nip: document.getElementById('usNim').value.trim(),
+      hp: document.getElementById('usHp')?.value.trim() || '',
       peran: document.getElementById('usRole').value,
       unit: document.getElementById('usUnit').value.trim(),
+      pin: document.getElementById('usPin')?.value.trim() || '123456',
       status_aktif: true,
       last_login: 'Baru ditambahkan'
     };
@@ -916,5 +967,144 @@ window.Views = window.Views || {};
     App.rerenderActive();
     App.toast('Pengguna ' + u.nama + ' berhasil ditambahkan!', 'ok');
     API.call('admin.saveUser', u).catch(function () {});
+  };
+  window.Views.togglePasswordVis = function (inputId) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+  };
+  window.Views.openEditUserModal = function (userId) {
+    const u = Store.data.users.find(x => x.id === userId);
+    if (!u) return App.toast('Akun tidak ditemukan.', 'err');
+    const initials = (u.nama || 'U').split(' ').map(s => s[0]).slice(0, 2).join('').toUpperCase();
+    const handle = u.nim_nip || u.id || '-';
+    const isAktif = u.status_aktif !== false && String(u.status_aktif) !== 'false';
+    App.openModal('Kelola Akun — ' + u.nama, `
+      <form id="frmEditUser" onsubmit="Views.saveEditedUser(event, '${esc(u.id)}')">
+        <div class="adm-profile-banner">
+          <div class="adm-avatar-lg">${u.avatar_url ? `<img src="${u.avatar_url}" alt="Avatar"/>` : esc(initials)}</div>
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:16px;font-weight:800;color:var(--navy);">${esc(u.nama)}</div>
+            <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">@${esc(handle)} • ${esc(u.peran)}</div>
+            <span class="adm-sub-badge">${u.avatar_url ? 'Foto Profil Tersedia' : 'Belum Ada Foto Profil'}</span>
+          </div>
+          <button type="button" class="btn btn-outline btn-xs" onclick="App.closeModal();Views.quickDemoRole('${esc(u.peran)}')">Simulasi Peran</button>
+        </div>
+
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label class="form-label">Nama Lengkap</label>
+            <input class="input" id="edNama" value="${esc(u.nama)}" required/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">NIM / NIP (untuk Login)</label>
+            <input class="input" id="edNim" value="${esc(u.nim_nip || '')}"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input type="email" class="input" id="edEmail" value="${esc(u.email)}" required/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">No. WA</label>
+            <input class="input" id="edHp" value="${esc(u.hp || '')}" placeholder="08xxxxxxxxxx"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Peran</label>
+            <select class="select" id="edRole">${Store.ROLES_LIST.map(r => `<option ${r === u.peran ? 'selected' : ''}>${r}</option>`).join('')}</select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Unit / Program Studi</label>
+            <input class="input" id="edUnit" value="${esc(u.unit || '')}"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Status Akun</label>
+            <select class="select" id="edStatus">
+              <option value="true" ${isAktif ? 'selected' : ''}>Aktif</option>
+              <option value="false" ${!isAktif ? 'selected' : ''}>Nonaktif</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Reset PIN 6-Digit (Opsional)</label>
+            <input class="input" id="edPin" maxlength="6" placeholder="Kosongkan jika tetap"/>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Reset Sandi (Opsional)</label>
+          <div class="adm-input-pass-wrap">
+            <input type="password" class="input" id="edPass" placeholder="Kosongkan jika tidak mengubah sandi"/>
+            <button type="button" class="adm-eye-btn" onclick="Views.togglePasswordVis('edPass')" title="Tampilkan/Sembunyikan Sandi">${icon('eye')}</button>
+          </div>
+        </div>
+
+        <div class="adm-perm-box">
+          <div class="adm-perm-title">${icon('shield-check')} HAK AKSES KHUSUS ADMIN</div>
+          <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
+            <input type="checkbox" id="edIzinkanHapus" ${u.izinkan_hapus ? 'checked' : ''} style="margin-top:3px;"/>
+            <div>
+              <div style="font-size:13.5px;font-weight:700;color:var(--navy);">Izinkan Hapus Direktori Akun</div>
+              <div style="font-size:12px;color:#78350F;margin-top:2px;">Jika dicentang, akun ini ditandai memiliki wewenang pengelolaan penghapusan akun di direktori pengguna.</div>
+            </div>
+          </label>
+        </div>
+      </form>
+    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmEditUser').requestSubmit()">Simpan Perubahan</button>`);
+  };
+  window.Views.saveEditedUser = async function (e, userId) {
+    e.preventDefault();
+    const payload = {
+      id: userId,
+      nama: document.getElementById('edNama').value.trim(),
+      nim_nip: document.getElementById('edNim').value.trim(),
+      email: document.getElementById('edEmail').value.trim().toLowerCase(),
+      hp: document.getElementById('edHp').value.trim(),
+      peran: document.getElementById('edRole').value,
+      unit: document.getElementById('edUnit').value.trim(),
+      status_aktif: document.getElementById('edStatus').value === 'true',
+      izinkan_hapus: !!document.getElementById('edIzinkanHapus')?.checked
+    };
+    const newPin = document.getElementById('edPin').value.trim();
+    const newPass = document.getElementById('edPass').value;
+    if (newPin) payload.pin = newPin;
+    if (newPass) payload.password = newPass;
+
+    Store.mutate(function (s) {
+      const idx = s.users.findIndex(x => x.id === userId);
+      if (idx >= 0) s.users[idx] = Object.assign({}, s.users[idx], payload);
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Akun ' + payload.nama + ' berhasil diperbarui!', 'ok');
+    API.call('admin.saveUser', payload).catch(function (err) {
+      if (err && err.message) App.toast(err.message, 'err');
+    });
+  };
+  window.Views.deleteUser = async function (userId) {
+    const u = Store.data.users.find(x => x.id === userId);
+    if (!u) return;
+    if (Store.user && Store.user.id === userId) {
+      return App.toast('Tidak dapat menghapus akun Anda yang sedang aktif.', 'err');
+    }
+    if (!confirm('Hapus akun "' + u.nama + '" dari direktori pengguna?')) return;
+    Store.mutate(function (s) {
+      s.users = s.users.filter(x => x.id !== userId);
+    });
+    App.rerenderActive();
+    App.toast('Akun ' + u.nama + ' dihapus.', 'ok');
+    API.call('admin.deleteUser', { id: userId }).catch(function (err) {
+      if (err && err.message) App.toast(err.message, 'err');
+    });
+  };
+  window.Views.toggleDesainService = function (isActive) {
+    const val = isActive ? 'true' : 'false';
+    Store.mutate(function (s) {
+      if (!s.settings) s.settings = {};
+      s.settings.LAYANAN_DESAIN_AKTIF = val;
+    });
+    App.rerenderActive();
+    App.toast('Layanan Permintaan Desain ' + (isActive ? 'diaktifkan' : 'dinonaktifkan') + '.', 'ok');
+    API.call('admin.savePublicSettings', { LAYANAN_DESAIN_AKTIF: val }).catch(function (err) {
+      if (err && err.message) App.toast(err.message, 'err');
+    });
   };
 })();

@@ -68,8 +68,7 @@
     'Laporan Kerusakan',
     'Permintaan Desain',
     'Publikasi Berita',
-    'Dokumentasi/Kerjasama Kegiatan',
-    'Layanan Lainnya'
+    'Dokumentasi/Kerjasama Kegiatan'
   ];
   const APPLICANT_STATUSES = ['Mahasiswa', 'Dosen & Tendik', 'Eksternal'];
   const SERVICES_BY_APPLICANT = {
@@ -114,7 +113,8 @@
         EMAIL_DUKUNGAN: 'simhumas@kampus.ac.id',
         WA_DUKUNGAN: '0812-3456-7890',
         NOTIF_EMAIL_AKTIF: 'true',
-        NOTIF_WA_AKTIF: 'false'
+        NOTIF_WA_AKTIF: 'false',
+        LAYANAN_DESAIN_AKTIF: 'true'
       },
       tiket: [
         {
@@ -399,11 +399,12 @@
     },
 
     getServicesForApplicant: function () {
-      return SERVICES_ALL;
+      return this.getServices();
     },
 
     getServices: function () {
-      return SERVICES_ALL;
+      const desainOn = !(_state.settings && String(_state.settings.LAYANAN_DESAIN_AKTIF) === 'false');
+      return SERVICES_ALL.filter(s => desainOn || s !== 'Permintaan Desain');
     },
 
     APPLICANT_STATUSES: APPLICANT_STATUSES,

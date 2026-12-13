@@ -130,8 +130,7 @@ window.Views = window.Views || {};
     'Laporan Kerusakan':              { ico: 'wrench', bg: 'bg-rose-soft', desc: 'Lapor kendala AC, proyektor, listrik, jaringan WiFi & sanitasi.' },
     'Permintaan Desain':              { ico: 'palette', bg: 'bg-blue-soft', desc: 'Desain poster, banner, backdrop panggung, flyer & materi publikasi.' },
     'Publikasi Berita':               { ico: 'megaphone', bg: 'bg-gold-soft', desc: 'Rilis berita ke portal kampus, press release & media sosial resmi.' },
-    'Dokumentasi/Kerjasama Kegiatan': { ico: 'clapperboard', bg: 'bg-teal-soft', desc: 'Liputan foto/video acara, kerja sama kegiatan, kunjungan & kemitraan.' },
-    'Layanan Lainnya':                { ico: 'headset', bg: 'bg-navy-soft', desc: 'Permohonan surat/izin khusus, informasi kehumasan & kebutuhan lainnya.' }
+    'Dokumentasi/Kerjasama Kegiatan': { ico: 'clapperboard', bg: 'bg-teal-soft', desc: 'Liputan foto/video acara, kerja sama kegiatan, kunjungan & kemitraan.' }
   };
 
   // ==========================================================================
@@ -376,11 +375,6 @@ window.Views = window.Views || {};
       judulPh: 'Contoh: Liputan Seminar / Kunjungan Studi Banding SMAN 1',
       deskLabel: 'Susunan Acara & Kebutuhan Tim Humas *',
       deskPh: 'Jelaskan rundown singkat, jumlah tamu/peserta, serta kebutuhan fotografer/videografer/protokoler...'
-    },
-    'Layanan Lainnya': {
-      judulPh: 'Contoh: Permohonan Surat Pengantar Observasi Lapangan',
-      deskLabel: 'Rincian Permohonan Lengkap *',
-      deskPh: 'Jelaskan kebutuhan Anda secara rinci agar tim dapat memproses dengan tepat...'
     }
   };
 
@@ -388,7 +382,7 @@ window.Views = window.Views || {};
     const jenis = document.getElementById('tkJenis')?.value || 'Peminjaman Ruangan';
     const box = document.getElementById('tkDynamicFields');
     if (!box) return;
-    const cfg = SERVICE_FORM_CONFIG[jenis] || SERVICE_FORM_CONFIG['Layanan Lainnya'];
+    const cfg = SERVICE_FORM_CONFIG[jenis] || SERVICE_FORM_CONFIG['Peminjaman Ruangan'];
     const inpJudul = document.getElementById('tkJudul');
     const lblDesk = document.getElementById('tkDeskLabel');
     const inpDesk = document.getElementById('tkDesk');
@@ -1311,47 +1305,50 @@ window.Views = window.Views || {};
                     <span class="ecard-logo">SH</span>
                     <div>
                       <div class="ecard-title">E-SIMHUMAS CARD</div>
-                      <div class="ecard-sub">KARTU IDENTITAS RESMI KAMPUS</div>
+                      <div class="ecard-sub">KARTU IDENTITAS RESMI</div>
                     </div>
                   </div>
                   <span class="ecard-role">✓ TERVERIFIKASI • ${esc(curRole)}</span>
                 </div>
 
-                <div class="ecard-mid">
-                  <div id="cardAvatarBox" class="ecard-photo">
-                    ${avatarUrl ? `<img src="${avatarUrl}" alt="Foto Profil"/>` : initials}
-                  </div>
-                  <div class="ecard-info">
-                    <div class="ecard-lbl">NAMA LENGKAP</div>
-                    <div class="ecard-name">${esc(u.nama)}</div>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
-                      <div>
-                        <div class="ecard-lbl">NOMOR INDUK MAHASISWA</div>
-                        <div class="ecard-val tabular">${esc(u.nim_nip || '-')}</div>
+                <div class="ecard-body">
+                  <div class="ecard-left">
+                    <div class="ecard-mid">
+                      <div id="cardAvatarBox" class="ecard-photo">
+                        ${avatarUrl ? `<img src="${avatarUrl}" alt="Foto Profil"/>` : initials}
                       </div>
-                      <div>
-                        <div class="ecard-lbl">PROGRAM STUDI</div>
-                        <div class="ecard-val">${esc(curUnit || '-')}</div>
+                      <div class="ecard-info">
+                        <div class="ecard-lbl">NAMA LENGKAP</div>
+                        <div class="ecard-name">${esc(u.nama)}</div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
+                          <div>
+                            <div class="ecard-lbl">NOMOR INDUK MAHASISWA</div>
+                            <div class="ecard-val tabular">${esc(u.nim_nip || '-')}</div>
+                          </div>
+                          <div>
+                            <div class="ecard-lbl">PROGRAM STUDI</div>
+                            <div class="ecard-val">${esc(curUnit || '-')}</div>
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
 
-                <div class="ecard-bottom">
-                  <div class="ecard-fields">
-                    <div>
-                      <div class="ecard-lbl">TEMPAT / TGL LAHIR</div>
-                      <div class="ecard-val">${esc(curTtl || 'Belum diisi')}</div>
-                    </div>
-                    <div>
-                      <div class="ecard-lbl">KEANGGOTAAN</div>
-                      <div class="ecard-val">${esc(curKeanggotaan)}</div>
-                    </div>
-                    <div style="grid-column:1/-1;">
-                      <div class="ecard-lbl">DOMISILI</div>
-                      <div class="ecard-val">${esc(curAlamat || 'Belum diisi')}</div>
+                    <div class="ecard-fields">
+                      <div>
+                        <div class="ecard-lbl">TEMPAT / TGL LAHIR</div>
+                        <div class="ecard-val">${esc(curTtl || 'Belum diisi')}</div>
+                      </div>
+                      <div>
+                        <div class="ecard-lbl">KEANGGOTAAN</div>
+                        <div class="ecard-val">${esc(curKeanggotaan)}</div>
+                      </div>
+                      <div style="grid-column:1/-1;">
+                        <div class="ecard-lbl">DOMISILI</div>
+                        <div class="ecard-val">${esc(curAlamat || 'Belum diisi')}</div>
+                      </div>
                     </div>
                   </div>
+
                   <div class="ecard-qrcol">
                     <span class="ecard-code-pill">${esc(cardCode)}</span>
                     <a href="#/verifikasi?kode=${encodeURIComponent(cardCode)}" class="ecard-qr" title="Pindai atau klik untuk verifikasi kartu (Admin)">
