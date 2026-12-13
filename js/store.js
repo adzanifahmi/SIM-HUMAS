@@ -596,6 +596,16 @@
           if (Array.isArray(boot[k]) && boot[k].length === 0 && Array.isArray(_state[k]) && _state[k].length > 0 && !IS_LIVE_GAS) {
             return;
           }
+          if (k === 'mediaData' && _state.mediaData && _state.mediaData.extra && boot.mediaData && boot.mediaData.extra) {
+            const locEx = _state.mediaData.extra;
+            const remEx = boot.mediaData.extra;
+            boot.mediaData.extra = Object.assign({}, locEx, remEx, {
+              voice: Object.assign({}, locEx.voice || {}, remEx.voice || {}),
+              niche: Object.assign({}, locEx.niche || {}, remEx.niche || {}),
+              audience: Object.assign({}, locEx.audience || {}, remEx.audience || {}),
+              targets: Object.assign({}, locEx.targets || {}, remEx.targets || {})
+            });
+          }
           _state[k] = boot[k];
         }
       });

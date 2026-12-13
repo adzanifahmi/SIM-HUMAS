@@ -1043,19 +1043,39 @@
     }
   }
 
+  function cleanAiSummary(txt) {
+    const lines = String(txt || '').replace(/\*\*/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+    if (lines.length > 1 && /^(berikut|tentu|ini adalah|baik)/i.test(lines[0]) && lines[0].endsWith(':')) {
+      lines.shift();
+    }
+    return lines.join('\n').trim();
+  }
+
   window.Views.generateToolkitNicheAI = async function () {
-    const skill = document.getElementById('tkNicheSkill')?.value.trim() || 'Edukasi & informasi kampus';
-    const passion = document.getElementById('tkNichePassion')?.value.trim() || 'Prestasi & kehidupan mahasiswa';
-    const need = document.getElementById('tkNicheNeed')?.value.trim() || 'Info PMB, beasiswa & prospek kuliah';
-    const impact = document.getElementById('tkNicheImpact')?.value.trim() || 'Meningkatkan reputasi & pendaftar kampus';
+    const snap = {
+      skill: document.getElementById('tkNicheSkill')?.value || '',
+      passion: document.getElementById('tkNichePassion')?.value || '',
+      need: document.getElementById('tkNicheNeed')?.value || '',
+      impact: document.getElementById('tkNicheImpact')?.value || '',
+      bio: document.getElementById('tkNicheBio')?.value || ''
+    };
+    const skill = snap.skill.trim() || 'Edukasi & informasi kampus';
+    const passion = snap.passion.trim() || 'Prestasi & kehidupan mahasiswa';
+    const need = snap.need.trim() || 'Info PMB, beasiswa & prospek kuliah';
+    const impact = snap.impact.trim() || 'Meningkatkan reputasi & pendaftar kampus';
     const out = await callToolkitAI(
-      `Berdasarkan 4 kuadran Ikigai berikut:\n- Keahlian: ${skill}\n- Minat: ${passion}\n- Kebutuhan Audiens: ${need}\n- Dampak: ${impact}\nRumuskan:\n1. Niche Utama (1 kalimat tajam)\n2. 3 Core Value\n3. Bio Profil Instagram/TikTok (maks 150 karakter).`,
+      `Berdasarkan 4 kuadran Ikigai berikut:\n- Keahlian: ${skill}\n- Minat: ${passion}\n- Kebutuhan Audiens: ${need}\n- Dampak: ${impact}\nRumuskan secara langsung tanpa kalimat pengantar:\n1. Niche Utama (1 kalimat tajam)\n2. 3 Core Value\n3. Bio Profil Instagram/TikTok (maks 150 karakter).`,
       `1. Niche Utama: Pusat informasi edukatif seputar ${passion} & ${need} berbasis ${skill}.\n2. Core Value: Informatif, Inspiratif, Terpercaya.\n3. Bio Profil: Portal Resmi ${_tkAcc} | ${need} & ${passion} | Info lengkap di link bio.`
     );
     _tkAiOut.niche = out;
     App.rerenderActive();
+    if (document.getElementById('tkNicheSkill')) document.getElementById('tkNicheSkill').value = snap.skill;
+    if (document.getElementById('tkNichePassion')) document.getElementById('tkNichePassion').value = snap.passion;
+    if (document.getElementById('tkNicheNeed')) document.getElementById('tkNicheNeed').value = snap.need;
+    if (document.getElementById('tkNicheImpact')) document.getElementById('tkNicheImpact').value = snap.impact;
+    if (document.getElementById('tkNicheBio')) document.getElementById('tkNicheBio').value = snap.bio;
     const sum = document.getElementById('tkNicheSummary');
-    if (sum && !sum.value.trim()) sum.value = out.split('\n')[0];
+    if (sum) sum.value = cleanAiSummary(out);
   };
 
   window.Views.saveToolkitNiche = function (e) {
@@ -1071,7 +1091,7 @@
       passion: passion,
       need: need,
       impact: impact,
-      niche: rawNiche || (_tkAiOut.niche ? _tkAiOut.niche.split('\n')[0] : '') || [skill, passion, need].filter(Boolean).join(' • ') || 'Niche Tersimpan',
+      niche: rawNiche || (_tkAiOut.niche ? cleanAiSummary(_tkAiOut.niche) : '') || [skill, passion, need].filter(Boolean).join(' • ') || 'Niche Tersimpan',
       bio: document.getElementById('tkNicheBio').value.trim()
     };
     Store.mutate(s => {
@@ -1085,18 +1105,28 @@
   };
 
   window.Views.generateToolkitAudienceAI = async function () {
-    const seg = document.getElementById('tkAudSeg')?.value.trim() || 'Calon mahasiswa & civitas akademika';
-    const age = document.getElementById('tkAudAge')?.value.trim() || '17-24 tahun';
-    const pain = document.getElementById('tkAudPain')?.value.trim() || 'Bingung memilih prodi & info beasiswa';
-    const goal = document.getElementById('tkAudGoal')?.value.trim() || 'Kuliah berkualitas & prospek jelas';
+    const snap = {
+      seg: document.getElementById('tkAudSeg')?.value || '',
+      age: document.getElementById('tkAudAge')?.value || '',
+      pain: document.getElementById('tkAudPain')?.value || '',
+      goal: document.getElementById('tkAudGoal')?.value || ''
+    };
+    const seg = snap.seg.trim() || 'Calon mahasiswa & civitas akademika';
+    const age = snap.age.trim() || '17-24 tahun';
+    const pain = snap.pain.trim() || 'Bingung memilih prodi & info beasiswa';
+    const goal = snap.goal.trim() || 'Kuliah berkualitas & prospek jelas';
     const out = await callToolkitAI(
-      `Susun 1 Persona Audiens ringkas & tajam untuk:\n- Segmen: ${seg}\n- Usia/Latar: ${age}\n- Masalah: ${pain}\n- Harapan: ${goal}\nSertakan gaya konten yang paling cocok untuk persona ini.`,
+      `Susun 1 Persona Audiens ringkas & tajam (langsung ke isi tanpa kalimat pengantar) untuk:\n- Segmen: ${seg}\n- Usia/Latar: ${age}\n- Masalah: ${pain}\n- Harapan: ${goal}\nSertakan gaya konten yang paling cocok untuk persona ini.`,
       `Persona Utama: ${seg} (${age}). Masalah terbesar mereka adalah ${pain}, dengan harapan ${goal}. Konten paling efektif: Reels singkat, testimoni mahasiswa, dan infografis alur pendaftaran.`
     );
     _tkAiOut.audience = out;
     App.rerenderActive();
+    if (document.getElementById('tkAudSeg')) document.getElementById('tkAudSeg').value = snap.seg;
+    if (document.getElementById('tkAudAge')) document.getElementById('tkAudAge').value = snap.age;
+    if (document.getElementById('tkAudPain')) document.getElementById('tkAudPain').value = snap.pain;
+    if (document.getElementById('tkAudGoal')) document.getElementById('tkAudGoal').value = snap.goal;
     const p = document.getElementById('tkAudPersona');
-    if (p && !p.value.trim()) p.value = out.split('\n')[0];
+    if (p) p.value = cleanAiSummary(out);
   };
 
   window.Views.saveToolkitAudience = function (e) {
@@ -1112,7 +1142,7 @@
       age: age,
       pain: pain,
       goal: goal,
-      persona: rawPersona || (_tkAiOut.audience ? _tkAiOut.audience.split('\n')[0] : '') || [seg, age, goal].filter(Boolean).join(' • ') || 'Persona Tersimpan'
+      persona: rawPersona || (_tkAiOut.audience ? cleanAiSummary(_tkAiOut.audience) : '') || [seg, age, goal].filter(Boolean).join(' • ') || 'Persona Tersimpan'
     };
     Store.mutate(s => {
       if (!s.mediaData.extra.audience) s.mediaData.extra.audience = {};
