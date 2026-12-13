@@ -1060,12 +1060,18 @@
 
   window.Views.saveToolkitNiche = function (e) {
     e.preventDefault();
+    const skill = document.getElementById('tkNicheSkill').value.trim();
+    const passion = document.getElementById('tkNichePassion').value.trim();
+    const need = document.getElementById('tkNicheNeed').value.trim();
+    const impact = document.getElementById('tkNicheImpact').value.trim();
+    const rawNiche = document.getElementById('tkNicheSummary').value.trim();
     const val = {
-      skill: document.getElementById('tkNicheSkill').value.trim(),
-      passion: document.getElementById('tkNichePassion').value.trim(),
-      need: document.getElementById('tkNicheNeed').value.trim(),
-      impact: document.getElementById('tkNicheImpact').value.trim(),
-      niche: document.getElementById('tkNicheSummary').value.trim(),
+      account: _tkAcc,
+      skill: skill,
+      passion: passion,
+      need: need,
+      impact: impact,
+      niche: rawNiche || (_tkAiOut.niche ? _tkAiOut.niche.split('\n')[0] : '') || [skill, passion, need].filter(Boolean).join(' • ') || 'Niche Tersimpan',
       bio: document.getElementById('tkNicheBio').value.trim()
     };
     Store.mutate(s => {
@@ -1095,12 +1101,18 @@
 
   window.Views.saveToolkitAudience = function (e) {
     e.preventDefault();
+    const seg = document.getElementById('tkAudSeg').value.trim();
+    const age = document.getElementById('tkAudAge').value.trim();
+    const pain = document.getElementById('tkAudPain').value.trim();
+    const goal = document.getElementById('tkAudGoal').value.trim();
+    const rawPersona = document.getElementById('tkAudPersona').value.trim();
     const val = {
-      segment: document.getElementById('tkAudSeg').value.trim(),
-      age: document.getElementById('tkAudAge').value.trim(),
-      pain: document.getElementById('tkAudPain').value.trim(),
-      goal: document.getElementById('tkAudGoal').value.trim(),
-      persona: document.getElementById('tkAudPersona').value.trim()
+      account: _tkAcc,
+      segment: seg,
+      age: age,
+      pain: pain,
+      goal: goal,
+      persona: rawPersona || (_tkAiOut.audience ? _tkAiOut.audience.split('\n')[0] : '') || [seg, age, goal].filter(Boolean).join(' • ') || 'Persona Tersimpan'
     };
     Store.mutate(s => {
       if (!s.mediaData.extra.audience) s.mediaData.extra.audience = {};
