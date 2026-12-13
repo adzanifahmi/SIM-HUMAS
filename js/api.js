@@ -209,17 +209,21 @@
     },
 
     call: async function (action, data) {
-      const isRead = /^(public\.bootstrap|public\.trackTiket|public\.cekTiket|auth\.config|app\.|get|list|read|admin\.secrets|admin\.logs|admin\.verifyKartu|migrasi\.scan)/i.test(action);
+      const isRead = /^(public\.bootstrap|public\.version|public\.trackTiket|public\.cekTiket|auth\.config|app\.|get|list|read|admin\.secrets|admin\.logs|admin\.verifyKartu|migrasi\.scan)/i.test(action);
       if (!isLive) return localHandler(action, data || {});
 
       if (!isRead) {
         _writeEpoch++;
-        return fetchGAS({
+        const writeRes = await fetchGAS({
           action: action,
           data: data || {},
           token: Store.token,
           reqId: makeReqId()
         }, true);
+        if (writeRes && writeRes.success && action !== 'media.aiGenerate') {
+          setTimeout(() => { API.revalidateIfStale(true); }, 250);
+        }
+        return writeRes;
       }
 
       const key = _writeEpoch + '|' + action + '|' + JSON.stringify(data || {});
@@ -235,16 +239,33 @@
       return p;
     },
 
+    // Real-time version check + SWR Background Sync
+    checkRealtimeSync: async function () {
+      if (!isLive || !navigator.onLine) return;
+      try {
+        const res = await this.call('public.version', {});
+        if (res && res.success && res.data && res.data.v) {
+          if (this._lastVer && this._lastVer !== String(res.data.v)) {
+            this._lastVer = String(res.data.v);
+            await this.revalidateIfStale(true);
+          } else {
+            this._lastVer = String(res.data.v);
+          }
+        }
+      } catch (e) {}
+    },
+
     // SWR Background Sync: tidak pernah memblokir tampilan
     revalidateIfStale: async function (force) {
       if (!isLive || !navigator.onLine) return;
       const now = Date.now();
-      if (!force && (now - _lastSyncAt) < FRESH_TTL_MS) return;
+      if (!force && (now - _lastSyncAt) < 5000) return;
       _lastSyncAt = now;
       try {
         const act = Store.token ? 'app.bootstrap' : 'public.bootstrap';
         const res = await this.call(act, {});
         if (res && res.success && res.data) {
+          if (res.data.ver) this._lastVer = String(res.data.ver);
           Store.mergeBootstrap(res.data);
         }
       } catch (e) {

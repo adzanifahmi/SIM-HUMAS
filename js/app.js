@@ -545,13 +545,24 @@
         renderNavigationForRole();
       }
       if (reason === 'data' && _activeRoute) {
-        // Segarkan tampilan aktif ketika bootstrap selesai dari GAS Live
+        // Segarkan tampilan aktif secara real-time tanpa mengganggu input yang sedang diketik
         const node = _viewNodes[_activeRoute];
         const renderer = window.Views && window.Views[_activeRoute];
-        if (node && renderer && !document.querySelector('.modal-backdrop.open')) {
+        const ae = document.activeElement;
+        const isTyping = ae && node && node.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+        if (node && renderer && !isTyping && !document.querySelector('.modal-backdrop.open')) {
+          const sx = window.scrollX, sy = window.scrollY;
           node.innerHTML = renderer(_activeParams);
           postRenderHook(_activeRoute);
+          window.scrollTo(sx, sy);
         }
+      }
+    });
+
+    // Sinkronisasi instan antar-tab browser (misal Admin & User di 2 tab)
+    window.addEventListener('storage', function (e) {
+      if (e.key && e.key.indexOf('SIMHUMAS') !== -1) {
+        App.rerenderActive();
       }
     });
 
@@ -567,14 +578,15 @@
     API.revalidateIfStale(true);
 
     if (API.isLive) {
-      let idleMs = 25000;
-      document.addEventListener('mousemove', () => { idleMs = 25000; }, { passive: true });
       setInterval(function () {
         if (document.visibilityState === 'visible') {
-          API.revalidateIfStale(false);
-          idleMs = Math.min(60000, idleMs + 10000);
+          API.checkRealtimeSync();
         }
-      }, idleMs);
+      }, 5000);
+      window.addEventListener('focus', function () { API.checkRealtimeSync(); });
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') API.checkRealtimeSync();
+      });
     }
   });
 })();

@@ -1185,12 +1185,24 @@ window.Views = window.Views || {};
     const nextMode = modeInp.value === 'password' ? 'pin' : 'password';
     modeInp.value = nextMode;
     if (nextMode === 'pin') {
-      lblSec.textContent = 'PIN 6-Digit';
-      inpSec.placeholder = 'Masukkan PIN 6 digit';
+      lblSec.textContent = 'PIN 6-Digit (Angka)';
+      inpSec.type = 'text';
+      inpSec.inputMode = 'numeric';
+      inpSec.maxLength = 6;
+      inpSec.setAttribute('pattern', '\\d{6}');
+      inpSec.placeholder = '123456';
+      inpSec.style.cssText = "font-family:'Courier New',monospace;font-size:18px;font-weight:800;letter-spacing:0.35em;text-align:center;";
+      inpSec.oninput = function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); };
       btn.innerHTML = icon('lock') + ' Kembali ke Password';
     } else {
       lblSec.textContent = 'Password';
+      inpSec.type = 'password';
+      inpSec.inputMode = 'text';
+      inpSec.removeAttribute('maxLength');
+      inpSec.removeAttribute('pattern');
       inpSec.placeholder = 'Masukkan password Anda';
+      inpSec.style.cssText = '';
+      inpSec.oninput = null;
       btn.innerHTML = icon('lock') + ' Login dengan PIN 6-Digit';
     }
     inpSec.value = '';
