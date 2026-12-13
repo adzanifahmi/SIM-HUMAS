@@ -73,7 +73,7 @@
 
   <!-- Mobile Slide Drawer (Dirender dinamis sesuai peran) -->
   <div class="drawer-backdrop" id="mobileDrawerBackdrop"></div>
-  <aside class="mobile-drawer" id="mobileDrawer" aria-label="Menu Mobile">
+  <aside class="mobile-drawer" id="mobileDrawer" aria-label="Menu Mobile" data-lenis-prevent>
     <div class="drawer-header">
       <span class="brand-text" id="drawerTitleText">SIM-HUMAS</span>
       <button class="icon-btn" id="btnCloseMobileMenu" aria-label="Tutup Menu">
@@ -85,7 +85,7 @@
 
   <!-- Dual-Shell Workspace: Sidebar Admin (aktif hanya untuk peran internal di rute kerja) + Main SPA -->
   <div class="app-workspace">
-    <aside class="admin-sidebar no-print" id="adminSidebar" aria-label="Menu Workspace Admin"></aside>
+    <aside class="admin-sidebar no-print" id="adminSidebar" aria-label="Menu Workspace Admin" data-lenis-prevent></aside>
     <main id="appRoot" class="app-main" role="main"></main>
   </div>
 
@@ -110,7 +110,7 @@
         <h3 id="modalTitle">Dialog</h3>
         <button class="icon-btn" id="modalCloseBtn" aria-label="Tutup"><span data-icon="x"></span></button>
       </div>
-      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-body" id="modalBody" data-lenis-prevent></div>
       <div class="modal-foot" id="modalFoot"></div>
     </div>
   </div>
