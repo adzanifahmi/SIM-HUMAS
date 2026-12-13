@@ -134,7 +134,7 @@
     const alerts = [];
     overduePost.forEach(c => alerts.push({ kind: 'Lewat Jadwal', cls: 'pill-err', item: c, msg: `Jadwal ${c.date} belum berstatus Published.` }));
     lateDeadline.forEach(c => {
-      if (!overduePost.some(x => x.id === c.id)) alerts.push({ kind: 'Deadline Terlewat', cls: 'pill-err', item: c, msg: `Deadline ${c.deadline} telah terlewat.` }));
+      if (!overduePost.some(x => x.id === c.id)) alerts.push({ kind: 'Deadline Terlewat', cls: 'pill-err', item: c, msg: `Deadline ${c.deadline} telah terlewat.` });
     });
     contents.filter(c => c.status === 'revision').forEach(c => alerts.push({ kind: 'Revisi', cls: 'pill-warn', item: c, msg: 'Memerlukan revisi sebelum dijadwalkan.' }));
     contents.filter(c => c.status === 'content_done').forEach(c => alerts.push({ kind: 'Siap Review', cls: 'pill-info', item: c, msg: 'Hasil konten selesai, siap ditinjau & dijadwalkan.' }));
