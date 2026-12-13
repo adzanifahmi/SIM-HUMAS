@@ -7,5 +7,5 @@
  * Mode Simulasi Lokal Persisten (localStorage) agar langsung bisa dicoba & UAT.
  */
 window.SIMHUMAS_CONFIG = {
-  GAS_URL: 'https://script.google.com/macros/s/AKfycbx1PylgpRy7er6WGCdtItPx2L_caYEqGLyD5qyu9g8kYgRY1pll2ydE7VNPKYbnfxQwNg/exec'
+  GAS_URL: 'https://script.google.com/macros/s/AKfycbwNPXjUp1wMVjHULZ_j2_pldSTJkD2ij2AppPPvKPyzFoSuVZJw2Q76ZzuVZT0hzN3N3Q/exec'
 };
