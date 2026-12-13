@@ -45,6 +45,62 @@
     return { route: route, params: params };
   }
 
+  function initLenisAndGsap() {
+    try {
+      if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
+        gsap.registerPlugin(ScrollTrigger);
+      }
+      if (typeof Lenis !== 'undefined' && !window.__lenis) {
+        const lenis = new Lenis({
+          duration: 1.05,
+          easing: function (t) { return Math.min(1, 1.001 - Math.pow(2, -10 * t)); },
+          smoothWheel: true,
+          wheelMultiplier: 0.95
+        });
+        window.__lenis = lenis;
+        if (typeof ScrollTrigger !== 'undefined') {
+          lenis.on('scroll', ScrollTrigger.update);
+        }
+        if (typeof gsap !== 'undefined') {
+          gsap.ticker.add(function (time) { lenis.raf(time * 1000); });
+          gsap.ticker.lagSmoothing(0);
+        } else {
+          (function raf(time) { lenis.raf(time); requestAnimationFrame(raf); })(0);
+        }
+      }
+    } catch (e) {}
+  }
+
+  function runPageMotion(node) {
+    if (!node || typeof gsap === 'undefined') return;
+    try {
+      if (typeof ScrollTrigger !== 'undefined') {
+        ScrollTrigger.getAll().forEach(function (st) { st.kill(); });
+      }
+      const headers = node.querySelectorAll('.page-header, .hero-card, .ecard');
+      if (headers.length) {
+        gsap.fromTo(headers, { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, stagger: 0.06, ease: 'power3.out', clearProps: 'transform,opacity' });
+      }
+      const cards = Array.from(node.querySelectorAll('.card, .kpi-card, .service-card')).filter(function (el) {
+        return !el.classList.contains('hero-card');
+      });
+      if (cards.length) {
+        if (typeof ScrollTrigger !== 'undefined') {
+          ScrollTrigger.batch(cards, {
+            start: 'top 92%',
+            once: true,
+            onEnter: function (batch) {
+              gsap.fromTo(batch, { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.44, stagger: 0.045, ease: 'power2.out', clearProps: 'transform,opacity' });
+            }
+          });
+          ScrollTrigger.refresh();
+        } else {
+          gsap.fromTo(cards, { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, stagger: 0.04, ease: 'power2.out', clearProps: 'transform,opacity' });
+        }
+      }
+    } catch (e) {}
+  }
+
   function postRenderHook(route) {
     if (route === 'ajukan' && Views.onFormJenisChange) Views.onFormJenisChange();
     if (route === 'tiket' && Views.renderTiketRows) Views.renderTiketRows();
@@ -282,11 +338,13 @@
     node.innerHTML = renderer ? renderer(_activeParams) : '<div class="container"><div class="card">Halaman belum tersedia.</div></div>';
     node.classList.add('active');
     postRenderHook(route);
+    runPageMotion(node);
 
     updateNavHighlight(route);
     closeAllDropdowns();
     closeMobileDrawer();
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (window.__lenis) window.__lenis.scrollTo(0, { immediate: true });
+    else window.scrollTo({ top: 0, behavior: 'instant' });
 
     const elapsed = Math.max(1, Math.round(performance.now() - t0));
     if (!API.isLive) {
@@ -571,6 +629,7 @@
       mountAndShow(h.route, h.params);
     });
 
+    initLenisAndGsap();
     const init = parseHash();
     mountAndShow(init.route, init.params);
 

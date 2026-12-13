@@ -6,6 +6,7 @@
   <title>SIM-HUMAS — Sistem Informasi Media, Humas, Sarana &amp; Prasarana</title>
   <meta name="description" content="Portal layanan sivitas kampus dan workspace admin terpadu untuk Media, Humas, Sarana dan Prasarana." />
   <meta name="theme-color" content="#0B2945" />
+  <link rel="icon" type="image/png" href="assets/logo-simhumas.png" />
 
   <!-- Preconnect GAS & Font untuk pangkas latensi koneksi awal -->
   <link rel="preconnect" href="https://script.google.com" crossorigin />
@@ -40,12 +41,7 @@
         </button>
         <a href="#/beranda" class="brand" id="brandHomeLink">
           <span class="brand-logo" aria-hidden="true">
-            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-              <rect width="28" height="28" rx="7" fill="#0B2945"/>
-              <path d="M8 7.5V16.5C8 18.5 9.5 20 11.5 20H14" stroke="#38BDF8" stroke-width="2.6" stroke-linecap="round"/>
-              <path d="M14 9H17.5C19.2 9 20.5 10.3 20.5 12V20.5" stroke="#F5C443" stroke-width="2.6" stroke-linecap="round"/>
-              <circle cx="14" cy="14" r="2" fill="#FFFFFF"/>
-            </svg>
+            <img src="assets/logo-simhumas.png" alt="SIM-HUMAS" class="brand-logo-img" />
           </span>
           <span class="brand-text" id="brandTitleText">SIM-HUMAS</span>
         </a>
@@ -120,6 +116,11 @@
   </div>
 
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <!-- Motion & Smooth Scroll: GSAP + ScrollTrigger + Lenis -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js"></script>
 
   <!-- Scripts -->
   <script src="js/config.js"></script>

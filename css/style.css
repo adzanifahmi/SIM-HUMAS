@@ -1372,6 +1372,27 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
 }
 .adm-switch input:checked + .adm-switch-slider { background: #10B981; }
 .adm-switch input:checked + .adm-switch-slider::before { transform: translateX(20px); }
+
+/* ===== LENIS SMOOTH SCROLL, LOGO & MOTION POLISH ===== */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
+.brand-logo-img {
+  width: 32px; height: 32px; border-radius: 9px; object-fit: cover; display: block;
+  box-shadow: 0 2px 8px rgba(11,41,69,0.22);
+}
+.navbar { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.card, .kpi-card, .service-card, .ecard {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease;
+}
+.service-card:hover, .kpi-card:hover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(11,41,69,0.10); }
+.btn { transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background-color 0.2s ease; }
+.btn:active { transform: scale(0.97); }
+.modal-backdrop.open .modal-card { animation: modalPop 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes modalPop {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
 .crop-stage {
   width: 140px; height: 175px; border-radius: 12px; border: 2px dashed var(--navy);
   background: var(--bg-subtle); overflow: hidden; cursor: grab; touch-action: none; flex-shrink: 0;
