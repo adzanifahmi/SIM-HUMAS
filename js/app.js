@@ -79,7 +79,7 @@
       }
       const headers = node.querySelectorAll('.page-header, .hero-card, .ecard');
       if (headers.length) {
-        gsap.fromTo(headers, { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, stagger: 0.06, ease: 'power3.out', clearProps: 'transform,opacity' });
+        gsap.fromTo(headers, { y: 12, opacity: 0.9 }, { y: 0, opacity: 1, duration: 0.38, stagger: 0.05, ease: 'power3.out', clearProps: 'transform,opacity' });
       }
       const cards = Array.from(node.querySelectorAll('.card, .kpi-card, .service-card')).filter(function (el) {
         return !el.classList.contains('hero-card');
@@ -87,15 +87,15 @@
       if (cards.length) {
         if (typeof ScrollTrigger !== 'undefined') {
           ScrollTrigger.batch(cards, {
-            start: 'top 92%',
+            start: 'top 95%',
             once: true,
             onEnter: function (batch) {
-              gsap.fromTo(batch, { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.44, stagger: 0.045, ease: 'power2.out', clearProps: 'transform,opacity' });
+              gsap.fromTo(batch, { y: 14, opacity: 0.85 }, { y: 0, opacity: 1, duration: 0.36, stagger: 0.04, ease: 'power2.out', clearProps: 'transform,opacity' });
             }
           });
           ScrollTrigger.refresh();
         } else {
-          gsap.fromTo(cards, { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, stagger: 0.04, ease: 'power2.out', clearProps: 'transform,opacity' });
+          gsap.fromTo(cards, { y: 12, opacity: 0.9 }, { y: 0, opacity: 1, duration: 0.35, stagger: 0.03, ease: 'power2.out', clearProps: 'transform,opacity' });
         }
       }
     } catch (e) {}
