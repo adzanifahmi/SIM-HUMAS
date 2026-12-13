@@ -646,7 +646,7 @@
     if (!_tkTool) {
       const toolCard = (id, ico, title, desc, isRef) => `
         <div class="card" onclick="Views.openToolkitTool('${id}')" style="cursor:pointer;padding:18px;transition:transform .15s,border-color .15s;${isRef ? 'border-color:#F59E0B;' : ''}" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
-          <div style="width:34px;height:34px;border-radius:9px;background:var(--bg-subtle);color:var(--navy);display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px;">${icon(ico)}</div>
+          <div style="width:34px;height:34px;border-radius:9px;background:var(--bg-subtle);color:var(--text-primary);display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px;">${icon(ico)}</div>
           <strong style="display:block;font-size:15px;color:var(--navy);margin-bottom:4px;">${title}</strong>
           <small style="color:var(--text-muted);line-height:1.45;display:block;">${desc}</small>
         </div>
@@ -998,7 +998,7 @@
           <div style="display:flex;flex-direction:column;">
             ${filtered.map(it => `
               <div style="display:grid;grid-template-columns:210px 1fr;gap:16px;padding:12px 4px;border-bottom:1px solid var(--border-light);align-items:start;">
-                <strong style="font-size:13.5px;color:var(--navy);">${esc(it.term)}</strong>
+                <strong style="font-size:13.5px;color:var(--text-primary);">${esc(it.term)}</strong>
                 <span style="font-size:13.5px;color:var(--text-secondary);line-height:1.5;">${esc(it.def)}</span>
               </div>
             `).join('') || '<div style="padding:24px;text-align:center;color:var(--text-muted);">Istilah tidak ditemukan.</div>'}
