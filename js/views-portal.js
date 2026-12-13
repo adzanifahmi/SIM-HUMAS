@@ -1268,6 +1268,8 @@ window.Views = window.Views || {};
     const curUnit = (u.unit && u.unit !== 'Belum Diisi') ? u.unit : '';
     const curJabatan = u.jabatan || extra.jabatan || '';
     const curAlamat = u.alamat || extra.alamat || '';
+    const curTtl = u.ttl || extra.ttl || '';
+    const curKeanggotaan = u.keanggotaan || extra.keanggotaan || ('Aktif • ' + new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' }));
     const initials = String(u.nama || 'U').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
     const cardCode = Store.getCardCode(u);
     const verifyUrl = (location.origin !== 'null' ? location.origin + location.pathname : '') + '#/verifikasi?kode=' + encodeURIComponent(cardCode);
@@ -1309,10 +1311,10 @@ window.Views = window.Views || {};
                     <span class="ecard-logo">SH</span>
                     <div>
                       <div class="ecard-title">E-SIMHUMAS CARD</div>
-                      <div class="ecard-sub">Portal Layanan Terpadu Kampus</div>
+                      <div class="ecard-sub">KARTU IDENTITAS RESMI KAMPUS</div>
                     </div>
                   </div>
-                  <span class="ecard-role">${esc(curRole)}</span>
+                  <span class="ecard-role">✓ TERVERIFIKASI • ${esc(curRole)}</span>
                 </div>
 
                 <div class="ecard-mid">
@@ -1320,25 +1322,55 @@ window.Views = window.Views || {};
                     ${avatarUrl ? `<img src="${avatarUrl}" alt="Foto Profil"/>` : initials}
                   </div>
                   <div class="ecard-info">
+                    <div class="ecard-lbl">NAMA LENGKAP</div>
                     <div class="ecard-name">${esc(u.nama)}</div>
-                    <div class="ecard-line"><b>NIM / NIP:</b> ${esc(u.nim_nip || '-')}</div>
-                    <div class="ecard-line">${esc(curUnit || 'Unit belum diisi')}${curJabatan ? ' • ' + esc(curJabatan) : ''}</div>
-                    <div class="ecard-line">WA: ${esc(u.hp || '-')}</div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+                      <div>
+                        <div class="ecard-lbl">NOMOR INDUK MAHASISWA</div>
+                        <div class="ecard-val tabular">${esc(u.nim_nip || '-')}</div>
+                      </div>
+                      <div>
+                        <div class="ecard-lbl">PROGRAM STUDI</div>
+                        <div class="ecard-val">${esc(curUnit || '-')}</div>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
                 <div class="ecard-bottom">
-                  <div class="ecard-chipwrap">
-                    <span class="ecard-chip" aria-hidden="true"></span>
+                  <div class="ecard-fields">
                     <div>
-                      <div class="ecard-num">${esc(cardCode)}</div>
-                      <div class="ecard-meta">KARTU IDENTITAS RESMI • TERVERIFIKASI</div>
+                      <div class="ecard-lbl">TEMPAT / TGL LAHIR</div>
+                      <div class="ecard-val">${esc(curTtl || 'Belum diisi')}</div>
+                    </div>
+                    <div>
+                      <div class="ecard-lbl">KEANGGOTAAN</div>
+                      <div class="ecard-val">${esc(curKeanggotaan)}</div>
+                    </div>
+                    <div style="grid-column:1/-1;">
+                      <div class="ecard-lbl">DOMISILI</div>
+                      <div class="ecard-val">${esc(curAlamat || 'Belum diisi')}</div>
+                    </div>
+                    <div class="ecard-chipwrap" style="grid-column:1/-1;margin-top:2px;">
+                      <span class="ecard-chip" aria-hidden="true"></span>
+                      <div>
+                        <div class="ecard-lbl">KODE UNIK KARTU</div>
+                        <div class="ecard-num">${esc(cardCode)}</div>
+                      </div>
                     </div>
                   </div>
-                  <a href="#/verifikasi?kode=${encodeURIComponent(cardCode)}" class="ecard-qr" title="Pindai atau klik untuk verifikasi kartu (Admin)">
-                    ${UIHelpers.qrSvg(verifyUrl, 66, '#0B2945') || UIHelpers.makeTicketQrSvg(cardCode, 3)}
-                    <span>SCAN VERIFIKASI</span>
-                  </a>
+                  <div class="ecard-qrcol">
+                    <span class="ecard-code-pill">${esc(cardCode)}</span>
+                    <a href="#/verifikasi?kode=${encodeURIComponent(cardCode)}" class="ecard-qr" title="Pindai atau klik untuk verifikasi kartu (Admin)">
+                      ${UIHelpers.qrSvg(verifyUrl, 68, '#0B2945') || UIHelpers.makeTicketQrSvg(cardCode, 3)}
+                      <span>VERIFIED QR</span>
+                    </a>
+                  </div>
+                </div>
+
+                <div class="ecard-foot">
+                  <span>Jl. Cengger Ayam, No. 24 Lowokwaru Kota Malang</span>
+                  <b>SIM-HUMAS • KARTU RESMI</b>
                 </div>
               </div>
 
@@ -1405,12 +1437,23 @@ window.Views = window.Views || {};
 
               <div class="grid grid-2">
                 <div class="form-group">
-                  <label class="form-label">Prodi / Unit / Nama Instansi *</label>
-                  <input class="input" id="profUnit" required value="${esc(curUnit)}" placeholder="Contoh: Prodi PAI / BEM / PT Mitra"/>
+                  <label class="form-label">Program Studi / Unit *</label>
+                  <input class="input" id="profUnit" required value="${esc(curUnit)}" placeholder="Contoh: Prodi PAI / HKI / Ekonomi Syariah"/>
                 </div>
                 <div class="form-group">
                   <label class="form-label">No. WhatsApp Aktif *</label>
                   <input class="input" id="profHp" required value="${esc(u.hp || '')}" placeholder="081234567890"/>
+                </div>
+              </div>
+
+              <div class="grid grid-2">
+                <div class="form-group">
+                  <label class="form-label">Tempat / Tanggal Lahir</label>
+                  <input class="input" id="profTtl" value="${esc(curTtl)}" placeholder="Contoh: Malang, 12-05-2004"/>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Keanggotaan</label>
+                  <input class="input" id="profKeanggotaan" value="${esc(curKeanggotaan)}" placeholder="Contoh: Mahasiswa Aktif • Sejak 2024"/>
                 </div>
               </div>
 
@@ -1420,8 +1463,8 @@ window.Views = window.Views || {};
               </div>
 
               <div class="form-group">
-                <label class="form-label">Alamat / Domisili (Opsional)</label>
-                <input class="input" id="profAlamat" value="${esc(curAlamat)}" placeholder="Contoh: Jl. Kampus Raya No. 10"/>
+                <label class="form-label">Domisili</label>
+                <input class="input" id="profAlamat" value="${esc(curAlamat)}" placeholder="Contoh: Kota Malang, Jawa Timur"/>
               </div>
 
               <button type="submit" class="btn btn-gold btn-block">${icon('check-circle')} Simpan Profil &amp; Perbarui E-Card</button>
@@ -1487,96 +1530,131 @@ window.Views = window.Views || {};
   window.Views.downloadECard = function () {
     const u = Store.user;
     if (!u) return;
+    const extra = Store.getProfileExtra(u.email);
+    const curTtl = u.ttl || extra.ttl || 'Belum diisi';
+    const curKeanggotaan = u.keanggotaan || extra.keanggotaan || ('Aktif • ' + new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' }));
+    const curAlamat = u.alamat || extra.alamat || 'Belum diisi';
     const canvas = document.createElement('canvas');
-    canvas.width = 920;
-    canvas.height = 580;
+    canvas.width = 960;
+    canvas.height = 600;
     const ctx = canvas.getContext('2d');
 
-    // Background gradien premium
-    const grad = ctx.createLinearGradient(0, 0, 920, 580);
-    grad.addColorStop(0, '#061A30');
+    const grad = ctx.createLinearGradient(0, 0, 960, 600);
+    grad.addColorStop(0, '#051526');
     grad.addColorStop(0.5, '#0B2945');
-    grad.addColorStop(1, '#12395F');
+    grad.addColorStop(1, '#123D66');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 920, 580);
+    ctx.fillRect(0, 0, 960, 600);
 
-    // Garis aksen emas atas & bingkai tipis
     ctx.fillStyle = '#F5C443';
-    ctx.fillRect(0, 0, 920, 10);
-    ctx.strokeStyle = 'rgba(245,196,67,0.45)';
+    ctx.fillRect(0, 0, 960, 8);
+    ctx.strokeStyle = 'rgba(245,196,67,0.55)';
     ctx.lineWidth = 3;
-    ctx.strokeRect(10, 10, 900, 560);
+    ctx.strokeRect(10, 10, 940, 580);
 
-    // Header brand + badge role
+    // Header
     ctx.fillStyle = '#F5C443';
-    ctx.fillRect(42, 42, 54, 54);
+    ctx.fillRect(42, 34, 52, 52);
     ctx.fillStyle = '#0B2945';
     ctx.font = 'bold 22px sans-serif';
-    ctx.fillText('SH', 53, 77);
+    ctx.fillText('SH', 52, 68);
 
     ctx.fillStyle = '#FFE28A';
-    ctx.font = 'bold 24px sans-serif';
-    ctx.fillText('E-SIMHUMAS CARD', 112, 66);
-    ctx.fillStyle = 'rgba(255,255,255,0.72)';
-    ctx.font = '14px sans-serif';
-    ctx.fillText('PORTAL LAYANAN TERPADU KAMPUS', 112, 90);
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText('E-SIMHUMAS CARD', 108, 56);
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.font = '13px sans-serif';
+    ctx.fillText('KARTU IDENTITAS RESMI KAMPUS', 108, 78);
 
-    // Badge peran di kanan atas
-    const roleLabel = String(u.role || 'Pengguna').toUpperCase();
-    ctx.font = 'bold 16px sans-serif';
-    const rw = ctx.measureText(roleLabel).width + 36;
+    const roleLabel = '✓ TERVERIFIKASI • ' + String(u.role || 'Pengguna').toUpperCase();
+    ctx.font = 'bold 14px sans-serif';
+    const rw = ctx.measureText(roleLabel).width + 32;
     ctx.fillStyle = '#F5C443';
-    ctx.fillRect(878 - rw, 46, rw, 36);
+    ctx.fillRect(918 - rw, 38, rw, 34);
     ctx.fillStyle = '#0B2945';
-    ctx.fillText(roleLabel, 896 - rw, 70);
+    ctx.fillText(roleLabel, 934 - rw, 60);
 
-    // Info pengguna
+    // Info utama di kanan foto
+    ctx.fillStyle = 'rgba(255,226,138,0.85)';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('NAMA LENGKAP', 235, 145);
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 34px sans-serif';
-    ctx.fillText(String(u.nama || ''), 245, 195);
-    ctx.fillStyle = '#FFE28A';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.fillText(String(u.nama || '').toUpperCase(), 235, 180);
+
+    ctx.fillStyle = 'rgba(255,226,138,0.85)';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('NOMOR INDUK MAHASISWA', 235, 220);
+    ctx.fillText('PROGRAM STUDI', 540, 220);
+    ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('NIM / NIP: ' + (u.nim_nip || '-'), 245, 236);
-    ctx.fillStyle = 'rgba(255,255,255,0.88)';
-    ctx.font = '19px sans-serif';
-    ctx.fillText(String(u.unit || '-'), 245, 272);
-    ctx.fillText('WhatsApp: ' + (u.hp || '-'), 245, 304);
+    ctx.fillText(String(u.nim_nip || '-'), 235, 246);
+    ctx.fillText(String(u.unit || '-'), 540, 246);
 
-    // Chip emas & ID kartu di kiri bawah
-    const cardCode = Store.getCardCode(u);
-    ctx.fillStyle = '#E5B434';
-    ctx.fillRect(42, 445, 64, 48);
-    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(42, 445, 64, 48);
+    // Baris metadata bawah
+    ctx.fillStyle = 'rgba(255,226,138,0.85)';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('TEMPAT / TGL LAHIR', 42, 348);
+    ctx.fillText('KEANGGOTAAN', 360, 348);
+    ctx.fillText('DOMISILI', 42, 412);
+    ctx.fillText('KODE UNIK KARTU', 360, 412);
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 24px monospace';
-    ctx.fillText(cardCode, 126, 468);
-    ctx.fillStyle = 'rgba(255,255,255,0.68)';
-    ctx.font = '14px sans-serif';
-    ctx.fillText('KARTU IDENTITAS RESMI • TERVERIFIKASI', 126, 494);
+    ctx.font = 'bold 17px sans-serif';
+    ctx.fillText(String(curTtl), 42, 372);
+    ctx.fillText(String(curKeanggotaan), 360, 372);
+    ctx.fillText(String(curAlamat).slice(0, 38), 42, 436);
 
-    // QR Code kotak asli (tanpa barcode batang) di kanan bawah
+    const cardCode = Store.getCardCode(u);
+    ctx.font = 'bold 19px monospace';
+    ctx.fillText(cardCode, 360, 438);
+
+    // Kode unik pill + QR di kanan bawah
+    ctx.fillStyle = 'rgba(245,196,67,0.22)';
+    ctx.fillRect(745, 326, 173, 28);
+    ctx.strokeStyle = 'rgba(245,196,67,0.65)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(745, 326, 173, 28);
+    ctx.fillStyle = '#FFE28A';
+    ctx.font = 'bold 14px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(cardCode, 831, 345);
+    ctx.textAlign = 'left';
+
     const verifyUrl = (location.origin !== 'null' ? location.origin + location.pathname : '') + '#/verifikasi?kode=' + encodeURIComponent(cardCode);
     const mat = UIHelpers.qrMatrix(verifyUrl);
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(730, 385, 148, 158);
+    ctx.fillRect(755, 364, 152, 162);
     if (mat) {
       const n = mat.length;
-      const cell = Math.floor(124 / n);
-      const pad = Math.floor((148 - cell * n) / 2);
+      const cell = Math.floor(128 / n);
+      const pad = Math.floor((152 - cell * n) / 2);
       ctx.fillStyle = '#0B2945';
       for (let r = 0; r < n; r++) {
         for (let c = 0; c < n; c++) {
-          if (mat[r][c]) ctx.fillRect(730 + pad + c * cell, 392 + c * 0 + r * cell, cell, cell);
+          if (mat[r][c]) ctx.fillRect(755 + pad + c * cell, 370 + r * cell, cell, cell);
         }
       }
     }
     ctx.fillStyle = '#0B2945';
     ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('SCAN VERIFIKASI', 804, 535);
+    ctx.fillText('VERIFIED QR', 831, 518);
+    ctx.textAlign = 'left';
+
+    // Footer alamat
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.beginPath();
+    ctx.moveTo(42, 542);
+    ctx.lineTo(918, 542);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.78)';
+    ctx.font = '13px sans-serif';
+    ctx.fillText('Jl. Cengger Ayam, No. 24 Lowokwaru Kota Malang', 42, 568);
+    ctx.fillStyle = '#FFE28A';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('SIM-HUMAS • KARTU RESMI', 918, 568);
     ctx.textAlign = 'left';
 
     const finishDownload = function () {
@@ -1593,21 +1671,21 @@ window.Views = window.Views || {};
       img.onload = function () {
         ctx.strokeStyle = '#F5C443';
         ctx.lineWidth = 4;
-        ctx.strokeRect(42, 150, 170, 205);
-        ctx.drawImage(img, 44, 152, 166, 201);
+        ctx.strokeRect(42, 120, 165, 195);
+        ctx.drawImage(img, 44, 122, 161, 191);
         finishDownload();
       };
       img.src = avatarUrl;
     } else {
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
-      ctx.fillRect(42, 150, 170, 205);
+      ctx.fillRect(42, 120, 165, 195);
       ctx.strokeStyle = '#F5C443';
       ctx.lineWidth = 3;
-      ctx.strokeRect(42, 150, 170, 205);
+      ctx.strokeRect(42, 120, 165, 195);
       ctx.fillStyle = '#F5C443';
-      ctx.font = 'bold 54px sans-serif';
+      ctx.font = 'bold 52px sans-serif';
       const ini = String(u.nama || 'U').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
-      ctx.fillText(ini, 92, 270);
+      ctx.fillText(ini, 92, 232);
       finishDownload();
     }
   };
@@ -1621,6 +1699,8 @@ window.Views = window.Views || {};
     const hp = document.getElementById('profHp').value.trim();
     const jabatan = document.getElementById('profJabatan')?.value.trim() || '';
     const alamat = document.getElementById('profAlamat')?.value.trim() || '';
+    const ttl = document.getElementById('profTtl')?.value.trim() || '';
+    const keanggotaan = document.getElementById('profKeanggotaan')?.value.trim() || '';
     const avatarUrl = Store.getAvatar();
     try {
       const res = await API.call('auth.updateProfile', { role, nama, nim_nip, unit, hp });
@@ -1632,12 +1712,14 @@ window.Views = window.Views || {};
               profil_lengkap: true,
               foto_profil: avatarUrl,
               jabatan: jabatan,
-              alamat: alamat
+              alamat: alamat,
+              ttl: ttl,
+              keanggotaan: keanggotaan
             })
           });
         }
       }
-      Store.updateProfileLocal({ role, nama, nim_nip, unit, hp, jabatan, alamat, foto_profil: avatarUrl, profil_lengkap: true });
+      Store.updateProfileLocal({ role, nama, nim_nip, unit, hp, jabatan, alamat, ttl, keanggotaan, foto_profil: avatarUrl, profil_lengkap: true });
       App.toast('Profil & E-SimHumas Card berhasil diperbarui!', 'ok');
       App.rerenderActive();
     } catch (err) {

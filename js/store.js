@@ -430,7 +430,9 @@
         const extra = {
           foto_profil: _session.user.foto_profil || '',
           jabatan: _session.user.jabatan || '',
-          alamat: _session.user.alamat || ''
+          alamat: _session.user.alamat || '',
+          ttl: _session.user.ttl || '',
+          keanggotaan: _session.user.keanggotaan || ''
         };
         try { localStorage.setItem('simhumas:profile_extra:' + _session.user.email.toLowerCase(), JSON.stringify(extra)); } catch (e) {}
       }
@@ -543,7 +545,9 @@
         sess.user = Object.assign({}, extra, sess.user, {
           foto_profil: sess.user.foto_profil || extra.foto_profil || '',
           jabatan: sess.user.jabatan || extra.jabatan || '',
-          alamat: sess.user.alamat || extra.alamat || ''
+          alamat: sess.user.alamat || extra.alamat || '',
+          ttl: sess.user.ttl || extra.ttl || '',
+          keanggotaan: sess.user.keanggotaan || extra.keanggotaan || ''
         });
       }
       _session = sess;
