@@ -219,12 +219,14 @@
           grouped[m.group].push(m);
         });
         sidebar.innerHTML = `
-          <div>
+          <div class="sb-top-pinned">
             <div class="sb-role-box">
               <span class="sb-role-tag">${UIHelpers.esc(u.role)}</span>
               <strong style="display:block;font-size:13.5px;color:#fff;">${UIHelpers.esc(u.nama)}</strong>
               <small style="color:rgba(255,255,255,0.68);font-size:11.5px;">${UIHelpers.esc(u.unit)}</small>
             </div>
+          </div>
+          <div class="sb-nav-scroll" data-lenis-prevent>
             ${Object.keys(grouped).map(g => `
               <div class="sb-group-label">${UIHelpers.esc(g)}</div>
               ${grouped[g].map(m => {
@@ -238,7 +240,7 @@
               }).join('')}
             `).join('')}
           </div>
-          <div style="border-top:1px solid rgba(255,255,255,0.1);padding-top:12px;">
+          <div class="sb-bottom-pinned">
             <a href="#/servicedesk" class="sb-link" data-nav="servicedesk">
               <span class="sb-link-left">${icon('eye')} <span>Lihat Web Publik (4 Menu)</span></span>
             </a>
