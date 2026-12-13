@@ -34,7 +34,37 @@ window.Views = window.Views || {};
   }
 
   // Generator SVG QR Code ringan untuk Bukti Pengajuan & Surat Persetujuan
+  // Matriks QR asli (qrcode-generator, js/vendor/qrcode.min.js) — bisa dipindai kamera/scanner
+  function qrMatrix(text) {
+    try {
+      if (typeof qrcode !== 'function') return null;
+      const qr = qrcode(0, 'M');
+      qr.addData(String(text));
+      qr.make();
+      const n = qr.getModuleCount();
+      const m = [];
+      for (let r = 0; r < n; r++) {
+        const row = [];
+        for (let c = 0; c < n; c++) row.push(qr.isDark(r, c));
+        m.push(row);
+      }
+      return m;
+    } catch (e) { return null; }
+  }
+
+  function qrSvg(text, px, fg) {
+    const m = qrMatrix(text);
+    if (!m) return '';
+    const n = m.length, q = 2;
+    let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (m[r][c]) d += 'M' + (c + q) + ' ' + (r + q) + 'h1v1h-1z';
+    const size = n + q * 2;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" ${px ? `width="${px}" height="${px}"` : ''} shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#fff"/><path d="${d}" fill="${fg || '#0B2945'}"/></svg>`;
+  }
+
   function makeTicketQrSvg(code, sz) {
+    const real = qrSvg(code, (sz || 5) * 25);
+    if (real) return `<span style="display:inline-flex;padding:6px;background:#fff;border:1px solid #D5DFE7;border-radius:8px;flex-shrink:0;">${real}</span>`;
     let hash = 2166136261;
     const str = String(code || 'SIMHUMAS');
     for (let i = 0; i < str.length; i++) {
@@ -92,7 +122,7 @@ window.Views = window.Views || {};
     return `<svg viewBox="0 0 ${totalW} ${h + 18}" width="100%" height="${h + 18}" style="max-width:${totalW}px;background:#fff;border-radius:6px;display:block;">${bars}<text x="${(totalW / 2).toFixed(1)}" y="${h + 14}" text-anchor="middle" font-family="monospace" font-size="10" font-weight="700" fill="#0B2945" letter-spacing="1.5">${esc(label)}</text></svg>`;
   }
 
-  window.UIHelpers = { esc: esc, statusPill: statusPill, originPill: originPill, makeTicketQrSvg: makeTicketQrSvg, makeBarcodeSvg: makeBarcodeSvg };
+  window.UIHelpers = { esc: esc, statusPill: statusPill, originPill: originPill, makeTicketQrSvg: makeTicketQrSvg, makeBarcodeSvg: makeBarcodeSvg, qrSvg: qrSvg, qrMatrix: qrMatrix };
 
   const SERVICE_META = {
     'Peminjaman Ruangan':             { ico: 'building', bg: 'bg-green-soft', desc: 'Reservasi aula utama, ruang sidang, ruang rapat & laboratorium.' },
@@ -755,6 +785,7 @@ window.Views = window.Views || {};
   // MENU 3: PELACAKAN TIKET (Lacak Cepat Eksternal + Daftar Tiket Saya + Surat QR)
   // ==========================================================================
   let _trackedResult = null;
+  let _trackStepKode = '';
   let _myStatusFilter = 'Semua';
 
   window.Views['lacak-tiket'] = function () {
@@ -784,23 +815,36 @@ window.Views = window.Views || {};
           <a href="#/ajukan" class="btn btn-gold btn-sm">${icon('file-plus')} Ajukan Layanan Baru</a>
         </div>
 
-        <!-- Kotak Lacak Nomor Tiket Cepat + Verifikasi Privasi 4 Digit (Masukan #1) -->
+        <!-- Kotak Lacak Nomor Tiket 2 Langkah: 1) Masukkan Kode Tiket -> 2) Verifikasi 4 Digit Terakhir -->
         <div class="card mb-24" style="border-top:3px solid var(--navy);">
           <div class="sec-head" style="margin-bottom:10px;">
             <h2 class="sec-title">Cek Cepat Nomor Tiket (Tanpa Login / Eksternal)</h2>
-            <small style="color:var(--text-muted);">Contoh uji: <code>SH-2026-0139</code> dengan kode <code>4411</code></small>
+            <small style="color:var(--text-muted);">Contoh uji: <code>SH-2026-0139</code> lalu verifikasi <code>4411</code></small>
           </div>
-          <form onsubmit="Views.doPublicTrack(event)" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
-            <div style="flex:1.2;min-width:200px;">
-              <label class="form-label">Nomor Tiket / No. Agenda *</label>
-              <input class="input" id="trkKode" required placeholder="Contoh: SH-2026-0139 atau AG-0139" />
-            </div>
-            <div style="flex:1;min-width:200px;">
-              <label class="form-label">4 Digit Terakhir WA / Potongan Email *</label>
-              <input class="input" id="trkVerif" required placeholder="Contoh: 4411 (proteksi privasi pemohon)" />
-            </div>
-            <button type="submit" class="btn btn-navy">${icon('search')} Lacak Tiket</button>
-          </form>
+          ${!_trackStepKode ? `
+            <form onsubmit="Views.doCheckKodeTiket(event)" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+              <div style="flex:1;min-width:240px;">
+                <label class="form-label">Langkah 1 — Masukkan Nomor Tiket / No. Agenda *</label>
+                <input class="input" id="trkKode" required placeholder="Contoh: SH-2026-0139 atau AG-0139" style="text-transform:uppercase;" />
+              </div>
+              <button type="submit" class="btn btn-navy">${icon('arrow-right')} Kirim &amp; Lanjutkan</button>
+            </form>
+          ` : `
+            <form onsubmit="Views.doPublicTrack(event)" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+              <div style="min-width:200px;">
+                <label class="form-label">Nomor Tiket Terverifikasi</label>
+                <div style="display:flex;align-items:center;gap:8px;height:42px;padding:0 12px;border-radius:var(--radius-sm);background:var(--bg-subtle);border:1px solid var(--border);">
+                  <strong class="tabular" style="color:var(--navy);">${esc(_trackStepKode)}</strong>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="Views.resetTrackStep()" style="margin-left:auto;">Ganti</button>
+                </div>
+              </div>
+              <div style="flex:1;min-width:220px;">
+                <label class="form-label">Langkah 2 — Masukkan 4 Digit Terakhir WA / Email *</label>
+                <input class="input" id="trkVerif" required maxlength="4" minlength="4" autofocus placeholder="Contoh: 4411 (proteksi privasi pemohon)" />
+              </div>
+              <button type="submit" class="btn btn-gold">${icon('search')} Verifikasi &amp; Lacak</button>
+            </form>
+          `}
 
           ${displayTicket ? `
             <div style="margin-top:18px;padding:18px;border-radius:12px;background:var(--bg-subtle);border:1px solid var(--border);">
@@ -888,17 +932,53 @@ window.Views = window.Views || {};
   window.Views['pengajuan-saya'] = window.Views['lacak-tiket'];
   window.Views.setMyStatusFilter = function (st) { _myStatusFilter = st; App.rerenderActive(); };
 
-  window.Views.doPublicTrack = async function (e) {
+  window.Views.resetTrackStep = function () {
+    _trackStepKode = '';
+    App.rerenderActive();
+  };
+
+  window.Views.doCheckKodeTiket = async function (e) {
     e.preventDefault();
     const kode = document.getElementById('trkKode').value.trim().toUpperCase();
+    if (!kode) return;
+
+    const localExists = Store.data.tiket.some(function (t) {
+      return String(t.no_tiket || '').toUpperCase() === kode || String(t.no_agenda || '').toUpperCase() === kode;
+    });
+    if (localExists) {
+      _trackStepKode = kode;
+      App.rerenderActive();
+      setTimeout(() => document.getElementById('trkVerif')?.focus(), 40);
+      return;
+    }
+
+    try {
+      const res = await API.call('public.cekTiket', { kode: kode });
+      if (!res.success) throw new Error(res.message);
+      _trackStepKode = res.data.kode || kode;
+      App.rerenderActive();
+      setTimeout(() => document.getElementById('trkVerif')?.focus(), 40);
+    } catch (err) {
+      App.toast(err.message || 'Nomor tiket tidak ditemukan.', 'err');
+    }
+  };
+
+  window.Views.doPublicTrack = async function (e) {
+    e.preventDefault();
+    const kode = (_trackStepKode || document.getElementById('trkKode')?.value || '').trim().toUpperCase();
     const verif = document.getElementById('trkVerif').value.trim().toLowerCase();
 
     // Cek lokal dulu (agar tiket yang baru dibuat atau contoh seed langsung ketemu <2ms)
+    if (verif.length !== 4) {
+      App.toast('Masukkan tepat 4 karakter terakhir Email atau Nomor WA pemohon.', 'err');
+      return;
+    }
     const localHit = Store.data.tiket.find(function (t) {
       const m = String(t.no_tiket || '').toUpperCase() === kode || String(t.no_agenda || '').toUpperCase() === kode;
       if (!m) return false;
-      const hay = (String(t.email_pemohon || '') + ' ' + String(t.hp_pemohon || '') + ' ' + String(t.deskripsi || '')).toLowerCase();
-      return verif.length >= 3 && hay.indexOf(verif) > -1;
+      const em = String(t.email_pemohon || '').toLowerCase().trim();
+      const hp = String(t.hp_pemohon || '').replace(/\D/g, '');
+      return em.slice(-4) === verif || (/^\d{4}$/.test(verif) && hp.slice(-4) === verif);
     });
 
     if (localHit) {
@@ -1189,7 +1269,8 @@ window.Views = window.Views || {};
     const curJabatan = u.jabatan || extra.jabatan || '';
     const curAlamat = u.alamat || extra.alamat || '';
     const initials = String(u.nama || 'U').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
-    const cardCode = ('SH-' + (u.nim_nip || u.id || u.email.split('@')[0])).toUpperCase().replace(/[^0-9A-Z\-]/g, '').slice(0, 16);
+    const cardCode = Store.getCardCode(u);
+    const verifyUrl = (location.origin !== 'null' ? location.origin + location.pathname : '') + '#/verifikasi?kode=' + encodeURIComponent(cardCode);
 
     return `
       <div class="container" style="max-width:1080px;">
@@ -1197,7 +1278,7 @@ window.Views = window.Views || {};
           <div>
             <div class="page-eyebrow">PROFIL PENGGUNA &amp; KARTU DIGITAL</div>
             <h1 class="page-title">Profil Saya &amp; E-SimHumas Card</h1>
-            <p class="page-sub">Kelola identitas resmi, foto profil yang dapat disesuaikan, dan kartu anggota digital ber-barcode.</p>
+            <p class="page-sub">Kelola identitas resmi, foto profil yang dapat disesuaikan, dan kartu anggota digital ber-QR verifikasi admin.</p>
           </div>
           ${!Store.isProfileIncomplete() ? `<a href="#/ajukan" class="btn btn-outline btn-sm" data-nav="ajukan">${icon('file-plus')} Kembali ke Ajukan Layanan</a>` : ''}
         </div>
@@ -1212,52 +1293,59 @@ window.Views = window.Views || {};
         <div class="grid grid-2" style="align-items:start;gap:20px;">
           <!-- KOLOM KIRI: E-SIMHUMAS CARD & UPLOAD FOTO -->
           <div style="display:flex;flex-direction:column;gap:18px;">
-            <!-- E-SIMHUMAS DIGITAL CARD -->
+            <!-- E-SIMHUMAS DIGITAL CARD PREMIUM (Tanpa Barcode Batang, QR Aktif untuk Verifikasi Admin) -->
             <div class="card" style="padding:20px;">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
                 <div>
                   <strong style="font-size:15px;">E-SimHumas Card Resmi</strong>
-                  <small style="display:block;color:var(--text-muted);font-size:12px;">Kartu identitas digital untuk layanan kampus &amp; peminjaman fasilitas</small>
+                  <small style="display:block;color:var(--text-muted);font-size:12px;">Pindai QR di sudut kartu untuk verifikasi identitas oleh petugas/admin</small>
                 </div>
                 <span class="pill pill-ok">Aktif</span>
               </div>
 
-              <div id="eSimHumasCard" style="background:linear-gradient(135deg,#0B2945 0%,#143F68 65%,#0E3152 100%);color:#fff;border-radius:16px;padding:18px;position:relative;overflow:hidden;box-shadow:0 12px 28px rgba(11,41,69,0.22);border:1px solid rgba(245,196,67,0.35);">
-                <div style="position:absolute;top:0;left:0;right:0;height:5px;background:linear-gradient(90deg,#F5C443,#FFE28A,#F5C443);"></div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-top:4px;">
-                  <div style="display:flex;align-items:center;gap:9px;">
-                    <span style="width:32px;height:32px;border-radius:8px;background:var(--gold);color:var(--navy-deep);display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;">SH</span>
+              <div id="eSimHumasCard" class="ecard">
+                <div class="ecard-top">
+                  <div class="ecard-brand">
+                    <span class="ecard-logo">SH</span>
                     <div>
-                      <div style="font-size:12.5px;font-weight:800;letter-spacing:0.06em;color:var(--gold);">E-SIMHUMAS CARD</div>
-                      <div style="font-size:10px;color:rgba(255,255,255,0.75);">Portal Layanan Terpadu Kampus</div>
+                      <div class="ecard-title">E-SIMHUMAS CARD</div>
+                      <div class="ecard-sub">Portal Layanan Terpadu Kampus</div>
                     </div>
                   </div>
-                  <span style="background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.22);padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;color:#FFE28A;">${esc(curRole)}</span>
+                  <span class="ecard-role">${esc(curRole)}</span>
                 </div>
 
-                <div style="display:flex;gap:14px;align-items:center;margin-bottom:14px;">
-                  <div id="cardAvatarBox" style="width:74px;height:88px;border-radius:10px;background:rgba(255,255,255,0.12);border:2px solid var(--gold);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;color:var(--gold);flex-shrink:0;">
-                    ${avatarUrl ? `<img src="${avatarUrl}" alt="Foto Profil" style="width:100%;height:100%;object-fit:cover;"/>` : initials}
+                <div class="ecard-mid">
+                  <div id="cardAvatarBox" class="ecard-photo">
+                    ${avatarUrl ? `<img src="${avatarUrl}" alt="Foto Profil"/>` : initials}
                   </div>
-                  <div style="min-width:0;flex:1;">
-                    <div style="font-size:16px;font-weight:800;line-height:1.2;margin-bottom:4px;word-break:break-word;">${esc(u.nama)}</div>
-                    <div style="font-size:12px;color:#FFE28A;font-weight:700;margin-bottom:4px;">NIM/NIP: ${esc(u.nim_nip || '-')}</div>
-                    <div style="font-size:11.5px;color:rgba(255,255,255,0.85);">${esc(curUnit || 'Unit belum diisi')}${curJabatan ? ' • ' + esc(curJabatan) : ''}</div>
-                    <div style="font-size:11px;color:rgba(255,255,255,0.7);margin-top:2px;">WA: ${esc(u.hp || '-')} • ID: ${esc(cardCode)}</div>
+                  <div class="ecard-info">
+                    <div class="ecard-name">${esc(u.nama)}</div>
+                    <div class="ecard-line"><b>NIM / NIP:</b> ${esc(u.nim_nip || '-')}</div>
+                    <div class="ecard-line">${esc(curUnit || 'Unit belum diisi')}${curJabatan ? ' • ' + esc(curJabatan) : ''}</div>
+                    <div class="ecard-line">WA: ${esc(u.hp || '-')}</div>
                   </div>
                 </div>
 
-                <div style="background:#fff;border-radius:10px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-                  <div style="flex:1;min-width:0;">${UIHelpers.makeBarcodeSvg(cardCode, { height: 34, narrow: 1.4 })}</div>
-                  <div style="flex-shrink:0;transform:scale(0.62);transform-origin:right center;margin:-18px 0 -18px -18px;">
-                    ${UIHelpers.makeTicketQrSvg(cardCode + '|' + u.email + '|' + curRole)}
+                <div class="ecard-bottom">
+                  <div class="ecard-chipwrap">
+                    <span class="ecard-chip" aria-hidden="true"></span>
+                    <div>
+                      <div class="ecard-num">${esc(cardCode)}</div>
+                      <div class="ecard-meta">KARTU IDENTITAS RESMI • TERVERIFIKASI</div>
+                    </div>
                   </div>
+                  <a href="#/verifikasi?kode=${encodeURIComponent(cardCode)}" class="ecard-qr" title="Pindai atau klik untuk verifikasi kartu (Admin)">
+                    ${UIHelpers.qrSvg(verifyUrl, 66, '#0B2945') || UIHelpers.makeTicketQrSvg(cardCode, 3)}
+                    <span>SCAN VERIFIKASI</span>
+                  </a>
                 </div>
               </div>
 
-              <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;" class="no-print">
+              <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;justify-content:center;" class="no-print">
                 <button type="button" class="btn btn-navy btn-sm" onclick="Views.downloadECard()">${icon('download')} Unduh Kartu (PNG)</button>
                 <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">${icon('printer')} Cetak Kartu</button>
+                ${Store.isInternal() ? `<a href="#/verifikasi?kode=${encodeURIComponent(cardCode)}" class="btn btn-gold btn-sm">${icon('qr')} Uji Scan Admin</a>` : ''}
               </div>
             </div>
 
@@ -1400,56 +1488,96 @@ window.Views = window.Views || {};
     const u = Store.user;
     if (!u) return;
     const canvas = document.createElement('canvas');
-    canvas.width = 840;
-    canvas.height = 500;
+    canvas.width = 920;
+    canvas.height = 580;
     const ctx = canvas.getContext('2d');
-    const grad = ctx.createLinearGradient(0, 0, 840, 500);
-    grad.addColorStop(0, '#0B2945');
-    grad.addColorStop(1, '#143F68');
+
+    // Background gradien premium
+    const grad = ctx.createLinearGradient(0, 0, 920, 580);
+    grad.addColorStop(0, '#061A30');
+    grad.addColorStop(0.5, '#0B2945');
+    grad.addColorStop(1, '#12395F');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 840, 500);
-    ctx.fillStyle = '#F5C443';
-    ctx.fillRect(0, 0, 840, 12);
+    ctx.fillRect(0, 0, 920, 580);
 
+    // Garis aksen emas atas & bingkai tipis
     ctx.fillStyle = '#F5C443';
-    ctx.font = 'bold 26px sans-serif';
-    ctx.fillText('E-SIMHUMAS DIGITAL CARD', 40, 62);
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    ctx.font = '16px sans-serif';
-    ctx.fillText('Portal Resmi Layanan Media, Humas & Sarpras Kampus', 40, 88);
+    ctx.fillRect(0, 0, 920, 10);
+    ctx.strokeStyle = 'rgba(245,196,67,0.45)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(10, 10, 900, 560);
 
+    // Header brand + badge role
+    ctx.fillStyle = '#F5C443';
+    ctx.fillRect(42, 42, 54, 54);
+    ctx.fillStyle = '#0B2945';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText('SH', 53, 77);
+
+    ctx.fillStyle = '#FFE28A';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText('E-SIMHUMAS CARD', 112, 66);
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('PORTAL LAYANAN TERPADU KAMPUS', 112, 90);
+
+    // Badge peran di kanan atas
+    const roleLabel = String(u.role || 'Pengguna').toUpperCase();
+    ctx.font = 'bold 16px sans-serif';
+    const rw = ctx.measureText(roleLabel).width + 36;
+    ctx.fillStyle = '#F5C443';
+    ctx.fillRect(878 - rw, 46, rw, 36);
+    ctx.fillStyle = '#0B2945';
+    ctx.fillText(roleLabel, 896 - rw, 70);
+
+    // Info pengguna
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 30px sans-serif';
-    ctx.fillText(String(u.nama || ''), 220, 175);
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillText(String(u.nama || ''), 245, 195);
     ctx.fillStyle = '#FFE28A';
     ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('NIM / NIP: ' + (u.nim_nip || '-'), 220, 212);
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    ctx.font = '18px sans-serif';
-    ctx.fillText('Status: ' + (u.role || '-') + ' • ' + (u.unit || '-'), 220, 246);
-    ctx.fillText('WhatsApp: ' + (u.hp || '-'), 220, 276);
+    ctx.fillText('NIM / NIP: ' + (u.nim_nip || '-'), 245, 236);
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.font = '19px sans-serif';
+    ctx.fillText(String(u.unit || '-'), 245, 272);
+    ctx.fillText('WhatsApp: ' + (u.hp || '-'), 245, 304);
 
-    const cardCode = ('SH-' + (u.nim_nip || u.id || u.email.split('@')[0])).toUpperCase().replace(/[^0-9A-Z\-]/g, '').slice(0, 16);
+    // Chip emas & ID kartu di kiri bawah
+    const cardCode = Store.getCardCode(u);
+    ctx.fillStyle = '#E5B434';
+    ctx.fillRect(42, 445, 64, 48);
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(42, 445, 64, 48);
+
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(40, 340, 760, 120);
-    // Gambar barcode sederhana di canvas unduhan
-    const clean = '*' + cardCode + '*';
-    let bx = 70;
-    for (let i = 0; i < clean.length; i++) {
-      const pat = CODE39[clean[i]] || CODE39['-'];
-      for (let j = 0; j < 9; j++) {
-        const bw = pat[j] === 'w' ? 6 : 2.5;
-        if (j % 2 === 0) {
-          ctx.fillStyle = '#0B2945';
-          ctx.fillRect(bx, 355, bw, 68);
+    ctx.font = 'bold 24px monospace';
+    ctx.fillText(cardCode, 126, 468);
+    ctx.fillStyle = 'rgba(255,255,255,0.68)';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('KARTU IDENTITAS RESMI • TERVERIFIKASI', 126, 494);
+
+    // QR Code kotak asli (tanpa barcode batang) di kanan bawah
+    const verifyUrl = (location.origin !== 'null' ? location.origin + location.pathname : '') + '#/verifikasi?kode=' + encodeURIComponent(cardCode);
+    const mat = UIHelpers.qrMatrix(verifyUrl);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(730, 385, 148, 158);
+    if (mat) {
+      const n = mat.length;
+      const cell = Math.floor(124 / n);
+      const pad = Math.floor((148 - cell * n) / 2);
+      ctx.fillStyle = '#0B2945';
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (mat[r][c]) ctx.fillRect(730 + pad + c * cell, 392 + c * 0 + r * cell, cell, cell);
         }
-        bx += bw;
       }
-      bx += 2.5;
     }
     ctx.fillStyle = '#0B2945';
-    ctx.font = 'bold 18px monospace';
-    ctx.fillText(cardCode, 70, 446);
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('SCAN VERIFIKASI', 804, 535);
+    ctx.textAlign = 'left';
 
     const finishDownload = function () {
       const a = document.createElement('a');
@@ -1465,18 +1593,21 @@ window.Views = window.Views || {};
       img.onload = function () {
         ctx.strokeStyle = '#F5C443';
         ctx.lineWidth = 4;
-        ctx.strokeRect(40, 130, 150, 175);
-        ctx.drawImage(img, 42, 132, 146, 171);
+        ctx.strokeRect(42, 150, 170, 205);
+        ctx.drawImage(img, 44, 152, 166, 201);
         finishDownload();
       };
       img.src = avatarUrl;
     } else {
-      ctx.fillStyle = 'rgba(255,255,255,0.14)';
-      ctx.fillRect(40, 130, 150, 175);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(42, 150, 170, 205);
+      ctx.strokeStyle = '#F5C443';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(42, 150, 170, 205);
       ctx.fillStyle = '#F5C443';
-      ctx.font = 'bold 48px sans-serif';
+      ctx.font = 'bold 54px sans-serif';
       const ini = String(u.nama || 'U').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
-      ctx.fillText(ini, 84, 232);
+      ctx.fillText(ini, 92, 270);
       finishDownload();
     }
   };
@@ -1704,5 +1835,92 @@ window.Views = window.Views || {};
     App.rerenderActive();
     App.toast('Tiket ' + noTiket + ' diperbarui ke "' + status + '"', 'ok');
     API.call('tiket.updateStatus', { no_tiket: noTiket, status: status, pic: pic, catatan_keputusan: catatan }).catch(function () {});
+  };
+
+  // ==========================================================================
+  // VERIFIKASI E-SIMHUMAS CARD VIA SCAN QR (KHUSUS ADMIN / PETUGAS INTERNAL)
+  // ==========================================================================
+  let _verifParamsKode = '';
+
+  window.Views.verifikasi = function (params) {
+    _verifParamsKode = (params && params.kode) ? String(params.kode).trim().toUpperCase() : '';
+    if (!Store.isInternal()) {
+      return `
+        <div class="container" style="max-width:600px;">
+          <div class="card" style="text-align:center;padding:36px 28px;">
+            <span class="drop-ico bg-navy-soft" style="margin:0 auto 14px;">${icon('qr')}</span>
+            <h2 style="margin:0 0 8px;">Verifikasi E-SimHumas Card (Khusus Petugas)</h2>
+            <p style="margin:0 0 18px;color:var(--text-secondary);">Halaman ini digunakan oleh Admin / Petugas Internal untuk memvalidasi QR Code E-SimHumas Card pemohon.${_verifParamsKode ? ' Kode terbaca: <strong>' + esc(_verifParamsKode) + '</strong>.' : ''}</p>
+            <a href="#/login" class="btn btn-navy">${icon('log-in')} Masuk Akun Petugas / Admin</a>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="container" style="max-width:760px;">
+        <div class="page-header">
+          <div>
+            <div class="page-eyebrow">VALIDASI IDENTITAS PEMOHON</div>
+            <h1 class="page-title">Verifikasi QR E-SimHumas Card</h1>
+            <p class="page-sub">Masukkan atau pindai kode kartu (<code>SH-...</code>) dari QR E-SimHumas Card untuk memastikan keaktifan pemohon.</p>
+          </div>
+          <a href="#/${Store.getHomeRoute()}" class="btn btn-outline btn-sm">${icon('grid')} Dashboard</a>
+        </div>
+
+        <div class="card mb-24">
+          <form onsubmit="event.preventDefault(); Views.runVerifikasi();" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+            <div style="flex:1;min-width:240px;">
+              <label class="form-label">Kode Kartu E-SimHumas *</label>
+              <input class="input" id="verifKodeInput" value="${esc(_verifParamsKode)}" placeholder="Contoh: SH-2023101045" style="text-transform:uppercase;" required />
+            </div>
+            <button type="submit" class="btn btn-navy">${icon('shield-check')} Verifikasi Kartu</button>
+          </form>
+        </div>
+
+        <div id="verifResultBox"></div>
+      </div>
+    `;
+  };
+
+  window.Views.runVerifikasi = async function () {
+    if (!Store.isInternal()) return;
+    const inp = document.getElementById('verifKodeInput');
+    const box = document.getElementById('verifResultBox');
+    if (!inp || !box) return;
+    const kode = (inp.value || _verifParamsKode || '').trim().toUpperCase();
+    if (!kode) {
+      box.innerHTML = '';
+      return;
+    }
+    box.innerHTML = '<div class="card" style="text-align:center;padding:24px;color:var(--text-muted);">Memeriksa keabsahan kartu...</div>';
+    try {
+      const res = await API.call('admin.verifyKartu', { kode: kode });
+      if (!res || !res.success || !res.data) throw new Error((res && res.message) || 'Kartu tidak ditemukan.');
+      const d = res.data;
+      box.innerHTML = `
+        <div class="verif-box" style="border-left:5px solid ${d.aktif ? 'var(--ok-text)' : 'var(--danger)'};">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+            <div>
+              <span class="pill ${d.aktif ? 'pill-ok' : 'pill-err'}">${d.aktif ? '✓ KARTU SAH & AKTIF' : '✕ KARTU NONAKTIF'}</span>
+              <h2 style="margin:8px 0 2px;font-size:20px;">${esc(d.nama)}</h2>
+              <small style="color:var(--text-secondary);">${esc(d.peran)} • ${esc(d.unit || '-')}</small>
+            </div>
+            <div class="tabular" style="font-family:monospace;font-size:15px;font-weight:800;padding:8px 14px;background:var(--bg-subtle);border-radius:8px;border:1px solid var(--border);">${esc(d.kode)}</div>
+          </div>
+          <div class="grid grid-3" style="font-size:13px;padding-top:12px;border-top:1px solid var(--border-light);">
+            <div><small style="color:var(--text-muted);display:block;">NIM / NIP</small><strong>${esc(d.nim_nip || '-')}</strong></div>
+            <div><small style="color:var(--text-muted);display:block;">Kontak WA</small><strong>${esc(d.hp_tersamar || '-')}</strong></div>
+            <div><small style="color:var(--text-muted);display:block;">Status Akun</small><strong>${d.aktif ? 'Terdaftar & Aktif' : 'Dinonaktifkan'}</strong></div>
+          </div>
+        </div>
+      `;
+    } catch (err) {
+      box.innerHTML = `
+        <div class="verif-box" style="border-left:5px solid var(--danger);background:var(--err-bg);color:var(--err-text);">
+          <strong>Verifikasi Gagal:</strong> ${esc(err.message || 'Kartu tidak dikenali di sistem.')}
+        </div>
+      `;
+    }
   };
 })();

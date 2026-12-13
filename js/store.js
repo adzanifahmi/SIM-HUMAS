@@ -40,11 +40,11 @@
     'admin-dashboard', 'dasbor', 'tiket',
     'media', 'dam', 'analytics', 'humas',
     'inventaris', 'kelola-fasilitas', 'maintenance', 'procurement',
-    'manajemen', 'arsip', 'laporan', 'admin'
+    'manajemen', 'arsip', 'laporan', 'admin', 'verifikasi'
   ];
 
   // Rute yang diizinkan: publik/mahasiswa/dosen HANYA 4 halaman layanan + login!
-  const PUBLIC_FOUR_ROUTES = ['servicedesk', 'ajukan', 'lacak-tiket', 'booking', 'login', 'beranda', 'pengajuan-saya', 'profil'];
+  const PUBLIC_FOUR_ROUTES = ['servicedesk', 'ajukan', 'lacak-tiket', 'booking', 'login', 'beranda', 'pengajuan-saya', 'profil', 'verifikasi'];
 
   const ROLE_ACCESS = {
     'Eksternal':       PUBLIC_FOUR_ROUTES,
@@ -83,6 +83,7 @@
     { route: 'admin-dashboard', group: 'Pusat Pantau', ico: 'grid', bg: 'bg-navy-soft', title: 'Dashboard Pantau 3-in-1', sub: 'Ringkasan tiket Mahasiswa, Dosen & Eksternal' },
     { route: 'dasbor', group: 'Pusat Pantau', ico: 'shield-check', bg: 'bg-gold-soft', title: 'Keputusan Kepala Unit', sub: 'Persetujuan & resolusi konflik jadwal', badgeFn: s => s.tiket.filter(t => t.status === 'Menunggu' || t.status === 'Ditinjau').length },
     { route: 'tiket', group: 'Pusat Pantau', ico: 'ticket', bg: 'bg-blue-soft', title: 'Semua Tiket Masuk', sub: 'Triage 3 pintu, SLA & penugasan PIC', badgeFn: s => s.tiket.filter(t => t.status === 'Menunggu').length },
+    { route: 'verifikasi', group: 'Pusat Pantau', ico: 'qr', bg: 'bg-teal-soft', title: 'Verifikasi Kartu (Scan QR)', sub: 'Validasi E-SimHumas Card pemohon' },
 
     { route: 'media', group: 'Media & Humas', ico: 'clapperboard', bg: 'bg-blue-soft', title: 'Media Center & Planner', sub: 'Kalender editorial & produksi konten', badgeFn: s => s.konten.filter(k => k.status_alur === 'Menunggu Persetujuan').length },
     { route: 'dam', group: 'Media & Humas', ico: 'images', bg: 'bg-rose-soft', title: 'Digital Asset (DAM)', sub: 'Repositori foto, video, logo & template' },
@@ -383,6 +384,14 @@
         const raw = localStorage.getItem('simhumas:profile_extra:' + String(email).toLowerCase());
         return raw ? JSON.parse(raw) : {};
       } catch (e) { return {}; }
+    },
+
+    // Kode kartu unik (dipakai pada E-SimHumas Card & verifikasi QR admin)
+    getCardCode: function (u) {
+      const usr = u || this.user;
+      if (!usr) return '';
+      const base = usr.nim_nip || usr.id || String(usr.email || 'USER').split('@')[0];
+      return ('SH-' + base).toUpperCase().replace(/[^0-9A-Z\-]/g, '').slice(0, 16);
     },
 
     getAvatar: function (u) {

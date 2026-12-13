@@ -16,7 +16,7 @@
     'admin-dashboard', 'dasbor', 'tiket',
     'media', 'dam', 'analytics', 'humas',
     'inventaris', 'kelola-fasilitas', 'maintenance', 'procurement',
-    'manajemen', 'arsip', 'laporan', 'admin'
+    'manajemen', 'arsip', 'laporan', 'admin', 'verifikasi'
   ];
 
   const I18N = {
@@ -52,6 +52,7 @@
     if (route === 'dam' && Views.renderDamGrid) Views.renderDamGrid();
     if (route === 'arsip' && Views.renderArsipRows) Views.renderArsipRows();
     if (route === 'laporan' && Views.renderLaporanRows) Views.renderLaporanRows();
+    if (route === 'verifikasi' && Views.runVerifikasi) Views.runVerifikasi();
   }
 
   // ==========================================================================
@@ -101,25 +102,30 @@
           groups[m.group].push(m);
         });
 
+        // Navbar atas dibuat ringkas: Dashboard + satu menu "Semua Modul" (mega menu) + Portal Publik.
+        // Seluruh modul tetap tersedia lengkap di sidebar kiri.
         desktopNav.innerHTML = `
           <a href="#/admin-dashboard" class="nav-item" data-nav="admin-dashboard">${icon('grid')} Dashboard</a>
-          ${Object.keys(groups).map((gName, idx) => `
-            <div class="nav-dropdown" data-group="grp-${idx}">
-              <button type="button" class="nav-item nav-drop-btn" aria-expanded="false">
-                <span>${UIHelpers.esc(gName === 'Sarana & Prasarana' ? 'Sarpras' : (gName === 'Manajerial & Sistem' ? 'Manajerial' : gName))}</span>
-                <span class="chev">${icon('chevron-down')}</span>
-              </button>
-              <div class="dropdown-menu">
-                ${groups[gName].map(m => `
-                  <a href="#/${m.route}" class="drop-item" data-nav="${m.route}">
-                    <span class="drop-ico ${m.bg}">${icon(m.ico)}</span>
-                    <div><strong>${UIHelpers.esc(m.title)}</strong><small>${UIHelpers.esc(m.sub)}</small></div>
-                  </a>
-                `).join('')}
-              </div>
+          <div class="nav-dropdown" data-group="mega">
+            <button type="button" class="nav-item nav-drop-btn" aria-expanded="false">
+              <span>Semua Modul</span>
+              <span class="chev">${icon('chevron-down')}</span>
+            </button>
+            <div class="dropdown-menu dropdown-mega">
+              ${Object.keys(groups).map(gName => `
+                <div class="mega-col">
+                  <div class="mega-title">${UIHelpers.esc(gName)}</div>
+                  ${groups[gName].map(m => `
+                    <a href="#/${m.route}" class="drop-item" data-nav="${m.route}">
+                      <span class="drop-ico ${m.bg}">${icon(m.ico)}</span>
+                      <div><strong>${UIHelpers.esc(m.title)}</strong><small>${UIHelpers.esc(m.sub)}</small></div>
+                    </a>
+                  `).join('')}
+                </div>
+              `).join('')}
             </div>
-          `).join('')}
-          <a href="#/servicedesk" class="nav-item" data-nav="servicedesk" title="Lihat tampilan Portal 3-in-1 Publik">Portal Publik</a>
+          </div>
+          <a href="#/servicedesk" class="nav-item" data-nav="servicedesk" title="Lihat tampilan Portal 3-in-1 Publik">${icon('eye')} Portal Publik</a>
         `;
 
         desktopNav.querySelectorAll('.nav-drop-btn').forEach(btn => {

@@ -143,11 +143,27 @@
       const found = Store.data.tiket.find(function (t) {
         const m = String(t.no_tiket || '').toUpperCase() === kode || String(t.no_agenda || '').toUpperCase() === kode;
         if (!m) return false;
-        const hay = (String(t.email_pemohon || '') + ' ' + String(t.hp_pemohon || '') + ' ' + String(t.deskripsi || '')).toLowerCase();
-        return verif.length >= 3 && hay.indexOf(verif) > -1;
+        const em = String(t.email_pemohon || '').toLowerCase().trim();
+        const hp = String(t.hp_pemohon || '').replace(/\D/g, '');
+        return verif.length === 4 && (em.slice(-4) === verif || (/^\d{4}$/.test(verif) && hp.slice(-4) === verif));
       });
       if (!found) return { success: false, message: 'Tiket tidak ditemukan atau 4 digit WA / Email tidak cocok.' };
       return { success: true, data: found };
+    }
+    if (action === 'public.cekTiket') {
+      const k = String(data.kode || '').trim().toUpperCase();
+      const ada = Store.data.tiket.some(function (t) {
+        return String(t.no_tiket || '').toUpperCase() === k || String(t.no_agenda || '').toUpperCase() === k;
+      });
+      return ada ? { success: true, data: { ada: true, kode: k } }
+                 : { success: false, message: 'Nomor tiket tidak ditemukan. Periksa kembali kode pada bukti tiket Anda.' };
+    }
+    if (action === 'admin.verifyKartu') {
+      const kode = String(data.kode || '').trim().toUpperCase();
+      const u = Store.data.users.find(function (x) { return Store.getCardCode(x) === kode; });
+      if (!u) return { success: false, message: 'Kartu tidak dikenali / belum terdaftar di sistem.' };
+      const hp = String(u.hp || '');
+      return { success: true, data: { kode: kode, nama: u.nama, peran: u.peran, unit: u.unit, nim_nip: u.nim_nip, hp_tersamar: hp ? hp.slice(0, 4) + '••••' + hp.slice(-3) : '-', aktif: u.status_aktif !== false } };
     }
     if (action === 'migrasi.scan' || action === 'migrasi.execute') {
       const dry = action === 'migrasi.scan';
@@ -184,7 +200,7 @@
     },
 
     call: async function (action, data) {
-      const isRead = /^(public\.bootstrap|public\.trackTiket|auth\.config|app\.|get|list|read|admin\.secrets|admin\.logs|migrasi\.scan)/i.test(action);
+      const isRead = /^(public\.bootstrap|public\.trackTiket|public\.cekTiket|auth\.config|app\.|get|list|read|admin\.secrets|admin\.logs|admin\.verifyKartu|migrasi\.scan)/i.test(action);
       if (!isLive) return localHandler(action, data || {});
 
       if (!isRead) {
