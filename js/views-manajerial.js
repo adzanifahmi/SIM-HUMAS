@@ -1082,7 +1082,7 @@ window.Views = window.Views || {};
   window.Views.deleteUser = async function (userId) {
     const u = Store.data.users.find(x => x.id === userId);
     if (!u) return;
-    if (Store.user && Store.user.id === userId) {
+    if (Store.user && (Store.user.id === userId || (u.email && Store.user.email === u.email))) {
       return App.toast('Tidak dapat menghapus akun Anda yang sedang aktif.', 'err');
     }
     if (!confirm('Hapus akun "' + u.nama + '" dari direktori pengguna?')) return;
@@ -1091,7 +1091,7 @@ window.Views = window.Views || {};
     });
     App.rerenderActive();
     App.toast('Akun ' + u.nama + ' dihapus.', 'ok');
-    API.call('admin.deleteUser', { id: userId }).catch(function (err) {
+    API.call('admin.deleteUser', { id: userId, email: u.email || '' }).catch(function (err) {
       if (err && err.message) App.toast(err.message, 'err');
     });
   };
