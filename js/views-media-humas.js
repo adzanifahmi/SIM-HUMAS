@@ -2756,6 +2756,19 @@
 
   window.Views.humas = function () {
     const d = Store.data;
+    const beritaList = d.berita || [];
+    const terbitCnt = beritaList.filter(b => b.status === 'Terbit').length;
+    const drafCnt = beritaList.filter(b => b.status !== 'Terbit').length;
+    const tiketList = d.tiket || [];
+    const pubTiket = tiketList.filter(t => /Publikasi|Berita/i.test(t.jenis_layanan || ''));
+    const pubWait = pubTiket.filter(t => t.status === 'Menunggu' || t.status === 'Ditinjau').length;
+    const docTiket = tiketList.filter(t => /Dokumentasi|Kerjasama/i.test(t.jenis_layanan || ''));
+    const docDone = docTiket.filter(t => t.status === 'Disetujui').length;
+    const humasAll = pubTiket.concat(docTiket);
+    const humasDone = humasAll.filter(t => t.status === 'Disetujui').length;
+    const repPct = humasAll.length ? Math.round((humasDone / humasAll.length) * 100) : 0;
+    const repDash = Math.round((repPct / 100) * 201);
+
     return `
       <div class="container">
         <div class="page-header">
@@ -2771,45 +2784,56 @@
         </div>
 
         <div class="grid grid-4 mb-24">
-          <div class="card stat-card"><span class="stat-label">Monitoring Pemberitaan</span><div class="stat-val tabular">148</div><span class="pill pill-ok">↗ 92% Sentimen Positif</span></div>
-          <div class="card stat-card"><span class="stat-label">Press Release Terbit</span><div class="stat-val tabular">${31 + d.berita.length}</div><span class="pill pill-info">+6 Bulan Ini</span></div>
-          <div class="card stat-card"><span class="stat-label">Permintaan Publikasi</span><div class="stat-val tabular">19</div><span class="pill pill-warn">7 Menunggu Kurasi</span></div>
-          <div class="card stat-card"><span class="stat-label">Pengaduan Masyarakat</span><div class="stat-val tabular">11</div><span class="pill pill-ok">8 Selesai Ditangani</span></div>
+          <div class="card stat-card"><span class="stat-label">Monitoring Pemberitaan</span><div class="stat-val tabular">${beritaList.length}</div><span class="pill ${beritaList.length ? 'pill-ok' : 'pill-info'}">${terbitCnt} Terbit • ${drafCnt} Draf</span></div>
+          <div class="card stat-card"><span class="stat-label">Press Release Terbit</span><div class="stat-val tabular">${terbitCnt}</div><span class="pill pill-info">${drafCnt} Menunggu Terbit</span></div>
+          <div class="card stat-card"><span class="stat-label">Permintaan Publikasi</span><div class="stat-val tabular">${pubTiket.length}</div><span class="pill ${pubWait ? 'pill-warn' : 'pill-info'}">${pubWait} Menunggu Kurasi</span></div>
+          <div class="card stat-card"><span class="stat-label">Dokumentasi &amp; Mitra</span><div class="stat-val tabular">${docTiket.length}</div><span class="pill ${docDone ? 'pill-ok' : 'pill-info'}">${docDone} Selesai Ditangani</span></div>
         </div>
 
         <div class="grid grid-2-1 mb-24">
           <div class="card">
-            <div class="sec-head"><h2 class="sec-title">Tren Eksposur &amp; Sentimen Media</h2><small style="color:var(--text-muted);">6 Bulan Terakhir</small></div>
-            <div style="display:flex;align-items:flex-end;justify-content:space-around;height:145px;background:var(--bg-subtle);border-radius:10px;padding:16px;">
-              ${[['Jul',48,'#94A3B8'],['Agu',62,'#7D92AA'],['Sep',70,'#5C7590'],['Okt',84,'#385573'],['Nov',78,'#1D3C5C'],['Des',100,'#0B2945']].map(b => `
-                <div style="text-align:center;">
-                  <div style="width:36px;height:${b[1]}px;background:${b[2]};border-radius:6px 6px 2px 2px;margin:0 auto 6px;"></div>
-                  <small style="font-size:11px;color:var(--text-muted);">${b[0]}</small>
-                </div>
-              `).join('')}
-            </div>
-            <div style="display:flex;justify-content:space-between;margin-top:12px;font-size:12.5px;flex-wrap:wrap;gap:8px;">
-              <span>Media Nasional: <strong>64%</strong> • Regional: <strong>24%</strong> • Portal: <strong>12%</strong></span>
-              <strong style="color:var(--ok-text);">+28% Jangkauan Pembaca</strong>
-            </div>
+            <div class="sec-head"><h2 class="sec-title">Tren Eksposur &amp; Sentimen Media</h2><small style="color:var(--text-muted);">Data Real-Time</small></div>
+            ${beritaList.length || humasAll.length ? `
+              <div style="display:flex;align-items:flex-end;justify-content:space-around;height:145px;background:var(--bg-subtle);border-radius:10px;padding:16px;">
+                ${[
+                  ['Berita', Math.min(100, Math.max(14, beritaList.length * 18)), '#38BDF8'],
+                  ['Terbit', Math.min(100, Math.max(14, terbitCnt * 18)), '#10B981'],
+                  ['Publikasi', Math.min(100, Math.max(14, pubTiket.length * 18)), '#F5C443'],
+                  ['Kegiatan', Math.min(100, Math.max(14, docTiket.length * 18)), '#6366F1']
+                ].map(b => `
+                  <div style="text-align:center;">
+                    <div style="width:42px;height:${b[1]}px;background:${b[2]};border-radius:6px 6px 2px 2px;margin:0 auto 6px;"></div>
+                    <small style="font-size:11px;color:var(--text-muted);">${b[0]}</small>
+                  </div>
+                `).join('')}
+              </div>
+              <div style="display:flex;justify-content:space-between;margin-top:12px;font-size:12.5px;flex-wrap:wrap;gap:8px;">
+                <span>Total Rilis: <strong>${beritaList.length}</strong> • Tiket Humas: <strong>${humasAll.length}</strong></span>
+                <strong style="color:var(--ok-text);">Sinkron Real-Time</strong>
+              </div>
+            ` : `
+              <div style="height:145px;background:var(--bg-subtle);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:13px;">
+                Belum ada data pemberitaan atau tiket publikasi.
+              </div>
+            `}
           </div>
 
           <div class="card card-navy" style="display:flex;flex-direction:column;justify-content:space-between;">
-            <small style="color:var(--gold);font-weight:700;">INDEKS REPUTASI</small>
+            <small style="color:var(--gold);font-weight:700;">INDEKS RESPONS HUMAS</small>
             <div style="display:flex;align-items:center;gap:16px;margin:14px 0;">
               <svg width="76" height="76" viewBox="0 0 80 80">
                 <circle cx="40" cy="40" r="32" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="7"/>
-                <circle cx="40" cy="40" r="32" fill="none" stroke="#F5C443" stroke-width="7" stroke-dasharray="183 201" stroke-linecap="round" transform="rotate(-90 40 40)"/>
-                <text x="40" y="45" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">91%</text>
+                <circle cx="40" cy="40" r="32" fill="none" stroke="#F5C443" stroke-width="7" stroke-dasharray="${repDash} 201" stroke-linecap="round" transform="rotate(-90 40 40)"/>
+                <text x="40" y="45" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">${repPct}%</text>
               </svg>
               <div>
-                <strong style="font-size:18px;display:block;">Sangat Baik</strong>
-                <small>Skor kepercayaan publik berdasarkan analisis pemberitaan &amp; respons layanan.</small>
+                <strong style="font-size:18px;display:block;">${humasAll.length ? (repPct >= 75 ? 'Sangat Baik' : 'Dalam Proses') : 'Belum Ada Data'}</strong>
+                <small>Dihitung otomatis dari rasio penyelesaian permohonan publikasi &amp; dokumentasi.</small>
               </div>
             </div>
             <div style="background:rgba(255,255,255,0.08);padding:10px 12px;border-radius:8px;display:flex;justify-content:space-between;font-size:12.5px;">
-              <span>Peringkat Keterbukaan Informasi</span>
-              <strong style="color:var(--gold);">Informatif</strong>
+              <span>Status Portal Humas</span>
+              <strong style="color:var(--gold);">Aktif</strong>
             </div>
           </div>
         </div>
