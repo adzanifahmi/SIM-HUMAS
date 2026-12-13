@@ -1156,7 +1156,7 @@
                   ${snapshots.slice().sort((a, b) => String(b.bulan).localeCompare(String(a.bulan))).map(sn => `
                     <tr>
                       <td class="tabular"><strong>${esc(sn.bulan)}</strong></td>
-                      <td><strong>${esc(sn.handle)}</strong><small style="display:block;color:var(--text-muted);">${esc(sn.platform)} • Top: ${esc(sn.top_content || '-')}</small></td>
+                      <td><strong>${esc(sn.handle)}</strong><small style="display:block;color:var(--text-muted);">${esc(sn.platform)} • Top: ${esc(sn.top_content || '-')}</small>${sn.catatan ? `<small style="display:block;color:var(--text-secondary);font-size:11px;">${esc(sn.catatan)}</small>` : ''}</td>
                       <td class="tabular" style="text-align:right;">${fmtNum(sn.followers)}</td>
                       <td class="tabular" style="text-align:right;">${fmtNum(sn.reach)}</td>
                       <td class="tabular" style="text-align:right;">${fmtNum(sn.engagement)}</td>
@@ -1450,6 +1450,30 @@
     API.call('media.saveSnapshot', snap).catch(function () {});
   };
 
+  function parseCsvRows(text, sep) {
+    const rows = [];
+    let row = [], cur = '', inQ = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i], nx = text[i + 1];
+      if (ch === '"') {
+        if (inQ && nx === '"') { cur += '"'; i++; }
+        else inQ = !inQ;
+      } else if (ch === sep && !inQ) {
+        row.push(cur.trim()); cur = '';
+      } else if ((ch === '\n' || ch === '\r') && !inQ) {
+        if (ch === '\r' && nx === '\n') i++;
+        row.push(cur.trim());
+        if (row.some(Boolean)) rows.push(row);
+        row = []; cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    row.push(cur.trim());
+    if (row.some(Boolean)) rows.push(row);
+    return rows;
+  }
+
   window.Views.importSocialCsv = function (profileId, input) {
     const file = input.files && input.files[0];
     if (!file) return;
@@ -1457,45 +1481,75 @@
     if (!pr) return;
     const reader = new FileReader();
     reader.onload = function (ev) {
-      const lines = String(ev.target.result || '').split(/\r?\n/).filter(Boolean);
-      if (lines.length < 2) { App.toast('File CSV kosong atau format tidak valid.', 'err'); return; }
-      const sep = lines[0].indexOf(';') > -1 ? ';' : ',';
-      const headers = lines[0].split(sep).map(h => h.replace(/"/g, '').trim().toLowerCase());
-      const findCol = re => headers.findIndex(h => re.test(h));
-      const iReach = findCol(/reach|views|impressions|tayangan|jangkauan/);
-      const iLikes = findCol(/like|suka/);
-      const iComm = findCol(/comment|komentar/);
-      const iShare = findCol(/share|bagikan/);
-      const iSave = findCol(/save|simpan/);
-      const iTitle = findCol(/title|judul|caption|description|deskripsi/);
+      try {
+        input.value = '';
+        let raw = String(ev.target.result || '').replace(/^\uFEFF/, '');
+        // Jika file UTF-16LE (sering dari Meta Business Suite), buang null bytes
+        if (raw.indexOf('\u0000') > -1) raw = raw.replace(/\u0000/g, '');
+        const linesRaw = raw.split(/\r?\n/);
+        // Lewati baris sep=, atau baris judul tunggal Meta Business Suite sebelum header
+        while (linesRaw.length > 1 && (/^sep\s*=/i.test(linesRaw[0]) || !linesRaw[0].trim())) {
+          linesRaw.shift();
+        }
+        const cleaned = linesRaw.join('\n');
+        const firstLine = linesRaw[0] || '';
+        const sep = (firstLine.split(';').length > firstLine.split(',').length) ? ';' : ',';
+        const rows = parseCsvRows(cleaned, sep);
+        if (rows.length < 2) {
+          App.toast('File CSV kosong atau hanya berisi 1 baris.', 'err');
+          return;
+        }
+        // Jika baris 0 hanya 1 kolom (judul laporan Meta), gunakan baris 1 sebagai header
+        let hdrIdx = 0;
+        if (rows[0].length === 1 && rows.length > 2 && rows[1].length > 1) hdrIdx = 1;
 
-      let reach = 0, eng = 0, topTitle = '-', maxR = -1, posts = 0;
-      for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(sep).map(c => c.replace(/^"|"$/g, '').trim());
-        const r = iReach > -1 ? (Number(cols[iReach].replace(/[^0-9.]/g, '')) || 0) : 0;
-        const eSum = (iLikes > -1 ? (Number(cols[iLikes].replace(/[^0-9.]/g, '')) || 0) : 0) +
-                     (iComm > -1 ? (Number(cols[iComm].replace(/[^0-9.]/g, '')) || 0) : 0) +
-                     (iShare > -1 ? (Number(cols[iShare].replace(/[^0-9.]/g, '')) || 0) : 0) +
-                     (iSave > -1 ? (Number(cols[iSave].replace(/[^0-9.]/g, '')) || 0) : 0);
-        reach += r; eng += eSum; posts++;
-        if (r > maxR && iTitle > -1 && cols[iTitle]) { maxR = r; topTitle = cols[iTitle].slice(0, 60); }
+        const headers = rows[hdrIdx].map(h => String(h || '').toLowerCase().trim());
+        const findCol = re => headers.findIndex(h => re.test(h));
+        const iReach = findCol(/reach|views|plays|pemutaran|impressions|tayangan|jangkauan|primary/);
+        const iLikes = findCol(/like|suka|reaksi|reaction/);
+        const iComm = findCol(/comment|komentar/);
+        const iShare = findCol(/share|bagikan|dibagikan/);
+        const iSave = findCol(/save|simpan|disimpan/);
+        const iTitle = findCol(/title|judul|caption|description|deskripsi|post/);
+        const iFol = findCol(/follower|pengikut|subscriber/);
+
+        const toNum = v => Number(String(v || '').replace(/[^0-9.\-]/g, '')) || 0;
+
+        let reach = 0, eng = 0, followers = Number(pr.followers || 0), topTitle = '-', maxR = -1, posts = 0;
+        for (let i = hdrIdx + 1; i < rows.length; i++) {
+          const cols = rows[i];
+          if (!cols || !cols.length) continue;
+          const r = iReach > -1 ? toNum(cols[iReach]) : (cols.length === 2 ? toNum(cols[1]) : 0);
+          const eSum = (iLikes > -1 ? toNum(cols[iLikes]) : 0) +
+                       (iComm > -1 ? toNum(cols[iComm]) : 0) +
+                       (iShare > -1 ? toNum(cols[iShare]) : 0) +
+                       (iSave > -1 ? toNum(cols[iSave]) : 0);
+          if (iFol > -1 && toNum(cols[iFol]) > followers) followers = toNum(cols[iFol]);
+          reach += r; eng += eSum; posts++;
+          if (r > maxR && iTitle > -1 && cols[iTitle]) { maxR = r; topTitle = String(cols[iTitle]).slice(0, 60); }
+        }
+        const ym = todayIso().slice(0, 7);
+        const snap = {
+          id: 'SNP-CSV-' + Date.now().toString(36).toUpperCase(),
+          bulan: ym, profile_id: pr.id, platform: pr.platform, handle: pr.handle,
+          followers: followers, reach: reach, engagement: eng,
+          er_persen: reach > 0 ? Number(((eng / reach) * 100).toFixed(2)) : 0,
+          total_posts: posts, top_content: topTitle,
+          catatan: `Import dari ${file.name} (${posts} baris)`,
+          sumber: 'Import CSV'
+        };
+        Store.mutate(function (s) {
+          if (!s.mediaData.snapshots) s.mediaData.snapshots = [];
+          s.mediaData.snapshots.unshift(snap);
+          const targetPr = (s.mediaData.profiles || []).find(x => x.id === pr.id);
+          if (targetPr) { targetPr.total_views = reach; targetPr.followers = followers; }
+        });
+        App.rerenderActive();
+        App.toast(`Import CSV sukses: ${posts} baris dianalisis (Reach ${fmtNum(reach)}, ER ${snap.er_persen}%)!`, 'ok');
+        API.call('media.saveSnapshot', snap).catch(function () {});
+      } catch (err) {
+        App.toast('Gagal membaca CSV: ' + (err.message || err), 'err');
       }
-      const ym = todayIso().slice(0, 7);
-      const snap = {
-        id: 'SNP-CSV-' + Date.now().toString(36).toUpperCase(),
-        bulan: ym, profile_id: pr.id, platform: pr.platform, handle: pr.handle,
-        followers: pr.followers || 0, reach: reach, engagement: eng,
-        er_persen: reach > 0 ? Number(((eng / reach) * 100).toFixed(2)) : 0,
-        total_posts: posts, top_content: topTitle, sumber: 'Import CSV'
-      };
-      Store.mutate(function (s) {
-        if (!s.mediaData.snapshots) s.mediaData.snapshots = [];
-        s.mediaData.snapshots.unshift(snap);
-        pr.total_views = reach;
-      });
-      App.rerenderActive();
-      App.toast(`Import CSV sukses: ${posts} baris dianalisis (Reach ${fmtNum(reach)}, ER ${snap.er_persen}%)!`, 'ok');
-      API.call('media.saveSnapshot', snap).catch(function () {});
     };
     reader.readAsText(file);
   };
