@@ -369,13 +369,19 @@ button { cursor: pointer; }
   position: sticky;
   top: 63px;
   align-self: flex-start;
-  height: calc(100vh - 146px);
+  height: calc(100vh - 63px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
   flex-direction: column;
   justify-content: space-between;
   gap: 16px;
 }
+.admin-sidebar::-webkit-scrollbar { width: 5px; }
+.admin-sidebar::-webkit-scrollbar-track { background: transparent; }
+.admin-sidebar::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 999px; }
+.admin-sidebar::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.35); }
 body.mode-admin-shell .admin-sidebar { display: flex; }
 body.mode-admin-shell .app-main {
   flex: 1;
@@ -386,6 +392,10 @@ body.mode-admin-shell .app-main > .spa-view > .container {
   max-width: 1180px;
   padding: 0;
 }
+body.mode-admin-shell .sec-head { flex-wrap: wrap; gap: 10px; }
+body.mode-admin-shell .tab-bar { flex-wrap: wrap; }
+body.mode-admin-shell .card,
+body.mode-admin-shell .grid > * { min-width: 0; }
 
 .sb-role-box {
   background: rgba(255, 255, 255, 0.07);
