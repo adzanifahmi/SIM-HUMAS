@@ -1437,7 +1437,26 @@ window.Views = window.Views || {};
               <div class="grid grid-2">
                 <div class="form-group">
                   <label class="form-label">Program Studi / Unit *</label>
-                  <input class="input" id="profUnit" required value="${esc(curUnit)}" placeholder="Contoh: Prodi PAI / HKI / Ekonomi Syariah"/>
+                  ${(() => {
+                    const PRODI_LIST = [
+                      'Pendidikan Agama Islam',
+                      'Manajemen Pendidikan Islam',
+                      'Pendidikan Guru Madrasah Ibtidaiyah',
+                      'Ekonomi Syariah',
+                      'S2 Pendidikan Agama Islam'
+                    ];
+                    const alias = { 'PAI': 'Pendidikan Agama Islam', 'MPI': 'Manajemen Pendidikan Islam', 'PGMI': 'Pendidikan Guru Madrasah Ibtidaiyah', 'ES': 'Ekonomi Syariah', 'S2 PAI': 'S2 Pendidikan Agama Islam' };
+                    const normUnit = alias[(curUnit || '').trim().toUpperCase()] || curUnit;
+                    const isProdi = PRODI_LIST.includes(normUnit);
+                    const selVal = isProdi ? normUnit : (normUnit ? '__OTHER__' : PRODI_LIST[0]);
+                    return `
+                      <select class="select" id="profUnitSelect" onchange="Views.onProfUnitChange()" required>
+                        ${PRODI_LIST.map(p => `<option value="${esc(p)}" ${selVal === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+                        <option value="__OTHER__" ${selVal === '__OTHER__' ? 'selected' : ''}>Lainnya / Unit Kerja (Isi Manual)</option>
+                      </select>
+                      <input class="input" id="profUnitCustom" value="${esc(!isProdi ? curUnit : '')}" placeholder="Tulis nama unit / program studi..." style="margin-top:8px;display:${selVal === '__OTHER__' ? 'block' : 'none'};" ${selVal === '__OTHER__' ? 'required' : ''}/>
+                    `;
+                  })()}
                 </div>
                 <div class="form-group">
                   <label class="form-label">No. WhatsApp Aktif *</label>
@@ -1564,133 +1583,206 @@ window.Views = window.Views || {};
     App.rerenderActive();
   };
 
+  window.Views.onProfUnitChange = function () {
+    const sel = document.getElementById('profUnitSelect');
+    const inp = document.getElementById('profUnitCustom');
+    if (!sel || !inp) return;
+    const isOther = sel.value === '__OTHER__';
+    inp.style.display = isOther ? 'block' : 'none';
+    inp.required = isOther;
+    if (isOther && !inp.value) inp.focus();
+  };
+
   window.Views.downloadECard = function () {
     const u = Store.user;
     if (!u) return;
     const extra = Store.getProfileExtra(u.email);
+    const curUnit = u.unit || extra.unit || '-';
     const curTtl = u.ttl || extra.ttl || 'Belum diisi';
     const curKeanggotaan = u.keanggotaan || extra.keanggotaan || ('Aktif • ' + new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' }));
     const curAlamat = u.alamat || extra.alamat || 'Belum diisi';
+    const W = 980, H = 618;
     const canvas = document.createElement('canvas');
-    canvas.width = 856;
-    canvas.height = 540;
+    canvas.width = W;
+    canvas.height = H;
     const ctx = canvas.getContext('2d');
 
-    const grad = ctx.createLinearGradient(0, 0, 856, 540);
-    grad.addColorStop(0, '#041323');
-    grad.addColorStop(0.52, '#0B2945');
-    grad.addColorStop(1, '#13416B');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 856, 540);
+    function rr(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
 
-    ctx.fillStyle = '#F5C443';
-    ctx.fillRect(0, 0, 856, 7);
-    ctx.strokeStyle = 'rgba(245,196,67,0.6)';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(10, 10, 836, 520);
+    ctx.save();
+    rr(2, 2, W - 4, H - 4, 34);
+    ctx.clip();
 
-    // Header
-    ctx.fillStyle = '#F5C443';
-    ctx.fillRect(36, 30, 48, 48);
+    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+    bgGrad.addColorStop(0, '#041323');
+    bgGrad.addColorStop(0.52, '#0B2945');
+    bgGrad.addColorStop(1, '#13416B');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    const glowGold = ctx.createRadialGradient(W, 0, 20, W, 0, W * 0.65);
+    glowGold.addColorStop(0, 'rgba(245,196,67,0.28)');
+    glowGold.addColorStop(0.65, 'rgba(245,196,67,0)');
+    ctx.fillStyle = glowGold;
+    ctx.fillRect(0, 0, W, H);
+
+    const glowCyan = ctx.createRadialGradient(0, H, 20, 0, H, W * 0.55);
+    glowCyan.addColorStop(0, 'rgba(56,189,248,0.18)');
+    glowCyan.addColorStop(0.65, 'rgba(56,189,248,0)');
+    ctx.fillStyle = glowCyan;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+    ctx.lineWidth = 3;
+    for (let x = -H; x < W + H; x += 28) {
+      ctx.beginPath();
+      ctx.moveTo(x, H);
+      ctx.lineTo(x + H * 0.48, 0);
+      ctx.stroke();
+    }
+
+    const shGrad = ctx.createLinearGradient(36, 30, 104, 98);
+    shGrad.addColorStop(0, '#FFE28A');
+    shGrad.addColorStop(0.55, '#F5C443');
+    shGrad.addColorStop(1, '#D9A520');
+    rr(36, 30, 68, 68, 18);
+    ctx.fillStyle = shGrad;
+    ctx.fill();
     ctx.fillStyle = '#0B2945';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('SH', 46, 61);
-
-    ctx.fillStyle = '#FFE28A';
-    ctx.font = 'bold 21px sans-serif';
-    ctx.fillText('E-SIMHUMAS CARD', 96, 50);
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    ctx.font = '12px sans-serif';
-    ctx.fillText('KARTU IDENTITAS RESMI KAMPUS', 96, 70);
-
-    const roleLabel = '✓ TERVERIFIKASI • ' + String(u.role || 'Pengguna').toUpperCase();
-    ctx.font = 'bold 13px sans-serif';
-    const rw = ctx.measureText(roleLabel).width + 28;
-    ctx.fillStyle = '#F5C443';
-    ctx.fillRect(820 - rw, 34, rw, 30);
-    ctx.fillStyle = '#0B2945';
-    ctx.fillText(roleLabel, 834 - rw, 54);
-
-    // Info utama di kanan foto
-    ctx.fillStyle = 'rgba(255,226,138,0.85)';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.fillText('NAMA LENGKAP', 196, 124);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 26px sans-serif';
-    ctx.fillText(String(u.nama || '').toUpperCase(), 196, 154);
-
-    ctx.fillStyle = 'rgba(255,226,138,0.85)';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.fillText('NOMOR INDUK MAHASISWA', 196, 190);
-    ctx.fillText('PROGRAM STUDI', 470, 190);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 18px sans-serif';
-    ctx.fillText(String(u.nim_nip || '-'), 196, 214);
-    ctx.fillText(String(u.unit || '-'), 470, 214);
-
-    // Baris metadata bawah (tanpa chip)
-    ctx.fillStyle = 'rgba(255,226,138,0.85)';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.fillText('TEMPAT / TGL LAHIR', 36, 302);
-    ctx.fillText('KEANGGOTAAN', 320, 302);
-    ctx.fillText('DOMISILI', 36, 368);
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 16px sans-serif';
-    ctx.fillText(String(curTtl), 36, 324);
-    ctx.fillText(String(curKeanggotaan), 320, 324);
-    ctx.fillText(String(curAlamat).slice(0, 44), 36, 390);
-
-    // Kode unik pill + QR di kanan bawah
-    const cardCode = Store.getCardCode(u);
-    ctx.fillStyle = 'rgba(245,196,67,0.22)';
-    ctx.fillRect(662, 278, 158, 26);
-    ctx.strokeStyle = 'rgba(245,196,67,0.65)';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(662, 278, 158, 26);
-    ctx.fillStyle = '#FFE28A';
-    ctx.font = 'bold 13px monospace';
+    ctx.font = '900 26px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(cardCode, 741, 296);
+    ctx.fillText('SH', 70, 73);
     ctx.textAlign = 'left';
+
+    ctx.fillStyle = '#FFE28A';
+    ctx.font = '800 25px sans-serif';
+    ctx.fillText('E-SIMHUMAS CARD', 122, 58);
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    ctx.font = '600 17px sans-serif';
+    ctx.fillText('KARTU IDENTITAS RESMI', 122, 85);
+
+    const roleLabel = '✓ TERVERIFIKASI • ' + String(u.role || 'Pengguna');
+    ctx.font = '800 19px sans-serif';
+    const rw = ctx.measureText(roleLabel).width + 44;
+    const rx = W - 36 - rw;
+    const pillGrad = ctx.createLinearGradient(rx, 42, rx + rw, 84);
+    pillGrad.addColorStop(0, '#FFE28A');
+    pillGrad.addColorStop(1, '#F5C443');
+    rr(rx, 42, rw, 44, 22);
+    ctx.fillStyle = pillGrad;
+    ctx.fill();
+    ctx.fillStyle = '#0B2945';
+    ctx.fillText(roleLabel, rx + 22, 71);
+
+    ctx.strokeStyle = 'rgba(245,196,67,0.26)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(36, 118);
+    ctx.lineTo(W - 36, 118);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255,226,138,0.85)';
+    ctx.font = '700 15px sans-serif';
+    ctx.fillText('NAMA LENGKAP', 202, 168);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 32px sans-serif';
+    ctx.fillText(String(u.nama || '').slice(0, 32), 202, 206);
+
+    ctx.fillStyle = 'rgba(255,226,138,0.85)';
+    ctx.font = '700 15px sans-serif';
+    ctx.fillText('NOMOR INDUK MAHASISWA', 202, 248);
+    ctx.fillText('PROGRAM STUDI', 454, 248);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 21px sans-serif';
+    ctx.fillText(String(u.nim_nip || '-'), 202, 276);
+    ctx.fillText(String(curUnit || '-').slice(0, 28), 454, 276);
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(36, 336);
+    ctx.lineTo(740, 336);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255,226,138,0.85)';
+    ctx.font = '700 15px sans-serif';
+    ctx.fillText('TEMPAT / TGL LAHIR', 36, 370);
+    ctx.fillText('KEANGGOTAAN', 360, 370);
+    ctx.fillText('DOMISILI', 36, 444);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 20px sans-serif';
+    ctx.fillText(String(curTtl).slice(0, 28), 36, 398);
+    ctx.fillText(String(curKeanggotaan).slice(0, 28), 360, 398);
+    ctx.fillText(String(curAlamat).slice(0, 46), 36, 472);
+
+    const cardCode = Store.getCardCode(u);
+    rr(774, 294, 170, 36, 18);
+    ctx.fillStyle = 'rgba(245,196,67,0.18)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(245,196,67,0.58)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#FFE28A';
+    ctx.font = '800 17px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(cardCode, 859, 318);
 
     const verifyUrl = (location.origin !== 'null' ? location.origin + location.pathname : '') + '#/verifikasi?kode=' + encodeURIComponent(cardCode);
     const mat = UIHelpers.qrMatrix(verifyUrl);
+    rr(784, 344, 150, 162, 20);
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(671, 314, 140, 150);
+    ctx.fill();
     if (mat) {
       const n = mat.length;
-      const cell = Math.floor(116 / n);
-      const pad = Math.floor((140 - cell * n) / 2);
+      const cell = Math.floor(124 / n);
+      const pad = Math.floor((150 - cell * n) / 2);
       ctx.fillStyle = '#0B2945';
       for (let r = 0; r < n; r++) {
         for (let c = 0; c < n; c++) {
-          if (mat[r][c]) ctx.fillRect(671 + pad + c * cell, 320 + r * cell, cell, cell);
+          if (mat[r][c]) ctx.fillRect(784 + pad + c * cell, 354 + r * cell, cell, cell);
         }
       }
     }
     ctx.fillStyle = '#0B2945';
-    ctx.font = 'bold 10px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('VERIFIED QR', 741, 456);
+    ctx.font = '800 13px sans-serif';
+    ctx.fillText('VERIFIED QR', 859, 496);
     ctx.textAlign = 'left';
 
-    // Footer alamat
     ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(36, 486);
-    ctx.lineTo(820, 486);
+    ctx.moveTo(36, 544);
+    ctx.lineTo(W - 36, 544);
     ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.78)';
-    ctx.font = '12.5px sans-serif';
-    ctx.fillText('Jl. Cengger Ayam, No. 24 Lowokwaru Kota Malang', 36, 510);
+    ctx.font = '600 18px sans-serif';
+    ctx.fillText('Jl. Cengger Ayam, No. 24 Lowokwaru Kota Malang', 36, 580);
     ctx.fillStyle = '#FFE28A';
-    ctx.font = 'bold 12.5px sans-serif';
+    ctx.font = '800 18px sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText('SIM-HUMAS • KARTU RESMI', 820, 510);
+    ctx.fillText('SIM-HUMAS • KARTU RESMI', W - 36, 580);
     ctx.textAlign = 'left';
 
-    const finishDownload = function () {
+    const drawCardBorderAndSave = function () {
+      ctx.restore();
+      rr(2, 2, W - 4, H - 4, 34);
+      ctx.strokeStyle = 'rgba(245,196,67,0.78)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
       const a = document.createElement('a');
       a.download = 'E-SimHumas-Card-' + (u.nim_nip || 'User') + '.png';
       a.href = canvas.toDataURL('image/png');
@@ -1702,24 +1794,32 @@ window.Views = window.Views || {};
     if (avatarUrl) {
       const img = new Image();
       img.onload = function () {
+        ctx.save();
+        rr(36, 144, 138, 172, 20);
+        ctx.clip();
+        ctx.drawImage(img, 36, 144, 138, 172);
+        ctx.restore();
+        rr(36, 144, 138, 172, 20);
         ctx.strokeStyle = '#F5C443';
         ctx.lineWidth = 3;
-        ctx.strokeRect(36, 104, 136, 170);
-        ctx.drawImage(img, 38, 106, 132, 166);
-        finishDownload();
+        ctx.stroke();
+        drawCardBorderAndSave();
       };
       img.src = avatarUrl;
     } else {
-      ctx.fillStyle = 'rgba(255,255,255,0.12)';
-      ctx.fillRect(36, 104, 136, 170);
+      rr(36, 144, 138, 172, 20);
+      ctx.fillStyle = 'rgba(255,255,255,0.1)';
+      ctx.fill();
       ctx.strokeStyle = '#F5C443';
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(36, 104, 136, 170);
+      ctx.lineWidth = 3;
+      ctx.stroke();
       ctx.fillStyle = '#F5C443';
-      ctx.font = 'bold 44px sans-serif';
+      ctx.font = '800 44px sans-serif';
       const ini = String(u.nama || 'U').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
-      ctx.fillText(ini, 78, 202);
-      finishDownload();
+      ctx.textAlign = 'center';
+      ctx.fillText(ini, 105, 244);
+      ctx.textAlign = 'left';
+      drawCardBorderAndSave();
     }
   };
 
@@ -1728,7 +1828,10 @@ window.Views = window.Views || {};
     const role = document.getElementById('profStatus').value;
     const nama = document.getElementById('profNama').value.trim();
     const nim_nip = document.getElementById('profNim').value.trim();
-    const unit = document.getElementById('profUnit').value.trim();
+    const selUnit = document.getElementById('profUnitSelect')?.value || '';
+    const unit = selUnit === '__OTHER__'
+      ? (document.getElementById('profUnitCustom')?.value.trim() || '')
+      : (selUnit || document.getElementById('profUnit')?.value.trim() || '');
     const hp = document.getElementById('profHp').value.trim();
     const jabatan = document.getElementById('profJabatan')?.value.trim() || '';
     const alamat = document.getElementById('profAlamat')?.value.trim() || '';
