@@ -538,108 +538,580 @@
   };
 
   // ==========================================================================
-  // 3. CONTENT TOOLKIT (Brand Voice + Rencana Bulanan + AI Generator)
+  // 3. CONTENT TOOLKIT (Publivia-Style Strategy, AI Context & Kamus Konten)
   // ==========================================================================
   let _tkAcc = '';
+  let _tkTool = ''; // '' = overview, atau 'niche'|'audience'|'voice'|'planner'|'ideation'|'brief'|'caption'|'hooks'|'cta'|'eval'|'kamus'
   let _tkPlanPreview = [];
+  let _tkAiOut = {};
+  let _tkAiBusy = false;
+  let _tkKamusCat = 'Semua';
+  let _tkKamusQ = '';
+
+  const KAMUS_KONTEN = [
+    { cat: 'Dasar', term: 'Niche', def: 'Bidang atau topik spesifik yang kamu garap, supaya akunmu dikenal untuk satu hal.' },
+    { cat: 'Dasar', term: 'Audience', def: 'Kelompok orang yang ingin kamu jangkau dan layani lewat konten.' },
+    { cat: 'Dasar', term: 'Persona', def: 'Gambaran satu orang fiktif yang mewakili audiens: usia, kebiasaan, masalah, dan keinginannya.' },
+    { cat: 'Dasar', term: 'Pillar', def: 'Tema besar yang berulang di kontenmu, misalnya edukasi, cerita di balik layar, atau promosi.' },
+    { cat: 'Dasar', term: 'Funnel', def: 'Tahapan perjalanan audiens dari kenal, percaya, sampai bertindak/mendaftar.' },
+    { cat: 'Dasar', term: 'Brand voice', def: 'Gaya bahasa dan kepribadian yang konsisten dalam semua tulisan akun.' },
+    { cat: 'Dasar', term: 'KPI', def: 'Angka utama yang dipakai untuk menilai apakah tujuan tercapai.' },
+    { cat: 'Konten', term: 'Hook', def: 'Kalimat atau visual pembuka yang membuat orang berhenti menggulir.' },
+    { cat: 'Konten', term: 'Tension', def: 'Bagian yang menahan rasa penasaran atau memperjelas masalah sebelum jawabannya.' },
+    { cat: 'Konten', term: 'Payoff', def: 'Isi yang menjawab janji hook dan memberi nilai nyata.' },
+    { cat: 'Konten', term: 'CTA', def: 'Ajakan bertindak, misalnya komentar, klik link, atau kirim pesan.' },
+    { cat: 'Konten', term: 'CTV', def: 'Penutup yang menawarkan nilai agar orang mau bertindak, misalnya "simpan ini untuk nanti".' },
+    { cat: 'Konten', term: 'HTPC', def: 'Rangka brief: Hook, Tension, Payoff, Call to Value.' },
+    { cat: 'Konten', term: 'Caption', def: 'Teks yang menyertai unggahan.' },
+    { cat: 'Konten', term: 'Hashtag', def: 'Kata kunci berawalan # yang membantu konten ditemukan.' },
+    { cat: 'Konten', term: 'Thumbnail / cover', def: 'Gambar sampul yang terlihat sebelum konten dibuka.' },
+    { cat: 'Konten', term: 'Carousel', def: 'Unggahan beberapa slide yang digeser.' },
+    { cat: 'Konten', term: 'Reels / Shorts', def: 'Video pendek vertikal di Instagram, YouTube, dan sejenisnya.' },
+    { cat: 'Konten', term: 'Talking head', def: 'Video yang menampilkan orang berbicara langsung ke kamera.' },
+    { cat: 'Konten', term: 'B-roll', def: 'Rekaman pendukung yang menutupi atau memperkaya narasi utama.' },
+    { cat: 'Performa', term: 'Reach', def: 'Jumlah akun unik yang melihat konten.' },
+    { cat: 'Performa', term: 'View', def: 'Berapa kali konten ditonton atau dilihat. Satu orang bisa menyumbang lebih dari satu view.' },
+    { cat: 'Performa', term: 'Impression', def: 'Berapa kali konten tampil di layar, termasuk tampilan berulang.' },
+    { cat: 'Performa', term: 'Engagement', def: 'Interaksi pada konten: like, komentar, share, dan save.' },
+    { cat: 'Performa', term: 'Engagement Rate (ER)', def: 'Interaksi dibagi Reach/View lalu dikali 100. Di aplikasi ini: (like + komentar + share + save) ÷ Reach/View.' },
+    { cat: 'Performa', term: 'Save rate', def: 'Persentase penonton yang menyimpan konten. Tanda konten berguna.' },
+    { cat: 'Performa', term: 'Share rate', def: 'Persentase penonton yang membagikan konten. Tanda konten layak disebarkan.' },
+    { cat: 'Performa', term: 'Watch time / retention', def: 'Lama video ditonton dan berapa banyak penonton bertahan sampai akhir.' },
+    { cat: 'Performa', term: 'CTR', def: 'Persentase orang yang mengklik setelah melihat. Click-through rate.' },
+    { cat: 'Performa', term: 'Conversion', def: 'Orang yang melakukan tindakan akhir yang diharapkan, misalnya mendaftar atau menghubungi humas.' },
+    { cat: 'Performa', term: 'Insight', def: 'Data statistik bawaan platform tentang performa dan audiens.' },
+    { cat: 'Performa', term: 'A/B test', def: 'Menguji dua versi yang hanya beda satu hal untuk melihat mana lebih baik.' },
+    { cat: 'Performa', term: 'Winning / Good / Optimasi / Stop', def: 'Penilaian di Evaluasi berdasarkan ER: pertahankan, jaga, perbaiki, atau hentikan.' },
+    { cat: 'Penjualan', term: 'Lead', def: 'Calon pendaftar/mitra yang sudah menunjukkan minat, misalnya bertanya lewat DM.' },
+    { cat: 'Penjualan', term: 'ICP', def: 'Profil audiens/calon mahasiswa ideal: tipe audiens yang paling cocok dan potensial.' },
+    { cat: 'Penjualan', term: 'Social proof', def: 'Bukti dari orang lain bahwa kampus/program layak dipercaya, seperti testimoni & prestasi.' },
+    { cat: 'Penjualan', term: 'FOMO', def: 'Rasa takut ketinggalan (misal kuota beasiswa terbatas) yang mendorong orang bertindak cepat.' },
+    { cat: 'Penjualan', term: 'Link in bio', def: 'Tautan di profil yang menjadi tujuan ajakan di konten.' }
+  ];
+
+  function tkCtx(acc) {
+    const d = md();
+    const extra = (d && d.extra) || {};
+    return {
+      niche: (extra.niche && extra.niche[acc]) || null,
+      audience: (extra.audience && extra.audience[acc]) || null,
+      voice: (extra.voice && extra.voice[acc]) || { tones: [], address: '', words: '', avoid: '', emoji: 'few', length: 'medium', lang: 'id', cta: '' }
+    };
+  }
+
+  function tkBuildContextText(acc) {
+    const c = tkCtx(acc);
+    const parts = ['Akun/Brand: ' + acc];
+    if (c.niche) parts.push('Niche & Value: ' + (c.niche.niche || c.niche.summary || '') + (c.niche.bio ? ' | Bio: ' + c.niche.bio : ''));
+    if (c.audience) parts.push('Audience Profile: ' + (c.audience.persona || c.audience.summary || '') + (c.audience.pain ? ' | Masalah: ' + c.audience.pain : ''));
+    if (c.voice && (c.voice.tones?.length || c.voice.address || c.voice.words)) {
+      parts.push('Brand Voice: Tone=' + (c.voice.tones || []).join(',') + ', Sapaan=' + (c.voice.address || '-') + ', Bahasa=' + (c.voice.lang || 'id') + ', Kata kunci=' + (c.voice.words || '-') + ', CTA=' + (c.voice.cta || '-'));
+    }
+    return parts.join('\n');
+  }
 
   window.Views['media-toolkit'] = function () {
     const s = mSet();
-    if (!_tkAcc || s.accounts.indexOf(_tkAcc) === -1) _tkAcc = s.accounts[0];
+    const accList = Array.from(new Set([].concat(s.accounts || [], (Store.data.mediaProfiles || []).map(p => p.handle).filter(Boolean))));
+    if (!_tkAcc || accList.indexOf(_tkAcc) === -1) _tkAcc = accList[0] || '@simhumas_official';
     const d = md();
-    const voice = (d.extra && d.extra.voice && d.extra.voice[_tkAcc]) || { tones: [], address: '', words: '', avoid: '', emoji: 'few', length: 'medium', lang: 'id', cta: '', samples: '' };
-    const besok = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    const ctx = tkCtx(_tkAcc);
+    const contents = (d.contents || []).filter(c => !c.account || c.account === _tkAcc);
+    const thisMonth = new Date().toISOString().slice(0, 7);
+    const monthName = new Date().toLocaleDateString('id-ID', { month: 'long' });
+    const monthCount = contents.filter(c => String(c.date || '').startsWith(thisMonth)).length;
+    const nowMs = Date.now();
+    const next7Count = contents.filter(c => {
+      const t = new Date(c.date || '').getTime();
+      return t >= nowMs - 86400000 && t <= nowMs + 7 * 86400000;
+    }).length;
+    const posted30Count = contents.filter(c => c.status === 'posted' || c.status === 'scheduled').length;
+
+    const toolHeader = `
+      <div class="page-header">
+        <div>
+          <div class="page-eyebrow">CONTENT TOOLKIT • TERINTEGRASI AI</div>
+          <h1 class="page-title">Content Toolkit</h1>
+          <p class="page-sub">Alat bantu menyusun strategi, rencana, dan evaluasi konten. Hasilnya tersimpan per akun dan dipakai AI sebagai konteks.</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <label style="font-size:12.5px;font-weight:700;color:var(--text-muted);">Akun / brand</label>
+          <select class="select" style="width:auto;" onchange="Views.setToolkitAccount(this.value)">
+            ${accList.map(a => `<option value="${esc(a)}" ${_tkAcc === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+    `;
+
+    if (!_tkTool) {
+      const toolCard = (id, ico, title, desc, isRef) => `
+        <div class="card" onclick="Views.openToolkitTool('${id}')" style="cursor:pointer;padding:18px;transition:transform .15s,border-color .15s;${isRef ? 'border-color:#F59E0B;' : ''}" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+          <div style="width:34px;height:34px;border-radius:9px;background:var(--bg-subtle);color:var(--navy);display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px;">${icon(ico)}</div>
+          <strong style="display:block;font-size:15px;color:var(--navy);margin-bottom:4px;">${title}</strong>
+          <small style="color:var(--text-muted);line-height:1.45;display:block;">${desc}</small>
+        </div>
+      `;
+
+      return `
+        <div class="container">
+          ${mediaSubNav('media-toolkit')}
+          ${toolHeader}
+
+          <!-- Konteks AI per Akun -->
+          <div style="margin-bottom:22px;">
+            <strong style="font-size:15px;display:block;">Konteks AI untuk ${esc(_tkAcc)}</strong>
+            <small style="color:var(--text-muted);display:block;margin-bottom:12px;">Hasil yang disimpan dipakai otomatis oleh alat Toolkit dan Perencana AI.</small>
+            <div class="grid grid-2">
+              <div class="card" style="padding:18px;">
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+                  ${icon('target')} <strong style="font-size:14.5px;">Niche &amp; Value Builder</strong>
+                </div>
+                <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px;min-height:20px;">
+                  ${ctx.niche ? esc(ctx.niche.niche || ctx.niche.summary || 'Tersimpan') : 'Belum ada untuk akun ini.'}
+                </p>
+                <button type="button" class="btn ${ctx.niche ? 'btn-outline' : 'btn-gold'} btn-sm" onclick="Views.openToolkitTool('niche')">
+                  ${ctx.niche ? 'Edit Konteks' : 'Buat sekarang'}
+                </button>
+              </div>
+              <div class="card" style="padding:18px;">
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+                  ${icon('users')} <strong style="font-size:14.5px;">Audience Profile</strong>
+                </div>
+                <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px;min-height:20px;">
+                  ${ctx.audience ? esc(ctx.audience.persona || ctx.audience.summary || 'Tersimpan') : 'Belum ada untuk akun ini.'}
+                </p>
+                <button type="button" class="btn ${ctx.audience ? 'btn-outline' : 'btn-gold'} btn-sm" onclick="Views.openToolkitTool('audience')">
+                  ${ctx.audience ? 'Edit Konteks' : 'Buat sekarang'}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Alur Kerja 4 Langkah -->
+          <div style="margin-bottom:24px;">
+            <strong style="font-size:15px;display:block;">Alur kerja</strong>
+            <small style="color:var(--text-muted);display:block;margin-bottom:12px;">Terisi otomatis dari data yang sudah ada.</small>
+            <div class="grid grid-4">
+              <div class="card" style="padding:16px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+                <div>
+                  <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);margin-bottom:6px;"><span class="pill pill-navy">1</span> Langkah 1</div>
+                  <strong style="display:block;font-size:14.5px;">Fondasi</strong>
+                  <small style="color:var(--text-muted);">Niche: ${ctx.niche ? 'siap' : 'belum'} • Audiens: ${ctx.audience ? 'siap' : 'belum'}</small>
+                </div>
+                <button type="button" class="btn btn-gold btn-sm btn-block" onclick="Views.openToolkitTool('niche')">Lengkapi</button>
+              </div>
+              <div class="card" style="padding:16px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+                <div>
+                  <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);margin-bottom:6px;"><span class="pill pill-navy">2</span> Langkah 2</div>
+                  <strong style="display:block;font-size:14.5px;">Rencana bulan ini</strong>
+                  <small style="color:var(--text-muted);">${esc(monthName)}: ${monthCount ? monthCount + ' konten' : 'belum ada konten'}</small>
+                </div>
+                <button type="button" class="btn btn-gold btn-sm btn-block" onclick="Views.openToolkitTool('planner')">Buat rencana</button>
+              </div>
+              <div class="card" style="padding:16px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+                <div>
+                  <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);margin-bottom:6px;"><span class="pill pill-navy">3</span> Langkah 3</div>
+                  <strong style="display:block;font-size:14.5px;">Produksi</strong>
+                  <small style="color:var(--text-muted);">${next7Count ? next7Count + ' konten 7 hari ke depan' : 'Belum ada konten 7 hari ke depan'}</small>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm btn-block" onclick="Views.openToolkitTool('brief')">Buat brief</button>
+              </div>
+              <div class="card" style="padding:16px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+                <div>
+                  <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);margin-bottom:6px;"><span class="pill pill-navy">4</span> Langkah 4</div>
+                  <strong style="display:block;font-size:14.5px;">Evaluasi</strong>
+                  <small style="color:var(--text-muted);">${posted30Count ? posted30Count + ' konten terjadwal/terposting' : 'Belum ada konten terposting'}</small>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm btn-block" onclick="Views.openToolkitTool('eval')">Evaluasi konten</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Alat -->
+          <strong style="font-size:15px;display:block;margin-bottom:12px;">Alat</strong>
+
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:var(--text-muted);margin-bottom:8px;">FONDASI</div>
+          <div class="grid grid-3 mb-20">
+            ${toolCard('niche', 'target', 'Niche & Value Builder', 'Temukan niche, core value, dan bio profil dari empat kuadran Ikigai dengan bantuan AI.')}
+            ${toolCard('audience', 'users', 'Audience Profile', 'Petakan satu audiens ideal untuk akun ini menjadi persona yang siap dipakai AI.')}
+            ${toolCard('voice', 'palette', 'Brand Voice', 'Atur gaya bahasa akun ini sekali, lalu dipakai otomatis oleh AI saat membuat caption.')}
+          </div>
+
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:var(--text-muted);margin-bottom:8px;">PERENCANAAN</div>
+          <div class="grid grid-3 mb-20">
+            ${toolCard('planner', 'calendar', 'Rencana Bulanan', 'Buat draft konten beberapa hari sekaligus dengan AI, memakai niche dan audiens akun ini.')}
+            ${toolCard('ideation', 'lightbulb', 'Bank Ide Konten', 'Dapatkan ide konten siap produksi dari satu tema lewat AI, lalu simpan ke Bank Ideas.')}
+          </div>
+
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:var(--text-muted);margin-bottom:8px;">PRODUKSI</div>
+          <div class="grid grid-3 mb-20">
+            ${toolCard('brief', 'file-text', 'Content Brief (HTPC)', 'Susun brief Hook, Tension, Payoff, Call to Value dengan AI yang siap diproduksi kreator.')}
+            ${toolCard('caption', 'pen-tool', 'Caption & Hashtag', 'Buat beberapa varian caption beserta hashtag lewat AI, mengikuti Brand Voice akun ini.')}
+            ${toolCard('hooks', 'zap', 'Hook Bank', 'Buat pilihan hook (kalimat pembuka 3 detik pertama) dengan AI untuk topik konten kamu.')}
+            ${toolCard('cta', 'megaphone', 'Bank CTA dan CTV', 'Buat kalimat penutup konten dengan AI. CTA meminta tindakan, CTV menawarkan nilai agar audiens mau bertindak.')}
+          </div>
+
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:var(--text-muted);margin-bottom:8px;">EVALUASI</div>
+          <div class="grid grid-3 mb-20">
+            ${toolCard('eval', 'bar-chart', 'Evaluasi Konten', 'Analisis performa konten terposting dan dapatkan rekomendasi optimasi berbasis AI.')}
+          </div>
+
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:var(--text-muted);margin-bottom:8px;">REFERENSI</div>
+          <div class="grid grid-3">
+            ${toolCard('kamus', 'book-open', 'Kamus Konten', 'Arti istilah yang sering dipakai tim konten, dengan bahasa sederhana.', true)}
+          </div>
+        </div>
+      `;
+    }
+
+    const backBtn = `<button type="button" class="btn btn-outline btn-sm mb-16" onclick="Views.openToolkitTool('')">← Kembali ke Toolkit</button>`;
+    const aiOutBox = (key, extraBtn) => _tkAiOut[key] ? `
+      <div class="card" style="margin-top:16px;background:#F8FAFC;border-color:var(--navy);">
+        <div class="sec-head">
+          <strong style="color:var(--navy);">${icon('sparkles')} Hasil AI (${esc(_tkAcc)})</strong>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-outline btn-xs" onclick="Views.copyToolkitOut('${key}')">Salin</button>
+            ${extraBtn || ''}
+          </div>
+        </div>
+        <pre style="white-space:pre-wrap;font-family:inherit;font-size:13.5px;line-height:1.6;margin:0;color:var(--text-primary);">${esc(_tkAiOut[key])}</pre>
+      </div>
+    ` : '';
+
+    let bodyHtml = '';
+    if (_tkTool === 'niche') {
+      const n = ctx.niche || {};
+      bodyHtml = `
+        <div class="card">
+          <h2 class="sec-title mb-4">Niche &amp; Value Builder — ${esc(_tkAcc)}</h2>
+          <small style="color:var(--text-muted);display:block;margin-bottom:14px;">Isi 4 kuadran Ikigai atau gunakan AI untuk merumuskan niche, core value, dan bio profil.</small>
+          <form onsubmit="Views.saveToolkitNiche(event)">
+            <div class="grid grid-2">
+              <div class="form-group"><label class="form-label">1. Keahlian / Kekuatan Utama</label><input class="input" id="tkNicheSkill" value="${esc(n.skill || '')}" placeholder="Mis. Edukasi keislaman, riset mahasiswa, dakwah digital"/></div>
+              <div class="form-group"><label class="form-label">2. Topik yang Paling Diminati</label><input class="input" id="tkNichePassion" value="${esc(n.passion || '')}" placeholder="Mis. Prestasi mahasiswa, beasiswa, kehidupan kampus"/></div>
+              <div class="form-group"><label class="form-label">3. Kebutuhan Audiens / Calon Mahasiswa</label><input class="input" id="tkNicheNeed" value="${esc(n.need || '')}" placeholder="Mis. Info pendaftaran, prospek lulusan, tips kuliah"/></div>
+              <div class="form-group"><label class="form-label">4. Nilai / Dampak Lembaga</label><input class="input" id="tkNicheImpact" value="${esc(n.impact || '')}" placeholder="Mis. Peningkatan pendaftar PMB & reputasi kampus"/></div>
+            </div>
+            <div class="form-group"><label class="form-label">Rumusan Niche &amp; Core Value (akan menjadi Konteks AI)</label><textarea class="textarea" id="tkNicheSummary" rows="3" placeholder="Klik Generate AI atau tulis rumusan niche akun ini...">${esc(n.niche || '')}</textarea></div>
+            <div class="form-group"><label class="form-label">Bio Profil Rekomendasi</label><input class="input" id="tkNicheBio" value="${esc(n.bio || '')}" placeholder="Bio singkat 1-2 baris untuk profil sosmed"/></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-navy btn-sm" ${_tkAiBusy ? 'disabled' : ''} onclick="Views.generateToolkitNicheAI()">${icon('sparkles')} ${_tkAiBusy ? 'Memproses AI...' : 'Rumuskan Niche & Bio dengan AI'}</button>
+              <button type="submit" class="btn btn-gold btn-sm">${icon('check')} Simpan ke Konteks AI</button>
+            </div>
+          </form>
+          ${aiOutBox('niche')}
+        </div>
+      `;
+    } else if (_tkTool === 'audience') {
+      const a = ctx.audience || {};
+      bodyHtml = `
+        <div class="card">
+          <h2 class="sec-title mb-4">Audience Profile — ${esc(_tkAcc)}</h2>
+          <small style="color:var(--text-muted);display:block;margin-bottom:14px;">Petakan audiens ideal agar AI memahami siapa yang diajak bicara.</small>
+          <form onsubmit="Views.saveToolkitAudience(event)">
+            <div class="grid grid-2">
+              <div class="form-group"><label class="form-label">Segmen Audiens Utama</label><input class="input" id="tkAudSeg" value="${esc(a.segment || '')}" placeholder="Mis. Siswa SMA/MA kelas 12 & orang tua di Jawa Timur"/></div>
+              <div class="form-group"><label class="form-label">Rentang Usia &amp; Latar</label><input class="input" id="tkAudAge" value="${esc(a.age || '')}" placeholder="Mis. 17–22 tahun, aktif Instagram & TikTok"/></div>
+              <div class="form-group"><label class="form-label">Masalah / Kebingungan Utama</label><input class="input" id="tkAudPain" value="${esc(a.pain || '')}" placeholder="Mis. Bingung memilih prodi, biaya kuliah, info beasiswa"/></div>
+              <div class="form-group"><label class="form-label">Harapan / Tujuan Audiens</label><input class="input" id="tkAudGoal" value="${esc(a.goal || '')}" placeholder="Mis. Kuliah berkualitas, lingkungan islami, karier jelas"/></div>
+            </div>
+            <div class="form-group"><label class="form-label">Ringkasan Persona Audiens (Konteks AI)</label><textarea class="textarea" id="tkAudPersona" rows="3" placeholder="Klik Buat Persona AI atau tulis ringkasan persona...">${esc(a.persona || '')}</textarea></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-navy btn-sm" ${_tkAiBusy ? 'disabled' : ''} onclick="Views.generateToolkitAudienceAI()">${icon('sparkles')} ${_tkAiBusy ? 'Memproses AI...' : 'Buat Persona dengan AI'}</button>
+              <button type="submit" class="btn btn-gold btn-sm">${icon('check')} Simpan ke Konteks AI</button>
+            </div>
+          </form>
+          ${aiOutBox('audience')}
+        </div>
+      `;
+    } else if (_tkTool === 'voice') {
+      const voice = ctx.voice;
+      bodyHtml = `
+        <div class="card">
+          <h2 class="sec-title mb-4">Brand Voice — ${esc(_tkAcc)}</h2>
+          <small style="color:var(--text-muted);display:block;margin-bottom:14px;">Gaya bahasa resmi yang dipakai otomatis oleh AI saat membuat caption &amp; brief.</small>
+          <form onsubmit="Views.saveToolkitVoice(event)">
+            <div class="form-group">
+              <label class="form-label">Nada / Tone (pilih maks. 3)</label>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${VOICE_TONES.map(t => `
+                  <label style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid var(--border);border-radius:999px;font-size:12px;cursor:pointer;">
+                    <input type="checkbox" name="tkTone" value="${t}" ${(voice.tones || []).indexOf(t) > -1 ? 'checked' : ''} /> ${t}
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+            <div class="grid grid-2">
+              <div class="form-group"><label class="form-label">Sapaan Audiens</label><input class="input" id="tkVoiceAddr" value="${esc(voice.address || '')}" placeholder="Mis. Sobat Kampus"/></div>
+              <div class="form-group"><label class="form-label">Bahasa</label><select class="select" id="tkVoiceLang"><option value="id" ${voice.lang === 'id' ? 'selected' : ''}>Bahasa Indonesia</option><option value="mix" ${voice.lang === 'mix' ? 'selected' : ''}>Campur (ID + EN)</option><option value="en" ${voice.lang === 'en' ? 'selected' : ''}>English</option></select></div>
+              <div class="form-group"><label class="form-label">Panjang Caption</label><select class="select" id="tkVoiceLen"><option value="short" ${voice.length === 'short' ? 'selected' : ''}>Pendek (1-3 kalimat)</option><option value="medium" ${voice.length === 'medium' ? 'selected' : ''}>Sedang (3-6 kalimat)</option><option value="long" ${voice.length === 'long' ? 'selected' : ''}>Panjang / Bercerita</option></select></div>
+              <div class="form-group"><label class="form-label">Pemakaian Emoji</label><select class="select" id="tkVoiceEmoji"><option value="none" ${voice.emoji === 'none' ? 'selected' : ''}>Tanpa Emoji</option><option value="few" ${voice.emoji === 'few' ? 'selected' : ''}>Secukupnya (1-3)</option><option value="many" ${voice.emoji === 'many' ? 'selected' : ''}>Ekspresif</option></select></div>
+            </div>
+            <div class="form-group"><label class="form-label">Kata / Nilai yang Sering Dipakai</label><input class="input" id="tkVoiceWords" value="${esc(voice.words || '')}" placeholder="Mis. unggul, kolaborasi, berdampak"/></div>
+            <div class="form-group"><label class="form-label">Kata yang Dihindari</label><input class="input" id="tkVoiceAvoid" value="${esc(voice.avoid || '')}" placeholder="Mis. bahasa terlalu kaku"/></div>
+            <div class="form-group"><label class="form-label">Gaya CTA Penutup</label><input class="input" id="tkVoiceCta" value="${esc(voice.cta || '')}" placeholder="Mis. Simpan & bagikan ke temanmu!"/></div>
+            <button type="submit" class="btn btn-gold btn-sm">${icon('check')} Simpan Brand Voice</button>
+          </form>
+        </div>
+      `;
+    } else if (_tkTool === 'planner') {
+      const besok = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+      bodyHtml = `
+        <div class="card">
+          <h2 class="sec-title mb-4">Rencana Konten Bulanan (AI) — ${esc(_tkAcc)}</h2>
+          <small style="color:var(--text-muted);display:block;margin-bottom:14px;">AI menyusun draf rencana konten berdasarkan Niche &amp; Audience akun ini, siap masuk ke Kalender.</small>
+          <form onsubmit="Views.generateMonthlyPlan(event)">
+            <div class="grid grid-3">
+              <div class="form-group"><label class="form-label">Mulai Tanggal</label><input type="date" class="input" id="plStart" value="${besok}" required/></div>
+              <div class="form-group"><label class="form-label">Jumlah Hari</label><select class="select" id="plDays"><option value="3">3 hari</option><option value="5">5 hari</option><option value="7" selected>7 hari</option><option value="14">14 hari</option></select></div>
+              <div class="form-group"><label class="form-label">Platform Utama</label><select class="select" id="plPlat">${s.platforms.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></div>
+            </div>
+            <div class="form-group"><label class="form-label">Tujuan / Tema Kampanye *</label><input class="input" id="plGoal" required placeholder="Mis. Promosi PMB Gelombang 1 & Beasiswa Prestasi"/></div>
+            <div class="form-group"><label class="form-label">Catatan Detail (Promo, Tanggal Penting, Gaya Visual)</label><textarea class="textarea" id="plNotes" rows="3" placeholder="Tuliskan detail materi agar AI menghasilkan brief yang tepat..."></textarea></div>
+            <button type="submit" class="btn btn-gold btn-sm" ${_tkAiBusy ? 'disabled' : ''}>${icon('sparkles')} ${_tkAiBusy ? 'AI Menyusun Rencana...' : 'Buat Pratinjau Rencana dengan AI'}</button>
+          </form>
+          ${_tkPlanPreview.length ? `
+            <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border-light);">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong>Pratinjau (${_tkPlanPreview.length} Draft)</strong>
+                <button type="button" class="btn btn-navy btn-xs" onclick="Views.applyMonthlyPlan()">${icon('check-circle')} Masukkan Semua ke Kalender</button>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;">
+                ${_tkPlanPreview.map(it => `
+                  <div style="padding:10px;background:var(--bg-subtle);border-radius:8px;font-size:12.5px;">
+                    <div style="display:flex;justify-content:space-between;"><strong>${esc(it.title)}</strong><small>${esc(it.date)}</small></div>
+                    <small style="color:var(--text-muted);display:block;">${esc(it.platform)} • ${esc(it.type)} • ${esc(it.pillar)}</small>
+                    <small style="color:var(--text-secondary);">${esc(it.brief)}</small>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    } else if (_tkTool === 'ideation') {
+      bodyHtml = `
+        <div class="card">
+          <h2 class="sec-title mb-4">Bank Ide Konten (AI) — ${esc(_tkAcc)}</h2>
+          <small style="color:var(--text-muted);display:block;margin-bottom:14px;">Masukkan satu tema, AI akan menghasilkan ide konten siap produksi sesuai konteks akun.</small>
+          <form onsubmit="Views.runToolkitSimpleAI(event, 'ideation')">
+            <div class="grid grid-3">
+              <div class="form-group" style="grid-column:span 2;"><label class="form-label">Tema / Topik Utama *</label><input class="input" id="tkPromptInp" required placeholder="Mis. Keunggulan Prodi PAI & Prospek Karier Lulusan"/></div>
+              <div class="form-group"><label class="form-label">Platform</label><select class="select" id="tkPlatInp">${s.platforms.map(p => `<option>${esc(p)}</option>`).join('')}</select></div>
+            </div>
+            <button type="submit" class="btn btn-gold btn-sm" ${_tkAiBusy ? 'disabled' : ''}>${icon('sparkles')} ${_tkAiBusy ? 'Memproses AI...' : 'Generate 6 Ide Konten AI'}</button>
+          </form>
+          ${aiOutBox('ideation', `<button type="button" class="btn btn-gold btn-xs" onclick="Views.saveToolkitOutToIdea()">+ Simpan ke Bank Ideas</button>`)}
+        </div>
+      `;
+    } else if (_tkTool === 'brief') {
+      bodyHtml = `
+        <div class="card">
+          <h2 class="sec-title mb-4">Content Brief (HTPC) — ${esc(_tkAcc)}</h2>
+          <small style="color:var(--text-muted);display:block;margin-bottom:14px;">Susun kerangka Hook, Tension, Payoff, Call to Value (HTPC) dengan AI.</small>
+          <form onsubmit="Views.runToolkitSimpleAI(event, 'brief')">
+            <div class="grid grid-3">
+              <div class="form-group" style="grid-column:span 2;"><label class="form-label">Judul / Topik Konten *</label><input class="input" id="tkPromptInp" required placeholder="Mis. Kenapa Kuliah di IAIHM Malang?"/></div>
+              <div class="form-group"><label class="form-label">Format</label><select class="select" id="tkPlatInp">${s.formats.map(f => `<option>${esc(f)}</option>`).join('')}</select></div>
+            </div>
+            <button type="submit" class="btn btn-gold btn-sm" ${_tkAiBusy ? 'disabled' : ''}>${icon('sparkles')} ${_tkAiBusy ? 'Memproses AI...' : 'Susun Brief HTPC dengan AI'}</button>
+          </form>
+          ${aiOutBox('brief')}
+        </div>
+      `;
+    } else if (_tkTool === 'caption') {
+      bodyHtml = `
+        <div class="card">
+          <h2 class="sec-title mb-4">Caption &amp; Hashtag (AI) — ${esc(_tkAcc)}</h2>
+          <small style="color:var(--text-muted);display:block;margin-bottom:14px;">Otomatis mengikuti Brand Voice, sapaan, panjang caption, dan CTA akun ${esc(_tkAcc)}.</small>
+          <form onsubmit="Views.runToolkitSimpleAI(event, 'caption')">
+            <div class="grid grid-3">
+              <div class="form-group" style="grid-column:span 2;"><label class="form-label">Pesan / Isi Konten *</label><input class="input" id="tkPromptInp" required placeholder="Mis. Pengumuman pembukaan pendaftaran beasiswa tahfidz"/></div>
+              <div class="form-group"><label class="form-label">Platform</label><select class="select" id="tkPlatInp">${s.platforms.map(p => `<option>${esc(p)}</option>`).join('')}</select></div>
+            </div>
+            <button type="submit" class="btn btn-gold btn-sm" ${_tkAiBusy ? 'disabled' : ''}>${icon('sparkles')} ${_tkAiBusy ? 'Memproses AI...' : 'Buat 3 Varian Caption & Hashtag AI'}</button>
+          </form>
+          ${aiOutBox('caption')}
+        </div>
+      `;
+    } else if (_tkTool === 'hooks') {
+      bodyHtml = `
+        <div class="card">
+          <h2 class="sec-title mb-4">Hook Bank (AI) — ${esc(_tkAcc)}</h2>
+          <small style="color:var(--text-muted);display:block;margin-bottom:14px;">Buat variasi kalimat pembuka 3 detik pertama agar audiens berhenti scroll.</small>
+          <form onsubmit="Views.runToolkitSimpleAI(event, 'hooks')">
+            <div class="grid grid-3">
+              <div class="form-group" style="grid-column:span 2;"><label class="form-label">Topik Konten *</label><input class="input" id="tkPromptInp" required placeholder="Mis. Tips manajemen waktu mahasiswa aktif organisasi"/></div>
+              <div class="form-group"><label class="form-label">Gaya Hook</label><select class="select" id="tkPlatInp"><option>Campuran (Edukasi, FOMO, Pertanyaan)</option><option>Pertanyaan Pemantik</option><option>Fakta Mengejutkan</option><option>Cerita / Relatable</option></select></div>
+            </div>
+            <button type="submit" class="btn btn-gold btn-sm" ${_tkAiBusy ? 'disabled' : ''}>${icon('sparkles')} ${_tkAiBusy ? 'Memproses AI...' : 'Generate 10 Hook 3 Detik AI'}</button>
+          </form>
+          ${aiOutBox('hooks')}
+        </div>
+      `;
+    } else if (_tkTool === 'cta') {
+      bodyHtml = `
+        <div class="card">
+          <h2 class="sec-title mb-4">Bank CTA dan CTV (AI) — ${esc(_tkAcc)}</h2>
+          <small style="color:var(--text-muted);display:block;margin-bottom:14px;">CTA meminta tindakan (daftar/komentar/klik link), sedangkan CTV menawarkan nilai agar audiens mau bertindak.</small>
+          <form onsubmit="Views.runToolkitSimpleAI(event, 'cta')">
+            <div class="grid grid-3">
+              <div class="form-group" style="grid-column:span 2;"><label class="form-label">Topik / Penawaran Konten *</label><input class="input" id="tkPromptInp" required placeholder="Mis. Pendaftaran PMB Gelombang 1 & link brosur di bio"/></div>
+              <div class="form-group"><label class="form-label">Aksi Target</label><select class="select" id="tkPlatInp"><option>Daftar / Klik Link Bio</option><option>Simpan & Bagikan (Save/Share)</option><option>Komentar / Tanya via DM</option></select></div>
+            </div>
+            <button type="submit" class="btn btn-gold btn-sm" ${_tkAiBusy ? 'disabled' : ''}>${icon('sparkles')} ${_tkAiBusy ? 'Memproses AI...' : 'Buat Variasi CTA & CTV AI'}</button>
+          </form>
+          ${aiOutBox('cta')}
+        </div>
+      `;
+    } else if (_tkTool === 'eval') {
+      bodyHtml = `
+        <div class="card">
+          <h2 class="sec-title mb-4">Evaluasi Konten (AI) — ${esc(_tkAcc)}</h2>
+          <small style="color:var(--text-muted);display:block;margin-bottom:14px;">Analisis performa konten (${contents.length} item di kalender) dan rekomendasi strategi bulan berikutnya.</small>
+          <form onsubmit="Views.runToolkitSimpleAI(event, 'eval')">
+            <div class="form-group"><label class="form-label">Catatan Performa / Metrik yang Ingin Dievaluasi *</label><textarea class="textarea" id="tkPromptInp" rows="3" required placeholder="Mis. Reels tentang beasiswa reach 4.200 ER 6.1%, sedangkan poster pengumuman statis reach 650 ER 1.4%. Apa yang harus dioptimasi?"></textarea></div>
+            <button type="submit" class="btn btn-gold btn-sm" ${_tkAiBusy ? 'disabled' : ''}>${icon('sparkles')} ${_tkAiBusy ? 'Menganalisis AI...' : 'Evaluasi & Beri Rekomendasi AI'}</button>
+          </form>
+          ${aiOutBox('eval')}
+        </div>
+      `;
+    } else if (_tkTool === 'kamus') {
+      const q = _tkKamusQ.toLowerCase();
+      const filtered = KAMUS_KONTEN.filter(it => {
+        if (_tkKamusCat !== 'Semua' && it.cat !== _tkKamusCat) return false;
+        if (q && !(it.term + ' ' + it.def).toLowerCase().includes(q)) return false;
+        return true;
+      });
+      bodyHtml = `
+        <div class="card">
+          <h2 class="sec-title mb-4">Kamus Konten</h2>
+          <small style="color:var(--text-muted);display:block;margin-bottom:14px;">Arti istilah yang sering dipakai tim konten, dengan bahasa sederhana.</small>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px;">
+            <input type="search" class="input" style="flex:1;min-width:220px;" placeholder="Cari istilah..." value="${esc(_tkKamusQ)}" oninput="Views.setKamusQuery(this.value)"/>
+            <div class="tab-bar">
+              ${['Semua', 'Dasar', 'Konten', 'Performa', 'Penjualan'].map(cat => `
+                <button type="button" class="tab-btn ${_tkKamusCat === cat ? 'active' : ''}" onclick="Views.setKamusCat('${cat}')">${cat}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;">
+            ${filtered.map(it => `
+              <div style="display:grid;grid-template-columns:210px 1fr;gap:16px;padding:12px 4px;border-bottom:1px solid var(--border-light);align-items:start;">
+                <strong style="font-size:13.5px;color:var(--navy);">${esc(it.term)}</strong>
+                <span style="font-size:13.5px;color:var(--text-secondary);line-height:1.5;">${esc(it.def)}</span>
+              </div>
+            `).join('') || '<div style="padding:24px;text-align:center;color:var(--text-muted);">Istilah tidak ditemukan.</div>'}
+          </div>
+        </div>
+      `;
+    }
 
     return `
       <div class="container">
         ${mediaSubNav('media-toolkit')}
-
-        <div class="page-header">
-          <div>
-            <div class="page-eyebrow">STRATEGI &amp; PRODUKSI CERDAS</div>
-            <h1 class="page-title">Content Toolkit</h1>
-            <p class="page-sub">Atur Brand Voice per akun dan susun Rencana Konten Bulanan otomatis sebelum dimasukkan ke Kalender.</p>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <label style="font-size:12.5px;font-weight:700;">Akun:</label>
-            <select class="select" style="width:auto;" onchange="Views.setToolkitAccount(this.value)">
-              ${s.accounts.map(a => `<option value="${esc(a)}" ${_tkAcc === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
-            </select>
-          </div>
-        </div>
-
-        <div class="grid grid-2" style="align-items:start;">
-          <!-- Brand Voice per Akun -->
-          <div class="card">
-            <div class="sec-head">
-              <div><h2 class="sec-title">Brand Voice — ${esc(_tkAcc)}</h2><small style="color:var(--text-muted);">Gaya bahasa resmi yang dipakai saat menyusun caption &amp; brief.</small></div>
-            </div>
-            <form onsubmit="Views.saveToolkitVoice(event)">
-              <div class="form-group">
-                <label class="form-label">Nada / Tone (pilih maks. 3)</label>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  ${VOICE_TONES.map(t => `
-                    <label style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid var(--border);border-radius:999px;font-size:12px;cursor:pointer;">
-                      <input type="checkbox" name="tkTone" value="${t}" ${(voice.tones || []).indexOf(t) > -1 ? 'checked' : ''} /> ${t}
-                    </label>
-                  `).join('')}
-                </div>
-              </div>
-              <div class="grid grid-2">
-                <div class="form-group"><label class="form-label">Sapaan Audiens</label><input class="input" id="tkVoiceAddr" value="${esc(voice.address || '')}" placeholder="Mis. Sobat Kampus"/></div>
-                <div class="form-group"><label class="form-label">Bahasa</label><select class="select" id="tkVoiceLang"><option value="id" ${voice.lang === 'id' ? 'selected' : ''}>Bahasa Indonesia</option><option value="mix" ${voice.lang === 'mix' ? 'selected' : ''}>Campur (ID + EN)</option><option value="en" ${voice.lang === 'en' ? 'selected' : ''}>English</option></select></div>
-              </div>
-              <div class="grid grid-2">
-                <div class="form-group"><label class="form-label">Panjang Caption</label><select class="select" id="tkVoiceLen"><option value="short" ${voice.length === 'short' ? 'selected' : ''}>Pendek (1-3 kalimat)</option><option value="medium" ${voice.length === 'medium' ? 'selected' : ''}>Sedang (3-6 kalimat)</option><option value="long" ${voice.length === 'long' ? 'selected' : ''}>Panjang / Bercerita</option></select></div>
-                <div class="form-group"><label class="form-label">Pemakaian Emoji</label><select class="select" id="tkVoiceEmoji"><option value="none" ${voice.emoji === 'none' ? 'selected' : ''}>Tanpa Emoji</option><option value="few" ${voice.emoji === 'few' ? 'selected' : ''}>Secukupnya (1-3)</option><option value="many" ${voice.emoji === 'many' ? 'selected' : ''}>Ekspresif</option></select></div>
-              </div>
-              <div class="form-group"><label class="form-label">Kata / Nilai yang Sering Dipakai</label><input class="input" id="tkVoiceWords" value="${esc(voice.words || '')}" placeholder="Mis. unggul, kolaborasi, berdampak"/></div>
-              <div class="form-group"><label class="form-label">Kata yang Dihindari</label><input class="input" id="tkVoiceAvoid" value="${esc(voice.avoid || '')}" placeholder="Mis. bahasa terlalu kaku"/></div>
-              <div class="form-group"><label class="form-label">Gaya CTA Penutup</label><input class="input" id="tkVoiceCta" value="${esc(voice.cta || '')}" placeholder="Mis. Simpan & bagikan ke temanmu!"/></div>
-              <button type="submit" class="btn btn-navy btn-sm">${icon('check')} Simpan Brand Voice</button>
-            </form>
-          </div>
-
-          <!-- Rencana Bulanan (Monthly Planner) -->
-          <div class="card">
-            <div class="sec-head">
-              <div><h2 class="sec-title">Rencana Konten Bulanan</h2><small style="color:var(--text-muted);">Buat beberapa draf konten sekaligus, periksa, lalu masukkan ke Kalender.</small></div>
-            </div>
-            <form onsubmit="Views.generateMonthlyPlan(event)">
-              <div class="grid grid-3">
-                <div class="form-group"><label class="form-label">Mulai Tanggal</label><input type="date" class="input" id="plStart" value="${besok}" required/></div>
-                <div class="form-group"><label class="form-label">Jumlah Hari</label><select class="select" id="plDays"><option value="3">3 hari</option><option value="5">5 hari</option><option value="7" selected>7 hari</option><option value="14">14 hari</option></select></div>
-                <div class="form-group"><label class="form-label">Platform Utama</label><select class="select" id="plPlat">${s.platforms.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></div>
-              </div>
-              <div class="form-group"><label class="form-label">Tujuan / Tema Kampanye *</label><input class="input" id="plGoal" required placeholder="Mis. Promosi PMB Gelombang 1 & Beasiswa Prestasi"/></div>
-              <div class="form-group"><label class="form-label">Catatan Detail (Promo, Tanggal Penting, Gaya Visual)</label><textarea class="textarea" id="plNotes" rows="3" placeholder="Tuliskan detail materi agar hasil rencana langsung siap produksi..."></textarea></div>
-              <button type="submit" class="btn btn-gold btn-sm">${icon('sparkles')} Buat Pratinjau Rencana</button>
-            </form>
-
-            ${_tkPlanPreview.length ? `
-              <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border-light);">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                  <strong>Pratinjau (${_tkPlanPreview.length} Draft)</strong>
-                  <button type="button" class="btn btn-navy btn-xs" onclick="Views.applyMonthlyPlan()">${icon('check-circle')} Masukkan Semua ke Kalender</button>
-                </div>
-                <div style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;">
-                  ${_tkPlanPreview.map(it => `
-                    <div style="padding:10px;background:var(--bg-subtle);border-radius:8px;font-size:12.5px;">
-                      <div style="display:flex;justify-content:space-between;"><strong>${esc(it.title)}</strong><small>${esc(it.date)}</small></div>
-                      <small style="color:var(--text-muted);display:block;">${esc(it.platform)} • ${esc(it.type)} • ${esc(it.pillar)}</small>
-                      <small style="color:var(--text-secondary);">${esc(it.brief)}</small>
-                    </div>
-                  `).join('')}
-                </div>
-              </div>
-            ` : ''}
-          </div>
-        </div>
+        ${toolHeader}
+        ${backBtn}
+        ${bodyHtml}
       </div>
     `;
   };
 
   window.Views.setToolkitAccount = function (acc) { _tkAcc = acc; App.rerenderActive(); };
+  window.Views.openToolkitTool = function (tool) { _tkTool = tool || ''; App.rerenderActive(); };
+  window.Views.setKamusCat = function (cat) { _tkKamusCat = cat; App.rerenderActive(); };
+  window.Views.setKamusQuery = function (q) { _tkKamusQ = q; App.rerenderActive(); };
+  window.Views.copyToolkitOut = function (key) {
+    const txt = _tkAiOut[key] || '';
+    if (!txt) return;
+    navigator.clipboard?.writeText(txt).then(() => App.toast('Hasil AI disalin!', 'ok')).catch(() => App.toast('Gagal menyalin.', 'err'));
+  };
+
+  async function callToolkitAI(prompt, fallbackText) {
+    const ctxText = tkBuildContextText(_tkAcc);
+    const fullPrompt = 'KONTEKS AKUN:\n' + ctxText + '\n\nTUGAS:\n' + prompt;
+    _tkAiBusy = true;
+    App.rerenderActive();
+    try {
+      const res = await API.call('media.aiGenerate', { prompt: fullPrompt });
+      _tkAiBusy = false;
+      if (res && res.success && res.data && res.data.text) return res.data.text;
+      return fallbackText;
+    } catch (e) {
+      _tkAiBusy = false;
+      return fallbackText + '\n\n(Catatan mode lokal: ' + (e.message || 'AI live belum aktif') + ')';
+    }
+  }
+
+  window.Views.generateToolkitNicheAI = async function () {
+    const skill = document.getElementById('tkNicheSkill')?.value.trim() || 'Edukasi & informasi kampus';
+    const passion = document.getElementById('tkNichePassion')?.value.trim() || 'Prestasi & kehidupan mahasiswa';
+    const need = document.getElementById('tkNicheNeed')?.value.trim() || 'Info PMB, beasiswa & prospek kuliah';
+    const impact = document.getElementById('tkNicheImpact')?.value.trim() || 'Meningkatkan reputasi & pendaftar kampus';
+    const out = await callToolkitAI(
+      `Berdasarkan 4 kuadran Ikigai berikut:\n- Keahlian: ${skill}\n- Minat: ${passion}\n- Kebutuhan Audiens: ${need}\n- Dampak: ${impact}\nRumuskan:\n1. Niche Utama (1 kalimat tajam)\n2. 3 Core Value\n3. Bio Profil Instagram/TikTok (maks 150 karakter).`,
+      `1. Niche Utama: Pusat informasi edukatif seputar ${passion} & ${need} berbasis ${skill}.\n2. Core Value: Informatif, Inspiratif, Terpercaya.\n3. Bio Profil: Portal Resmi ${_tkAcc} | ${need} & ${passion} | Info lengkap di link bio.`
+    );
+    _tkAiOut.niche = out;
+    App.rerenderActive();
+    const sum = document.getElementById('tkNicheSummary');
+    if (sum && !sum.value.trim()) sum.value = out.split('\n')[0];
+  };
+
+  window.Views.saveToolkitNiche = function (e) {
+    e.preventDefault();
+    const val = {
+      skill: document.getElementById('tkNicheSkill').value.trim(),
+      passion: document.getElementById('tkNichePassion').value.trim(),
+      need: document.getElementById('tkNicheNeed').value.trim(),
+      impact: document.getElementById('tkNicheImpact').value.trim(),
+      niche: document.getElementById('tkNicheSummary').value.trim(),
+      bio: document.getElementById('tkNicheBio').value.trim()
+    };
+    Store.mutate(s => {
+      if (!s.mediaData.extra.niche) s.mediaData.extra.niche = {};
+      s.mediaData.extra.niche[_tkAcc] = val;
+    });
+    App.toast('Konteks Niche & Value untuk ' + _tkAcc + ' disimpan!', 'ok');
+    API.call('media.saveExtra', { key: 'niche_' + _tkAcc, type: 'niche', value: val }).catch(() => {});
+    _tkTool = '';
+    App.rerenderActive();
+  };
+
+  window.Views.generateToolkitAudienceAI = async function () {
+    const seg = document.getElementById('tkAudSeg')?.value.trim() || 'Calon mahasiswa & civitas akademika';
+    const age = document.getElementById('tkAudAge')?.value.trim() || '17-24 tahun';
+    const pain = document.getElementById('tkAudPain')?.value.trim() || 'Bingung memilih prodi & info beasiswa';
+    const goal = document.getElementById('tkAudGoal')?.value.trim() || 'Kuliah berkualitas & prospek jelas';
+    const out = await callToolkitAI(
+      `Susun 1 Persona Audiens ringkas & tajam untuk:\n- Segmen: ${seg}\n- Usia/Latar: ${age}\n- Masalah: ${pain}\n- Harapan: ${goal}\nSertakan gaya konten yang paling cocok untuk persona ini.`,
+      `Persona Utama: ${seg} (${age}). Masalah terbesar mereka adalah ${pain}, dengan harapan ${goal}. Konten paling efektif: Reels singkat, testimoni mahasiswa, dan infografis alur pendaftaran.`
+    );
+    _tkAiOut.audience = out;
+    App.rerenderActive();
+    const p = document.getElementById('tkAudPersona');
+    if (p && !p.value.trim()) p.value = out.split('\n')[0];
+  };
+
+  window.Views.saveToolkitAudience = function (e) {
+    e.preventDefault();
+    const val = {
+      segment: document.getElementById('tkAudSeg').value.trim(),
+      age: document.getElementById('tkAudAge').value.trim(),
+      pain: document.getElementById('tkAudPain').value.trim(),
+      goal: document.getElementById('tkAudGoal').value.trim(),
+      persona: document.getElementById('tkAudPersona').value.trim()
+    };
+    Store.mutate(s => {
+      if (!s.mediaData.extra.audience) s.mediaData.extra.audience = {};
+      s.mediaData.extra.audience[_tkAcc] = val;
+    });
+    App.toast('Konteks Audience Profile untuk ' + _tkAcc + ' disimpan!', 'ok');
+    API.call('media.saveExtra', { key: 'audience_' + _tkAcc, type: 'audience', value: val }).catch(() => {});
+    _tkTool = '';
+    App.rerenderActive();
+  };
+
   window.Views.saveToolkitVoice = function (e) {
     e.preventDefault();
     const tones = Array.from(document.querySelectorAll('input[name="tkTone"]:checked')).map(x => x.value).slice(0, 3);
@@ -662,29 +1134,73 @@
     API.call('media.saveExtra', { key: 'voice_' + _tkAcc, type: 'voice', value: v }).catch(function () {});
   };
 
-  window.Views.generateMonthlyPlan = function (e) {
+  window.Views.runToolkitSimpleAI = async function (e, toolKey) {
+    e.preventDefault();
+    const topik = document.getElementById('tkPromptInp')?.value.trim() || '';
+    const opt = document.getElementById('tkPlatInp')?.value || '';
+    const prompts = {
+      ideation: `Buat 6 ide konten siap produksi untuk platform ${opt} dengan tema "${topik}". Untuk setiap ide tuliskan: Judul, Format, dan Sudut Pandang Singkat.`,
+      brief: `Susun Content Brief format HTPC (Hook, Tension, Payoff, Call to Value) untuk konten "${topik}" format ${opt}.`,
+      caption: `Buat 3 varian Caption & Hashtag untuk ${opt} tentang "${topik}". Ikuti Brand Voice akun pada konteks.`,
+      hooks: `Buat 10 Hook pembuka 3 detik pertama (${opt}) untuk topik "${topik}".`,
+      cta: `Buat 5 variasi CTA (Call to Action) dan 5 variasi CTV (Call to Value) untuk topik "${topik}" dengan target aksi "${opt}".`,
+      eval: `Evaluasi performa konten berikut dan berikan 5 poin aksi perbaikan konkret:\n${topik}`
+    };
+    const fallback = `[Hasil Lokal — ${toolKey.toUpperCase()}]\nTopik: ${topik} (${opt})\n• Pastikan hook 3 detik pertama langsung menyentuh kebutuhan audiens.\n• Akhiri dengan CTA/CTV yang jelas sesuai Brand Voice ${_tkAcc}.`;
+    _tkAiOut[toolKey] = await callToolkitAI(prompts[toolKey] || topik, fallback);
+    App.rerenderActive();
+  };
+
+  window.Views.saveToolkitOutToIdea = function () {
+    const txt = _tkAiOut.ideation || '';
+    if (!txt) return;
+    const item = {
+      id: 'ID' + Date.now().toString(36).toUpperCase(),
+      title: 'Ide AI: ' + (txt.split('\n')[0] || 'Konten Baru').slice(0, 60),
+      account: _tkAcc,
+      platform: 'Instagram',
+      pillar: (mSet().pillars && mSet().pillars[0]) || 'Edukasi',
+      notes: txt,
+      status: 'idea',
+      created_at: todayIso()
+    };
+    Store.mutate(s => { s.mediaData.ideas = [item].concat(s.mediaData.ideas || []); });
+    App.toast('Ide AI disimpan ke Bank Ideas!', 'ok');
+    API.call('media.saveIdea', item).catch(() => {});
+  };
+
+  window.Views.generateMonthlyPlan = async function (e) {
     e.preventDefault();
     const start = document.getElementById('plStart').value || todayIso();
     const days = Number(document.getElementById('plDays').value || 7);
     const plat = document.getElementById('plPlat').value;
     const goal = document.getElementById('plGoal').value.trim();
+    const notes = document.getElementById('plNotes')?.value.trim() || '';
     const s = mSet();
     const baseTime = new Date(start + 'T08:00:00').getTime();
+
+    const aiText = await callToolkitAI(
+      `Buat ${days} baris rencana konten singkat untuk platform ${plat}, tujuan "${goal}". Catatan: ${notes || '-'}. Format setiap baris persis: TANGGAL | PILAR | FORMAT | JUDUL | BRIEF_SINGKAT (satu baris per hari).`,
+      ''
+    );
+
     _tkPlanPreview = [];
+    const lines = String(aiText || '').split('\n').map(l => l.trim()).filter(l => l.includes('|'));
     for (let i = 0; i < days; i++) {
       const dt = new Date(baseTime + i * 86400000).toISOString().slice(0, 10);
       const pil = s.pillars[i % s.pillars.length];
       const fmt = s.formats[i % s.formats.length];
+      const parts = lines[i] ? lines[i].split('|').map(x => x.trim()) : [];
       _tkPlanPreview.push({
-        title: `${goal} — Hari ${i + 1} (${pil})`,
+        title: parts[3] || `${goal} — Hari ${i + 1} (${pil})`,
         account: _tkAcc,
         platform: plat,
-        type: fmt,
-        pillar: pil,
+        type: parts[2] || fmt,
+        pillar: parts[1] || pil,
         date: dt,
         time: '18:00',
         status: 'draft',
-        brief: `Fokus ${pil} untuk tujuan: ${goal}. Format ${fmt} di ${plat}.`
+        brief: parts[4] || `Fokus ${pil} untuk tujuan: ${goal}. Format ${fmt} di ${plat}.`
       });
     }
     App.rerenderActive();

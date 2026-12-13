@@ -1987,7 +1987,10 @@ window.Views = window.Views || {};
           </td>
           <td>${statusPill(t.status)}</td>
           <td>
-            <button type="button" class="btn btn-navy btn-xs" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')">${icon('eye')} Kelola</button>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="btn btn-navy btn-xs" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')">${icon('eye')} Kelola</button>
+              ${Store.isInternal() && Store.role !== 'Pimpinan Kampus' ? `<button type="button" class="adm-btn-danger" style="padding:4px 9px;font-size:11.5px;" onclick="Views.deleteTicket('${esc(t.no_tiket)}')" title="Hapus tiket permanen">${icon('trash')} Hapus</button>` : ''}
+            </div>
           </td>
         </tr>
       `;
@@ -2033,12 +2036,25 @@ window.Views = window.Views || {};
         </div>
       ` : ''}
     `, canDecide ? `
+      <button type="button" class="adm-btn-danger" onclick="App.closeModal();Views.deleteTicket('${esc(t.no_tiket)}')" style="margin-right:auto;">${icon('trash')} Hapus Tiket</button>
       <button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
       ${t.status === 'Disetujui' ? `<button class="btn btn-outline btn-sm" onclick="Views.openApprovalLetter('${esc(t.no_tiket)}')">${icon('printer')} Lihat Surat QR</button>` : ''}
       <button class="btn btn-gold btn-sm" onclick="Views.saveTiketStatus('${esc(t.no_tiket)}')">${icon('check')} Simpan &amp; Terbitkan</button>
     ` : `
       <button class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button>
     `);
+  };
+
+  window.Views.deleteTicket = async function (noTiket) {
+    if (!confirm('Hapus permanen tiket ' + noTiket + '? Tiket ini juga akan terhapus dari akun/riwayat pemohon.')) return;
+    Store.mutate(function (s) {
+      s.tiket = (s.tiket || []).filter(x => x.no_tiket !== noTiket);
+    });
+    App.rerenderActive();
+    App.toast('Tiket ' + noTiket + ' dihapus.', 'ok');
+    API.call('tiket.delete', { no_tiket: noTiket }).catch(function (err) {
+      if (err && err.message) App.toast(err.message, 'err');
+    });
   };
 
   window.Views.saveTiketStatus = function (noTiket) {
