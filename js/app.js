@@ -283,6 +283,22 @@
           <a href="#/booking" class="mb-item" data-nav="booking">${icon('calendar-check')}<span>Booking</span></a>
           <a href="#/${u ? 'lacak-tiket' : 'login'}" class="mb-item" data-nav="${u ? 'lacak-tiket' : 'login'}">${icon('user')}<span>${u ? 'Akun' : 'Masuk'}</span></a>
         `;
+      } else if (u && (u.role === 'Koordinator Media' || u.role === 'Staf Media')) {
+        bottomNav.innerHTML = `
+          <a href="#/media" class="mb-item" data-nav="media">${icon('grid')}<span>Dashboard</span></a>
+          <a href="#/media-kalender" class="mb-item" data-nav="media-kalender">${icon('calendar-check')}<span>Kalender</span></a>
+          <a href="#/media-toolkit" class="mb-item" data-nav="media-toolkit">${icon('palette')}<span>Toolkit</span></a>
+          <a href="#/analytics" class="mb-item" data-nav="analytics">${icon('trending-up')}<span>Analytics</span></a>
+          <a href="#/servicedesk" class="mb-item" data-nav="servicedesk">${icon('eye')}<span>Publik</span></a>
+        `;
+      } else if (u && u.role === 'Staf Sarpras') {
+        bottomNav.innerHTML = `
+          <a href="#/inventaris" class="mb-item" data-nav="inventaris">${icon('box')}<span>Inventaris</span></a>
+          <a href="#/kelola-fasilitas" class="mb-item" data-nav="kelola-fasilitas">${icon('building')}<span>Fasilitas</span></a>
+          <a href="#/maintenance" class="mb-item" data-nav="maintenance">${icon('wrench')}<span>Perbaikan</span></a>
+          <a href="#/tiket" class="mb-item" data-nav="tiket">${icon('ticket')}<span>Tiket</span></a>
+          <a href="#/servicedesk" class="mb-item" data-nav="servicedesk">${icon('eye')}<span>Publik</span></a>
+        `;
       } else {
         const firstMod = (Store.getAllowedAdminModules()[1] || { route: 'tiket', ico: 'ticket' });
         bottomNav.innerHTML = `

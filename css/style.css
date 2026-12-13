@@ -68,7 +68,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; overflow-x: clip; max-width: 100%; }
 body {
   margin: 0;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -78,6 +78,8 @@ body {
   background: var(--bg-canvas);
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
+  overflow-x: clip;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
 }
@@ -1157,22 +1159,39 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
 @media (max-width: 680px) {
   .container { padding: 0 14px; }
   .hide-sm { display: none !important; }
+  .top-strip { height: auto; padding: 5px 0; font-size: 11px; }
+  .top-strip-inner > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 58%; }
+  .conn-pill { padding: 2px 8px; font-size: 10.5px; white-space: nowrap; }
+  .navbar-inner { height: 56px; gap: 8px; }
+  .navbar-left { gap: 8px; min-width: 0; flex: 1; }
+  .navbar-right { gap: 4px; flex-shrink: 0; }
+  .brand { gap: 6px; min-width: 0; }
+  .brand-logo-img { height: 26px; }
+  .brand-text { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .role-badge-pill { display: none !important; }
   .grid-2, .grid-3, .grid-4, .grid-5 { grid-template-columns: 1fr; }
   .app-tile-grid-mobile { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  .hero-banner { padding: 26px 20px; }
-  .hero-banner h1 { font-size: 26px; }
-  .page-title { font-size: 22px; }
+  .hero-banner { padding: 22px 16px; }
+  .hero-banner h1 { font-size: 24px; }
+  .page-title { font-size: 21px; }
   .login-shell { grid-template-columns: 1fr; }
-  .login-left { padding: 24px; }
-  .login-right { padding: 24px; }
-  .app-main { padding-bottom: 84px; }
-  .toast-stack { bottom: 76px; right: 12px; left: 12px; max-width: none; }
+  .login-left { padding: 20px; }
+  .login-right { padding: 20px; }
+  .app-main { padding-bottom: calc(86px + env(safe-area-inset-bottom)); min-width: 0; max-width: 100%; }
+  body.mode-admin-shell .app-main { padding: 16px 12px calc(86px + env(safe-area-inset-bottom)); }
+  .pv-subnav { padding: 10px 12px; gap: 8px; }
+  .pv-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+  .pv-tabs::-webkit-scrollbar { display: none; }
+  .pv-tab { white-space: nowrap; flex-shrink: 0; }
+  .pv-actions { flex-wrap: wrap; gap: 6px; }
+  .toast-stack { bottom: calc(76px + env(safe-area-inset-bottom)); right: 12px; left: 12px; max-width: none; }
   .mobile-bottom-nav {
     position: fixed;
     bottom: 0;
     left: 0;
     right: 0;
-    height: 62px;
+    height: calc(62px + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
     background: var(--bg-surface);
     border-top: 1px solid var(--border);
     display: grid;

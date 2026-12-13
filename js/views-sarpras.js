@@ -306,6 +306,7 @@ window.Views = window.Views || {};
               </div>
             `).join('')}
           </div>
+          </div>
         </div>
       </div>
     `;
@@ -392,11 +393,12 @@ window.Views = window.Views || {};
           </div>
         </div>
 
-        <div class="card mb-24" style="overflow-x:auto;">
+        <div class="card mb-24">
           <div class="sec-head">
             <h2 class="sec-title">Jadwal Mingguan — ${esc(_selectedRuang)}</h2>
             <small style="color:var(--text-muted);">Klik slot <strong>Tersedia</strong> untuk langsung mengajukan booking</small>
           </div>
+          <div class="table-wrap">
           <div class="cal-grid">
             <div class="cal-head">Waktu</div>
             ${days.map(d => `<div class="cal-head">${d}</div>`).join('')}
@@ -411,6 +413,7 @@ window.Views = window.Views || {};
                 return `<div class="cal-slot ${cls}"><strong>${esc(match.status)}</strong><small>${esc(match.keperluan)}</small></div>`;
               }).join('')}
             `).join('')}
+          </div>
           </div>
         </div>
       </div>
@@ -677,6 +680,7 @@ window.Views = window.Views || {};
                 <small style="color:var(--text-muted);">${idx === 5 ? '24 selesai' : (idx + 1) + ' paket aktif'}</small>
               </div>
             `).join('')}
+          </div>
           </div>
         </div>
 
