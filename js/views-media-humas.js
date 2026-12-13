@@ -1,360 +1,1649 @@
 /**
  * ============================================================================
- * SIM-HUMAS — Views: Media Center, Digital Asset Management,
- *             Media Analytics Dashboard, & Humas Center
+ * SIM-HUMAS — Publivia Media Suite + Humas Center
  * ============================================================================
+ * Mengintegrasikan seluruh fitur PubliviaOS (Dashboard Media, Kalender Konten
+ * Drag & Drop, Content Toolkit, Campaign, Bank Ideas, Resources & DAM,
+ * Media Analytics, dan AI Assistant) dengan tema resmi SIM-HUMAS (Navy & Gold).
+ * Modul Humas Center tetap dipertahankan utuh di bagian akhir berkas.
  */
-window.Views = window.Views || {};
-
 (function () {
+  window.Views = window.Views || {};
   const esc = function (s) { return window.UIHelpers.esc(s); };
   const pill = function (s) { return window.UIHelpers.statusPill(s); };
 
-  // --------------------------------------------------------------------------
-  // 1. MEDIA CENTER & CONTENT PLANNER (Sesuai Stitch #17)
-  // --------------------------------------------------------------------------
-  let _selectedKontenId = 'KNT-001';
-  let _mediaChannelFilter = 'Semua';
-
-  window.Views.media = function () {
-    const list = Store.data.konten;
-    const active = list.find(k => k.id === _selectedKontenId) || list[0];
-    const siap = list.filter(k => k.status_alur === 'Siap Publikasi').length;
-    const review = list.filter(k => k.status_alur === 'Menunggu Persetujuan').length;
-    const prod = list.filter(k => k.status_alur === 'Dalam Pengerjaan').length;
-
-    const channels = ['Semua', 'Instagram', 'TikTok', 'Facebook', 'YouTube', 'Website'];
-    const days = [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25];
-
-    return `
-      <div class="container">
-        <div class="page-header">
-          <div>
-            <div class="page-eyebrow">KHUSUS TIM MEDIA &amp; KEPALA UNIT • DESEMBER 2026</div>
-            <h1 class="page-title">Media Center &amp; Content Planner</h1>
-            <p class="page-sub">Pusat kendali produksi konten kreatif, jadwal publikasi lintas kanal resmi kampus, dan persetujuan materi publikasi.</p>
-          </div>
-          <div class="page-actions">
-            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddKontenModal()">${icon('plus')} Buat Jadwal Konten</button>
-            <button type="button" class="btn btn-navy btn-sm" onclick="App.exportCSV('kalender-konten.csv', Store.data.konten)">${icon('download')} Ekspor Laporan</button>
-          </div>
-        </div>
-
-        <div class="grid grid-4 mb-16">
-          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Permintaan Desain</span><span class="pill pill-info">+4 Baru</span></div><div class="stat-val tabular">12 <small style="font-size:13px;font-weight:500;color:var(--text-muted);">antrean brief</small></div></div>
-          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Konten Dalam Pengerjaan</span><span class="pill pill-warn">Aktif</span></div><div class="stat-val tabular">${prod + 7} <small style="font-size:13px;font-weight:500;color:var(--text-muted);">diproduksi</small></div></div>
-          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Menunggu Persetujuan</span><span class="pill pill-warn">Perlu Review</span></div><div class="stat-val tabular">${review + 4} <small style="font-size:13px;font-weight:500;color:var(--text-muted);">tinjauan</small></div></div>
-          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Siap Publikasi</span><span class="pill pill-ok">Terjadwal</span></div><div class="stat-val tabular">${siap + 11} <small style="font-size:13px;font-weight:500;color:var(--text-muted);">minggu ini</small></div></div>
-        </div>
-
-        <div class="card card-navy mb-24" style="padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <span class="drop-ico" style="background:var(--gold);color:var(--navy-deep);">${icon('clapperboard')}</span>
-            <div>
-              <small style="color:var(--gold);font-weight:700;display:block;">JADWAL PUBLIKASI TERDEKAT</small>
-              <strong>${list.slice(0,3).length} Konten Siap Tayang</strong>
-            </div>
-          </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;flex:1;justify-content:flex-end;">
-            ${list.slice(0, 3).map(k => `
-              <button type="button" onclick="Views.selectKonten('${esc(k.id)}')" style="text-align:left;background:rgba(255,255,255,0.09);border:1px solid rgba(255,255,255,0.14);color:#fff;padding:8px 12px;border-radius:9px;">
-                <small style="color:var(--gold);display:block;">● ${esc(k.kanal)} • ${esc(k.jam_publikasi)}</small>
-                <strong style="font-size:12.5px;">${esc(k.judul)}</strong>
-              </button>
-            `).join('')}
-          </div>
-        </div>
-
-        <div class="grid grid-2-1">
-          <div class="card">
-            <div class="sec-head">
-              <h2 class="sec-title">Kalender Editorial — Desember 2026</h2>
-              <div class="tab-bar">
-                ${channels.map(c => `<button type="button" class="tab-btn ${_mediaChannelFilter === c ? 'active' : ''}" onclick="Views.setMediaChannel('${c}')">${c}</button>`).join('')}
-              </div>
-            </div>
-
-            <div class="editorial-grid">
-              ${days.map(day => {
-                const match = list.find(k => Number(k.hari) === day && (_mediaChannelFilter === 'Semua' || k.kanal === _mediaChannelFilter));
-                const isSel = match && active && match.id === active.id;
-                return `
-                  <div class="ed-cell ${isSel ? 'selected' : ''}" ${match ? `onclick="Views.selectKonten('${esc(match.id)}')"` : ''}>
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                      <strong class="tabular" style="font-size:12.5px;${day === 14 ? 'background:var(--navy);color:#fff;padding:1px 7px;border-radius:99px;' : ''}">${day}</strong>
-                      ${day === 14 ? '<small style="font-size:10px;font-weight:700;color:var(--navy);">Hari Ini</small>' : ''}
-                    </div>
-                    ${match ? `
-                      <div style="background:var(--bg-surface);border:1px solid var(--border-light);border-radius:6px;padding:6px;font-size:11.5px;">
-                        <strong style="display:block;color:var(--navy);">${esc(match.kanal)}</strong>
-                        <div style="font-weight:600;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(match.judul)}</div>
-                        <small style="color:var(--text-muted);">PIC: ${esc(match.pic)}</small>
-                      </div>
-                    ` : '<small style="color:var(--text-muted);margin-top:auto;font-size:11px;">Tidak ada jadwal</small>'}
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
-
-          <div class="card" id="mediaDetailCard">
-            ${active ? `
-              <div class="sec-head">
-                <h2 class="sec-title">Detail Konten</h2>
-                ${pill(active.status_alur)}
-              </div>
-              <div style="border-radius:12px;padding:18px;background:linear-gradient(135deg,#0B2945,#087E85);color:#fff;margin-bottom:14px;">
-                <span class="pill pill-navy" style="background:rgba(0,0,0,0.35);">${esc(active.jenis)}</span>
-                <h3 style="margin:12px 0 4px;font-size:19px;">${esc(active.judul)}</h3>
-                <small style="color:rgba(255,255,255,0.82);">${esc(active.kanal)} • ${esc(active.tgl_publikasi)} • ${esc(active.jam_publikasi)}</small>
-              </div>
-              <div class="grid grid-2 mb-16" style="background:var(--bg-subtle);padding:10px 12px;border-radius:10px;font-size:12.5px;">
-                <div><small style="color:var(--text-muted);display:block;">PIC / Penanggung Jawab</small><strong>${esc(active.pic)}</strong></div>
-                <div><small style="color:var(--text-muted);display:block;">Target Publikasi</small><strong>${esc(active.tgl_publikasi)}</strong></div>
-              </div>
-              <div class="form-group">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                  <label class="form-label" style="margin:0;">Caption Publikasi</label>
-                  <button type="button" class="btn btn-outline btn-xs" onclick="Views.copyText('${esc(active.caption + ' ' + active.hashtag)}')">${icon('copy')} Salin</button>
-                </div>
-                <div style="background:var(--bg-subtle);padding:12px;border-radius:8px;font-size:13px;color:var(--text-secondary);">${esc(active.caption)}</div>
-              </div>
-              <div class="mb-16" style="display:flex;gap:6px;flex-wrap:wrap;">
-                ${String(active.hashtag || '').split(/\s+/).filter(Boolean).map(h => `<span class="pill pill-info">${esc(h)}</span>`).join('')}
-              </div>
-              <div style="display:flex;gap:8px;">
-                <button type="button" class="btn btn-gold btn-block btn-sm" onclick="Views.approveKonten('${esc(active.id)}')">${icon('check-circle')} Setujui &amp; Jadwalkan</button>
-              </div>
-            ` : '<p>Pilih konten di kalender.</p>'}
-          </div>
-        </div>
-      </div>
-    `;
+  const STATUS_LABELS = {
+    draft: 'Draft',
+    in_progress: 'In Progress',
+    content_done: 'Content Done',
+    revision: 'Revision',
+    scheduled: 'Scheduled',
+    published: 'Published'
   };
+  const STATUS_LIST = ['draft', 'in_progress', 'content_done', 'revision', 'scheduled', 'published'];
+  const CAMP_STATUS_LABELS = { active: 'Aktif', draft: 'Persiapan', paused: 'Dijeda', done: 'Selesai' };
+  const RES_CATS = ['AI Prompt', 'Copywriting Formula', 'Hook & CTA', 'Reference / Inspiration', 'Template & Checklist', 'Learning Material', 'Brand Profile', 'Other'];
+  const VOICE_TONES = ['santai', 'profesional', 'hangat', 'humoris', 'tegas', 'edukatif'];
 
-  window.Views.setMediaChannel = function (ch) { _mediaChannelFilter = ch; App.rerenderActive(); };
-  window.Views.selectKonten = function (id) { _selectedKontenId = id; App.rerenderActive(); };
-  window.Views.copyText = function (txt) {
-    navigator.clipboard && navigator.clipboard.writeText(txt);
-    App.toast('Caption & hashtag disalin ke clipboard!', 'ok');
-  };
-  window.Views.approveKonten = function (id) {
-    Store.mutate(function (s) {
-      const k = s.konten.find(x => x.id === id);
-      if (k) k.status_alur = 'Siap Publikasi';
-    });
-    App.rerenderActive();
-    App.toast('Konten disetujui & masuk jadwal publikasi!', 'ok');
-    API.call('konten.update', { id: id, status_alur: 'Siap Publikasi' }).catch(function () {});
-  };
-  window.Views.openAddKontenModal = function () {
-    App.openModal('Buat Jadwal Konten Baru', `
-      <form id="frmKonten" onsubmit="Views.saveNewKonten(event)">
-        <div class="form-group"><label class="form-label">Judul Konten *</label><input class="input" id="knJudul" required placeholder="Contoh: Infografis Jadwal UAS"/></div>
-        <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Kanal</label><select class="select" id="knKanal"><option>Instagram</option><option>TikTok</option><option>YouTube</option><option>Website</option><option>Facebook</option></select></div>
-          <div class="form-group"><label class="form-label">Tanggal (12–25 Des)</label><input type="number" min="12" max="25" value="17" class="input" id="knHari"/></div>
-        </div>
-        <div class="form-group"><label class="form-label">PIC Kreatif</label><input class="input" id="knPic" value="Rina Setiawati"/></div>
-        <div class="form-group"><label class="form-label">Caption &amp; Brief</label><textarea class="textarea" id="knCaption" required placeholder="Tulis caption atau brief produksi..."></textarea></div>
-      </form>
-    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmKonten').requestSubmit()">Simpan Jadwal</button>`);
-  };
-  window.Views.saveNewKonten = function (e) {
-    e.preventDefault();
-    const item = {
-      id: 'KNT-' + String(Store.data.konten.length + 1).padStart(3, '0'),
-      judul: document.getElementById('knJudul').value.trim(),
-      jenis: 'Konten Editorial',
-      kanal: document.getElementById('knKanal').value,
-      hari: Number(document.getElementById('knHari').value) || 17,
-      tgl_publikasi: (document.getElementById('knHari').value || 17) + ' Des 2026',
-      jam_publikasi: '15:00 WIB',
-      pic: document.getElementById('knPic').value.trim() || 'Tim Media',
-      status_alur: 'Menunggu Persetujuan',
-      caption: document.getElementById('knCaption').value.trim(),
-      hashtag: '#SIMHUMAS #KampusUnggul',
-      reach: 0, engagement: 0
+  function md() {
+    if (!Store.data.mediaData) {
+      Store.mutate(function (s) {
+        s.mediaData = {
+          campaigns: [], contents: [], ideas: [], resources: [], notes: [],
+          extra: {
+            targets: {}, manual: [], voice: {},
+            settings: {
+              accounts: ['@kampus.official'],
+              platforms: ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Threads'],
+              formats: ['Reels', 'Feed', 'Carousel', 'Story', 'Video'],
+              pillars: ['Inspiration', 'Education', 'Engagement', 'Community & Social Proof', 'Behind The Scenes', 'Trend & Entertainment', 'Storytelling'],
+              colors: ['#0B2945', '#087E85', '#D97706', '#15803D', '#B42318', '#6D28D9'],
+              teams: ['Staf Media']
+            }
+          }
+        };
+      });
+    }
+    return Store.data.mediaData;
+  }
+
+  function mSet() {
+    const d = md();
+    const s = (d.extra && d.extra.settings) || {};
+    return {
+      accounts: s.accounts && s.accounts.length ? s.accounts : ['@kampus.official'],
+      platforms: s.platforms && s.platforms.length ? s.platforms : ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Threads'],
+      formats: s.formats && s.formats.length ? s.formats : ['Reels', 'Feed', 'Carousel', 'Story', 'Video'],
+      pillars: s.pillars && s.pillars.length ? s.pillars : ['Inspiration', 'Education', 'Engagement', 'Behind The Scenes', 'Storytelling'],
+      colors: s.colors && s.colors.length ? s.colors : ['#0B2945', '#087E85', '#D97706', '#15803D', '#B42318', '#6D28D9'],
+      teams: s.teams && s.teams.length ? s.teams : ['Rina Setiawati', 'Dimas Aditya', 'Bagus Pratama']
     };
-    Store.mutate(function (s) { s.konten.unshift(item); });
-    _selectedKontenId = item.id;
-    App.closeModal();
-    App.rerenderActive();
-    App.toast('Jadwal konten "' + item.judul + '" ditambahkan!', 'ok');
-    API.call('konten.create', item).catch(function () {});
-  };
+  }
 
-  // --------------------------------------------------------------------------
-  // 2. DIGITAL ASSET MANAGEMENT (Sesuai Stitch #19)
-  // --------------------------------------------------------------------------
-  let _damCat = 'Semua';
+  function engOf(c) {
+    return (Number(c.likes) || 0) + (Number(c.comments) || 0) + (Number(c.shares) || 0) + (Number(c.saves) || 0);
+  }
+  function erOf(c) {
+    const r = Number(c.reach) || 0;
+    return r > 0 ? (engOf(c) / r) * 100 : 0;
+  }
+  function fmtNum(n) { return Number(n || 0).toLocaleString('id-ID'); }
+  function fmtRp(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
+  function todayIso() { return new Date().toISOString().slice(0, 10); }
+  function statusBadgeHtml(st) {
+    const k = STATUS_LABELS[st] ? st : 'draft';
+    return `<span class="pv-status pv-st-${k}">${esc(STATUS_LABELS[k])}</span>`;
+  }
+  function campColor(cid) {
+    const c = md().campaigns.find(x => x.id === cid);
+    return (c && c.color) || '#0B2945';
+  }
+  function campName(cid) {
+    const c = md().campaigns.find(x => x.id === cid);
+    return (c && c.name) || '-';
+  }
 
-  window.Views.dam = function () {
-    const cats = ['Semua', 'Bank Foto Kegiatan', 'Bank Video', 'Logo Resmi Kampus', 'Template Desain', 'Brand Guidelines', 'Arsip Poster & Banner'];
-    return `
-      <div class="container">
-        <div class="page-header">
-          <div>
-            <div class="page-eyebrow">SIM-HUMAS • REPOSITORI RESMI</div>
-            <h1 class="page-title">Digital Asset Management (DAM)</h1>
-            <p class="page-sub">Pusat arsip aset visual, identitas merek, dokumentasi kegiatan, dan materi publikasi resmi kampus.</p>
-          </div>
-          <div class="card" style="padding:10px 16px;display:flex;align-items:center;gap:12px;">
-            <span class="drop-ico bg-navy-soft">${icon('database')}</span>
-            <div><strong class="tabular">1.428 Aset</strong><small style="display:block;color:var(--text-muted);">72% Kapasitas Drive</small></div>
-          </div>
-        </div>
-
-        <div class="filter-bar">
-          <input type="search" class="input" id="damSearch" placeholder="Cari nama aset, kata kunci, atau kode arsip..." oninput="Views.renderDamGrid()" />
-          <div class="tab-bar">
-            ${cats.map(c => `<button type="button" class="tab-btn ${_damCat === c ? 'active' : ''}" onclick="Views.setDamCat('${c}')">${c}</button>`).join('')}
-          </div>
-        </div>
-
-        <div class="grid grid-3" id="damGrid"></div>
-      </div>
-    `;
-  };
-
-  window.Views.setDamCat = function (c) { _damCat = c; App.rerenderActive(); };
-  window.Views.renderDamGrid = function () {
-    const el = document.getElementById('damGrid');
-    if (!el) return;
-    const q = (document.getElementById('damSearch')?.value || '').toLowerCase();
-    const list = Store.data.dam.filter(a => {
-      if (_damCat !== 'Semua' && a.kategori !== _damCat) return false;
-      if (q && !(a.judul + ' ' + a.kegiatan + ' ' + a.kode + ' ' + a.format).toLowerCase().includes(q)) return false;
-      return true;
-    });
-    el.innerHTML = list.map(a => `
-      <div class="card card-hover" style="padding:0;overflow:hidden;display:flex;flex-direction:column;">
-        <div style="height:130px;background:linear-gradient(135deg,${a.warna || '#0B2945'},#103B50);padding:14px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span class="pill" style="background:rgba(0,0,0,0.4);color:#fff;">${esc(a.kategori)}</span>
-            <span class="pill" style="background:#fff;color:#0B2945;">${esc(a.format)}</span>
-          </div>
-          <div style="opacity:0.85;font-size:12px;">${icon('images')} ${esc(a.kode)} • ${esc(a.kegiatan)}</div>
-        </div>
-        <div style="padding:16px;flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
-          <div>
-            <small style="color:var(--text-muted);">${esc(a.kegiatan)} • ${esc(a.tahun)}</small>
-            <h3 style="margin:4px 0 6px;font-size:15px;">${esc(a.judul)}</h3>
-            <small style="color:var(--text-secondary);">${esc(a.ukuran)} • ${esc(a.jumlah_item)}</small>
-          </div>
-          <div class="grid grid-2" style="gap:8px;">
-            <button type="button" class="btn btn-outline btn-sm" onclick="App.toast('Pratinjau ${esc(a.kode)} dibuka','ok')">${icon('eye')} Preview</button>
-            <button type="button" class="btn btn-gold btn-sm" onclick="App.toast('Mengunduh ${esc(a.judul)} (${esc(a.ukuran)})','ok')">${icon('download')} Download</button>
-          </div>
-        </div>
-      </div>
-    `).join('') || '<div class="card" style="grid-column:1/-1;text-align:center;color:var(--text-muted);">Aset tidak ditemukan.</div>';
-  };
-
-  // --------------------------------------------------------------------------
-  // 3. MEDIA ANALYTICS DASHBOARD (Sesuai Stitch #20)
-  // --------------------------------------------------------------------------
-  window.Views.analytics = function () {
-    const platforms = [
-      { code: 'IG', name: 'Instagram', sub: '742K Reach • ER 7,8%', pct: 40, color: '#0B2945' },
-      { code: 'TT', name: 'TikTok', sub: '588K Reach • ER 9,1%', pct: 32, color: '#F5C443' },
-      { code: 'YT', name: 'YouTube', sub: '245K Views • ER 4,6%', pct: 13, color: '#B42318' },
-      { code: 'WEB', name: 'Website Kampus', sub: '168K Kunjungan • 3m 12d', pct: 9, color: '#1D4ED8' },
-      { code: 'FB', name: 'Facebook', sub: '97K Reach • ER 3,2%', pct: 6, color: '#64748B' }
+  function mediaSubNav(activeRoute) {
+    const tabs = [
+      ['media', 'Dashboard', 'grid'],
+      ['media-kalender', 'Kalender Konten', 'calendar-check'],
+      ['media-toolkit', 'Content Toolkit', 'palette'],
+      ['media-campaign', 'Campaign', 'flag'],
+      ['media-ideas', 'Bank Ideas', 'sparkles'],
+      ['dam', 'Resources & DAM', 'images'],
+      ['analytics', 'Analytics', 'trending-up']
     ];
     return `
+      <div class="pv-subnav no-print">
+        <div class="pv-tabs">
+          ${tabs.map(t => `<a href="#/${t[0]}" class="pv-tab ${activeRoute === t[0] ? 'active' : ''}">${icon(t[2])} <span>${t[1]}</span></a>`).join('')}
+        </div>
+        <div class="pv-actions">
+          <button type="button" class="btn btn-outline btn-xs" onclick="Views.openMediaSettingsModal()">${icon('settings')} Master Media</button>
+          <button type="button" class="btn btn-navy btn-xs" onclick="Views.openAiAssistantModal()">${icon('sparkles')} AI Assistant</button>
+          <button type="button" class="btn btn-gold btn-xs" onclick="Views.openQuickAddMediaModal()">${icon('plus')} Buat Baru</button>
+        </div>
+      </div>
+    `;
+  }
+
+  // ==========================================================================
+  // 1. DASHBOARD MEDIA (Publivia Ringkasan, Prioritas Kerja & Performance)
+  // ==========================================================================
+  let _dashTrendMetric = 'reach';
+
+  window.Views.media = function () {
+    const d = md();
+    const u = Store.user || { nama: 'Tim Media' };
+    const today = todayIso();
+    const ym = today.slice(0, 7);
+    const hr = new Date().getHours();
+    const greet = hr < 11 ? 'Selamat pagi' : hr < 15 ? 'Selamat siang' : hr < 18 ? 'Selamat sore' : 'Selamat malam';
+
+    const contents = d.contents || [];
+    const monthItems = contents.filter(c => (c.date || '').startsWith(ym));
+    const draftCnt = contents.filter(c => c.status === 'draft').length;
+    const progCnt = contents.filter(c => c.status === 'in_progress').length;
+    const doneCnt = contents.filter(c => c.status === 'content_done').length;
+    const revCnt = contents.filter(c => c.status === 'revision').length;
+    const schedCnt = contents.filter(c => c.status === 'scheduled').length;
+    const lateDeadline = contents.filter(c => c.deadline && c.deadline < today && c.status !== 'published' && c.status !== 'scheduled');
+    const overduePost = contents.filter(c => c.date && c.date < today && c.status !== 'published');
+
+    // Prioritas kerja
+    const alerts = [];
+    overduePost.forEach(c => alerts.push({ kind: 'Lewat Jadwal', cls: 'pill-err', item: c, msg: `Jadwal ${c.date} belum berstatus Published.` }));
+    lateDeadline.forEach(c => {
+      if (!overduePost.some(x => x.id === c.id)) alerts.push({ kind: 'Deadline Terlewat', cls: 'pill-err', item: c, msg: `Deadline ${c.deadline} telah terlewat.` }));
+    });
+    contents.filter(c => c.status === 'revision').forEach(c => alerts.push({ kind: 'Revisi', cls: 'pill-warn', item: c, msg: 'Memerlukan revisi sebelum dijadwalkan.' }));
+    contents.filter(c => c.status === 'content_done').forEach(c => alerts.push({ kind: 'Siap Review', cls: 'pill-info', item: c, msg: 'Hasil konten selesai, siap ditinjau & dijadwalkan.' }));
+
+    // Performance bulan ini
+    const pubMonth = contents.filter(c => c.status === 'published' && ((c.date || '').startsWith(ym) || !c.date));
+    const totReach = pubMonth.reduce((a, c) => a + (Number(c.reach) || 0), 0);
+    const totEng = pubMonth.reduce((a, c) => a + engOf(c), 0);
+    const avgEr = totReach > 0 ? ((totEng / totReach) * 100).toFixed(2) : '0.00';
+
+    // Engagement per platform
+    const platMap = {};
+    contents.filter(c => c.status === 'published' || c.reach > 0).forEach(c => {
+      const p = c.platform || 'Lainnya';
+      if (!platMap[p]) platMap[p] = { reach: 0, eng: 0, cnt: 0 };
+      platMap[p].reach += Number(c.reach) || 0;
+      platMap[p].eng += engOf(c);
+      platMap[p].cnt++;
+    });
+
+    // Top 3 konten
+    const topContents = contents.slice().filter(c => c.reach > 0).sort((a, b) => erOf(b) - erOf(a)).slice(0, 3);
+
+    // 7 hari ke depan
+    const next7 = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+    const upcoming = contents.filter(c => c.date && c.date >= today && c.date <= next7).sort((a, b) => a.date.localeCompare(b.date));
+
+    // Idea siap pakai & Resource favorit
+    const readyIdeas = (d.ideas || []).filter(i => i.status !== 'Converted' && i.status !== 'Archived').slice(0, 4);
+    const favRes = (d.resources || []).filter(r => r.favorite).slice(0, 4);
+
+    return `
       <div class="container">
+        ${mediaSubNav('media')}
+
         <div class="page-header">
           <div>
-            <div class="page-eyebrow">KHUSUS KEPALA UNIT &amp; TIM MEDIA</div>
-            <h1 class="page-title">Media Analytics Dashboard</h1>
-            <p class="page-sub">Pemantauan kinerja publikasi digital, pertumbuhan audiens, dan efektivitas kampanye kampus.</p>
+            <div class="page-eyebrow">RINGKASAN MEDIA CENTER</div>
+            <h1 class="page-title">${greet}, ${esc(u.nama)}</h1>
+            <p class="page-sub">${new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
           </div>
           <div class="page-actions">
-            <button type="button" class="btn btn-gold btn-sm" onclick="window.print()">${icon('download')} Unduh Rekap Bulanan (PDF)</button>
+            <a href="#/media-kalender" class="btn btn-outline btn-sm">${icon('calendar')} Buka Kalender</a>
+            <button type="button" class="btn btn-navy btn-sm" onclick="Views.openIdeaModal()">${icon('sparkles')} Tambah Idea</button>
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openContentModal()">${icon('plus')} Tulis Konten</button>
           </div>
         </div>
 
-        <div class="grid grid-4 mb-24">
-          <div class="card stat-card"><span class="stat-label">PERTUMBUHAN FOLLOWERS</span><div class="stat-val tabular">+14.820</div><span class="pill pill-ok">↗ +12,4% vs bulan lalu</span></div>
-          <div class="card stat-card"><span class="stat-label">REACH &amp; IMPRESSIONS</span><div class="stat-val tabular">1,84 Jt</div><span class="pill pill-ok">↗ +18,7% jangkauan</span></div>
-          <div class="card stat-card"><span class="stat-label">ENGAGEMENT RATE</span><div class="stat-val tabular">6,42%</div><span class="pill pill-info">Di atas target 5,0%</span></div>
-          <div class="card card-navy stat-card"><span class="stat-label" style="color:rgba(255,255,255,0.75);">JUMLAH KONTEN TERBIT</span><div class="stat-val tabular">128</div><small style="color:var(--gold);">92% sesuai jadwal editorial • 5 Kanal</small></div>
+        <!-- 8 Stat Cards -->
+        <div class="pv-stat-grid">
+          <div class="pv-stat"><div class="pv-stat-top"><span>Konten bulan ini</span>${icon('file-text')}</div><div class="pv-stat-val tabular">${monthItems.length}</div><div class="pv-stat-sub">semua status</div></div>
+          <div class="pv-stat"><div class="pv-stat-top"><span>Draft</span>${icon('clock')}</div><div class="pv-stat-val tabular">${draftCnt}</div><div class="pv-stat-sub">belum dimulai</div></div>
+          <div class="pv-stat"><div class="pv-stat-top"><span>Sedang dikerjakan</span>${icon('activity')}</div><div class="pv-stat-val tabular" style="color:var(--info-text,#1D4ED8);">${progCnt}</div><div class="pv-stat-sub">dalam produksi</div></div>
+          <div class="pv-stat"><div class="pv-stat-top"><span>Konten selesai</span>${icon('check-circle')}</div><div class="pv-stat-val tabular" style="color:#0F766E;">${doneCnt}</div><div class="pv-stat-sub">siap direview</div></div>
+          <div class="pv-stat"><div class="pv-stat-top"><span>Revisi</span>${icon('alert')}</div><div class="pv-stat-val tabular" style="color:var(--warn-text);">${revCnt}</div><div class="pv-stat-sub">perlu perbaikan</div></div>
+          <div class="pv-stat"><div class="pv-stat-top"><span>Terjadwal</span>${icon('calendar-check')}</div><div class="pv-stat-val tabular">${schedCnt}</div><div class="pv-stat-sub">siap tayang</div></div>
+          <div class="pv-stat"><div class="pv-stat-top"><span>Deadline terlewat</span>${icon('alert')}</div><div class="pv-stat-val tabular" style="color:var(--danger);">${lateDeadline.length}</div><div class="pv-stat-sub">belum selesai</div></div>
+          <div class="pv-stat"><div class="pv-stat-top"><span>Lewat jadwal</span>${icon('calendar')}</div><div class="pv-stat-val tabular" style="color:var(--danger);">${overduePost.length}</div><div class="pv-stat-sub">belum tayang</div></div>
         </div>
 
-        <div class="grid grid-3-2 mb-24">
+        <!-- Action Center: Prioritas Kerja -->
+        <div class="pv-action-center">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div>
+              <span class="pill pill-err">PERLU TINDAKAN</span>
+              <h2 style="margin:6px 0 2px;font-size:17px;">Prioritas Kerja (${alerts.length})</h2>
+              <small style="color:var(--text-secondary);">${alerts.length ? 'Hal yang perlu segera ditindaklanjuti tim media.' : 'Semua jadwal & deadline terkendali!'}</small>
+            </div>
+          </div>
+          ${alerts.slice(0, 5).map(a => `
+            <div class="pv-action-row">
+              <div>
+                <span class="pill ${a.cls}">${esc(a.kind)}</span>
+                <strong style="margin-left:6px;font-size:13.5px;">${esc(a.item.title)}</strong>
+                <small style="display:block;color:var(--text-muted);margin-top:2px;">${esc(a.item.account || '-')} • ${esc(a.item.platform)} • ${esc(a.msg)}</small>
+              </div>
+              <button type="button" class="btn btn-outline btn-xs" onclick="Views.openContentModal('${esc(a.item.id)}')">Lihat / Edit</button>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Performance & Top Content -->
+        <div class="card mb-24">
+          <div class="sec-head">
+            <div><h2 class="sec-title">Performance Konten Tayang</h2><small style="color:var(--text-muted);">Ringkasan metrik konten bulan ini</small></div>
+            <a href="#/analytics" class="btn btn-outline btn-xs">Buka Analytics Lengkap</a>
+          </div>
+          <div class="grid grid-4 mb-16">
+            <div class="pv-stat"><span class="stat-label">Total Reach / View</span><div class="stat-val tabular" style="font-size:22px;">${fmtNum(totReach)}</div></div>
+            <div class="pv-stat"><span class="stat-label">Total Engagement</span><div class="stat-val tabular" style="font-size:22px;">${fmtNum(totEng)}</div></div>
+            <div class="pv-stat"><span class="stat-label">Rata-rata ER</span><div class="stat-val tabular" style="font-size:22px;color:var(--ok-text);">${avgEr}%</div></div>
+            <div class="pv-stat"><span class="stat-label">Konten Tayang</span><div class="stat-val tabular" style="font-size:22px;">${pubMonth.length}</div></div>
+          </div>
+          <div class="grid grid-2">
+            <div style="padding:14px;background:var(--bg-subtle);border-radius:10px;">
+              <strong style="font-size:13.5px;display:block;margin-bottom:10px;">Konten Terbaik (ER Tertinggi)</strong>
+              ${topContents.map((c, idx) => `
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-light);font-size:12.5px;cursor:pointer;" onclick="Views.openContentModal('${esc(c.id)}')">
+                  <div style="min-width:0;flex:1;padding-right:8px;">
+                    <strong>#${idx + 1} ${esc(c.title)}</strong>
+                    <small style="display:block;color:var(--text-muted);">${esc(c.platform)} • Reach ${fmtNum(c.reach)}</small>
+                  </div>
+                  <span class="pill pill-ok tabular">${erOf(c).toFixed(2)}% ER</span>
+                </div>
+              `).join('') || '<small style="color:var(--text-muted);">Belum ada data metrik.</small>'}
+            </div>
+            <div style="padding:14px;background:var(--bg-subtle);border-radius:10px;">
+              <strong style="font-size:13.5px;display:block;margin-bottom:10px;">Engagement per Platform</strong>
+              ${Object.keys(platMap).map(p => {
+                const maxEng = Math.max(1, ...Object.values(platMap).map(x => x.eng));
+                const pct = Math.round((platMap[p].eng / maxEng) * 100);
+                return `
+                  <div style="margin-bottom:10px;">
+                    <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;">
+                      <strong>${esc(p)} (${platMap[p].cnt})</strong>
+                      <span class="tabular">${fmtNum(platMap[p].eng)} eng</span>
+                    </div>
+                    <div class="pv-prog-bar"><i style="width:${pct}%;"></i></div>
+                  </div>
+                `;
+              }).join('') || '<small style="color:var(--text-muted);">Belum ada data platform.</small>'}
+            </div>
+          </div>
+        </div>
+
+        <!-- Idea Siap Pakai & Resource Favorit -->
+        <div class="grid grid-2 mb-24">
           <div class="card">
             <div class="sec-head">
-              <h2 class="sec-title">Tren Performa Bulanan</h2>
-              <small style="color:var(--text-muted);">● Reach (Ribu) &nbsp; <span style="color:var(--gold);">●</span> Engagement (%)</small>
+              <h2 class="sec-title">Idea Siap Pakai (${readyIdeas.length})</h2>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn btn-outline btn-xs" onclick="Views.openRandomIdeaModal()">Acak Idea</button>
+                <a href="#/media-ideas" class="btn btn-outline btn-xs">Lihat Semua</a>
+              </div>
             </div>
-            <svg viewBox="0 0 540 190" style="width:100%;height:auto;">
-              <line x1="36" y1="30" x2="520" y2="30" stroke="var(--border-light)"/>
-              <line x1="36" y1="80" x2="520" y2="80" stroke="var(--border-light)"/>
-              <line x1="36" y1="130" x2="520" y2="130" stroke="var(--border-light)"/>
-              <polyline fill="none" stroke="#0B2945" stroke-width="3" points="60,122 150,104 240,94 330,74 420,50 505,28"/>
-              <polyline fill="none" stroke="#F5C443" stroke-width="3" points="60,144 150,132 240,124 330,112 420,96 505,82"/>
-              ${[['Jul',60,122],['Agu',150,104],['Sep',240,94],['Okt',330,74],['Nov',420,50],['Des',505,28]].map(p => `
-                <circle cx="${p[1]}" cy="${p[2]}" r="4.5" fill="#0B2945"/>
-                <text x="${p[1]}" y="172" text-anchor="middle" font-size="11" fill="var(--text-muted)">${p[0]}</text>
-              `).join('')}
-            </svg>
-            <div class="grid grid-3 mt-16" style="background:var(--bg-subtle);padding:12px;border-radius:10px;">
-              <div><small style="color:var(--text-muted);display:block;">Puncak Jangkauan</small><strong>1,84 Jt (Des)</strong></div>
-              <div><small style="color:var(--text-muted);display:block;">Rata-rata Bulanan</small><strong>1,29 Jt Reach</strong></div>
-              <div><small style="color:var(--text-muted);display:block;">Pertumbuhan Kuartal</small><strong style="color:var(--ok-text);">+34,2%</strong></div>
-            </div>
+            ${readyIdeas.map(i => `
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-light);gap:8px;">
+                <div style="min-width:0;flex:1;">
+                  <strong style="font-size:13px;display:block;">${esc(i.title)}</strong>
+                  <small style="color:var(--text-muted);">${esc(i.brand)} • ${esc(i.platform)} • ${esc(i.format)}</small>
+                </div>
+                <button type="button" class="btn btn-gold btn-xs" onclick="Views.convertIdeaToContent('${esc(i.id)}')">Pakai</button>
+              </div>
+            `).join('') || '<small style="color:var(--text-muted);">Belum ada ide tersimpan.</small>'}
           </div>
 
           <div class="card">
-            <h2 class="sec-title mb-16">Performa Per Platform</h2>
-            <div style="display:flex;flex-direction:column;gap:14px;">
-              ${platforms.map(p => `
+            <div class="sec-head">
+              <h2 class="sec-title">Resource Favorit (${favRes.length})</h2>
+              <a href="#/dam" class="btn btn-outline btn-xs">Buka Resources</a>
+            </div>
+            ${favRes.map(r => `
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-light);gap:8px;cursor:pointer;" onclick="Views.openResourceModal('${esc(r.id)}')">
+                <div style="min-width:0;flex:1;">
+                  <strong style="font-size:13px;display:block;">★ ${esc(r.title)}</strong>
+                  <small style="color:var(--text-muted);">${esc(r.type)} • ${esc(r.resourceType)}</small>
+                </div>
+                ${icon('arrow-right')}
+              </div>
+            `).join('') || '<small style="color:var(--text-muted);">Tandai resource sebagai favorit agar tampil di sini.</small>'}
+          </div>
+        </div>
+
+        <!-- Jadwal 7 Hari & Progress Campaign -->
+        <div class="grid grid-2">
+          <div class="card">
+            <div class="sec-head"><h2 class="sec-title">Jadwal 7 Hari ke Depan (${upcoming.length})</h2><a href="#/media-kalender" class="btn btn-outline btn-xs">Semua</a></div>
+            ${upcoming.map(c => `
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-light);gap:8px;cursor:pointer;" onclick="Views.openContentModal('${esc(c.id)}')">
                 <div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-                    <div style="display:flex;align-items:center;gap:10px;">
-                      <span style="width:32px;height:32px;border-radius:8px;background:${p.color};color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">${p.code}</span>
-                      <div><strong style="font-size:13px;display:block;">${p.name}</strong><small style="color:var(--text-muted);">${p.sub}</small></div>
-                    </div>
-                    <strong class="tabular">${p.pct}%</strong>
+                  <strong style="font-size:13px;display:block;">${esc(c.title)}</strong>
+                  <small style="color:var(--text-muted);">${esc(c.date)} ${esc(c.time)} • ${esc(c.platform)} (${esc(c.account)})</small>
+                </div>
+                ${statusBadgeHtml(c.status)}
+              </div>
+            `).join('') || '<small style="color:var(--text-muted);">Tidak ada jadwal konten dalam 7 hari ke depan.</small>'}
+          </div>
+
+          <div class="card">
+            <div class="sec-head"><h2 class="sec-title">Progress Campaign</h2><a href="#/media-campaign" class="btn btn-outline btn-xs">Lihat Semua</a></div>
+            ${(d.campaigns || []).slice(0, 4).map(cmp => {
+              const pub = contents.filter(c => c.campaignId === cmp.id && c.status === 'published').length;
+              const tot = contents.filter(c => c.campaignId === cmp.id).length;
+              const pct = Math.min(100, Math.round((pub / Math.max(1, cmp.target)) * 100));
+              return `
+                <div style="margin-bottom:12px;">
+                  <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+                    <strong><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(cmp.color)};margin-right:6px;"></span>${esc(cmp.name)}</strong>
+                    <span class="tabular">${pub}/${cmp.target} tayang (${tot} total)</span>
                   </div>
-                  <div class="prog-track"><div class="prog-fill" style="width:${p.pct * 2.2}%;background:${p.color};"></div></div>
+                  <div class="pv-prog-bar"><i style="width:${pct}%;background:${esc(cmp.color)};"></i></div>
+                </div>
+              `;
+            }).join('') || '<small style="color:var(--text-muted);">Belum ada campaign aktif.</small>'}
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  // ==========================================================================
+  // 2. KALENDER KONTEN (Bulanan Drag & Drop, Tray, Filter, Daftar & Export)
+  // ==========================================================================
+  let _calY = new Date().getFullYear();
+  let _calM = new Date().getMonth();
+  let _calView = 'calendar';
+  let _calF = { q: '', acc: '', st: '', plat: '', camp: '', pil: '' };
+
+  function calFiltered() {
+    return (md().contents || []).filter(c => {
+      if (_calF.q && !((c.title || '') + ' ' + (c.caption || '') + ' ' + (c.pic || '')).toLowerCase().includes(_calF.q.toLowerCase())) return false;
+      if (_calF.acc && c.account !== _calF.acc) return false;
+      if (_calF.st && c.status !== _calF.st) return false;
+      if (_calF.plat && c.platform !== _calF.plat) return false;
+      if (_calF.camp && c.campaignId !== _calF.camp) return false;
+      if (_calF.pil && c.pillar !== _calF.pil) return false;
+      return true;
+    });
+  }
+
+  window.Views['media-kalender'] = function () {
+    const d = md();
+    const s = mSet();
+    const visible = calFiltered();
+    const unscheduled = visible.filter(c => !c.date);
+    const today = todayIso();
+
+    const firstDay = new Date(_calY, _calM, 1);
+    const monthLabel = firstDay.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    const startOffset = (firstDay.getDay() + 6) % 7; // Senin = 0
+    const startCell = new Date(_calY, _calM, 1 - startOffset);
+
+    const cells = [];
+    for (let i = 0; i < 42; i++) {
+      const dt = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i);
+      const iso = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+      const items = visible.filter(c => c.date === iso);
+      cells.push({ dt, iso, inMonth: dt.getMonth() === _calM, isToday: iso === today, items });
+    }
+
+    return `
+      <div class="container">
+        ${mediaSubNav('media-kalender')}
+
+        <div class="page-header">
+          <div>
+            <div class="page-eyebrow">PERENCANAAN EDITORIAL</div>
+            <h1 class="page-title">Kalender Konten</h1>
+            <p class="page-sub">Tarik kartu konten ke tanggal lain untuk menjadwalkan ulang. Klik kartu untuk membuka detail, brief, metrik &amp; catatan tim.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn btn-outline btn-sm" onclick="Views.openCalExportModal()">${icon('download')} Export Tabel</button>
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openContentModal()">${icon('plus')} Tambah Konten</button>
+          </div>
+        </div>
+
+        <!-- Toolbar Filter -->
+        <div class="pv-toolbar">
+          <input type="search" class="input pv-search" placeholder="Cari judul, caption, PIC..." value="${esc(_calF.q)}" oninput="Views.setCalFilter('q', this.value)" />
+          <select class="select" onchange="Views.setCalFilter('acc', this.value)">
+            <option value="">Semua akun</option>
+            ${s.accounts.map(a => `<option value="${esc(a)}" ${_calF.acc === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+          </select>
+          <select class="select" onchange="Views.setCalFilter('st', this.value)">
+            <option value="">Semua status</option>
+            ${STATUS_LIST.map(st => `<option value="${st}" ${_calF.st === st ? 'selected' : ''}>${STATUS_LABELS[st]}</option>`).join('')}
+          </select>
+          <select class="select" onchange="Views.setCalFilter('plat', this.value)">
+            <option value="">Semua platform</option>
+            ${s.platforms.map(p => `<option value="${esc(p)}" ${_calF.plat === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+          </select>
+          <select class="select" onchange="Views.setCalFilter('camp', this.value)">
+            <option value="">Semua campaign</option>
+            ${(d.campaigns || []).map(c => `<option value="${esc(c.id)}" ${_calF.camp === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+          </select>
+          <select class="select" onchange="Views.setCalFilter('pil', this.value)">
+            <option value="">Semua pillar</option>
+            ${s.pillars.map(p => `<option value="${esc(p)}" ${_calF.pil === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+          </select>
+          <button type="button" class="btn btn-outline btn-xs" onclick="Views.resetCalFilter()">Reset</button>
+          <div class="tab-bar" style="margin-left:auto;">
+            <button type="button" class="tab-btn ${_calView === 'calendar' ? 'active' : ''}" onclick="Views.setCalView('calendar')">Kalender</button>
+            <button type="button" class="tab-btn ${_calView === 'list' ? 'active' : ''}" onclick="Views.setCalView('list')">Daftar (${visible.length})</button>
+          </div>
+        </div>
+
+        <!-- Tray Belum Dijadwalkan -->
+        <div class="pv-tray" ondragover="event.preventDefault();this.classList.add('is-drop')" ondragleave="this.classList.remove('is-drop')" ondrop="Views.dropContentOnDate(event, '')">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:13px;">Belum Dijadwalkan (${unscheduled.length})</strong>
+            <small style="color:var(--text-muted);">Tarik ke tanggal di bawah atau klik untuk mengatur jadwal</small>
+          </div>
+          <div class="pv-tray-items">
+            ${unscheduled.map(c => `
+              <div class="pv-chip" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${esc(c.id)}')" onclick="Views.openContentModal('${esc(c.id)}')" style="border-left-color:${esc(campColor(c.campaignId))};">
+                <span class="pv-chip-title">${esc(c.title)}</span>
+                <span class="pv-chip-meta"><span>${esc(c.platform)} • ${esc(c.type)}</span><span>${esc(STATUS_LABELS[c.status] || 'Draft')}</span></span>
+              </div>
+            `).join('') || '<small style="color:var(--text-muted);">Semua konten yang sesuai filter sudah terjadwal.</small>'}
+          </div>
+        </div>
+
+        ${_calView === 'calendar' ? `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button type="button" class="btn btn-outline btn-xs" onclick="Views.shiftCalMonth(-1)">◀</button>
+                <strong style="font-size:17px;min-width:160px;text-align:center;text-transform:capitalize;">${esc(monthLabel)}</strong>
+                <button type="button" class="btn btn-outline btn-xs" onclick="Views.shiftCalMonth(1)">▶</button>
+                <button type="button" class="btn btn-navy btn-xs" onclick="Views.goCalToday()">Hari Ini</button>
+              </div>
+              <small style="color:var(--text-muted);">Total tampil: <strong>${visible.length}</strong> konten</small>
+            </div>
+
+            <div class="pv-cal-grid pv-cal-desktop">
+              ${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(h => `<div class="pv-cal-dow">${h}</div>`).join('')}
+              ${cells.map(cell => `
+                <div class="pv-cal-cell ${cell.inMonth ? '' : 'is-out'} ${cell.isToday ? 'is-today' : ''}"
+                     ondragover="event.preventDefault();this.classList.add('is-drop')"
+                     ondragleave="this.classList.remove('is-drop')"
+                     ondrop="Views.dropContentOnDate(event, '${cell.iso}')">
+                  <div class="pv-cal-day">
+                    <span>${cell.dt.getDate()}</span>
+                    <button type="button" class="pv-cal-add" title="Tambah konten pada ${cell.iso}" onclick="Views.openContentModal('', '${cell.iso}')">+</button>
+                  </div>
+                  ${cell.items.map(c => `
+                    <div class="pv-chip" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${esc(c.id)}')" onclick="Views.openContentModal('${esc(c.id)}')" style="border-left-color:${esc(campColor(c.campaignId))};">
+                      <span class="pv-chip-title">${esc(c.title)}</span>
+                      <span class="pv-chip-meta"><span>${esc(c.time || '')} ${esc(c.platform)}</span><span>${esc(STATUS_LABELS[c.status] || '')}</span></span>
+                    </div>
+                  `).join('')}
                 </div>
               `).join('')}
             </div>
-          </div>
-        </div>
 
-        <div class="card">
-          <h2 class="sec-title mb-16">Konten Dengan Performa Terbaik</h2>
+            <!-- Mobile Agenda -->
+            <div class="pv-cal-mobile">
+              ${cells.filter(c => c.inMonth && c.items.length).map(cell => `
+                <div style="padding:10px;border:1px solid var(--border-light);border-radius:8px;">
+                  <strong style="font-size:13px;display:block;margin-bottom:6px;">${cell.iso}</strong>
+                  ${cell.items.map(c => `
+                    <div class="pv-chip" style="margin-bottom:4px;border-left-color:${esc(campColor(c.campaignId))};" onclick="Views.openContentModal('${esc(c.id)}')">
+                      <span class="pv-chip-title">${esc(c.title)}</span>
+                      <span class="pv-chip-meta"><span>${esc(c.platform)} • ${esc(c.time)}</span><span>${esc(STATUS_LABELS[c.status] || '')}</span></span>
+                    </div>
+                  `).join('')}
+                </div>
+              `).join('') || '<div style="text-align:center;padding:20px;color:var(--text-muted);">Belum ada jadwal di bulan ini.</div>'}
+            </div>
+          </div>
+        ` : `
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>Konten &amp; Kanal</th><th>Tanggal Terbit</th><th>Reach / Views</th><th>Engagement</th><th>ER (%)</th><th>Status</th></tr></thead>
+              <thead><tr><th>Tanggal</th><th>Judul Konten</th><th>Akun &amp; Platform</th><th>Pillar</th><th>Status</th><th>PIC</th><th>Reach / ER</th></tr></thead>
               <tbody>
-                ${Store.data.konten.map(k => {
-                  const er = k.reach ? ((k.engagement / k.reach) * 100).toFixed(2) : '0.00';
-                  return `
-                    <tr>
-                      <td><strong>${esc(k.judul)}</strong><small style="display:block;color:var(--text-muted);">${esc(k.kanal)} • ${esc(k.jenis)}</small></td>
-                      <td>${esc(k.tgl_publikasi)}</td>
-                      <td class="tabular"><strong>${Number(k.reach || 0).toLocaleString('id-ID')}</strong></td>
-                      <td class="tabular">${Number(k.engagement || 0).toLocaleString('id-ID')}</td>
-                      <td class="tabular" style="color:var(--ok-text);font-weight:700;">${er}%</td>
-                      <td>${pill(Number(er) > 8 ? 'Viral' : 'Unggulan')}</td>
-                    </tr>
-                  `;
-                }).join('')}
+                ${visible.map(c => `
+                  <tr style="cursor:pointer;" onclick="Views.openContentModal('${esc(c.id)}')">
+                    <td class="tabular">${esc(c.date || 'Belum diatur')}<small style="display:block;color:var(--text-muted);">${esc(c.time || '')}</small></td>
+                    <td><strong>${esc(c.title)}</strong><small style="display:block;color:var(--text-muted);">${esc(campName(c.campaignId))}</small></td>
+                    <td>${esc(c.account)}<small style="display:block;color:var(--text-muted);">${esc(c.platform)} • ${esc(c.type)}</small></td>
+                    <td><small>${esc(c.pillar || '-')}</small></td>
+                    <td>${statusBadgeHtml(c.status)}</td>
+                    <td>${esc(c.pic || '-')}</td>
+                    <td class="tabular">${fmtNum(c.reach)} <small style="color:var(--ok-text);">(${erOf(c).toFixed(2)}%)</small></td>
+                  </tr>
+                `).join('') || '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted);">Tidak ada konten yang cocok.</td></tr>'}
               </tbody>
             </table>
           </div>
+        `}
+      </div>
+    `;
+  };
+
+  window.Views.setCalFilter = function (k, v) { _calF[k] = v; App.rerenderActive(); };
+  window.Views.resetCalFilter = function () { _calF = { q: '', acc: '', st: '', plat: '', camp: '', pil: '' }; App.rerenderActive(); };
+  window.Views.setCalView = function (v) { _calView = v; App.rerenderActive(); };
+  window.Views.shiftCalMonth = function (d) { _calM += d; if (_calM < 0) { _calM = 11; _calY--; } if (_calM > 11) { _calM = 0; _calY++; } App.rerenderActive(); };
+  window.Views.goCalToday = function () { const n = new Date(); _calY = n.getFullYear(); _calM = n.getMonth(); App.rerenderActive(); };
+
+  window.Views.dropContentOnDate = function (e, targetDate) {
+    e.preventDefault();
+    document.querySelectorAll('.is-drop').forEach(el => el.classList.remove('is-drop'));
+    const id = e.dataTransfer.getData('text/plain');
+    if (!id) return;
+    let moved = null;
+    Store.mutate(function (s) {
+      const c = (s.mediaData.contents || []).find(x => x.id === id);
+      if (c) {
+        c.date = targetDate;
+        if (targetDate && !c.time) c.time = '18:00';
+        if (!targetDate) c.time = '';
+        moved = c;
+      }
+    });
+    if (moved) {
+      App.rerenderActive();
+      App.toast(targetDate ? `Konten dijadwalkan ke ${targetDate}` : 'Konten dipindahkan ke tray belum dijadwalkan', 'ok');
+      API.call('media.moveContent', { id: moved.id, date: moved.date, time: moved.time, status: moved.status }).catch(function () {});
+    }
+  };
+
+  // ==========================================================================
+  // 3. CONTENT TOOLKIT (Brand Voice + Rencana Bulanan + AI Generator)
+  // ==========================================================================
+  let _tkAcc = '';
+  let _tkPlanPreview = [];
+
+  window.Views['media-toolkit'] = function () {
+    const s = mSet();
+    if (!_tkAcc || s.accounts.indexOf(_tkAcc) === -1) _tkAcc = s.accounts[0];
+    const d = md();
+    const voice = (d.extra && d.extra.voice && d.extra.voice[_tkAcc]) || { tones: [], address: '', words: '', avoid: '', emoji: 'few', length: 'medium', lang: 'id', cta: '', samples: '' };
+    const besok = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+
+    return `
+      <div class="container">
+        ${mediaSubNav('media-toolkit')}
+
+        <div class="page-header">
+          <div>
+            <div class="page-eyebrow">STRATEGI &amp; PRODUKSI CERDAS</div>
+            <h1 class="page-title">Content Toolkit</h1>
+            <p class="page-sub">Atur Brand Voice per akun dan susun Rencana Konten Bulanan otomatis sebelum dimasukkan ke Kalender.</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <label style="font-size:12.5px;font-weight:700;">Akun:</label>
+            <select class="select" style="width:auto;" onchange="Views.setToolkitAccount(this.value)">
+              ${s.accounts.map(a => `<option value="${esc(a)}" ${_tkAcc === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-2" style="align-items:start;">
+          <!-- Brand Voice per Akun -->
+          <div class="card">
+            <div class="sec-head">
+              <div><h2 class="sec-title">Brand Voice — ${esc(_tkAcc)}</h2><small style="color:var(--text-muted);">Gaya bahasa resmi yang dipakai saat menyusun caption &amp; brief.</small></div>
+            </div>
+            <form onsubmit="Views.saveToolkitVoice(event)">
+              <div class="form-group">
+                <label class="form-label">Nada / Tone (pilih maks. 3)</label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  ${VOICE_TONES.map(t => `
+                    <label style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid var(--border);border-radius:999px;font-size:12px;cursor:pointer;">
+                      <input type="checkbox" name="tkTone" value="${t}" ${(voice.tones || []).indexOf(t) > -1 ? 'checked' : ''} /> ${t}
+                    </label>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="grid grid-2">
+                <div class="form-group"><label class="form-label">Sapaan Audiens</label><input class="input" id="tkVoiceAddr" value="${esc(voice.address || '')}" placeholder="Mis. Sobat Kampus"/></div>
+                <div class="form-group"><label class="form-label">Bahasa</label><select class="select" id="tkVoiceLang"><option value="id" ${voice.lang === 'id' ? 'selected' : ''}>Bahasa Indonesia</option><option value="mix" ${voice.lang === 'mix' ? 'selected' : ''}>Campur (ID + EN)</option><option value="en" ${voice.lang === 'en' ? 'selected' : ''}>English</option></select></div>
+              </div>
+              <div class="grid grid-2">
+                <div class="form-group"><label class="form-label">Panjang Caption</label><select class="select" id="tkVoiceLen"><option value="short" ${voice.length === 'short' ? 'selected' : ''}>Pendek (1-3 kalimat)</option><option value="medium" ${voice.length === 'medium' ? 'selected' : ''}>Sedang (3-6 kalimat)</option><option value="long" ${voice.length === 'long' ? 'selected' : ''}>Panjang / Bercerita</option></select></div>
+                <div class="form-group"><label class="form-label">Pemakaian Emoji</label><select class="select" id="tkVoiceEmoji"><option value="none" ${voice.emoji === 'none' ? 'selected' : ''}>Tanpa Emoji</option><option value="few" ${voice.emoji === 'few' ? 'selected' : ''}>Secukupnya (1-3)</option><option value="many" ${voice.emoji === 'many' ? 'selected' : ''}>Ekspresif</option></select></div>
+              </div>
+              <div class="form-group"><label class="form-label">Kata / Nilai yang Sering Dipakai</label><input class="input" id="tkVoiceWords" value="${esc(voice.words || '')}" placeholder="Mis. unggul, kolaborasi, berdampak"/></div>
+              <div class="form-group"><label class="form-label">Kata yang Dihindari</label><input class="input" id="tkVoiceAvoid" value="${esc(voice.avoid || '')}" placeholder="Mis. bahasa terlalu kaku"/></div>
+              <div class="form-group"><label class="form-label">Gaya CTA Penutup</label><input class="input" id="tkVoiceCta" value="${esc(voice.cta || '')}" placeholder="Mis. Simpan & bagikan ke temanmu!"/></div>
+              <button type="submit" class="btn btn-navy btn-sm">${icon('check')} Simpan Brand Voice</button>
+            </form>
+          </div>
+
+          <!-- Rencana Bulanan (Monthly Planner) -->
+          <div class="card">
+            <div class="sec-head">
+              <div><h2 class="sec-title">Rencana Konten Bulanan</h2><small style="color:var(--text-muted);">Buat beberapa draf konten sekaligus, periksa, lalu masukkan ke Kalender.</small></div>
+            </div>
+            <form onsubmit="Views.generateMonthlyPlan(event)">
+              <div class="grid grid-3">
+                <div class="form-group"><label class="form-label">Mulai Tanggal</label><input type="date" class="input" id="plStart" value="${besok}" required/></div>
+                <div class="form-group"><label class="form-label">Jumlah Hari</label><select class="select" id="plDays"><option value="3">3 hari</option><option value="5">5 hari</option><option value="7" selected>7 hari</option><option value="14">14 hari</option></select></div>
+                <div class="form-group"><label class="form-label">Platform Utama</label><select class="select" id="plPlat">${s.platforms.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></div>
+              </div>
+              <div class="form-group"><label class="form-label">Tujuan / Tema Kampanye *</label><input class="input" id="plGoal" required placeholder="Mis. Promosi PMB Gelombang 1 & Beasiswa Prestasi"/></div>
+              <div class="form-group"><label class="form-label">Catatan Detail (Promo, Tanggal Penting, Gaya Visual)</label><textarea class="textarea" id="plNotes" rows="3" placeholder="Tuliskan detail materi agar hasil rencana langsung siap produksi..."></textarea></div>
+              <button type="submit" class="btn btn-gold btn-sm">${icon('sparkles')} Buat Pratinjau Rencana</button>
+            </form>
+
+            ${_tkPlanPreview.length ? `
+              <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border-light);">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                  <strong>Pratinjau (${_tkPlanPreview.length} Draft)</strong>
+                  <button type="button" class="btn btn-navy btn-xs" onclick="Views.applyMonthlyPlan()">${icon('check-circle')} Masukkan Semua ke Kalender</button>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;">
+                  ${_tkPlanPreview.map(it => `
+                    <div style="padding:10px;background:var(--bg-subtle);border-radius:8px;font-size:12.5px;">
+                      <div style="display:flex;justify-content:space-between;"><strong>${esc(it.title)}</strong><small>${esc(it.date)}</small></div>
+                      <small style="color:var(--text-muted);display:block;">${esc(it.platform)} • ${esc(it.type)} • ${esc(it.pillar)}</small>
+                      <small style="color:var(--text-secondary);">${esc(it.brief)}</small>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
         </div>
       </div>
     `;
   };
 
-  // --------------------------------------------------------------------------
-  // 4. HUMAS CENTER DASHBOARD (Sesuai Stitch #21)
-  // --------------------------------------------------------------------------
+  window.Views.setToolkitAccount = function (acc) { _tkAcc = acc; App.rerenderActive(); };
+  window.Views.saveToolkitVoice = function (e) {
+    e.preventDefault();
+    const tones = Array.from(document.querySelectorAll('input[name="tkTone"]:checked')).map(x => x.value).slice(0, 3);
+    const v = {
+      account: _tkAcc,
+      tones: tones,
+      address: document.getElementById('tkVoiceAddr').value.trim(),
+      lang: document.getElementById('tkVoiceLang').value,
+      length: document.getElementById('tkVoiceLen').value,
+      emoji: document.getElementById('tkVoiceEmoji').value,
+      words: document.getElementById('tkVoiceWords').value.trim(),
+      avoid: document.getElementById('tkVoiceAvoid').value.trim(),
+      cta: document.getElementById('tkVoiceCta').value.trim()
+    };
+    Store.mutate(function (s) {
+      if (!s.mediaData.extra.voice) s.mediaData.extra.voice = {};
+      s.mediaData.extra.voice[_tkAcc] = v;
+    });
+    App.toast('Brand Voice untuk ' + _tkAcc + ' disimpan!', 'ok');
+    API.call('media.saveExtra', { key: 'voice_' + _tkAcc, type: 'voice', value: v }).catch(function () {});
+  };
+
+  window.Views.generateMonthlyPlan = function (e) {
+    e.preventDefault();
+    const start = document.getElementById('plStart').value || todayIso();
+    const days = Number(document.getElementById('plDays').value || 7);
+    const plat = document.getElementById('plPlat').value;
+    const goal = document.getElementById('plGoal').value.trim();
+    const s = mSet();
+    const baseTime = new Date(start + 'T08:00:00').getTime();
+    _tkPlanPreview = [];
+    for (let i = 0; i < days; i++) {
+      const dt = new Date(baseTime + i * 86400000).toISOString().slice(0, 10);
+      const pil = s.pillars[i % s.pillars.length];
+      const fmt = s.formats[i % s.formats.length];
+      _tkPlanPreview.push({
+        title: `${goal} — Hari ${i + 1} (${pil})`,
+        account: _tkAcc,
+        platform: plat,
+        type: fmt,
+        pillar: pil,
+        date: dt,
+        time: '18:00',
+        status: 'draft',
+        brief: `Fokus ${pil} untuk tujuan: ${goal}. Format ${fmt} di ${plat}.`
+      });
+    }
+    App.rerenderActive();
+    App.toast(_tkPlanPreview.length + ' draft rencana konten siap ditinjau.', 'ok');
+  };
+
+  window.Views.applyMonthlyPlan = function () {
+    if (!_tkPlanPreview.length) return;
+    const batch = _tkPlanPreview.map((it, idx) => Object.assign({ id: 'K' + Date.now().toString(36).toUpperCase() + idx, pic: (Store.user && Store.user.nama) || 'Tim Media' }, it));
+    Store.mutate(function (s) {
+      s.mediaData.contents = batch.concat(s.mediaData.contents || []);
+    });
+    _tkPlanPreview = [];
+    App.toast(batch.length + ' konten berhasil dimasukkan ke Kalender!', 'ok');
+    API.call('media.saveContentsBatch', { items: batch }).catch(function () {});
+    App.go('media-kalender');
+  };
+
+  // ==========================================================================
+  // 4. CAMPAIGN (Galeri & Daftar Campaign, Warna Label, Budget & Progress)
+  // ==========================================================================
+  let _campView = 'gallery';
+  let _campF = { q: '', st: '', plat: '' };
+
+  window.Views['media-campaign'] = function () {
+    const d = md();
+    const s = mSet();
+    const list = (d.campaigns || []).filter(c => {
+      if (_campF.q && !((c.name || '') + ' ' + (c.brand || '') + ' ' + (c.client || '')).toLowerCase().includes(_campF.q.toLowerCase())) return false;
+      if (_campF.st && c.status !== _campF.st) return false;
+      if (_campF.plat && !(c.platforms || []).includes(_campF.plat)) return false;
+      return true;
+    });
+
+    return `
+      <div class="container">
+        ${mediaSubNav('media-campaign')}
+
+        <div class="page-header">
+          <div>
+            <div class="page-eyebrow">MANAJEMEN KAMPANYE</div>
+            <h1 class="page-title">Campaign</h1>
+            <p class="page-sub">Setiap konten terhubung ke campaign. Warna label di sini digunakan langsung pada kalender editorial.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn btn-outline btn-sm" onclick="App.exportCSV('campaigns-simhumas.csv', Store.data.mediaData.campaigns)">${icon('download')} Unduh Daftar</button>
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openCampaignModal()">${icon('plus')} Tambah Campaign</button>
+          </div>
+        </div>
+
+        <div class="pv-toolbar">
+          <input type="search" class="input pv-search" placeholder="Cari nama campaign, brand, klien..." value="${esc(_campF.q)}" oninput="Views.setCampFilter('q', this.value)" />
+          <select class="select" onchange="Views.setCampFilter('st', this.value)">
+            <option value="">Semua status</option>
+            ${Object.keys(CAMP_STATUS_LABELS).map(k => `<option value="${k}" ${_campF.st === k ? 'selected' : ''}>${CAMP_STATUS_LABELS[k]}</option>`).join('')}
+          </select>
+          <select class="select" onchange="Views.setCampFilter('plat', this.value)">
+            <option value="">Semua platform</option>
+            ${s.platforms.map(p => `<option value="${esc(p)}" ${_campF.plat === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+          </select>
+          <div class="tab-bar" style="margin-left:auto;">
+            <button type="button" class="tab-btn ${_campView === 'gallery' ? 'active' : ''}" onclick="Views.setCampView('gallery')">Galeri</button>
+            <button type="button" class="tab-btn ${_campView === 'list' ? 'active' : ''}" onclick="Views.setCampView('list')">Daftar</button>
+          </div>
+        </div>
+
+        ${_campView === 'gallery' ? `
+          <div class="grid grid-3">
+            ${list.map(c => {
+              const items = (d.contents || []).filter(k => k.campaignId === c.id);
+              const pub = items.filter(k => k.status === 'published').length;
+              const pct = Math.min(100, Math.round((pub / Math.max(1, c.target)) * 100));
+              return `
+                <div class="card card-hover" style="border-top:4px solid ${esc(c.color || '#0B2945')};display:flex;flex-direction:column;justify-content:space-between;gap:12px;cursor:pointer;" onclick="Views.openCampaignModal('${esc(c.id)}')">
+                  <div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                      <span class="pill pill-navy">${esc(CAMP_STATUS_LABELS[c.status] || c.status)}</span>
+                      <small style="color:var(--text-muted);">${esc(c.start || '-')} s/d ${esc(c.end || '-')}</small>
+                    </div>
+                    <h3 style="margin:0 0 4px;font-size:16px;">${esc(c.name)}</h3>
+                    <small style="color:var(--text-secondary);display:block;margin-bottom:8px;">${esc(c.brand)} • PIC: ${esc(c.pic)}</small>
+                    <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px;">
+                      ${(c.platforms || []).map(p => `<span class="pill pill-muted">${esc(p)}</span>`).join('')}
+                    </div>
+                  </div>
+                  <div>
+                    <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+                      <span>Progress (${pub}/${c.target} tayang)</span>
+                      <strong class="tabular">${pct}%</strong>
+                    </div>
+                    <div class="pv-prog-bar"><i style="width:${pct}%;background:${esc(c.color || '#0B2945')};"></i></div>
+                    <small style="display:block;margin-top:6px;color:var(--text-muted);">Budget: ${fmtRp(c.budget)} • ${items.length} konten</small>
+                  </div>
+                </div>
+              `;
+            }).join('') || '<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-muted);">Belum ada campaign.</div>'}
+          </div>
+        ` : `
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Campaign</th><th>Brand / Klien</th><th>Periode</th><th>Target</th><th>Budget</th><th>Status</th></tr></thead>
+              <tbody>
+                ${list.map(c => `
+                  <tr style="cursor:pointer;" onclick="Views.openCampaignModal('${esc(c.id)}')">
+                    <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(c.color)};margin-right:6px;"></span><strong>${esc(c.name)}</strong></td>
+                    <td>${esc(c.brand)}<small style="display:block;color:var(--text-muted);">${esc(c.client)}</small></td>
+                    <td class="tabular">${esc(c.start)} — ${esc(c.end)}</td>
+                    <td class="tabular">${c.target} konten</td>
+                    <td class="tabular">${fmtRp(c.budget)}</td>
+                    <td><span class="pill pill-navy">${esc(CAMP_STATUS_LABELS[c.status] || c.status)}</span></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
+    `;
+  };
+
+  window.Views.setCampFilter = function (k, v) { _campF[k] = v; App.rerenderActive(); };
+  window.Views.setCampView = function (v) { _campView = v; App.rerenderActive(); };
+
+  // ==========================================================================
+  // 5. BANK IDEAS (Galeri & List, Filter, Acak Idea, Konversi ke Konten)
+  // ==========================================================================
+  let _ideaView = 'gallery';
+  let _ideaF = { q: '', pil: '', st: '', plat: '', fav: '' };
+
+  window.Views['media-ideas'] = function () {
+    const d = md();
+    const s = mSet();
+    const list = (d.ideas || []).filter(i => {
+      if (_ideaF.q && !((i.title || '') + ' ' + (i.brand || '') + ' ' + (i.notes || '')).toLowerCase().includes(_ideaF.q.toLowerCase())) return false;
+      if (_ideaF.pil && i.pillar !== _ideaF.pil) return false;
+      if (_ideaF.st && i.status !== _ideaF.st) return false;
+      if (_ideaF.plat && i.platform !== _ideaF.plat) return false;
+      if (_ideaF.fav === 'yes' && !i.favorite) return false;
+      return true;
+    });
+
+    return `
+      <div class="container">
+        ${mediaSubNav('media-ideas')}
+
+        <div class="page-header">
+          <div>
+            <div class="page-eyebrow">INSPIRASI &amp; REFERENSI</div>
+            <h1 class="page-title">Bank Ideas</h1>
+            <p class="page-sub">Simpan, kelola, acak, dan konversikan ide konten langsung ke dalam Kalender Konten.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn btn-outline btn-sm" onclick="Views.openRandomIdeaModal()">${icon('sparkles')} Acak Idea</button>
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openIdeaModal()">${icon('plus')} Tambah Idea</button>
+          </div>
+        </div>
+
+        <div class="pv-toolbar">
+          <input type="search" class="input pv-search" placeholder="Cari judul, brand, catatan..." value="${esc(_ideaF.q)}" oninput="Views.setIdeaFilter('q', this.value)" />
+          <select class="select" onchange="Views.setIdeaFilter('pil', this.value)"><option value="">Semua pillar</option>${s.pillars.map(p => `<option value="${esc(p)}" ${_ideaF.pil === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
+          <select class="select" onchange="Views.setIdeaFilter('st', this.value)"><option value="">Semua status</option>${['New', 'Selected', 'Converted', 'Archived'].map(st => `<option value="${st}" ${_ideaF.st === st ? 'selected' : ''}>${st}</option>`).join('')}</select>
+          <select class="select" onchange="Views.setIdeaFilter('plat', this.value)"><option value="">Semua platform</option>${s.platforms.map(p => `<option value="${esc(p)}" ${_ideaF.plat === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
+          <select class="select" onchange="Views.setIdeaFilter('fav', this.value)"><option value="">Semua</option><option value="yes" ${_ideaF.fav === 'yes' ? 'selected' : ''}>★ Favorit</option></select>
+          <div class="tab-bar" style="margin-left:auto;">
+            <button type="button" class="tab-btn ${_ideaView === 'gallery' ? 'active' : ''}" onclick="Views.setIdeaView('gallery')">Galeri</button>
+            <button type="button" class="tab-btn ${_ideaView === 'list' ? 'active' : ''}" onclick="Views.setIdeaView('list')">Daftar</button>
+          </div>
+        </div>
+
+        ${_ideaView === 'gallery' ? `
+          <div class="grid grid-3">
+            ${list.map(i => `
+              <div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <span class="pill ${i.status === 'Converted' ? 'pill-ok' : i.status === 'Selected' ? 'pill-info' : 'pill-muted'}">${esc(i.status)}</span>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="Views.toggleIdeaFav('${esc(i.id)}')" title="Favorit">${i.favorite ? '★' : '☆'}</button>
+                  </div>
+                  <h3 style="margin:0 0 6px;font-size:15.5px;cursor:pointer;" onclick="Views.openIdeaModal('${esc(i.id)}')">${esc(i.title)}</h3>
+                  <small style="color:var(--text-muted);display:block;margin-bottom:8px;">${esc(i.brand)} • ${esc(i.platform)} • ${esc(i.format)} • ${esc(i.pillar)}</small>
+                  <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">${esc(i.notes || i.adaptation || '-')}</p>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
+                  <button type="button" class="btn btn-outline btn-xs" onclick="Views.openIdeaModal('${esc(i.id)}')">Edit</button>
+                  ${i.status !== 'Converted'
+                    ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.convertIdeaToContent('${esc(i.id)}')">Jadikan Konten →</button>`
+                    : `<small style="color:var(--ok-text);font-weight:700;">✓ Sudah jadi konten</small>`}
+                </div>
+              </div>
+            `).join('') || '<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-muted);">Belum ada ide.</div>'}
+          </div>
+        ` : `
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Favorit</th><th>Judul Idea</th><th>Brand / Platform</th><th>Pillar</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody>
+                ${list.map(i => `
+                  <tr>
+                    <td><button type="button" class="btn btn-outline btn-xs" onclick="Views.toggleIdeaFav('${esc(i.id)}')">${i.favorite ? '★' : '☆'}</button></td>
+                    <td><strong style="cursor:pointer;" onclick="Views.openIdeaModal('${esc(i.id)}')">${esc(i.title)}</strong></td>
+                    <td>${esc(i.brand)} • ${esc(i.platform)}</td>
+                    <td><small>${esc(i.pillar)}</small></td>
+                    <td><span class="pill pill-muted">${esc(i.status)}</span></td>
+                    <td>${i.status !== 'Converted' ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.convertIdeaToContent('${esc(i.id)}')">Jadikan Konten</button>` : '✓'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
+    `;
+  };
+
+  window.Views.setIdeaFilter = function (k, v) { _ideaF[k] = v; App.rerenderActive(); };
+  window.Views.setIdeaView = function (v) { _ideaView = v; App.rerenderActive(); };
+  window.Views.toggleIdeaFav = function (id) {
+    let fav = false;
+    Store.mutate(function (s) {
+      const it = (s.mediaData.ideas || []).find(x => x.id === id);
+      if (it) { it.favorite = !it.favorite; fav = it.favorite; }
+    });
+    App.rerenderActive();
+    API.call('media.toggleIdeaFav', { id: id, favorite: fav }).catch(function () {});
+  };
+
+  // ==========================================================================
+  // 6. RESOURCES & DIGITAL ASSET (DAM) — Gabungan Publivia Resources + DAM
+  // ==========================================================================
+  let _resTab = 'resources';
+  let _resF = { q: '', kind: '', fav: '' };
+  let _damCat = 'Semua';
+
+  window.Views.dam = function () {
+    const d = md();
+    const resList = (d.resources || []).filter(r => {
+      if (_resF.q && !((r.title || '') + ' ' + (r.content || '') + ' ' + (r.tags || '')).toLowerCase().includes(_resF.q.toLowerCase())) return false;
+      if (_resF.kind && r.type !== _resF.kind) return false;
+      if (_resF.fav === 'yes' && !r.favorite) return false;
+      return true;
+    });
+    const cats = ['Semua', 'Bank Foto Kegiatan', 'Bank Video', 'Logo Resmi Kampus', 'Template Desain'];
+    const damItems = (Store.data.dam || []).filter(x => _damCat === 'Semua' || x.kategori === _damCat);
+
+    return `
+      <div class="container">
+        ${mediaSubNav('dam')}
+
+        <div class="page-header">
+          <div>
+            <div class="page-eyebrow">NOTES, PROMPT &amp; REPOSITORI ASET</div>
+            <h1 class="page-title">Resources &amp; Digital Asset (DAM)</h1>
+            <p class="page-sub">Simpan catatan, AI prompt, formula copywriting, brand profile, serta repositori aset media kampus.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openResourceModal()">${icon('plus')} Tambah Resource</button>
+          </div>
+        </div>
+
+        <div class="tab-bar mb-16">
+          <button type="button" class="tab-btn ${_resTab === 'resources' ? 'active' : ''}" onclick="Views.setResTab('resources')">Resources &amp; Notes (${resList.length})</button>
+          <button type="button" class="tab-btn ${_resTab === 'dam' ? 'active' : ''}" onclick="Views.setResTab('dam')">Digital Asset Kampus (${damItems.length})</button>
+        </div>
+
+        ${_resTab === 'resources' ? `
+          <div class="pv-toolbar">
+            <input type="search" class="input pv-search" placeholder="Cari judul, isi catatan, tags..." value="${esc(_resF.q)}" oninput="Views.setResFilter('q', this.value)" />
+            <select class="select" onchange="Views.setResFilter('kind', this.value)">
+              <option value="">Semua tipe</option>
+              <option value="Notes" ${_resF.kind === 'Notes' ? 'selected' : ''}>Notes</option>
+              <option value="Resources" ${_resF.kind === 'Resources' ? 'selected' : ''}>Resources</option>
+            </select>
+            <select class="select" onchange="Views.setResFilter('fav', this.value)">
+              <option value="">Semua</option>
+              <option value="yes" ${_resF.fav === 'yes' ? 'selected' : ''}>★ Favorit</option>
+            </select>
+          </div>
+
+          <div class="grid grid-3">
+            ${resList.map(r => `
+              <div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <span class="pill pill-info">${esc(r.resourceType || r.type)}</span>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="Views.toggleResourceFav('${esc(r.id)}')">${r.favorite ? '★' : '☆'}</button>
+                  </div>
+                  <h3 style="margin:0 0 6px;font-size:15.5px;cursor:pointer;" onclick="Views.openResourceModal('${esc(r.id)}')">${esc(r.title)}</h3>
+                  <p style="margin:0;font-size:12.5px;color:var(--text-secondary);white-space:pre-line;max-height:90px;overflow:hidden;">${esc(r.content || '-')}</p>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
+                  <small style="color:var(--text-muted);">${esc(r.tags || '-')}</small>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="Views.openResourceModal('${esc(r.id)}')">Buka / Edit</button>
+                </div>
+              </div>
+            `).join('') || '<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-muted);">Belum ada resource.</div>'}
+          </div>
+        ` : `
+          <div class="tab-bar mb-16">
+            ${cats.map(c => `<button type="button" class="tab-btn ${_damCat === c ? 'active' : ''}" onclick="Views.setDamCat('${c}')">${c}</button>`).join('')}
+          </div>
+          <div class="grid grid-4">
+            ${damItems.map(a => `
+              <div class="card card-hover" style="padding:0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;">
+                <div>
+                  <div style="height:120px;background:linear-gradient(135deg,${a.warna || '#0B2945'},#1E3A5F);color:#fff;padding:14px;display:flex;flex-direction:column;justify-content:space-between;">
+                    <span class="pill" style="background:rgba(255,255,255,0.16);color:#fff;align-self:flex-start;">${esc(a.format)}</span>
+                    <strong style="font-size:13px;">${esc(a.jumlah_item)}</strong>
+                  </div>
+                  <div style="padding:14px;">
+                    <small style="color:var(--text-muted);">${esc(a.kode)} • ${esc(a.tahun)}</small>
+                    <h3 style="margin:4px 0 6px;font-size:14px;">${esc(a.judul)}</h3>
+                    <small style="color:var(--text-secondary);">${esc(a.kategori)}</small>
+                  </div>
+                </div>
+                <div style="padding:10px 14px;border-top:1px solid var(--border-light);display:flex;justify-content:space-between;align-items:center;">
+                  <small style="color:var(--text-muted);">${esc(a.ukuran)}</small>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="App.toast('Mengunduh aset ${esc(a.kode)}...', 'ok')">${icon('download')} Unduh</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      </div>
+    `;
+  };
+
+  window.Views.setResTab = function (t) { _resTab = t; App.rerenderActive(); };
+  window.Views.setResFilter = function (k, v) { _resF[k] = v; App.rerenderActive(); };
+  window.Views.setDamCat = function (c) { _damCat = c; App.rerenderActive(); };
+  window.Views.toggleResourceFav = function (id) {
+    let fav = false;
+    Store.mutate(function (s) {
+      const it = (s.mediaData.resources || []).find(x => x.id === id);
+      if (it) { it.favorite = !it.favorite; fav = it.favorite; }
+    });
+    App.rerenderActive();
+    API.call('media.toggleResourceFav', { id: id, favorite: fav }).catch(function () {});
+  };
+
+  // ==========================================================================
+  // 7. MEDIA ANALYTICS (Filter, KPI + Target, Tren, Platform/Campaign, Top/Bottom 5)
+  // ==========================================================================
+  let _anF = { camp: '', acc: '', plat: '', from: '', to: '' };
+  let _anGran = 'month';
+
+  window.Views.analytics = function () {
+    const d = md();
+    const s = mSet();
+    const rows = (d.contents || []).filter(c => {
+      if (_anF.camp && c.campaignId !== _anF.camp) return false;
+      if (_anF.acc && c.account !== _anF.acc) return false;
+      if (_anF.plat && c.platform !== _anF.plat) return false;
+      if (_anF.from && c.date && c.date < _anF.from) return false;
+      if (_anF.to && c.date && c.date > _anF.to) return false;
+      return true;
+    });
+
+    const pub = rows.filter(c => c.status === 'published' || c.reach > 0);
+    const totReach = pub.reduce((a, c) => a + (Number(c.reach) || 0), 0);
+    const totEng = pub.reduce((a, c) => a + engOf(c), 0);
+    const avgEr = totReach > 0 ? ((totEng / totReach) * 100) : 0;
+
+    // Target akun
+    const targetAcc = _anF.acc || s.accounts[0];
+    const tgt = (d.extra && d.extra.targets && d.extra.targets[targetAcc]) || { posts: 12, reach: 300000, er: 4.0 };
+
+    // Tren Views
+    const bucket = {};
+    pub.forEach(c => {
+      const dt = c.date || todayIso();
+      let k = dt.slice(0, 7);
+      if (_anGran === 'day') k = dt;
+      else if (_anGran === 'week') k = dt.slice(0, 7) + '-W' + Math.ceil(Number(dt.slice(8, 10)) / 7);
+      bucket[k] = (bucket[k] || 0) + (Number(c.reach) || 0);
+    });
+    const trendKeys = Object.keys(bucket).sort();
+    const maxTrend = Math.max(1, ...Object.values(bucket));
+
+    // Per Platform & Per Campaign
+    const platEng = {};
+    const campEng = {};
+    pub.forEach(c => {
+      const p = c.platform || 'Lainnya';
+      platEng[p] = (platEng[p] || 0) + engOf(c);
+      const cn = campName(c.campaignId);
+      campEng[cn] = (campEng[cn] || 0) + engOf(c);
+    });
+
+    const sortedByEr = pub.slice().sort((a, b) => erOf(b) - erOf(a));
+    const top5 = sortedByEr.slice(0, 5);
+    const bottom5 = sortedByEr.slice().reverse().slice(0, 5);
+
+    return `
+      <div class="container">
+        ${mediaSubNav('analytics')}
+
+        <div class="page-header">
+          <div>
+            <div class="page-eyebrow">PERFORMA &amp; EVALUASI</div>
+            <h1 class="page-title">Media Analytics</h1>
+            <p class="page-sub">ER (Engagement Rate) = (Like + Komentar + Share + Save) ÷ Reach/View.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn btn-outline btn-sm" onclick="Views.openTargetModal()">${icon('target')} Target Akun</button>
+            <button type="button" class="btn btn-gold btn-sm" onclick="window.print()">${icon('printer')} Export Laporan PDF</button>
+          </div>
+        </div>
+
+        <div class="pv-toolbar">
+          <select class="select" onchange="Views.setAnFilter('camp', this.value)"><option value="">Semua campaign</option>${(d.campaigns || []).map(c => `<option value="${esc(c.id)}" ${_anF.camp === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+          <select class="select" onchange="Views.setAnFilter('acc', this.value)"><option value="">Semua akun</option>${s.accounts.map(a => `<option value="${esc(a)}" ${_anF.acc === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
+          <select class="select" onchange="Views.setAnFilter('plat', this.value)"><option value="">Semua platform</option>${s.platforms.map(p => `<option value="${esc(p)}" ${_anF.plat === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
+          <input type="date" class="input" value="${esc(_anF.from)}" onchange="Views.setAnFilter('from', this.value)" title="Dari tanggal" />
+          <input type="date" class="input" value="${esc(_anF.to)}" onchange="Views.setAnFilter('to', this.value)" title="Sampai tanggal" />
+          <button type="button" class="btn btn-outline btn-xs" onclick="Views.resetAnFilter()">Reset</button>
+        </div>
+
+        <div class="grid grid-4 mb-24">
+          <div class="card stat-card"><span class="stat-label">Total Reach / View</span><div class="stat-val tabular">${fmtNum(totReach)}</div><small style="color:var(--text-muted);">Target: ${fmtNum(tgt.reach)}</small></div>
+          <div class="card stat-card"><span class="stat-label">Total Engagement</span><div class="stat-val tabular">${fmtNum(totEng)}</div><small style="color:var(--text-muted);">Like + Komentar + Share + Save</small></div>
+          <div class="card stat-card"><span class="stat-label">Rata-rata ER</span><div class="stat-val tabular" style="color:var(--ok-text);">${avgEr.toFixed(2)}%</div><small style="color:var(--text-muted);">Target ER: ${tgt.er}%</small></div>
+          <div class="card stat-card"><span class="stat-label">Konten Published</span><div class="stat-val tabular">${pub.length}</div><small style="color:var(--text-muted);">Target: ${tgt.posts} konten/bln</small></div>
+        </div>
+
+        <div class="card mb-24">
+          <div class="sec-head">
+            <h2 class="sec-title">Tren Views / Reach</h2>
+            <div class="tab-bar">
+              <button type="button" class="tab-btn ${_anGran === 'day' ? 'active' : ''}" onclick="Views.setAnGran('day')">Harian</button>
+              <button type="button" class="tab-btn ${_anGran === 'week' ? 'active' : ''}" onclick="Views.setAnGran('week')">Mingguan</button>
+              <button type="button" class="tab-btn ${_anGran === 'month' ? 'active' : ''}" onclick="Views.setAnGran('month')">Bulanan</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:14px;height:150px;padding:16px;background:var(--bg-subtle);border-radius:10px;overflow-x:auto;">
+            ${trendKeys.map(k => {
+              const h = Math.max(12, Math.round((bucket[k] / maxTrend) * 100));
+              return `
+                <div style="flex:1;min-width:60px;text-align:center;">
+                  <small class="tabular" style="font-size:10.5px;display:block;margin-bottom:4px;">${fmtNum(bucket[k])}</small>
+                  <div style="height:${h}px;background:var(--navy);border-radius:6px 6px 2px 2px;max-width:44px;margin:0 auto;"></div>
+                  <small style="font-size:11px;color:var(--text-muted);display:block;margin-top:4px;">${esc(k)}</small>
+                </div>
+              `;
+            }).join('') || '<div style="margin:auto;color:var(--text-muted);">Belum ada data tren.</div>'}
+          </div>
+        </div>
+
+        <div class="grid grid-2 mb-24">
+          <div class="card">
+            <h2 class="sec-title" style="margin-bottom:12px;">Engagement per Platform</h2>
+            ${Object.keys(platEng).map(p => {
+              const mx = Math.max(1, ...Object.values(platEng));
+              return `
+                <div style="margin-bottom:10px;">
+                  <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;"><strong>${esc(p)}</strong><span class="tabular">${fmtNum(platEng[p])}</span></div>
+                  <div class="pv-prog-bar"><i style="width:${Math.round((platEng[p] / mx) * 100)}%;"></i></div>
+                </div>
+              `;
+            }).join('') || '<small style="color:var(--text-muted);">Belum ada data.</small>'}
+          </div>
+          <div class="card">
+            <h2 class="sec-title" style="margin-bottom:12px;">Engagement per Campaign</h2>
+            ${Object.keys(campEng).map(cn => {
+              const mx = Math.max(1, ...Object.values(campEng));
+              return `
+                <div style="margin-bottom:10px;">
+                  <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;"><strong>${esc(cn)}</strong><span class="tabular">${fmtNum(campEng[cn])}</span></div>
+                  <div class="pv-prog-bar"><i style="width:${Math.round((campEng[cn] / mx) * 100)}%;background:var(--gold);"></i></div>
+                </div>
+              `;
+            }).join('') || '<small style="color:var(--text-muted);">Belum ada data.</small>'}
+          </div>
+        </div>
+
+        <div class="grid grid-2">
+          <div class="card">
+            <div class="sec-head"><h2 class="sec-title">Top 5 Konten</h2><span class="pill pill-ok">ER Tertinggi</span></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>#</th><th>Konten</th><th>Platform</th><th style="text-align:right;">Reach</th><th style="text-align:right;">ER</th></tr></thead>
+                <tbody>
+                  ${top5.map((c, i) => `<tr><td>${i + 1}</td><td><strong>${esc(c.title)}</strong></td><td>${esc(c.platform)}</td><td class="tabular" style="text-align:right;">${fmtNum(c.reach)}</td><td class="tabular" style="text-align:right;color:var(--ok-text);font-weight:700;">${erOf(c).toFixed(2)}%</td></tr>`).join('') || '<tr><td colspan="5">Belum ada data.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <div class="sec-head"><h2 class="sec-title">Bottom 5 Konten</h2><span class="pill pill-warn">Perlu Evaluasi</span></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>#</th><th>Konten</th><th>Platform</th><th style="text-align:right;">Reach</th><th style="text-align:right;">ER</th></tr></thead>
+                <tbody>
+                  ${bottom5.map((c, i) => `<tr><td>${i + 1}</td><td><strong>${esc(c.title)}</strong></td><td>${esc(c.platform)}</td><td class="tabular" style="text-align:right;">${fmtNum(c.reach)}</td><td class="tabular" style="text-align:right;font-weight:700;">${erOf(c).toFixed(2)}%</td></tr>`).join('') || '<tr><td colspan="5">Belum ada data.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  window.Views.setAnFilter = function (k, v) { _anF[k] = v; App.rerenderActive(); };
+  window.Views.resetAnFilter = function () { _anF = { camp: '', acc: '', plat: '', from: '', to: '' }; App.rerenderActive(); };
+  window.Views.setAnGran = function (g) { _anGran = g; App.rerenderActive(); };
+
+  // ==========================================================================
+  // 8. MODAL-MODAL PUBLIVIA (Konten, Idea, Acak Idea, Campaign, Resource, Target, Export, Settings, AI)
+  // ==========================================================================
+  window.Views.openQuickAddMediaModal = function () {
+    App.openModal('Buat Baru (Media Suite)', `
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button type="button" class="decision-row" style="text-align:left;width:100%;" onclick="App.closeModal();Views.openContentModal()"><strong>✏️ Tulis Konten</strong><small style="display:block;color:var(--text-muted);">Tambahkan konten baru ke planner &amp; kalender</small></button>
+        <button type="button" class="decision-row" style="text-align:left;width:100%;" onclick="App.closeModal();Views.openIdeaModal()"><strong>💡 Tambah Idea</strong><small style="display:block;color:var(--text-muted);">Simpan ide konten ke Bank Ideas</small></button>
+        <button type="button" class="decision-row" style="text-align:left;width:100%;" onclick="App.closeModal();Views.openCampaignModal()"><strong>🚩 Tambah Campaign</strong><small style="display:block;color:var(--text-muted);">Kelola konten dalam satu campaign &amp; warna label</small></button>
+        <button type="button" class="decision-row" style="text-align:left;width:100%;" onclick="App.closeModal();Views.openResourceModal()"><strong>📚 Tambah Resource / Notes</strong><small style="display:block;color:var(--text-muted);">Simpan catatan, AI prompt, formula, atau template</small></button>
+      </div>
+    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`);
+  };
+
+  window.Views.openContentModal = function (id, presetDate, prefill) {
+    const d = md();
+    const s = mSet();
+    const cur = id ? (d.contents || []).find(x => x.id === id) : null;
+    const c = cur || Object.assign({
+      id: '', title: '', campaignId: '', account: s.accounts[0], platform: s.platforms[0], type: s.formats[0],
+      pillar: s.pillars[0], date: presetDate || '', time: presetDate ? '18:00' : '', deadline: '', status: 'draft',
+      pic: (Store.user && Store.user.nama) || s.teams[0], assign: '', brief: '', hasil: '', caption: '', hashtags: '',
+      publishedUrl: '', reach: 0, likes: 0, comments: 0, shares: 0, saves: 0
+    }, prefill || {});
+    const notes = cur ? (d.notes || []).filter(n => n.contentId === cur.id) : [];
+
+    App.openModal(cur ? 'Detail & Edit Konten' : 'Konten Baru', `
+      <form id="frmPvContent" onsubmit="Views.savePvContent(event, '${esc(c.id)}', '${esc((prefill && prefill._ideaId) || '')}')">
+        <div class="grid grid-2">
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Judul Konten *</label><input class="input" id="mcTitle" required value="${esc(c.title)}"/></div>
+          <div class="form-group"><label class="form-label">Campaign</label><select class="select" id="mcCamp"><option value="">(Tanpa Campaign)</option>${(d.campaigns || []).map(k => `<option value="${esc(k.id)}" ${c.campaignId === k.id ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Akun</label><select class="select" id="mcAcc">${s.accounts.map(a => `<option value="${esc(a)}" ${c.account === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Platform</label><select class="select" id="mcPlat">${s.platforms.map(p => `<option value="${esc(p)}" ${c.platform === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Format</label><select class="select" id="mcType">${s.formats.map(f => `<option value="${esc(f)}" ${c.type === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Content Pillar</label><select class="select" id="mcPillar">${s.pillars.map(p => `<option value="${esc(p)}" ${c.pillar === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Status</label><select class="select" id="mcStatus">${STATUS_LIST.map(st => `<option value="${st}" ${c.status === st ? 'selected' : ''}>${STATUS_LABELS[st]}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Tanggal Tayang</label><input type="date" class="input" id="mcDate" value="${esc(c.date)}"/></div>
+          <div class="form-group"><label class="form-label">Jam Tayang</label><input type="time" class="input" id="mcTime" value="${esc(c.time)}"/></div>
+          <div class="form-group"><label class="form-label">Deadline</label><input type="date" class="input" id="mcDeadline" value="${esc(c.deadline)}"/></div>
+          <div class="form-group"><label class="form-label">PIC / Assign Tim</label><input class="input" id="mcPic" value="${esc(c.pic)}"/></div>
+        </div>
+        <div class="form-group"><label class="form-label">Brief Konten</label><textarea class="textarea" id="mcBrief" rows="2">${esc(c.brief)}</textarea></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Link Hasil Konten (Drive/Canva/Figma)</label><input class="input" id="mcHasil" value="${esc(c.hasil)}" placeholder="https://..."/></div>
+          <div class="form-group"><label class="form-label">Published URL</label><input class="input" id="mcPubUrl" value="${esc(c.publishedUrl)}" placeholder="https://..."/></div>
+        </div>
+        <div class="form-group"><label class="form-label">Caption</label><textarea class="textarea" id="mcCaption" rows="2">${esc(c.caption)}</textarea></div>
+        <div class="form-group"><label class="form-label">Hashtag</label><input class="input" id="mcHashtags" value="${esc(c.hashtags)}"/></div>
+
+        <div style="background:var(--bg-subtle);padding:12px;border-radius:10px;margin-bottom:12px;">
+          <strong style="font-size:13px;display:block;margin-bottom:8px;">Hasil Setelah Tayang (Metrik)</strong>
+          <div class="grid grid-3">
+            <div class="form-group" style="margin-bottom:6px;"><label class="form-label">Reach/View</label><input type="number" min="0" class="input" id="mcReach" value="${Number(c.reach || 0)}" oninput="Views.calcModalEr()"/></div>
+            <div class="form-group" style="margin-bottom:6px;"><label class="form-label">Likes</label><input type="number" min="0" class="input" id="mcLikes" value="${Number(c.likes || 0)}" oninput="Views.calcModalEr()"/></div>
+            <div class="form-group" style="margin-bottom:6px;"><label class="form-label">Komentar</label><input type="number" min="0" class="input" id="mcComments" value="${Number(c.comments || 0)}" oninput="Views.calcModalEr()"/></div>
+            <div class="form-group" style="margin-bottom:6px;"><label class="form-label">Share</label><input type="number" min="0" class="input" id="mcShares" value="${Number(c.shares || 0)}" oninput="Views.calcModalEr()"/></div>
+            <div class="form-group" style="margin-bottom:6px;"><label class="form-label">Save</label><input type="number" min="0" class="input" id="mcSaves" value="${Number(c.saves || 0)}" oninput="Views.calcModalEr()"/></div>
+            <div class="form-group" style="margin-bottom:6px;"><label class="form-label">Engagement Rate</label><input class="input" id="mcEr" readonly value="${erOf(c).toFixed(2)}%"/></div>
+          </div>
+        </div>
+
+        ${cur ? `
+          <div style="border-top:1px solid var(--border-light);padding-top:10px;">
+            <strong style="font-size:13px;display:block;margin-bottom:6px;">Catatan Tim (${notes.length})</strong>
+            <div style="max-height:110px;overflow-y:auto;margin-bottom:8px;">
+              ${notes.map(n => `<div style="font-size:12px;padding:6px 8px;background:var(--bg-subtle);border-radius:6px;margin-bottom:4px;"><strong>${esc(n.name)}</strong> (${esc(n.role)}): ${esc(n.text)}</div>`).join('') || '<small style="color:var(--text-muted);">Belum ada catatan.</small>'}
+            </div>
+            <div style="display:flex;gap:6px;">
+              <input class="input" id="mcNoteInp" placeholder="Tulis catatan untuk tim..." style="height:34px;font-size:12.5px;"/>
+              <button type="button" class="btn btn-outline btn-xs" onclick="Views.sendContentNote('${esc(cur.id)}')">Kirim</button>
+            </div>
+          </div>
+        ` : ''}
+      </form>
+    `, `
+      ${cur ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.deletePvContent('${esc(cur.id)}')">Hapus</button>` : ''}
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmPvContent').requestSubmit()">Simpan Konten</button>
+    `);
+  };
+
+  window.Views.calcModalEr = function () {
+    const r = Number(document.getElementById('mcReach')?.value || 0);
+    const e = Number(document.getElementById('mcLikes')?.value || 0) + Number(document.getElementById('mcComments')?.value || 0) + Number(document.getElementById('mcShares')?.value || 0) + Number(document.getElementById('mcSaves')?.value || 0);
+    const el = document.getElementById('mcEr');
+    if (el) el.value = (r > 0 ? ((e / r) * 100).toFixed(2) : '0.00') + '%';
+  };
+
+  window.Views.savePvContent = function (e, existId, fromIdeaId) {
+    e.preventDefault();
+    const id = existId || ('K' + Date.now().toString(36).toUpperCase());
+    const item = {
+      id: id,
+      title: document.getElementById('mcTitle').value.trim(),
+      campaignId: document.getElementById('mcCamp').value,
+      account: document.getElementById('mcAcc').value,
+      platform: document.getElementById('mcPlat').value,
+      type: document.getElementById('mcType').value,
+      pillar: document.getElementById('mcPillar').value,
+      status: document.getElementById('mcStatus').value,
+      date: document.getElementById('mcDate').value,
+      time: document.getElementById('mcTime').value,
+      deadline: document.getElementById('mcDeadline').value,
+      pic: document.getElementById('mcPic').value.trim(),
+      assign: document.getElementById('mcPic').value.trim(),
+      brief: document.getElementById('mcBrief').value.trim(),
+      hasil: document.getElementById('mcHasil').value.trim(),
+      publishedUrl: document.getElementById('mcPubUrl').value.trim(),
+      caption: document.getElementById('mcCaption').value.trim(),
+      hashtags: document.getElementById('mcHashtags').value.trim(),
+      reach: Number(document.getElementById('mcReach').value || 0),
+      likes: Number(document.getElementById('mcLikes').value || 0),
+      comments: Number(document.getElementById('mcComments').value || 0),
+      shares: Number(document.getElementById('mcShares').value || 0),
+      saves: Number(document.getElementById('mcSaves').value || 0)
+    };
+    Store.mutate(function (s) {
+      const idx = (s.mediaData.contents || []).findIndex(x => x.id === id);
+      if (idx >= 0) s.mediaData.contents[idx] = item;
+      else s.mediaData.contents.unshift(item);
+      if (fromIdeaId) {
+        const idea = (s.mediaData.ideas || []).find(i => i.id === fromIdeaId);
+        if (idea) { idea.status = 'Converted'; idea.contentId = id; }
+      }
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Konten "' + item.title + '" disimpan!', 'ok');
+    API.call('media.saveContent', item).catch(function () {});
+  };
+
+  window.Views.deletePvContent = function (id) {
+    Store.mutate(function (s) { s.mediaData.contents = (s.mediaData.contents || []).filter(x => x.id !== id); });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Konten dihapus.', 'ok');
+    API.call('media.deleteContent', { id: id }).catch(function () {});
+  };
+
+  window.Views.sendContentNote = function (cid) {
+    const inp = document.getElementById('mcNoteInp');
+    const text = inp ? inp.value.trim() : '';
+    if (!text) return;
+    const u = Store.user || { nama: 'Tim Media', role: 'Staf Media', email: '-' };
+    const note = { id: 'N' + Date.now(), contentId: cid, userId: u.email, name: u.nama, role: u.role, text: text, time: new Date().toISOString() };
+    Store.mutate(function (s) {
+      if (!s.mediaData.notes) s.mediaData.notes = [];
+      s.mediaData.notes.push(note);
+    });
+    API.call('media.saveNote', { contentId: cid, text: text }).catch(function () {});
+    Views.openContentModal(cid);
+  };
+
+  window.Views.openIdeaModal = function (id) {
+    const d = md();
+    const s = mSet();
+    const cur = id ? (d.ideas || []).find(x => x.id === id) : null;
+    const it = cur || { id: '', title: '', brand: s.accounts[0], pillar: s.pillars[0], platform: s.platforms[0], format: s.formats[0], source: '', notes: '', adaptation: '', status: 'New', favorite: false };
+    App.openModal(cur ? 'Edit Idea' : 'Idea Baru', `
+      <form id="frmPvIdea" onsubmit="Views.savePvIdea(event, '${esc(it.id)}')">
+        <div class="grid grid-2">
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Judul Idea *</label><input class="input" id="miTitle" required value="${esc(it.title)}"/></div>
+          <div class="form-group"><label class="form-label">Brand / Akun</label><select class="select" id="miBrand">${s.accounts.map(a => `<option value="${esc(a)}" ${it.brand === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}<option value="General" ${it.brand === 'General' ? 'selected' : ''}>General</option></select></div>
+          <div class="form-group"><label class="form-label">Content Pillar</label><select class="select" id="miPillar">${s.pillars.map(p => `<option value="${esc(p)}" ${it.pillar === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Platform</label><select class="select" id="miPlat">${s.platforms.map(p => `<option value="${esc(p)}" ${it.platform === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Format</label><select class="select" id="miFmt">${s.formats.map(f => `<option value="${esc(f)}" ${it.format === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Source / Link Referensi</label><input class="input" id="miSource" value="${esc(it.source)}" placeholder="https://..."/></div>
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Catatan</label><textarea class="textarea" id="miNotes" rows="2">${esc(it.notes)}</textarea></div>
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Adaptasi Ide</label><textarea class="textarea" id="miAdapt" rows="2">${esc(it.adaptation)}</textarea></div>
+          <div class="form-group"><label class="form-label">Status</label><select class="select" id="miStatus">${['New', 'Selected', 'Converted', 'Archived'].map(st => `<option ${it.status === st ? 'selected' : ''}>${st}</option>`).join('')}</select></div>
+          <div class="form-group" style="display:flex;align-items:center;padding-top:24px;"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="miFav" ${it.favorite ? 'checked' : ''}/> <span>Tandai Favorit ★</span></label></div>
+        </div>
+      </form>
+    `, `
+      ${cur ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.deletePvIdea('${esc(cur.id)}')">Hapus</button>` : ''}
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmPvIdea').requestSubmit()">Simpan Idea</button>
+    `);
+  };
+
+  window.Views.savePvIdea = function (e, existId) {
+    e.preventDefault();
+    const id = existId || ('I' + Date.now().toString(36).toUpperCase());
+    const item = {
+      id: id, title: document.getElementById('miTitle').value.trim(), brand: document.getElementById('miBrand').value,
+      pillar: document.getElementById('miPillar').value, platform: document.getElementById('miPlat').value,
+      format: document.getElementById('miFmt').value, source: document.getElementById('miSource').value.trim(),
+      notes: document.getElementById('miNotes').value.trim(), adaptation: document.getElementById('miAdapt').value.trim(),
+      status: document.getElementById('miStatus').value, favorite: document.getElementById('miFav').checked,
+      created_at: new Date().toISOString()
+    };
+    Store.mutate(function (s) {
+      const idx = (s.mediaData.ideas || []).findIndex(x => x.id === id);
+      if (idx >= 0) s.mediaData.ideas[idx] = item;
+      else s.mediaData.ideas.unshift(item);
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Idea disimpan!', 'ok');
+    API.call('media.saveIdea', item).catch(function () {});
+  };
+
+  window.Views.deletePvIdea = function (id) {
+    Store.mutate(function (s) { s.mediaData.ideas = (s.mediaData.ideas || []).filter(x => x.id !== id); });
+    App.closeModal();
+    App.rerenderActive();
+    API.call('media.deleteIdea', { id: id }).catch(function () {});
+  };
+
+  window.Views.openRandomIdeaModal = function () {
+    const pool = (md().ideas || []).filter(i => i.status !== 'Converted' && i.status !== 'Archived');
+    if (!pool.length) { App.toast('Belum ada ide yang tersedia untuk diacak.', 'warn'); return; }
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    App.openModal('🎲 Acak Idea Konten', `
+      <div style="padding:16px;background:var(--bg-subtle);border-radius:12px;">
+        <span class="pill pill-info">${esc(pick.platform)} • ${esc(pick.format)}</span>
+        <h3 style="margin:8px 0 6px;">${esc(pick.title)}</h3>
+        <small style="color:var(--text-muted);display:block;margin-bottom:8px;">${esc(pick.brand)} • Pillar: ${esc(pick.pillar)}</small>
+        <p style="margin:0;font-size:13px;color:var(--text-secondary);">${esc(pick.adaptation || pick.notes || '-')}</p>
+      </div>
+    `, `
+      <button type="button" class="btn btn-outline btn-sm" onclick="Views.openRandomIdeaModal()">Acak Lagi</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal();Views.convertIdeaToContent('${esc(pick.id)}')">Gunakan Idea Ini</button>
+    `);
+  };
+
+  window.Views.convertIdeaToContent = function (ideaId) {
+    const idea = (md().ideas || []).find(x => x.id === ideaId);
+    if (!idea) return;
+    Views.openContentModal('', todayIso(), {
+      _ideaId: idea.id,
+      title: idea.title,
+      account: idea.brand === 'General' ? mSet().accounts[0] : idea.brand,
+      platform: idea.platform,
+      type: idea.format,
+      pillar: idea.pillar,
+      brief: [idea.notes, idea.adaptation].filter(Boolean).join('\n\n')
+    });
+  };
+
+  window.Views.openCampaignModal = function (id) {
+    const d = md();
+    const s = mSet();
+    const cur = id ? (d.campaigns || []).find(x => x.id === id) : null;
+    const c = cur || { id: '', name: '', brand: 'Kampus Official', client: '', pic: (Store.user && Store.user.nama) || '', color: s.colors[0], start: todayIso(), end: '', budget: 0, target: 8, status: 'active', platforms: ['Instagram'], notes: '' };
+    App.openModal(cur ? 'Edit Campaign' : 'Campaign Baru', `
+      <form id="frmPvCamp" onsubmit="Views.savePvCampaign(event, '${esc(c.id)}')">
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Nama Campaign *</label><input class="input" id="mkName" required value="${esc(c.name)}"/></div>
+          <div class="form-group"><label class="form-label">Brand</label><input class="input" id="mkBrand" value="${esc(c.brand)}"/></div>
+          <div class="form-group"><label class="form-label">Klien / Unit</label><input class="input" id="mkClient" value="${esc(c.client)}"/></div>
+          <div class="form-group"><label class="form-label">PIC</label><input class="input" id="mkPic" value="${esc(c.pic)}"/></div>
+          <div class="form-group"><label class="form-label">Tanggal Mulai</label><input type="date" class="input" id="mkStart" value="${esc(c.start)}"/></div>
+          <div class="form-group"><label class="form-label">Tanggal Selesai</label><input type="date" class="input" id="mkEnd" value="${esc(c.end)}"/></div>
+          <div class="form-group"><label class="form-label">Budget (Rp)</label><input type="number" min="0" class="input" id="mkBudget" value="${Number(c.budget || 0)}"/></div>
+          <div class="form-group"><label class="form-label">Target Konten</label><input type="number" min="1" class="input" id="mkTarget" value="${Number(c.target || 1)}"/></div>
+          <div class="form-group"><label class="form-label">Status</label><select class="select" id="mkStatus">${Object.keys(CAMP_STATUS_LABELS).map(k => `<option value="${k}" ${c.status === k ? 'selected' : ''}>${CAMP_STATUS_LABELS[k]}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Warna Label</label><input type="color" class="input" id="mkColor" value="${esc(c.color || '#0B2945')}" style="padding:4px;"/></div>
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Platform</label><div style="display:flex;gap:8px;flex-wrap:wrap;">${s.platforms.map(p => `<label style="font-size:12.5px;"><input type="checkbox" name="mkPlat" value="${esc(p)}" ${(c.platforms || []).includes(p) ? 'checked' : ''}/> ${esc(p)}</label>`).join('')}</div></div>
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Catatan Brief</label><textarea class="textarea" id="mkNotes" rows="2">${esc(c.notes)}</textarea></div>
+        </div>
+      </form>
+    `, `
+      ${cur ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.deletePvCampaign('${esc(cur.id)}')">Hapus</button>` : ''}
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmPvCamp').requestSubmit()">Simpan Campaign</button>
+    `);
+  };
+
+  window.Views.savePvCampaign = function (e, existId) {
+    e.preventDefault();
+    const id = existId || ('C' + Date.now().toString(36).toUpperCase());
+    const plats = Array.from(document.querySelectorAll('input[name="mkPlat"]:checked')).map(x => x.value);
+    const item = {
+      id: id, name: document.getElementById('mkName').value.trim(), brand: document.getElementById('mkBrand').value.trim(),
+      client: document.getElementById('mkClient').value.trim(), pic: document.getElementById('mkPic').value.trim(),
+      start: document.getElementById('mkStart').value, end: document.getElementById('mkEnd').value,
+      budget: Number(document.getElementById('mkBudget').value || 0), target: Math.max(1, Number(document.getElementById('mkTarget').value || 1)),
+      status: document.getElementById('mkStatus').value, color: document.getElementById('mkColor').value,
+      platforms: plats.length ? plats : ['Instagram'], notes: document.getElementById('mkNotes').value.trim()
+    };
+    Store.mutate(function (s) {
+      const idx = (s.mediaData.campaigns || []).findIndex(x => x.id === id);
+      if (idx >= 0) s.mediaData.campaigns[idx] = item;
+      else s.mediaData.campaigns.unshift(item);
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Campaign disimpan!', 'ok');
+    API.call('media.saveCampaign', item).catch(function () {});
+  };
+
+  window.Views.deletePvCampaign = function (id) {
+    Store.mutate(function (s) { s.mediaData.campaigns = (s.mediaData.campaigns || []).filter(x => x.id !== id); });
+    App.closeModal();
+    App.rerenderActive();
+    API.call('media.deleteCampaign', { id: id }).catch(function () {});
+  };
+
+  window.Views.openResourceModal = function (id) {
+    const cur = id ? (md().resources || []).find(x => x.id === id) : null;
+    const r = cur || { id: '', title: '', type: 'Notes', resourceType: 'AI Prompt', content: '', url: '', tags: '', favorite: false };
+    App.openModal(cur ? 'Edit Resource' : 'Resource Baru', `
+      <form id="frmPvRes" onsubmit="Views.savePvResource(event, '${esc(r.id)}')">
+        <div class="grid grid-2">
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Judul *</label><input class="input" id="rsTitle" required value="${esc(r.title)}"/></div>
+          <div class="form-group"><label class="form-label">Tipe</label><select class="select" id="rsType"><option ${r.type === 'Notes' ? 'selected' : ''}>Notes</option><option ${r.type === 'Resources' ? 'selected' : ''}>Resources</option></select></div>
+          <div class="form-group"><label class="form-label">Kategori Resource</label><select class="select" id="rsCat">${RES_CATS.map(c => `<option ${r.resourceType === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Isi / Catatan / Formula</label><textarea class="textarea" id="rsContent" rows="4">${esc(r.content)}</textarea></div>
+          <div class="form-group"><label class="form-label">URL (Opsional)</label><input class="input" id="rsUrl" value="${esc(r.url)}" placeholder="https://..."/></div>
+          <div class="form-group"><label class="form-label">Tags (pisahkan koma)</label><input class="input" id="rsTags" value="${esc(r.tags)}" placeholder="hook, reels, kampus"/></div>
+          <div class="form-group" style="grid-column:1/-1;"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="rsFav" ${r.favorite ? 'checked' : ''}/> <span>Tandai Favorit ★</span></label></div>
+        </div>
+      </form>
+    `, `
+      ${cur ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.deletePvResource('${esc(cur.id)}')">Hapus</button>` : ''}
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmPvRes').requestSubmit()">Simpan Resource</button>
+    `);
+  };
+
+  window.Views.savePvResource = function (e, existId) {
+    e.preventDefault();
+    const id = existId || ('RES' + Date.now().toString(36).toUpperCase());
+    const item = {
+      id: id, title: document.getElementById('rsTitle').value.trim(), type: document.getElementById('rsType').value,
+      resourceType: document.getElementById('rsCat').value, content: document.getElementById('rsContent').value.trim(),
+      url: document.getElementById('rsUrl').value.trim(), tags: document.getElementById('rsTags').value.trim(),
+      favorite: document.getElementById('rsFav').checked, updatedAt: new Date().toISOString()
+    };
+    Store.mutate(function (s) {
+      const idx = (s.mediaData.resources || []).findIndex(x => x.id === id);
+      if (idx >= 0) s.mediaData.resources[idx] = item;
+      else s.mediaData.resources.unshift(item);
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Resource disimpan!', 'ok');
+    API.call('media.saveResource', item).catch(function () {});
+  };
+
+  window.Views.deletePvResource = function (id) {
+    Store.mutate(function (s) { s.mediaData.resources = (s.mediaData.resources || []).filter(x => x.id !== id); });
+    App.closeModal();
+    App.rerenderActive();
+    API.call('media.deleteResource', { id: id }).catch(function () {});
+  };
+
+  window.Views.openTargetModal = function () {
+    const s = mSet();
+    const acc = _anF.acc || s.accounts[0];
+    const t = (md().extra.targets && md().extra.targets[acc]) || { posts: 12, reach: 300000, er: 4.0 };
+    App.openModal('Target Bulanan — ' + acc, `
+      <form id="frmPvTgt" onsubmit="Views.savePvTarget(event, '${esc(acc)}')">
+        <div class="form-group"><label class="form-label">Target Jumlah Konten / Bulan</label><input type="number" min="1" class="input" id="tgPosts" value="${t.posts || 12}" required/></div>
+        <div class="form-group"><label class="form-label">Target Total Reach / View</label><input type="number" min="0" class="input" id="tgReach" value="${t.reach || 300000}" required/></div>
+        <div class="form-group"><label class="form-label">Target Rata-rata ER (%)</label><input type="number" step="0.1" min="0" class="input" id="tgEr" value="${t.er || 4.0}" required/></div>
+      </form>
+    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmPvTgt').requestSubmit()">Simpan Target</button>`);
+  };
+
+  window.Views.savePvTarget = function (e, acc) {
+    e.preventDefault();
+    const val = { account: acc, posts: Number(document.getElementById('tgPosts').value || 12), reach: Number(document.getElementById('tgReach').value || 0), er: Number(document.getElementById('tgEr').value || 0) };
+    Store.mutate(function (s) {
+      if (!s.mediaData.extra.targets) s.mediaData.extra.targets = {};
+      s.mediaData.extra.targets[acc] = val;
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Target akun diperbarui!', 'ok');
+    API.call('media.saveExtra', { key: 'target_' + acc, type: 'target', value: val }).catch(function () {});
+  };
+
+  window.Views.openCalExportModal = function () {
+    const rows = calFiltered().map(c => ({
+      Tanggal: c.date || 'Belum dijadwalkan', Jam: c.time || '', Judul: c.title,
+      Campaign: campName(c.campaignId), Akun: c.account, Platform: c.platform,
+      Format: c.type, Pillar: c.pillar, Status: STATUS_LABELS[c.status] || c.status,
+      PIC: c.pic, Reach: c.reach || 0, Engagement: engOf(c), ER_Persen: erOf(c).toFixed(2)
+    }));
+    App.openModal('Export Tabel Konten', `
+      <p style="font-size:13px;color:var(--text-secondary);">Mengikuti filter aktif di kalender (${rows.length} konten siap diekspor).</p>
+    `, `
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">Cetak / PDF</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="App.exportCSV('kalender-konten-simhumas.csv', ${JSON.stringify(rows).replace(/"/g, '&quot;')});App.closeModal()">Unduh CSV</button>
+    `);
+  };
+
+  window.Views.openMediaSettingsModal = function () {
+    const s = mSet();
+    App.openModal('Master Data Media (Publivia)', `
+      <form id="frmPvSet" onsubmit="Views.saveMediaSettings(event)">
+        <div class="form-group"><label class="form-label">Akun Media Sosial (pisahkan koma)</label><input class="input" id="msAcc" value="${esc(s.accounts.join(', '))}"/></div>
+        <div class="form-group"><label class="form-label">Platform (pisahkan koma)</label><input class="input" id="msPlat" value="${esc(s.platforms.join(', '))}"/></div>
+        <div class="form-group"><label class="form-label">Format Konten (pisahkan koma)</label><input class="input" id="msFmt" value="${esc(s.formats.join(', '))}"/></div>
+        <div class="form-group"><label class="form-label">Content Pillar (pisahkan koma)</label><textarea class="textarea" id="msPil" rows="2">${esc(s.pillars.join(', '))}</textarea></div>
+      </form>
+    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmPvSet').requestSubmit()">Simpan Master Data</button>`);
+  };
+
+  window.Views.saveMediaSettings = function (e) {
+    e.preventDefault();
+    const split = id => document.getElementById(id).value.split(',').map(x => x.trim()).filter(Boolean);
+    const val = Object.assign({}, mSet(), {
+      accounts: split('msAcc'), platforms: split('msPlat'), formats: split('msFmt'), pillars: split('msPil')
+    });
+    Store.mutate(function (s) { s.mediaData.extra.settings = val; });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Master data media diperbarui!', 'ok');
+    API.call('media.saveExtra', { key: 'settings_master', type: 'settings', value: val }).catch(function () {});
+  };
+
+  let _aiChatHistory = [{ role: 'ai', text: 'Halo! Saya Content Assistant SIM-HUMAS. Tanyakan ide konten, caption, hook, atau evaluasi jadwal media Anda.' }];
+
+  window.Views.openAiAssistantModal = function () {
+    App.openModal('✨ Content Assistant (AI)', `
+      <div class="pv-chat-log" id="pvAiLog">
+        ${_aiChatHistory.map(m => `<div class="pv-chat-msg ${m.role}">${esc(m.text)}</div>`).join('')}
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+        <button type="button" class="btn btn-outline btn-xs" onclick="Views.sendAiPrompt('Buatkan 3 ide konten Reels kampus minggu ini beserta hook 3 detik')">💡 3 Ide Reels Minggu Ini</button>
+        <button type="button" class="btn btn-outline btn-xs" onclick="Views.sendAiPrompt('Buatkan template caption IG profesional untuk publikasi acara kampus')">✍️ Template Caption Acara</button>
+      </div>
+      <form onsubmit="event.preventDefault();Views.sendAiPrompt(document.getElementById('pvAiInp').value);" style="display:flex;gap:8px;">
+        <input class="input" id="pvAiInp" placeholder="Tulis pertanyaan atau brief singkat..." required />
+        <button type="submit" class="btn btn-navy btn-sm">Kirim</button>
+      </form>
+    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`);
+    const log = document.getElementById('pvAiLog');
+    if (log) log.scrollTop = log.scrollHeight;
+  };
+
+  window.Views.sendAiPrompt = async function (prompt) {
+    const p = String(prompt || '').trim();
+    if (!p) return;
+    _aiChatHistory.push({ role: 'user', text: p });
+    Views.openAiAssistantModal();
+    try {
+      const res = await API.call('media.aiGenerate', { prompt: p });
+      const reply = (res && res.data && res.data.text) || (res && res.message) || 'Tidak ada respons.';
+      _aiChatHistory.push({ role: 'ai', text: reply });
+    } catch (err) {
+      _aiChatHistory.push({ role: 'ai', text: '⚠️ ' + (err.message || 'Gagal menghubungi AI.') });
+    }
+    Views.openAiAssistantModal();
+  };
+
+  // ==========================================================================
+  // 9. HUMAS CENTER DASHBOARD (Tetap Utuh)
+  // ==========================================================================
   let _humasTab = 'berita';
 
   window.Views.humas = function () {

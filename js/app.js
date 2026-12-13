@@ -14,7 +14,7 @@
     'servicedesk', 'ajukan', 'lacak-tiket', 'booking', 'login', 'profil',
     'beranda', 'portal', 'pengajuan-saya',
     'admin-dashboard', 'dasbor', 'tiket',
-    'media', 'dam', 'analytics', 'humas',
+    'media', 'media-kalender', 'media-toolkit', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'humas',
     'inventaris', 'kelola-fasilitas', 'maintenance', 'procurement',
     'manajemen', 'arsip', 'laporan', 'admin', 'verifikasi'
   ];

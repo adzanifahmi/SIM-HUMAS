@@ -165,6 +165,15 @@
       const hp = String(u.hp || '');
       return { success: true, data: { kode: kode, nama: u.nama, peran: u.peran, unit: u.unit, nim_nip: u.nim_nip, hp_tersamar: hp ? hp.slice(0, 4) + '••••' + hp.slice(-3) : '-', aktif: u.status_aktif !== false } };
     }
+    if (action === 'media.aiGenerate') {
+      const p = String(data.prompt || '').slice(0, 140);
+      return {
+        success: true,
+        data: {
+          text: '✨ [Simulasi Lokal AI]\nBerdasarkan permintaan: "' + p + '"\n\n1. Hook: "Tahukah kamu fakta menarik seputar kampus kita minggu ini?"\n2. Isi Utama: Sajikan 3 poin ringkas dengan visual dinamis (15–30 detik).\n3. CTA: "Simpan & bagikan ke temanmu! Cek info lengkap di bio."\n4. Hashtag: #SIMHUMAS #KampusUnggul #InfoKampus\n\n(Aktifkan AI_API_KEY di Pengaturan Super Admin untuk respons AI Gemini live.)'
+        }
+      };
+    }
     if (action === 'migrasi.scan' || action === 'migrasi.execute') {
       const dry = action === 'migrasi.scan';
       return {

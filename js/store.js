@@ -38,7 +38,7 @@
 
   const ADMIN_SHELL_ROUTES = [
     'admin-dashboard', 'dasbor', 'tiket',
-    'media', 'dam', 'analytics', 'humas',
+    'media', 'media-kalender', 'media-toolkit', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'humas',
     'inventaris', 'kelola-fasilitas', 'maintenance', 'procurement',
     'manajemen', 'arsip', 'laporan', 'admin', 'verifikasi'
   ];
@@ -52,8 +52,8 @@
     'Mahasiswa':       PUBLIC_FOUR_ROUTES,
     'Dosen & Tendik':  PUBLIC_FOUR_ROUTES,
     'Super Admin':     ['*'],
-    'Kepala Unit':     PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'dasbor', 'tiket', 'media', 'dam', 'analytics', 'humas', 'inventaris', 'kelola-fasilitas', 'maintenance', 'procurement', 'manajemen', 'arsip', 'laporan']),
-    'Staf Media':      PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'tiket', 'media', 'dam', 'analytics', 'manajemen']),
+    'Kepala Unit':     PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'dasbor', 'tiket', 'media', 'media-kalender', 'media-toolkit', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'humas', 'inventaris', 'kelola-fasilitas', 'maintenance', 'procurement', 'manajemen', 'arsip', 'laporan']),
+    'Staf Media':      PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'tiket', 'media', 'media-kalender', 'media-toolkit', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'manajemen']),
     'Staf Humas':      PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'tiket', 'humas', 'dam', 'arsip', 'manajemen']),
     'Staf Sarpras':    PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'tiket', 'inventaris', 'kelola-fasilitas', 'maintenance', 'procurement', 'manajemen']),
     'Teknisi':         PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'tiket', 'maintenance', 'manajemen']),
@@ -85,9 +85,13 @@
     { route: 'tiket', group: 'Pusat Pantau', ico: 'ticket', bg: 'bg-blue-soft', title: 'Semua Tiket Masuk', sub: 'Triage 3 pintu, SLA & penugasan PIC', badgeFn: s => s.tiket.filter(t => t.status === 'Menunggu').length },
     { route: 'verifikasi', group: 'Pusat Pantau', ico: 'qr', bg: 'bg-teal-soft', title: 'Verifikasi Kartu (Scan QR)', sub: 'Validasi E-SimHumas Card pemohon' },
 
-    { route: 'media', group: 'Media & Humas', ico: 'clapperboard', bg: 'bg-blue-soft', title: 'Media Center & Planner', sub: 'Kalender editorial & produksi konten', badgeFn: s => s.konten.filter(k => k.status_alur === 'Menunggu Persetujuan').length },
-    { route: 'dam', group: 'Media & Humas', ico: 'images', bg: 'bg-rose-soft', title: 'Digital Asset (DAM)', sub: 'Repositori foto, video, logo & template' },
-    { route: 'analytics', group: 'Media & Humas', ico: 'trending-up', bg: 'bg-gold-soft', title: 'Media Analytics', sub: 'Jangkauan & engagement kanal' },
+    { route: 'media', group: 'Media & Humas', ico: 'grid', bg: 'bg-blue-soft', title: 'Dashboard Media', sub: 'Ringkasan, prioritas kerja & performa' },
+    { route: 'media-kalender', group: 'Media & Humas', ico: 'calendar-check', bg: 'bg-navy-soft', title: 'Kalender Konten', sub: 'Planner drag & drop, daftar & export', badgeFn: s => (s.mediaData && s.mediaData.contents ? s.mediaData.contents.filter(c => c.status === 'revision' || c.status === 'content_done').length : 0) },
+    { route: 'media-toolkit', group: 'Media & Humas', ico: 'palette', bg: 'bg-gold-soft', title: 'Content Toolkit', sub: 'Brand voice, rencana bulanan & AI' },
+    { route: 'media-campaign', group: 'Media & Humas', ico: 'flag', bg: 'bg-green-soft', title: 'Campaign', sub: 'Kelola campaign, budget & target' },
+    { route: 'media-ideas', group: 'Media & Humas', ico: 'sparkles', bg: 'bg-rose-soft', title: 'Bank Ideas', sub: 'Ide konten, acak ide & konversi' },
+    { route: 'dam', group: 'Media & Humas', ico: 'images', bg: 'bg-teal-soft', title: 'Resources & DAM', sub: 'Notes, prompt, template & aset digital' },
+    { route: 'analytics', group: 'Media & Humas', ico: 'trending-up', bg: 'bg-gold-soft', title: 'Media Analytics', sub: 'Metrik ER, tren, top 5 & laporan PDF' },
     { route: 'humas', group: 'Media & Humas', ico: 'megaphone', bg: 'bg-teal-soft', title: 'Humas Center', sub: 'Press release, mitra & relasi media', badgeFn: s => s.berita.filter(b => b.status !== 'Terbit').length },
 
     { route: 'inventaris', group: 'Sarana & Prasarana', ico: 'box', bg: 'bg-green-soft', title: 'Inventaris & QR Aset', sub: '250+ aset, kondisi & cetak label QR' },
@@ -273,7 +277,52 @@
         { key: 'GOOGLE_CLIENT_ID', ada: false, tersamar: '' },
         { key: 'WEBHOOK_SECRET', ada: true, tersamar: 'whsc••••••9a1' },
         { key: 'AI_API_KEY', ada: false, tersamar: '' }
-      ]
+      ],
+      mediaData: {
+        campaigns: [
+          { id: 'CMP-01', name: 'PMB Gelombang 1 — Kampus Unggul', brand: 'Kampus Official', client: 'Panitia PMB 2026', pic: 'Rina Setiawati', color: '#0B2945', start: '2026-12-01', end: '2026-12-31', budget: 15000000, target: 12, status: 'active', platforms: ['Instagram', 'TikTok', 'YouTube'], notes: 'Fokus testimoni alumni, beasiswa unggulan, dan tur fasilitas kampus.' },
+          { id: 'CMP-02', name: 'Highlight Wisuda Periode II 2026', brand: 'Kampus Official', client: 'Biro Akademik', pic: 'Dimas Aditya', color: '#087E85', start: '2026-12-05', end: '2026-12-20', budget: 8000000, target: 8, status: 'active', platforms: ['Instagram', 'TikTok'], notes: 'Liputan prosesi, wawancara wisudawan terbaik, dan aftermovie 4K.' }
+        ],
+        contents: [
+          { id: 'KNT-101', title: 'Aftermovie Prosesi Wisuda Periode II', campaignId: 'CMP-02', account: '@kampus.official', platform: 'Instagram', type: 'Reels', pillar: 'Behind The Scenes', date: '2026-12-14', time: '14:00', deadline: '2026-12-13', status: 'scheduled', pic: 'Rina Setiawati', assign: 'Dimas Aditya', brief: 'Scene 1: Persiapan pagi, Scene 2: Prosesi senat, Scene 3: Selebrasi toga.', hasil: 'https://drive.google.com/drive/folders/demo', caption: 'Selamat kepada seluruh wisudawan & wisudawati Periode II 2026! 🎓', hashtags: '#Wisuda2026 #KampusUnggul #SIMHUMAS', publishedUrl: '', reach: 342800, likes: 24100, comments: 1420, shares: 3100, saves: 2800 },
+          { id: 'KNT-102', title: '5 Syarat Lolos Beasiswa Unggulan 2026', campaignId: 'CMP-01', account: '@pmb.kampus', platform: 'TikTok', type: 'Reels', pillar: 'Education', date: '2026-12-13', time: '16:30', deadline: '2026-12-12', status: 'published', pic: 'Dimas Aditya', assign: 'Rina Setiawati', brief: 'Hook 3 detik: Mau kuliah gratis? Cek 5 berkas wajib ini!', hasil: 'https://drive.google.com/drive/folders/demo', caption: 'Simpan video ini biar nggak ketinggalan jadwal pendaftaran beasiswa!', hashtags: '#BeasiswaUnggulan #PMB2026', publishedUrl: 'https://tiktok.com/@pmb.kampus/video/1', reach: 218500, likes: 13200, comments: 890, shares: 2410, saves: 1410 },
+          { id: 'KNT-103', title: 'Rilis Inovasi Panel Surya Fakultas Teknik', campaignId: 'CMP-01', account: '@kampus.official', platform: 'Instagram', type: 'Carousel', pillar: 'Inspiration', date: '2026-12-15', time: '10:00', deadline: '2026-12-14', status: 'content_done', pic: 'Bagus Pratama', assign: 'Rina Setiawati', brief: 'Slide 1 cover judul, Slide 2-4 data efisiensi panel, Slide 5 CTA baca berita lengkap.', hasil: 'https://figma.com/file/demo', caption: 'Karya mahasiswa & dosen Teknik yang siap mendukung kampus hijau.', hashtags: '#RisetKampus #EnergiHijau', publishedUrl: '', reach: 94200, likes: 3800, comments: 210, shares: 440, saves: 400 },
+          { id: 'KNT-104', title: 'Tur Fasilitas Lab Komputer & Auditorium', campaignId: 'CMP-01', account: '@pmb.kampus', platform: 'YouTube', type: 'Video', pillar: 'Product / Service Highlight', date: '2026-12-16', time: '19:00', deadline: '2026-12-15', status: 'in_progress', pic: 'Rina Setiawati', assign: 'Andi Editor', brief: 'Video tour 3 menit dengan voiceover mahasiswa berprestasi.', hasil: '', caption: 'Intip fasilitas modern yang mendukung kegiatan belajar di kampus!', hashtags: '#KampusTour #FasilitasKampus', publishedUrl: '', reach: 0, likes: 0, comments: 0, shares: 0, saves: 0 },
+          { id: 'KNT-105', title: 'Q&A Jalur Prestasi & Nilai Rapor', campaignId: 'CMP-01', account: '@pmb.kampus', platform: 'Instagram', type: 'Story', pillar: 'Engagement', date: '', time: '', deadline: '2026-12-18', status: 'draft', pic: 'Rina Setiawati', assign: '', brief: 'Stiker question box di IG Story untuk tanya jawab jalur prestasi.', hasil: '', caption: '', hashtags: '#PMB2026', publishedUrl: '', reach: 0, likes: 0, comments: 0, shares: 0, saves: 0 },
+          { id: 'KNT-106', title: 'Testimoni Alumni Kerja di Perusahaan Multinasional', campaignId: 'CMP-01', account: '@kampus.official', platform: 'Instagram', type: 'Reels', pillar: 'Community & Social Proof', date: '2026-12-10', time: '12:00', deadline: '2026-12-09', status: 'published', pic: 'Rina Setiawati', assign: 'Dimas Aditya', brief: 'Wawancara singkat 45 detik alumni angkatan 2022.', hasil: 'https://drive.google.com', caption: 'Dari ruang kuliah menuju karier global.', hashtags: '#AlumniBerprestasi', publishedUrl: 'https://instagram.com/p/demo', reach: 145000, likes: 8200, comments: 410, shares: 920, saves: 1150 }
+        ],
+        ideas: [
+          { id: 'IDE-01', title: 'POV Mahasiswa Baru Pertama Kali Masuk Aula Utama', brand: '@pmb.kampus', pillar: 'Trend & Entertainment', platform: 'TikTok', format: 'Reels', source: 'https://tiktok.com', notes: 'Pakai audio trending yang hangat & relatable.', adaptation: 'Tampilkan transisi dari gerbang kampus ke Aula Utama.', status: 'New', contentId: '', favorite: true, created_at: '2026-12-10T08:00:00Z' },
+          { id: 'IDE-02', title: 'Infografis 7 Organisasi & UKM Paling Aktif', brand: '@kampus.official', pillar: 'Education', platform: 'Instagram', format: 'Carousel', source: '', notes: 'Cocok untuk calon mahasiswa yang ingin aktif berorganisasi.', adaptation: 'Gunakan warna navy-gold resmi kampus.', status: 'Selected', contentId: '', favorite: false, created_at: '2026-12-11T09:00:00Z' },
+          { id: 'IDE-03', title: 'Sehari di Balik Layar Tim Humas & Media Kampus', brand: '@kampus.official', pillar: 'Behind The Scenes', platform: 'Instagram', format: 'Reels', source: '', notes: 'Tunjukkan proses liputan acara besar dari pagi sampai edit.', adaptation: 'Sertakan timelapse setup kamera dan audio.', status: 'New', contentId: '', favorite: true, created_at: '2026-12-12T10:00:00Z' }
+        ],
+        resources: [
+          { id: 'RES-01', title: 'Brand Profile: Kampus Official (Niche & Audiens)', type: 'Resources', resourceType: 'Brand Profile', content: 'Niche: Pendidikan Tinggi & Riset Kampus.\nAudiens: Calon mahasiswa (17-20 th), mahasiswa aktif, orang tua, dan mitra industri.\nNilai utama: Unggul, Inovatif, Ramah.', url: '', tags: 'niche, @kampus.official, Aktif', favorite: true, createdAt: '2026-12-01T08:00:00Z', updatedAt: '2026-12-01T08:00:00Z' },
+          { id: 'RES-02', title: 'Formula Hook 3 Detik untuk Reels Kampus', type: 'Notes', resourceType: 'Hook & CTA', content: '1. "Jangan daftar kuliah sebelum tahu info ini..."\n2. "Ini alasan kenapa 85% alumni kami langsung kerja..."\n3. "POV: Kamu baru tahu fasilitas ini gratis buat mahasiswa!"', url: '', tags: 'hook, reels, copywriting', favorite: true, createdAt: '2026-12-03T08:00:00Z', updatedAt: '2026-12-03T08:00:00Z' },
+          { id: 'RES-03', title: 'Template Checklist Produksi Liputan Acara', type: 'Resources', resourceType: 'Template & Checklist', content: '- Cek baterai kamera & SD card\n- Siapkan mikrofon nirkabel 2 unit\n- Ambil B-roll audiens, narasumber & spanduk acara\n- Minta kutipan singkat 20 detik dari panitia', url: '', tags: 'checklist, liputan, produksi', favorite: false, createdAt: '2026-12-05T08:00:00Z', updatedAt: '2026-12-05T08:00:00Z' }
+        ],
+        notes: [
+          { id: 'N-01', contentId: 'KNT-103', userId: 'kepala.unit@kampus.ac.id', name: 'Dr. Arif Wibowo', role: 'Kepala Unit', text: 'Slide 3 tambahkan logo fakultas di pojok kanan atas ya, selebihnya sudah oke untuk dijadwalkan.', time: '2026-12-12T14:20:00Z' }
+        ],
+        extra: {
+          targets: {
+            '@kampus.official': { account: '@kampus.official', posts: 16, reach: 500000, er: 4.5 },
+            '@pmb.kampus': { account: '@pmb.kampus', posts: 12, reach: 300000, er: 5.0 }
+          },
+          manual: [],
+          voice: {
+            '@kampus.official': { account: '@kampus.official', tones: ['profesional', 'hangat', 'edukatif'], address: 'Sobat Kampus', words: 'unggul, kolaborasi, berdampak', avoid: 'bahasa terlalu kaku atau slang berlebihan', emoji: 'few', length: 'medium', lang: 'id', cta: 'Simpan & bagikan ke temanmu yang membutuhkan!', samples: '' }
+          },
+          settings: {
+            accounts: ['@kampus.official', '@pmb.kampus', '@bem.kampus'],
+            platforms: ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Threads'],
+            formats: ['Reels', 'Feed', 'Carousel', 'Story', 'Video'],
+            pillars: ['Inspiration', 'Education', 'Engagement', 'Community & Social Proof', 'Wawasan & Opini Profesional', 'Promotion / Hard Sell', 'Behind The Scenes', 'Trend & Entertainment', 'Product / Service Highlight', 'Storytelling'],
+            colors: ['#0B2945', '#087E85', '#D97706', '#15803D', '#B42318', '#6D28D9'],
+            teams: ['Rina Setiawati', 'Dimas Aditya', 'Bagus Pratama', 'Andi Editor']
+          }
+        }
+      }
     };
   }
 
