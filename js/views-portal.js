@@ -1277,6 +1277,13 @@ window.Views = window.Views || {};
                 ${icon('lock')} Login dengan PIN 6-Digit
               </button>
 
+              <div style="margin-top:10px;">
+                <button type="button" class="btn btn-outline btn-block btn-sm" style="border-color:rgba(217,165,32,0.6);background:rgba(245,196,67,0.1);" onclick="Views.loginWithBiometric()">
+                  ${icon('fingerprint')} Masuk dengan Face ID / Sidik Jari
+                </button>
+                <small style="display:block;text-align:center;color:var(--text-muted);font-size:11.5px;margin-top:6px;">Aktifkan terlebih dahulu lewat tombol <strong>Face ID</strong> di halaman Profil setelah masuk</small>
+              </div>
+
               ${!API.isLive ? `
                 <div style="background:var(--bg-subtle);padding:12px;border-radius:10px;margin-top:16px;">
                   <small style="color:var(--text-secondary);font-weight:700;display:block;margin-bottom:6px;">Pratinjau Cepat (Mode Offline Lokal):</small>
@@ -1401,6 +1408,95 @@ window.Views = window.Views || {};
       }
     } catch (err) {
       App.toast((err && err.message) || 'Login Google gagal.', 'err');
+    }
+  };
+
+  const BIO_KEY = 'simhumas:biometric_v1';
+  function bufToB64(buf) {
+    return btoa(String.fromCharCode.apply(null, new Uint8Array(buf)));
+  }
+  function b64ToBuf(b64) {
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr.buffer;
+  }
+
+  window.Views.getBiometricInfo = function () {
+    try { return JSON.parse(localStorage.getItem(BIO_KEY) || 'null'); } catch (e) { return null; }
+  };
+
+  window.Views.registerBiometric = async function () {
+    if (!window.PublicKeyCredential || !navigator.credentials) {
+      App.toast('Perangkat/browser ini belum mendukung Face ID / Sidik Jari (WebAuthn).', 'err');
+      return;
+    }
+    const u = Store.user;
+    if (!u || !Store.token) {
+      App.toast('Silakan masuk terlebih dahulu.', 'warn');
+      return;
+    }
+    try {
+      const challenge = crypto.getRandomValues(new Uint8Array(32));
+      const userId = new TextEncoder().encode(String(u.email || u.id || 'user'));
+      const cred = await navigator.credentials.create({
+        publicKey: {
+          challenge: challenge,
+          rp: { name: 'SIM-HUMAS', id: location.hostname },
+          user: { id: userId, name: String(u.email || 'user'), displayName: String(u.nama || 'Pengguna') },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+          timeout: 60000
+        }
+      });
+      if (!cred || !cred.rawId) throw new Error('Registrasi biometrik dibatalkan.');
+      localStorage.setItem(BIO_KEY, JSON.stringify({
+        credId: bufToB64(cred.rawId),
+        token: Store.token,
+        user: u,
+        savedAt: new Date().toISOString()
+      }));
+      App.toast('Face ID / Sidik Jari berhasil diaktifkan di perangkat ini!', 'ok');
+      App.rerenderActive();
+    } catch (err) {
+      App.toast((err && err.name === 'NotAllowedError') ? 'Verifikasi Face ID / Sidik Jari dibatalkan.' : ((err && err.message) || 'Gagal mengaktifkan biometrik.'), 'err');
+    }
+  };
+
+  window.Views.disableBiometric = function () {
+    localStorage.removeItem(BIO_KEY);
+    App.toast('Login Face ID / Sidik Jari dinonaktifkan di perangkat ini.', 'ok');
+    App.rerenderActive();
+  };
+
+  window.Views.loginWithBiometric = async function () {
+    if (!window.PublicKeyCredential || !navigator.credentials) {
+      App.toast('Perangkat/browser ini belum mendukung Face ID / Sidik Jari.', 'err');
+      return;
+    }
+    const saved = Views.getBiometricInfo();
+    if (!saved || !saved.credId || !saved.token || !saved.user) {
+      App.toast('Belum diaktifkan di perangkat ini. Masuk dulu lalu aktifkan lewat menu Profil.', 'warn');
+      return;
+    }
+    try {
+      const challenge = crypto.getRandomValues(new Uint8Array(32));
+      const assertion = await navigator.credentials.get({
+        publicKey: {
+          challenge: challenge,
+          rpId: location.hostname,
+          allowCredentials: [{ id: b64ToBuf(saved.credId), type: 'public-key' }],
+          userVerification: 'required',
+          timeout: 60000
+        }
+      });
+      if (!assertion) throw new Error('Verifikasi biometrik gagal.');
+      Store.setSession({ token: saved.token, user: saved.user });
+      App.toast('Berhasil masuk dengan Face ID / Sidik Jari!', 'ok');
+      API.revalidateIfStale(true);
+      App.go(Store.getHomeRoute());
+    } catch (err) {
+      App.toast((err && err.name === 'NotAllowedError') ? 'Verifikasi Face ID / Sidik Jari dibatalkan.' : ((err && err.message) || 'Gagal verifikasi biometrik.'), 'err');
     }
   };
 
@@ -1592,6 +1688,23 @@ window.Views = window.Views || {};
               </div>
             </div>
             ` : ''}
+
+            <!-- AKTIVASI FACE ID / SIDIK JARI -->
+            <div class="card no-print" style="padding:18px 20px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                <div>
+                  <strong style="font-size:14.5px;display:flex;align-items:center;gap:7px;">${icon('fingerprint')} Login Face ID / Sidik Jari</strong>
+                  <small style="color:var(--text-muted);display:block;margin-top:2px;">Masuk cepat ke SIM-HUMAS di perangkat ini tanpa mengetik password.</small>
+                </div>
+                ${(() => {
+                  const bio = Views.getBiometricInfo();
+                  const isMine = bio && bio.user && bio.user.email === u.email;
+                  return isMine
+                    ? `<div style="display:flex;align-items:center;gap:8px;"><span class="pill pill-ok">✓ Aktif</span><button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.disableBiometric()">Nonaktifkan</button></div>`
+                    : `<button type="button" class="btn btn-navy btn-sm" onclick="Views.registerBiometric()">${icon('fingerprint')} Aktifkan Face ID / Sidik Jari</button>`;
+                })()}
+              </div>
+            </div>
 
             <!-- UPLOAD & PENYESUAIAN FOTO PROFIL (GESER LANGSUNG + ZOOM) -->
             <div class="card no-print" style="padding:20px;">
