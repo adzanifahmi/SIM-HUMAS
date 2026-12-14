@@ -1572,6 +1572,14 @@ html[data-theme="dark"] .brand-logo-img {
   background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-md);
 }
 .pv-tabs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+@media (max-width: 768px) {
+  .pv-subnav { flex-direction: column; align-items: stretch; padding: 10px 12px; gap: 8px; }
+  .pv-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+  .pv-tabs::-webkit-scrollbar { display: none; }
+  .pv-tab { white-space: nowrap; flex-shrink: 0; }
+  .pv-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .pv-actions .btn { justify-content: center; padding: 6px 6px; font-size: 11px; white-space: nowrap; }
+}
 .pv-tab {
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
   border-radius: var(--radius-sm); font-size: 12.5px; font-weight: 600;
