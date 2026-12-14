@@ -2897,13 +2897,15 @@
   window.Views.openCampaignModal = function (id) {
     const d = md();
     const s = mSet();
+    const accList = (s.accounts && s.accounts.length) ? s.accounts : ['Kampus Official'];
     const cur = id ? (d.campaigns || []).find(x => x.id === id) : null;
-    const c = cur || { id: '', name: '', brand: 'Kampus Official', client: '', pic: (Store.user && Store.user.nama) || '', color: s.colors[0], start: todayIso(), end: '', budget: 0, target: 8, status: 'active', platforms: ['Instagram'], notes: '' };
+    const c = cur || { id: '', name: '', brand: accList[0], client: '', pic: (Store.user && Store.user.nama) || '', color: s.colors[0], start: todayIso(), end: '', budget: 0, target: 8, status: 'active', platforms: ['Instagram'], notes: '' };
+    const brandOpts = (c.brand && accList.indexOf(c.brand) === -1) ? [c.brand].concat(accList) : accList;
     App.openModal(cur ? 'Edit Campaign' : 'Campaign Baru', `
       <form id="frmPvCamp" onsubmit="Views.savePvCampaign(event, '${esc(c.id)}')">
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Nama Campaign *</label><input class="input" id="mkName" required value="${esc(c.name)}"/></div>
-          <div class="form-group"><label class="form-label">Brand</label><input class="input" id="mkBrand" value="${esc(c.brand)}"/></div>
+          <div class="form-group"><label class="form-label">Brand / Akun *</label><select class="select" id="mkBrand" required>${brandOpts.map(a => `<option value="${esc(a)}" ${c.brand === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div>
           <div class="form-group"><label class="form-label">Klien / Unit</label><input class="input" id="mkClient" value="${esc(c.client)}"/></div>
           <div class="form-group"><label class="form-label">PIC</label><input class="input" id="mkPic" value="${esc(c.pic)}"/></div>
           <div class="form-group"><label class="form-label">Tanggal Mulai</label><input type="date" class="input" id="mkStart" value="${esc(c.start)}"/></div>
