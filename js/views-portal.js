@@ -210,6 +210,37 @@ window.Views = window.Views || {};
           </div>
         </div>
 
+        ${(() => {
+          const pubNews = (Store.data.berita || []).filter(b => b.status === 'Terbit').slice(0, 6);
+          if (!pubNews.length) return '';
+          return `
+            <div class="sec-head">
+              <div>
+                <h2 class="sec-title">Berita &amp; Press Release Terbaru</h2>
+                <p class="page-sub" style="margin-top:4px;">Klik berita untuk membaca selengkapnya di portal berita resmi.</p>
+              </div>
+            </div>
+            <div class="grid grid-3 mb-24">
+              ${pubNews.map(b => `
+                <a href="${esc(b.isi || '#')}" target="_blank" rel="noopener" class="card card-hover" style="padding:0;overflow:hidden;display:flex;flex-direction:column;">
+                  ${b.cover_url ? `<img src="${esc(b.cover_url)}" alt="" style="width:100%;height:150px;object-fit:cover;display:block;" onerror="this.style.display='none';"/>` : `<div style="height:110px;background:linear-gradient(135deg,#0B2945,#1A4B7A);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;">${esc(b.kategori || 'Berita')}</div>`}
+                  <div style="padding:14px;flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+                    <div>
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                        <span class="pill pill-info" style="font-size:10.5px;">${esc(b.kategori || 'Berita')}</span>
+                        <small style="color:var(--text-muted);">${esc(b.tgl_terbit || '')}</small>
+                      </div>
+                      <strong style="display:block;font-size:14.5px;line-height:1.35;margin-bottom:6px;">${esc(b.judul)}</strong>
+                      <small style="color:var(--text-secondary);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">${esc(b.ringkasan || '')}</small>
+                    </div>
+                    <span style="font-size:12px;font-weight:700;color:var(--info-text,#2563EB);">Baca Berita Selengkapnya ↗</span>
+                  </div>
+                </a>
+              `).join('')}
+            </div>
+          `;
+        })()}
+
         <div class="sec-head"><h2 class="sec-title">Pertanyaan Umum (FAQ)</h2></div>
         <div>
           ${faqs.map((f, i) => `

@@ -3230,30 +3230,43 @@
     API.call('berita.updateStatus', { id: id, status: 'Terbit' }).catch(function () {});
   };
   window.Views.openAddBeritaModal = function () {
-    App.openModal('Buat Press Release Baru', `
+    App.openModal('Buat Press Release / Tambah Link Berita', `
       <form id="frmBerita" onsubmit="Views.saveNewBerita(event)">
-        <div class="form-group"><label class="form-label">Judul Rilis *</label><input class="input" id="brJudul" required placeholder="Judul berita resmi kampus"/></div>
-        <div class="form-group"><label class="form-label">Kategori</label><select class="select" id="brKat"><option>Press Release</option><option>Kerja Sama</option><option>Pengumuman</option></select></div>
-        <div class="form-group"><label class="form-label">Ringkasan *</label><textarea class="textarea" id="brRing" required placeholder="Paragraf pembuka berita..."></textarea></div>
+        <div class="form-group">
+          <label class="form-label">Link Berita Asli *</label>
+          <input type="url" class="input" id="brUrl" required placeholder="https://kampus.ac.id/berita/..."/>
+          <small style="color:var(--text-muted);display:block;margin-top:4px;">Masukkan link berita — gambar thumbnail, judul, dan ringkasan akan diambil otomatis.</small>
+        </div>
+        <div class="form-group"><label class="form-label">Kategori</label><select class="select" id="brKat"><option>Press Release</option><option>Berita Kampus</option><option>Kerja Sama</option><option>Pengumuman</option></select></div>
+        <div class="form-group"><label class="form-label">Judul Rilis (Opsional, otomatis dari link)</label><input class="input" id="brJudul" placeholder="Kosongkan untuk ambil otomatis dari link"/></div>
+        <div class="form-group"><label class="form-label">Ringkasan (Opsional, otomatis dari link)</label><textarea class="textarea" id="brRing" rows="2" placeholder="Kosongkan untuk ambil otomatis dari link..."></textarea></div>
       </form>
-    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmBerita').requestSubmit()">Simpan Rilis</button>`);
+    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" id="btnSaveBerita" onclick="document.getElementById('frmBerita').requestSubmit()">Simpan &amp; Terbitkan</button>`);
   };
-  window.Views.saveNewBerita = function (e) {
+  window.Views.saveNewBerita = async function (e) {
     e.preventDefault();
-    const item = {
-      id: 'BRT-' + String(Store.data.berita.length + 1).padStart(3, '0'),
+    const url = document.getElementById('brUrl').value.trim();
+    const btn = document.getElementById('btnSaveBerita');
+    if (btn) { btn.disabled = true; btn.textContent = 'Mengambil info berita...'; }
+    const payload = {
+      url: url,
+      isi: url,
       judul: document.getElementById('brJudul').value.trim(),
       kategori: document.getElementById('brKat').value,
       ringkasan: document.getElementById('brRing').value.trim(),
       unit: (Store.user && Store.user.unit) || 'Humas',
-      media_mengutip: 0,
-      status: 'Menunggu',
-      tgl_terbit: 'Hari ini'
+      status: 'Terbit'
     };
-    Store.mutate(function (s) { s.berita.unshift(item); });
-    App.closeModal();
-    App.rerenderActive();
-    App.toast('Draft press release disimpan!', 'ok');
-    API.call('berita.create', item).catch(function () {});
+    try {
+      const res = await API.call('berita.create', payload);
+      const saved = (res && res.success && res.data) ? res.data : Object.assign({ id: 'BRT-' + Date.now().toString().slice(-3), tgl_terbit: new Date().toISOString().slice(0, 10) }, payload, { judul: payload.judul || url, ringkasan: payload.ringkasan || url });
+      Store.mutate(function (s) { s.berita.unshift(saved); });
+      App.closeModal();
+      App.rerenderActive();
+      App.toast('Berita & Press Release berhasil diterbitkan ke Web Publik!', 'ok');
+    } catch (err) {
+      App.toast(err.message || 'Gagal menyimpan berita.', 'err');
+      if (btn) { btn.disabled = false; btn.textContent = 'Simpan & Terbitkan'; }
+    }
   };
 })();
