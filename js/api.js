@@ -214,16 +214,26 @@
 
       if (!isRead) {
         _writeEpoch++;
-        const writeRes = await fetchGAS({
-          action: action,
-          data: data || {},
-          token: Store.token,
-          reqId: makeReqId()
-        }, true);
-        if (writeRes && writeRes.success && action !== 'media.aiGenerate') {
-          setTimeout(() => { API.revalidateIfStale(true); }, 250);
+        window.__pendingWrites = (window.__pendingWrites || 0) + 1;
+        try {
+          const writeRes = await fetchGAS({
+            action: action,
+            data: data || {},
+            token: Store.token,
+            reqId: makeReqId()
+          }, true);
+          if (writeRes && writeRes.success && action !== 'media.aiGenerate') {
+            setTimeout(() => { API.revalidateIfStale(true); }, 250);
+          }
+          return writeRes;
+        } catch (err) {
+          if (window.App && typeof window.App.toast === 'function' && !/^auth\./i.test(action)) {
+            window.App.toast('Gagal menyimpan ke server: ' + (err && err.message ? err.message : 'Koneksi terputus'), 'err');
+          }
+          throw err;
+        } finally {
+          window.__pendingWrites = Math.max(0, (window.__pendingWrites || 1) - 1);
         }
-        return writeRes;
       }
 
       const key = _writeEpoch + '|' + action + '|' + JSON.stringify(data || {});
