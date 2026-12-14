@@ -1471,12 +1471,26 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
 }
 .ecard-foot b { color: #0D1C1F; font-weight: 700; letter-spacing: 0.04em; }
 @media (max-width: 460px) {
-  .ecard { aspect-ratio: auto; }
-  .ecard-dark-band { padding: 12px 14px; }
-  .ecard-white-band { padding: 12px 14px 10px; gap: 10px; }
-  .ecard-body { grid-template-columns: 1fr; gap: 12px; }
-  .ecard-col-right { padding-left: 0; border-left: none; border-top: 1px solid #E2E8F0; padding-top: 10px; }
-  .ecard-name { font-size: 14px; }
+  .ecard { aspect-ratio: 1.586 / 1; border-radius: 12px; }
+  .ecard-dark-band { padding: 10px 14px 9px; gap: 8px; }
+  .ecard-logo { width: 26px; height: 26px; }
+  .ecard-title { font-size: 11px; }
+  .ecard-sub { font-size: 7.5px; }
+  .ecard-name { font-size: 12.5px; }
+  .ecard-role-sub { font-size: 8.5px; }
+  .ecard-white-band { padding: 10px 14px 8px; }
+  .ecard-body { grid-template-columns: 1.05fr 0.95fr; gap: 10px; }
+  .ecard-col-left { gap: 5px; }
+  .ecard-col-right { gap: 5px; padding-left: 10px; }
+  .ecard-qr svg { width: 34px; height: 34px; }
+  .ecard-photo { width: 32px; height: 42px; font-size: 12px; }
+  .ecard-meta-row { gap: 6px; }
+  .ecard-meta-ico { width: 16px; height: 16px; }
+  .ecard-meta-ico svg { width: 9px; height: 9px; }
+  .ecard-lbl { font-size: 6.5px; }
+  .ecard-val { font-size: 8.5px; line-height: 1.2; }
+  .ecard-code-pill { font-size: 8px; padding: 1px 5px; }
+  .ecard-foot { padding-top: 5px; font-size: 7px; }
 }
 /* ===== ADMIN USER DIRECTORY & KELOLA AKUN ===== */
 .adm-handle-pill {
