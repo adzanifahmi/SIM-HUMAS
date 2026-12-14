@@ -1936,12 +1936,12 @@
         <!-- Recent Content & Top Content by Views (Kartu Visual ala Meta Business Suite) -->
         <div class="card mb-24">
           <div class="sec-head">
-            <div><h2 class="sec-title">Recent &amp; Top Content by Views</h2><small style="color:var(--text-muted);">Kartu performa konten terbaru &amp; tertinggi (ala Meta Business Suite)</small></div>
+            <div><h2 class="sec-title">Recent &amp; Top Content by Views</h2><small style="color:var(--text-muted);">Klik kartu konten untuk update metrik (Upload / Ctrl+V screenshot). <strong>Wajib update 7 hari pasca upload.</strong></small></div>
             <a href="#/media-kalender" class="btn btn-outline btn-xs">Lihat Semua Konten</a>
           </div>
           <div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;">
             ${sortedByViews.slice(0, 8).map(c => `
-              <div onclick="Views.openContentModal('${esc(c.id)}')" style="min-width:210px;max-width:210px;border:1px solid var(--border-light);border-radius:12px;overflow:hidden;background:var(--bg-surface);cursor:pointer;flex-shrink:0;">
+              <div onclick="Views.openMetricUpdateModal('${esc(c.id)}')" style="min-width:218px;max-width:218px;border:1px solid var(--border-light);border-radius:12px;overflow:hidden;background:var(--bg-surface);cursor:pointer;flex-shrink:0;">
                 <div style="height:110px;background:linear-gradient(135deg,#0B2945,#1A4B7A);color:#fff;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;">
                   ${c.thumb_url ? `<img src="${esc(c.thumb_url)}" alt="" style="width:100%;height:100%;object-fit:cover;"/>` : `<strong style="font-size:12px;padding:10px;text-align:center;">${esc(c.type || 'Konten')}</strong>`}
                   <span class="pill pill-gold" style="position:absolute;top:8px;left:8px;font-size:10px;">${esc(c.platform)}</span>
@@ -1949,11 +1949,14 @@
                 <div style="padding:10px;">
                   <div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px;">${esc(c.title)}</div>
                   <small style="color:var(--text-muted);display:block;font-size:11px;margin-bottom:8px;">${esc(c.date || '-')} ${esc(c.time || '')}</small>
-                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:11.5px;color:var(--text-secondary);">
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:11.5px;color:var(--text-secondary);margin-bottom:8px;">
                     <span>👁 ${fmtNum(c.reach)}</span>
                     <span>❤ ${fmtNum(c.likes)}</span>
                     <span>💬 ${fmtNum(c.comments)}</span>
                     <span>↗ ${fmtNum(c.shares)}</span>
+                  </div>
+                  <div style="font-size:10.5px;padding:4px 7px;border-radius:6px;background:var(--bg-subtle);color:${c.metrics_updated_at ? 'var(--ok-text)' : 'var(--warn-text)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                    ${c.metrics_updated_at ? '✅ Update: ' + esc(c.metrics_updated_at) : '🕒 Wajib update H+7 pasca upload'}
                   </div>
                 </div>
               </div>
@@ -2463,6 +2466,137 @@
         `).join('')}
       </div>
     ` : '<div style="padding:20px;text-align:center;color:var(--text-muted);">Belum ada konten pada kategori ini.</div>', `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`);
+  };
+
+  let _metricImgs = [];
+
+  window.Views.openMetricUpdateModal = function (contentId) {
+    const c = (md().contents || []).find(x => x.id === contentId);
+    if (!c) return;
+    _metricImgs = [];
+    App.openModal('Update Metrik — ' + c.title, `
+      <div id="muPasteZone" tabindex="0" onpaste="Views.onMetricImgPaste(event)" style="outline:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;background:var(--bg-subtle);border-radius:10px;margin-bottom:12px;font-size:12.5px;">
+          <span>🕒 <strong>Aturan:</strong> Update metrik 7 hari pasca upload (bisa diperbarui kapan saja).</span>
+          <span style="color:var(--text-muted);">${c.metrics_updated_at ? 'Terakhir update: <b>' + esc(c.metrics_updated_at) + '</b>' : 'Belum pernah diupdate'}</span>
+        </div>
+
+        <div style="border:2px dashed var(--border);border-radius:12px;padding:14px;text-align:center;margin-bottom:12px;">
+          <div style="font-size:13px;font-weight:700;margin-bottom:4px;">Upload atau Tekan <kbd style="padding:2px 6px;border:1px solid var(--border);border-radius:4px;">Ctrl+V</kbd> untuk Paste Screenshot Insight (Maks. 5 Gambar)</div>
+          <small style="color:var(--text-muted);display:block;margin-bottom:10px;">Screenshot dari Instagram / Meta Business Suite akan dianalisis otomatis oleh AI.</small>
+          <input type="file" id="muFileInp" accept="image/*" multiple style="display:none;" onchange="Views.onMetricImgSelect(event)"/>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-xs" onclick="document.getElementById('muFileInp').click()">${icon('upload')} Pilih Gambar (Maks 5)</button>
+            <button type="button" class="btn btn-navy btn-xs" id="btnMuAnalyze" onclick="Views.analyzeMetricScreenshotsAI()">${icon('sparkles')} Analisis Screenshot dengan AI</button>
+          </div>
+          <div id="muImgPreview" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px;"></div>
+        </div>
+
+        <form id="frmMetricUpd" onsubmit="Views.saveMetricUpdate(event, '${esc(c.id)}')">
+          <div class="grid grid-3">
+            <div class="form-group"><label class="form-label">Views / Reach</label><input type="number" min="0" class="input" id="muReach" value="${Number(c.reach || 0)}"/></div>
+            <div class="form-group"><label class="form-label">Likes</label><input type="number" min="0" class="input" id="muLikes" value="${Number(c.likes || 0)}"/></div>
+            <div class="form-group"><label class="form-label">Komentar</label><input type="number" min="0" class="input" id="muComments" value="${Number(c.comments || 0)}"/></div>
+            <div class="form-group"><label class="form-label">Share</label><input type="number" min="0" class="input" id="muShares" value="${Number(c.shares || 0)}"/></div>
+            <div class="form-group"><label class="form-label">Save</label><input type="number" min="0" class="input" id="muSaves" value="${Number(c.saves || 0)}"/></div>
+          </div>
+        </form>
+      </div>
+    `, `
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal();Views.openContentModal('${esc(c.id)}')" style="margin-right:auto;">Edit Detail Konten</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmMetricUpd').requestSubmit()">Simpan Metrik</button>
+    `);
+    setTimeout(() => document.getElementById('muPasteZone')?.focus(), 80);
+  };
+
+  function renderMetricPreviews() {
+    const box = document.getElementById('muImgPreview');
+    if (!box) return;
+    box.innerHTML = _metricImgs.map((img, i) => `
+      <div style="position:relative;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1px solid var(--border);">
+        <img src="data:${img.mimeType};base64,${img.data}" style="width:100%;height:100%;object-fit:cover;"/>
+        <button type="button" onclick="Views.removeMetricImg(${i})" style="position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;border:none;background:rgba(0,0,0,0.7);color:#fff;font-size:11px;line-height:1;cursor:pointer;">×</button>
+      </div>
+    `).join('');
+  }
+
+  function pushMetricFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    if (_metricImgs.length >= 5) { App.toast('Maksimal 5 gambar screenshot.', 'warn'); return; }
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+      const dataUrl = String(ev.target.result || '');
+      const parts = dataUrl.split(',');
+      if (parts.length < 2) return;
+      if (_metricImgs.length < 5) {
+        _metricImgs.push({ mimeType: file.type || 'image/png', data: parts[1] });
+        renderMetricPreviews();
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  window.Views.removeMetricImg = function (idx) { _metricImgs.splice(idx, 1); renderMetricPreviews(); };
+  window.Views.onMetricImgSelect = function (e) { Array.from(e.target.files || []).forEach(pushMetricFile); };
+  window.Views.onMetricImgPaste = function (e) {
+    const items = (e.clipboardData && e.clipboardData.items) || [];
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type && items[i].type.startsWith('image/')) {
+        e.preventDefault();
+        pushMetricFile(items[i].getAsFile());
+      }
+    }
+  };
+
+  window.Views.analyzeMetricScreenshotsAI = async function () {
+    if (!_metricImgs.length) return App.toast('Upload atau Ctrl+V minimal 1 screenshot terlebih dahulu.', 'warn');
+    const btn = document.getElementById('btnMuAnalyze');
+    if (btn) { btn.disabled = true; btn.textContent = 'Menganalisis AI...'; }
+    try {
+      const res = await API.call('media.aiGenerate', {
+        prompt: 'Ekstrak angka metrik dari screenshot insight Instagram/sosmed ini. Kembalikan HANYA JSON valid tanpa markdown dengan key persis: {"reach":0,"likes":0,"comments":0,"shares":0,"saves":0}. Ambil Views/Reach utama sebagai reach.',
+        images: _metricImgs
+      });
+      if (!res || !res.success || !res.data || !res.data.text) throw new Error('AI tidak mengembalikan data.');
+      const match = String(res.data.text).match(/\{[\s\S]*?\}/);
+      if (!match) throw new Error('Format angka tidak terbaca oleh AI.');
+      const parsed = JSON.parse(match[0]);
+      if (parsed.reach != null) document.getElementById('muReach').value = Number(parsed.reach) || 0;
+      if (parsed.likes != null) document.getElementById('muLikes').value = Number(parsed.likes) || 0;
+      if (parsed.comments != null) document.getElementById('muComments').value = Number(parsed.comments) || 0;
+      if (parsed.shares != null) document.getElementById('muShares').value = Number(parsed.shares) || 0;
+      if (parsed.saves != null) document.getElementById('muSaves').value = Number(parsed.saves) || 0;
+      App.toast('Metrik berhasil diekstrak oleh AI! Periksa lalu klik Simpan Metrik.', 'ok');
+    } catch (err) {
+      App.toast('Analisis AI: ' + (err.message || 'Gagal membaca screenshot'), 'err');
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = icon('sparkles') + ' Analisis Screenshot dengan AI'; }
+    }
+  };
+
+  window.Views.saveMetricUpdate = function (e, contentId) {
+    e.preventDefault();
+    const stamp = new Date().toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    let updatedItem = null;
+    Store.mutate(function (s) {
+      const idx = (s.mediaData.contents || []).findIndex(x => x.id === contentId);
+      if (idx >= 0) {
+        s.mediaData.contents[idx] = Object.assign({}, s.mediaData.contents[idx], {
+          reach: Number(document.getElementById('muReach').value || 0),
+          likes: Number(document.getElementById('muLikes').value || 0),
+          comments: Number(document.getElementById('muComments').value || 0),
+          shares: Number(document.getElementById('muShares').value || 0),
+          saves: Number(document.getElementById('muSaves').value || 0),
+          metrics_updated_at: stamp
+        });
+        updatedItem = s.mediaData.contents[idx];
+      }
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Metrik konten disimpan (' + stamp + ')!', 'ok');
+    if (updatedItem) API.call('media.saveContent', updatedItem).catch(function () {});
   };
 
   window.Views.openContentModal = function (id, presetDate, prefill) {
