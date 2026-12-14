@@ -311,6 +311,25 @@ window.Views = window.Views || {};
     `;
   };
 
+  let _newsSlideTimer = null;
+  window.Views.initNewsAutoSlide = function () {
+    if (_newsSlideTimer) { clearInterval(_newsSlideTimer); _newsSlideTimer = null; }
+    const el = document.getElementById('pubNewsCarousel');
+    if (!el || el.querySelectorAll('.news-slide-card').length <= 3) return;
+    let paused = false;
+    el.addEventListener('mouseenter', function () { paused = true; });
+    el.addEventListener('mouseleave', function () { paused = false; });
+    el.addEventListener('touchstart', function () { paused = true; }, { passive: true });
+    el.addEventListener('touchend', function () { paused = false; }, { passive: true });
+    _newsSlideTimer = setInterval(function () {
+      const cur = document.getElementById('pubNewsCarousel');
+      if (!cur) { clearInterval(_newsSlideTimer); _newsSlideTimer = null; return; }
+      if (!paused && document.visibilityState === 'visible') {
+        Views.scrollNewsCarousel(1);
+      }
+    }, 3200);
+  };
+
   window.Views.scrollNewsCarousel = function (dir) {
     const el = document.getElementById('pubNewsCarousel');
     if (!el) return;

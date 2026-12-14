@@ -104,6 +104,7 @@
   }
 
   function postRenderHook(route) {
+    if ((route === 'servicedesk' || route === 'beranda') && Views.initNewsAutoSlide) Views.initNewsAutoSlide();
     if (route === 'ajukan' && Views.onFormJenisChange) Views.onFormJenisChange();
     if (route === 'tiket' && Views.renderTiketRows) Views.renderTiketRows();
     if (route === 'inventaris' && Views.renderAsetRows) Views.renderAsetRows();
