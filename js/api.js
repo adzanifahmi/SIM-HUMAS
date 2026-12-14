@@ -36,6 +36,7 @@
     }
   };
 
+  let _syncOverlayTimer = null;
   function setConnUI(state, text, showOverlay) {
     const pill = document.getElementById('connStatusPill');
     const lbl = document.getElementById('connStatusText');
@@ -53,7 +54,13 @@
         document.body.appendChild(loader);
       }
       loader.classList.add('active');
+      if (_syncOverlayTimer) clearTimeout(_syncOverlayTimer);
+      _syncOverlayTimer = setTimeout(function () {
+        const el = document.getElementById('syncLogoLoader');
+        if (el) el.classList.remove('active');
+      }, 2000);
     } else if (loader) {
+      if (_syncOverlayTimer) { clearTimeout(_syncOverlayTimer); _syncOverlayTimer = null; }
       loader.classList.remove('active');
     }
   }
