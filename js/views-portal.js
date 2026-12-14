@@ -1126,6 +1126,7 @@ window.Views = window.Views || {};
     const t = Store.data.tiket.find(x => x.no_tiket === noTiket) || _trackedResult;
     if (!t) return;
     const hashVerif = 'HMAC-' + t.no_tiket.replace(/[^A-Z0-9]/g, '') + '-OK';
+    const verifyDocUrl = (location.origin !== 'null' ? location.origin + location.pathname : 'https://simhumas.vercel.app/') + '#/verifikasi?kode=' + encodeURIComponent(t.no_tiket);
     App.openModal('Surat / Bukti Persetujuan Resmi — ' + t.no_tiket, `
       <div style="border:1px solid #CBD5E1;padding:24px;border-radius:12px;background:#FFFFFF;color:#0F2334;">
         <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px double #0B2945;padding-bottom:12px;margin-bottom:16px;">
@@ -1155,7 +1156,7 @@ window.Views = window.Views || {};
             Kepala Unit SIM-HUMAS<br/>
             <span class="tabular" style="color:#166534;font-weight:700;">Kode Verifikasi: ${esc(hashVerif)}</span>
           </div>
-          ${makeTicketQrSvg(hashVerif, 4)}
+          ${qrSvg(verifyDocUrl, 96, '#0B2945') || makeTicketQrSvg(verifyDocUrl, 4)}
         </div>
       </div>
     `, `
@@ -2174,6 +2175,35 @@ window.Views = window.Views || {};
 
   window.Views.verifikasi = function (params) {
     _verifParamsKode = (params && params.kode) ? String(params.kode).trim().toUpperCase() : '';
+    const matchedTiket = _verifParamsKode
+      ? (Store.data.tiket || []).find(t => String(t.no_tiket || '').toUpperCase() === _verifParamsKode)
+      : null;
+
+    if (matchedTiket) {
+      const hashVerif = 'HMAC-' + matchedTiket.no_tiket.replace(/[^A-Z0-9]/g, '') + '-OK';
+      return `
+        <div class="container" style="max-width:560px;">
+          <div class="card" style="text-align:center;padding:30px 24px;">
+            <div style="width:54px;height:54px;border-radius:999px;background:#ECFDF5;color:#059669;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 14px;">
+              ${icon('check')}
+            </div>
+            <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">DOKUMEN ASLI &amp; TERVERIFIKASI</span></div>
+            <h2 style="margin:12px 0 16px;font-size:22px;">Bukti Persetujuan Layanan Resmi</h2>
+            <div style="text-align:left;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;font-size:13.5px;line-height:1.7;">
+              <div><strong>Nomor:</strong> ${esc(matchedTiket.no_tiket)} (${esc(matchedTiket.no_agenda || '-')})</div>
+              <div><strong>Pemohon:</strong> ${esc(matchedTiket.pemohon)} • ${esc(matchedTiket.unit || '-')}</div>
+              <div><strong>Jenis Layanan:</strong> ${esc(matchedTiket.jenis_layanan)}</div>
+              <div><strong>Perihal:</strong> ${esc(matchedTiket.judul)}</div>
+              <div><strong>Lokasi / Jadwal:</strong> ${esc(matchedTiket.lokasi || '-')}</div>
+              <div><strong>Status:</strong> <span class="pill pill-ok">${esc(matchedTiket.status)}</span></div>
+              <div><strong>Tanda Tangan Digital:</strong> <code style="font-size:12px;">${esc(hashVerif)}</code></div>
+            </div>
+            <div style="margin-top:16px;font-size:12px;color:var(--text-muted);">${esc(Store.APP_CONFIG.NAMA_KAMPUS)}</div>
+          </div>
+        </div>
+      `;
+    }
+
     if (!Store.isInternal()) {
       return `
         <div class="container" style="max-width:600px;">

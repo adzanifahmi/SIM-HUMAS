@@ -103,7 +103,7 @@
   function defaultSeed() {
     return {
       settings: {
-        NAMA_KAMPUS: 'Universitas Negeri Nusantara',
+        NAMA_KAMPUS: 'Institut Agama Islam KH. Ahmad Hasyim Muzadi',
         NAMA_UNIT: 'Unit Media, Humas & Sarana Prasarana',
         JAM_LAYANAN: 'Senin - Jumat, pukul 08.00 - 15.00 WIB',
         EMAIL_DUKUNGAN: 'simhumas@kampus.ac.id',

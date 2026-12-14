@@ -1381,12 +1381,12 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
 }
 .ecard-logo img { width: 100%; height: 100%; object-fit: contain; filter: brightness(0) invert(1); }
 .ecard-title {
-  font-size: 13.5px; font-weight: 800; letter-spacing: 0.1em; white-space: nowrap; color: #FFFFFF;
+  font-size: 14.5px; font-weight: 800; letter-spacing: 0.1em; white-space: nowrap; color: #FFFFFF;
 }
-.ecard-sub { font-size: 9px; letter-spacing: 0.04em; color: rgba(255,255,255,0.65); white-space: nowrap; }
+.ecard-sub { font-size: 9.5px; letter-spacing: 0.04em; color: rgba(255,255,255,0.68); white-space: nowrap; }
 .ecard-dark-right { text-align: right; min-width: 0; flex: 1; }
-.ecard-name { font-size: 15.5px; font-weight: 700; line-height: 1.2; color: #FFFFFF; word-break: break-word; }
-.ecard-role-sub { font-size: 10px; font-weight: 500; color: rgba(255,255,255,0.72); margin-top: 2px; }
+.ecard-name { font-size: 17px; font-weight: 700; line-height: 1.2; color: #FFFFFF; word-break: break-word; }
+.ecard-role-sub { font-size: 11px; font-weight: 500; color: rgba(255,255,255,0.75); margin-top: 2px; }
 .ecard-white-band {
   flex: 1;
   background: #FFFFFF;
@@ -1455,11 +1455,11 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
 }
 .ecard-meta-ico svg { width: 11px; height: 11px; }
 .ecard-meta-txt { min-width: 0; flex: 1; }
-.ecard-lbl { font-size: 8px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #64748B; line-height: 1.15; }
-.ecard-val { font-size: 11px; font-weight: 600; color: #0F172A; line-height: 1.3; word-break: break-word; }
+.ecard-lbl { font-size: 8.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #64748B; line-height: 1.15; }
+.ecard-val { font-size: 12px; font-weight: 600; color: #0F172A; line-height: 1.3; word-break: break-word; }
 .ecard-code-pill {
   display: inline-block;
-  font-family: 'Courier New', monospace; font-size: 9.5px; font-weight: 800; letter-spacing: 0.06em;
+  font-family: 'Courier New', monospace; font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em;
   padding: 2px 7px; border-radius: 4px; background: #F1F5F9;
   border: 1px solid #CBD5E1; color: #0D1C1F; white-space: nowrap;
   margin-top: 2px;
