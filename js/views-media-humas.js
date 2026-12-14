@@ -3202,6 +3202,10 @@
         </div>
 
         ${_humasTab === 'berita' ? `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+            <strong style="font-size:14px;">Daftar Berita &amp; Press Release</strong>
+            <button type="button" class="btn btn-outline btn-sm" id="btnSyncBeritaDates" onclick="Views.syncBeritaDates()">${icon('refresh')} Sesuaikan Tanggal Web Asli</button>
+          </div>
           <div class="grid grid-3">
             ${d.berita.slice().sort((a, b) => String(b.tgl_terbit || b.created_at || '').localeCompare(String(a.tgl_terbit || a.created_at || ''))).map(b => `
               <div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
@@ -3273,6 +3277,19 @@
   };
 
   window.Views.setHumasTab = function (t) { _humasTab = t; App.rerenderActive(); };
+  window.Views.syncBeritaDates = async function () {
+    const btn = document.getElementById('btnSyncBeritaDates');
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyesuaikan...'; }
+    try {
+      const res = await API.call('berita.syncDates', {});
+      App.toast((res && res.message) || 'Tanggal berita disesuaikan.', 'ok');
+      API.revalidateIfStale(true);
+    } catch (err) {
+      App.toast((err && err.message) || 'Gagal menyesuaikan tanggal berita.', 'err');
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = icon('refresh') + ' Sesuaikan Tanggal Web Asli'; }
+    }
+  };
   window.Views.publishBerita = function (id) {
     Store.mutate(function (s) {
       const b = s.berita.find(x => x.id === id);
