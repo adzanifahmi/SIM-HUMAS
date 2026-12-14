@@ -26,6 +26,8 @@
 
   let _activeRoute = '';
   let _activeParams = {};
+  let _sbScrollTop = 0;
+  let _lastSidebarSig = '';
   const _viewNodes = {};
 
   function parseHash() {
@@ -210,42 +212,63 @@
     // 3. SIDEBAR KIRI PERMANEN KHUSUS KEPALA UNIT, STAF & ADMIN
     if (sidebar) {
       if (!isInternal) {
-        sidebar.innerHTML = '';
+        if (_lastSidebarSig !== '') {
+          sidebar.innerHTML = '';
+          _lastSidebarSig = '';
+          _sbScrollTop = 0;
+        }
       } else {
+        const curScrollEl = sidebar.querySelector('.sb-nav-scroll');
+        if (curScrollEl) _sbScrollTop = curScrollEl.scrollTop;
         const allowed = Store.getAllowedAdminModules();
-        const grouped = {};
-        allowed.forEach(m => {
-          if (!grouped[m.group]) grouped[m.group] = [];
-          grouped[m.group].push(m);
-        });
-        sidebar.innerHTML = `
-          <div class="sb-top-pinned">
-            <div class="sb-role-box">
-              <span class="sb-role-tag">${UIHelpers.esc(u.role)}</span>
-              <strong style="display:block;font-size:13.5px;color:#fff;">${UIHelpers.esc(u.nama)}</strong>
-              <small style="color:rgba(255,255,255,0.68);font-size:11.5px;">${UIHelpers.esc(u.unit)}</small>
+        const sigParts = [
+          u.email || '', u.role || '', u.nama || '', u.unit || '',
+          allowed.map(m => m.route + ':' + (m.badgeFn ? m.badgeFn(Store.data) : 0)).join(',')
+        ].join('|');
+
+        if (_lastSidebarSig !== sigParts) {
+          _lastSidebarSig = sigParts;
+          const grouped = {};
+          allowed.forEach(m => {
+            if (!grouped[m.group]) grouped[m.group] = [];
+            grouped[m.group].push(m);
+          });
+          sidebar.innerHTML = `
+            <div class="sb-top-pinned">
+              <div class="sb-role-box">
+                <span class="sb-role-tag">${UIHelpers.esc(u.role)}</span>
+                <strong style="display:block;font-size:13.5px;color:#fff;">${UIHelpers.esc(u.nama)}</strong>
+                <small style="color:rgba(255,255,255,0.68);font-size:11.5px;">${UIHelpers.esc(u.unit)}</small>
+              </div>
             </div>
-          </div>
-          <div class="sb-nav-scroll" data-lenis-prevent>
-            ${Object.keys(grouped).map(g => `
-              <div class="sb-group-label">${UIHelpers.esc(g)}</div>
-              ${grouped[g].map(m => {
-                const badge = m.badgeFn ? m.badgeFn(Store.data) : 0;
-                return `
-                  <a href="#/${m.route}" class="sb-link" data-nav="${m.route}">
-                    <span class="sb-link-left">${icon(m.ico)} <span>${UIHelpers.esc(m.title)}</span></span>
-                    ${badge ? `<span class="sb-badge">${badge}</span>` : ''}
-                  </a>
-                `;
-              }).join('')}
-            `).join('')}
-          </div>
-          <div class="sb-bottom-pinned">
-            <a href="#/servicedesk" class="sb-link" data-nav="servicedesk">
-              <span class="sb-link-left">${icon('eye')} <span>Lihat Web Publik (4 Menu)</span></span>
-            </a>
-          </div>
-        `;
+            <div class="sb-nav-scroll" data-lenis-prevent>
+              ${Object.keys(grouped).map(g => `
+                <div class="sb-group-label">${UIHelpers.esc(g)}</div>
+                ${grouped[g].map(m => {
+                  const badge = m.badgeFn ? m.badgeFn(Store.data) : 0;
+                  return `
+                    <a href="#/${m.route}" class="sb-link" data-nav="${m.route}">
+                      <span class="sb-link-left">${icon(m.ico)} <span>${UIHelpers.esc(m.title)}</span></span>
+                      ${badge ? `<span class="sb-badge">${badge}</span>` : ''}
+                    </a>
+                  `;
+                }).join('')}
+              `).join('')}
+            </div>
+            <div class="sb-bottom-pinned">
+              <a href="#/servicedesk" class="sb-link" data-nav="servicedesk">
+                <span class="sb-link-left">${icon('eye')} <span>Lihat Web Publik (4 Menu)</span></span>
+              </a>
+            </div>
+          `;
+          const newScrollEl = sidebar.querySelector('.sb-nav-scroll');
+          if (newScrollEl) {
+            newScrollEl.scrollTop = _sbScrollTop;
+            newScrollEl.addEventListener('scroll', function () {
+              _sbScrollTop = newScrollEl.scrollTop;
+            }, { passive: true });
+          }
+        }
       }
     }
 
