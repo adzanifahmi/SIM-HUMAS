@@ -1343,40 +1343,37 @@ window.Views = window.Views || {};
               </div>
 
               <div id="eSimHumasCard" class="ecard">
-                <div class="ecard-top">
+                <div class="ecard-dark-band">
                   <div class="ecard-brand">
-                    <span class="ecard-logo">SH</span>
+                    <span class="ecard-logo"><img src="assets/logo-simhumas.png" alt="SH"/></span>
                     <div>
                       <div class="ecard-title">E-SIMHUMAS CARD</div>
                       <div class="ecard-sub">KARTU IDENTITAS RESMI</div>
                     </div>
                   </div>
-                  <span class="ecard-role">✓ TERVERIFIKASI • ${esc(curRole)}</span>
+                  <div class="ecard-dark-right">
+                    <div class="ecard-name">${esc(u.nama)}</div>
+                    <div class="ecard-role-sub">✓ TERVERIFIKASI • ${esc(curRole)}</div>
+                  </div>
                 </div>
 
-                <div class="ecard-body">
-                  <div class="ecard-left">
-                    <div class="ecard-mid">
+                <div class="ecard-white-band">
+                  <div class="ecard-body">
+                    <div class="ecard-left-media">
                       <div id="cardAvatarBox" class="ecard-photo">
                         ${avatarUrl ? `<img src="${avatarUrl}" alt="Foto Profil"/>` : initials}
-                      </div>
-                      <div class="ecard-info">
-                        <div class="ecard-lbl">NAMA LENGKAP</div>
-                        <div class="ecard-name">${esc(u.nama)}</div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
-                          <div>
-                            <div class="ecard-lbl">NOMOR INDUK MAHASISWA</div>
-                            <div class="ecard-val tabular">${esc(u.nim_nip || '-')}</div>
-                          </div>
-                          <div>
-                            <div class="ecard-lbl">PROGRAM STUDI</div>
-                            <div class="ecard-val">${esc(curUnit || '-')}</div>
-                          </div>
-                        </div>
                       </div>
                     </div>
 
                     <div class="ecard-fields">
+                      <div>
+                        <div class="ecard-lbl">NOMOR INDUK MAHASISWA</div>
+                        <div class="ecard-val tabular">${esc(u.nim_nip || '-')}</div>
+                      </div>
+                      <div>
+                        <div class="ecard-lbl">PROGRAM STUDI</div>
+                        <div class="ecard-val">${esc(curUnit || '-')}</div>
+                      </div>
                       <div>
                         <div class="ecard-lbl">TEMPAT / TGL LAHIR</div>
                         <div class="ecard-val">${esc(curTtl || 'Belum diisi')}</div>
@@ -1390,20 +1387,20 @@ window.Views = window.Views || {};
                         <div class="ecard-val">${esc(curAlamat || 'Belum diisi')}</div>
                       </div>
                     </div>
+
+                    <div class="ecard-qrcol">
+                      <span class="ecard-code-pill">${esc(cardCode)}</span>
+                      <a href="#/verifikasi?kode=${encodeURIComponent(cardCode)}" class="ecard-qr" title="Pindai atau klik untuk verifikasi kartu (Admin)">
+                        ${UIHelpers.qrSvg(verifyUrl, 54, '#0B2945') || UIHelpers.makeTicketQrSvg(cardCode, 3)}
+                        <span>VERIFIED QR</span>
+                      </a>
+                    </div>
                   </div>
 
-                  <div class="ecard-qrcol">
-                    <span class="ecard-code-pill">${esc(cardCode)}</span>
-                    <a href="#/verifikasi?kode=${encodeURIComponent(cardCode)}" class="ecard-qr" title="Pindai atau klik untuk verifikasi kartu (Admin)">
-                      ${UIHelpers.qrSvg(verifyUrl, 58, '#0B2945') || UIHelpers.makeTicketQrSvg(cardCode, 3)}
-                      <span>VERIFIED QR</span>
-                    </a>
+                  <div class="ecard-foot">
+                    <span>Jl. Cengger Ayam, No. 24 Lowokwaru Kota Malang</span>
+                    <b>SIM-HUMAS • KARTU RESMI</b>
                   </div>
-                </div>
-
-                <div class="ecard-foot">
-                  <span>Jl. Cengger Ayam, No. 24 Lowokwaru Kota Malang</span>
-                  <b>SIM-HUMAS • KARTU RESMI</b>
                 </div>
               </div>
 
@@ -1668,12 +1665,21 @@ window.Views = window.Views || {};
     rr(2, 2, W - 4, H - 4, 34);
     ctx.clip();
 
-    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-    bgGrad.addColorStop(0, '#041323');
-    bgGrad.addColorStop(0.52, '#0B2945');
-    bgGrad.addColorStop(1, '#13416B');
-    ctx.fillStyle = bgGrad;
+    // Base white card + dark executive top band (split design)
+    ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, W, H);
+
+    const bandH = 196;
+    const bgGrad = ctx.createLinearGradient(0, 0, W, bandH);
+    bgGrad.addColorStop(0, '#041323');
+    bgGrad.addColorStop(0.6, '#0B2945');
+    bgGrad.addColorStop(1, '#10385C');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, bandH);
+
+    // Gold divider line between dark band and white band
+    ctx.fillStyle = '#F5C443';
+    ctx.fillRect(0, bandH, W, 5);
 
     const glowGold = ctx.createRadialGradient(W, 0, 20, W, 0, W * 0.65);
     glowGold.addColorStop(0, 'rgba(245,196,67,0.28)');

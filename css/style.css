@@ -1284,97 +1284,91 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   .dropdown-menu.dropdown-mega { grid-template-columns: 1fr; min-width: 300px; max-height: 70vh; overflow-y: auto; }
 }
 
-/* ===== E-SIMHUMAS CARD PREMIUM ===== */
+/* ===== E-SIMHUMAS CARD PREMIUM (SPLIT EXECUTIVE) ===== */
 .ecard {
   position: relative;
   width: 100%;
   max-width: 490px;
   aspect-ratio: 1.586 / 1;
   margin: 0 auto;
-  border-radius: 18px;
-  padding: 15px 18px 11px;
-  color: #fff;
+  border-radius: 16px;
+  padding: 0;
+  color: #0F2334;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  background: #FFFFFF;
+  border: 1px solid rgba(11,41,69,0.16);
+  box-shadow: 0 18px 38px rgba(4,19,35,0.22);
+}
+.ecard-dark-band {
   background:
-    radial-gradient(120% 90% at 100% 0%, rgba(245,196,67,0.28) 0%, rgba(245,196,67,0) 55%),
-    radial-gradient(90% 80% at 0% 100%, rgba(56,189,248,0.18) 0%, rgba(56,189,248,0) 60%),
-    linear-gradient(135deg, #041323 0%, #0B2945 52%, #13416B 100%);
-  border: 1.5px solid rgba(245,196,67,0.7);
-  box-shadow: 0 18px 38px rgba(4,19,35,0.42), inset 0 0 0 1px rgba(255,255,255,0.08);
+    radial-gradient(110% 120% at 100% 0%, rgba(245,196,67,0.22) 0%, rgba(245,196,67,0) 60%),
+    linear-gradient(135deg, #041323 0%, #0B2945 60%, #10385C 100%);
+  color: #FFFFFF;
+  padding: 14px 18px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 2.5px solid #F5C443;
 }
-.ecard::before {
-  content: '';
-  position: absolute; inset: 0;
-  background: repeating-linear-gradient(115deg, rgba(255,255,255,0.035) 0 2px, transparent 2px 14px);
-  pointer-events: none;
-}
-.ecard::after {
-  content: '';
-  position: absolute; top: -40%; left: -30%;
-  width: 70%; height: 180%;
-  background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.10) 50%, transparent 70%);
-  transform: rotate(8deg);
-  pointer-events: none;
-}
-.ecard > * { position: relative; z-index: 1; }
-.ecard-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-bottom: 9px; border-bottom: 1px solid rgba(245,196,67,0.22); }
 .ecard-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .ecard-logo {
   width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
-  background: linear-gradient(135deg, #FFE28A, #F5C443 55%, #D9A520);
-  color: #0B2945; font-weight: 900; font-size: 13px;
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(245,196,67,0.55);
   display: inline-flex; align-items: center; justify-content: center;
-  box-shadow: 0 2px 8px rgba(245,196,67,0.4);
+  padding: 4px;
 }
+.ecard-logo img { width: 100%; height: 100%; object-fit: contain; filter: brightness(0) invert(1); }
 .ecard-title {
-  font-size: 13px; font-weight: 800; letter-spacing: 0.14em; white-space: nowrap;
-  background: linear-gradient(90deg, #FFE28A, #F5C443, #FFE28A);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
+  font-size: 12.5px; font-weight: 800; letter-spacing: 0.12em; white-space: nowrap; color: #FFE28A;
 }
-.ecard-sub { font-size: 9px; letter-spacing: 0.08em; color: rgba(255,255,255,0.72); text-transform: uppercase; white-space: nowrap; }
-.ecard-role {
-  flex-shrink: 0; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; white-space: nowrap;
-  padding: 4px 11px; border-radius: 999px; color: #0B2945;
-  background: linear-gradient(135deg, #FFE28A, #F5C443);
-  box-shadow: 0 2px 8px rgba(245,196,67,0.28);
+.ecard-sub { font-size: 8.5px; letter-spacing: 0.08em; color: rgba(255,255,255,0.72); text-transform: uppercase; white-space: nowrap; }
+.ecard-dark-right { text-align: right; min-width: 0; flex: 1; }
+.ecard-name { font-size: 15.5px; font-weight: 800; line-height: 1.18; color: #FFFFFF; word-break: break-word; }
+.ecard-role-sub { font-size: 10px; font-weight: 700; color: #F5C443; margin-top: 2px; }
+.ecard-white-band {
+  flex: 1;
+  background: #FFFFFF;
+  padding: 12px 18px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 0;
 }
-.ecard-body { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex: 1; padding: 10px 0 6px; min-height: 0; }
-.ecard-left { display: flex; flex-direction: column; justify-content: center; gap: 11px; flex: 1; min-width: 0; }
-.ecard-mid { display: flex; gap: 13px; align-items: center; min-width: 0; }
+.ecard-body { display: flex; gap: 14px; align-items: center; flex: 1; min-height: 0; padding: 0; }
+.ecard-left-media { display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
 .ecard-photo {
-  width: 68px; height: 86px; border-radius: 11px; flex-shrink: 0; overflow: hidden;
-  background: rgba(255,255,255,0.1);
-  border: 1.5px solid #F5C443;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  width: 62px; height: 78px; border-radius: 9px; flex-shrink: 0; overflow: hidden;
+  background: #EDF4FB;
+  border: 1.5px solid #0B2945;
   display: flex; align-items: center; justify-content: center;
-  font-size: 22px; font-weight: 800; color: #F5C443;
+  font-size: 20px; font-weight: 800; color: #0B2945;
 }
 .ecard-photo img { width: 100%; height: 100%; object-fit: cover; }
-.ecard-info { min-width: 0; flex: 1; }
-.ecard-name { font-size: 16px; font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; word-break: break-word; }
-.ecard-line { font-size: 11px; color: rgba(255,255,255,0.82); margin-top: 3px; line-height: 1.3; }
-.ecard-line b { color: #FFE28A; font-weight: 700; }
-.ecard-fields {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 7px 14px; min-width: 0;
-  padding-top: 9px; border-top: 1px solid rgba(255,255,255,0.1);
-}
-.ecard-lbl { font-size: 7.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255,226,138,0.85); margin-bottom: 1.5px; }
-.ecard-val { font-size: 10.5px; font-weight: 700; color: #fff; line-height: 1.25; word-break: break-word; }
-.ecard-qrcol { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; }
+.ecard-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 12px; flex: 1; min-width: 0; }
+.ecard-lbl { font-size: 7.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #64748B; margin-bottom: 1px; }
+.ecard-val { font-size: 10.5px; font-weight: 700; color: #0F2334; line-height: 1.25; word-break: break-word; }
+.ecard-qrcol { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; flex-shrink: 0; }
 .ecard-code-pill {
-  font-family: 'Courier New', monospace; font-size: 9px; font-weight: 800; letter-spacing: 0.07em;
-  padding: 3px 9px; border-radius: 999px; background: rgba(245,196,67,0.16);
-  border: 1px solid rgba(245,196,67,0.55); color: #FFE28A; white-space: nowrap;
+  font-family: 'Courier New', monospace; font-size: 8.5px; font-weight: 800; letter-spacing: 0.06em;
+  padding: 2px 7px; border-radius: 999px; background: #EDF4FB;
+  border: 1px solid #CBD5E1; color: #0B2945; white-space: nowrap;
 }
+.ecard-qr {
+  flex-shrink: 0; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 9px; padding: 4px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.ecard-qr svg { display: block; width: 54px; height: 54px; }
+.ecard-qr span { font-size: 6.5px; font-weight: 800; letter-spacing: 0.08em; color: #0B2945; }
 .ecard-foot {
   display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-  padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.14);
-  font-size: 9.5px; color: rgba(255,255,255,0.75);
+  padding-top: 7px; border-top: 1px solid #E2E8F0;
+  font-size: 9px; color: #64748B;
 }
-.ecard-foot b { color: #FFE28A; font-weight: 700; }
+.ecard-foot b { color: #0B2945; font-weight: 800; }
 .ecard-chipwrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .ecard-chip {
   width: 36px; height: 27px; border-radius: 6px; flex-shrink: 0;
