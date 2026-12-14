@@ -1953,7 +1953,7 @@
               let autoThumb = c.thumb_url || '';
               if (!autoThumb && pub) {
                 const ytM = pub.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
-                const igM = pub.match(/instagram\.com\/(?:p|reel|tv)\/([A-Za-z0-9_-]+)/);
+                const igM = pub.match(/instagram\.com\/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/);
                 if (ytM) autoThumb = 'https://i.ytimg.com/vi/' + ytM[1] + '/hqdefault.jpg';
                 else if (igM) autoThumb = 'https://www.instagram.com/p/' + igM[1] + '/media/?size=m';
                 else if (/\.(jpg|jpeg|png|webp)(\?|$)/i.test(pub)) autoThumb = pub;
@@ -2496,7 +2496,7 @@
     const pub = String(c.publishedUrl || '').trim();
     if (!pub) return '';
     const ytM = pub.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
-    const igM = pub.match(/instagram\.com\/(?:p|reel|tv)\/([A-Za-z0-9_-]+)/);
+    const igM = pub.match(/instagram\.com\/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/);
     if (ytM) return 'https://i.ytimg.com/vi/' + ytM[1] + '/hqdefault.jpg';
     if (igM) return 'https://www.instagram.com/p/' + igM[1] + '/media/?size=m';
     if (/\.(jpg|jpeg|png|webp)(\?|$)/i.test(pub)) return pub;
