@@ -495,7 +495,10 @@
     },
 
     rerenderActive: function () {
+      const sx = window.scrollX, sy = window.scrollY;
       mountAndShow(_activeRoute, _activeParams);
+      if (window.__lenis) window.__lenis.scrollTo(sy, { immediate: true, force: true });
+      window.scrollTo(sx, sy);
     },
 
     doLogout: function () {
