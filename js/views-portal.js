@@ -241,6 +241,43 @@ window.Views = window.Views || {};
           `;
         })()}
 
+        ${(() => {
+          const pubEvents = (Store.data.kegiatan || []).slice(0, 6);
+          return `
+            <div class="sec-head">
+              <div>
+                <h2 class="sec-title">Agenda &amp; Event Kehumasan</h2>
+                <p class="page-sub" style="margin-top:4px;">Informasi jadwal kegiatan dan agenda kehumasan kampus terkini (FYI).</p>
+              </div>
+            </div>
+            <div class="grid grid-3 mb-24">
+              ${pubEvents.length ? pubEvents.map(k => {
+                const st = String(k.status || 'Terjadwal');
+                const pillCls = st === 'Selesai' ? 'pill-ok' : (st === 'Berlangsung' ? 'pill-warn' : 'pill-info');
+                return `
+                  <div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                    <div>
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                        <span class="pill ${pillCls}">${esc(st)}</span>
+                        <small style="color:var(--text-muted);font-weight:600;">${esc(k.kategori || 'Agenda')}</small>
+                      </div>
+                      <h3 style="margin:0 0 8px;font-size:15px;line-height:1.35;">${esc(k.nama)}</h3>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--text-secondary);">
+                      <span>${icon('map-pin')} ${esc(k.lokasi || '-')}</span>
+                      <span>${icon('calendar')} ${esc(k.tanggal || '-')}</span>
+                    </div>
+                  </div>
+                `;
+              }).join('') : `
+                <div class="card" style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:20px;">
+                  Belum ada agenda atau event kehumasan terjadwal saat ini.
+                </div>
+              `}
+            </div>
+          `;
+        })()}
+
         <div class="sec-head"><h2 class="sec-title">Pertanyaan Umum (FAQ)</h2></div>
         <div>
           ${faqs.map((f, i) => `
