@@ -316,9 +316,9 @@ window.Views = window.Views || {};
             <div class="grid grid-2">
               <div class="form-group">
                 <label class="form-label">Jenis Layanan *</label>
-                <select class="select" id="tkJenis" onchange="Views.onFormJenisChange()">
-                  ${options.map(o => `<option value="${esc(o)}" ${o === selectedJenis ? 'selected' : ''}>${esc(o)}</option>`).join('')}
-                </select>
+                ${(reqJenis && options.indexOf(reqJenis) > -1)
+                  ? `<input type="text" class="input" id="tkJenis" value="${esc(selectedJenis)}" readonly style="background:var(--bg-subtle);font-weight:700;color:var(--text-primary);"/>`
+                  : `<select class="select" id="tkJenis" onchange="Views.onFormJenisChange()">${options.map(o => `<option value="${esc(o)}" ${o === selectedJenis ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`}
               </div>
               <div class="form-group">
                 <label class="form-label">Tingkat Urgensi *</label>
