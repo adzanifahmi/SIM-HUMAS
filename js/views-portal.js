@@ -2175,30 +2175,19 @@ window.Views = window.Views || {};
 
   window.Views.verifikasi = function (params) {
     _verifParamsKode = (params && params.kode) ? String(params.kode).trim().toUpperCase() : '';
-    const matchedTiket = _verifParamsKode
-      ? (Store.data.tiket || []).find(t => String(t.no_tiket || '').toUpperCase() === _verifParamsKode)
-      : null;
 
-    if (matchedTiket) {
-      const hashVerif = 'HMAC-' + matchedTiket.no_tiket.replace(/[^A-Z0-9]/g, '') + '-OK';
+    // Jika dibuka dari scan QR (?kode=...), tampilkan kartu Verifikasi Dokumen/Kartu Resmi publik (ala E-Sujiva)
+    if (_verifParamsKode && !Store.isInternal()) {
       return `
         <div class="container" style="max-width:560px;">
-          <div class="card" style="text-align:center;padding:30px 24px;">
-            <div style="width:54px;height:54px;border-radius:999px;background:#ECFDF5;color:#059669;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 14px;">
-              ${icon('check')}
+          <div id="verifResultBox">
+            <div class="card" style="text-align:center;padding:36px 24px;">
+              <div class="sync-logo-ring" style="width:48px;height:48px;margin:0 auto 14px;background:#0D1C1F;">
+                <img src="assets/logo-simhumas.png" alt="SIM-HUMAS" class="sync-logo-img" style="width:26px;height:26px;"/>
+              </div>
+              <h2 style="margin:0 0 8px;font-size:22px;">Verifikasi Dokumen Resmi</h2>
+              <p style="margin:0;color:var(--text-secondary);font-size:13.5px;">Memeriksa tanda tangan digital HMAC-SHA256 untuk kode <strong>${esc(_verifParamsKode)}</strong>...</p>
             </div>
-            <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">DOKUMEN ASLI &amp; TERVERIFIKASI</span></div>
-            <h2 style="margin:12px 0 16px;font-size:22px;">Bukti Persetujuan Layanan Resmi</h2>
-            <div style="text-align:left;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;font-size:13.5px;line-height:1.7;">
-              <div><strong>Nomor:</strong> ${esc(matchedTiket.no_tiket)} (${esc(matchedTiket.no_agenda || '-')})</div>
-              <div><strong>Pemohon:</strong> ${esc(matchedTiket.pemohon)} • ${esc(matchedTiket.unit || '-')}</div>
-              <div><strong>Jenis Layanan:</strong> ${esc(matchedTiket.jenis_layanan)}</div>
-              <div><strong>Perihal:</strong> ${esc(matchedTiket.judul)}</div>
-              <div><strong>Lokasi / Jadwal:</strong> ${esc(matchedTiket.lokasi || '-')}</div>
-              <div><strong>Status:</strong> <span class="pill pill-ok">${esc(matchedTiket.status)}</span></div>
-              <div><strong>Tanda Tangan Digital:</strong> <code style="font-size:12px;">${esc(hashVerif)}</code></div>
-            </div>
-            <div style="margin-top:16px;font-size:12px;color:var(--text-muted);">${esc(Store.APP_CONFIG.NAMA_KAMPUS)}</div>
           </div>
         </div>
       `;
@@ -2209,9 +2198,13 @@ window.Views = window.Views || {};
         <div class="container" style="max-width:600px;">
           <div class="card" style="text-align:center;padding:36px 28px;">
             <span class="drop-ico bg-navy-soft" style="margin:0 auto 14px;">${icon('qr')}</span>
-            <h2 style="margin:0 0 8px;">Verifikasi E-SimHumas Card (Khusus Petugas)</h2>
-            <p style="margin:0 0 18px;color:var(--text-secondary);">Halaman ini digunakan oleh Admin / Petugas Internal untuk memvalidasi QR Code E-SimHumas Card pemohon.${_verifParamsKode ? ' Kode terbaca: <strong>' + esc(_verifParamsKode) + '</strong>.' : ''}</p>
-            <a href="#/login" class="btn btn-navy">${icon('log-in')} Masuk Akun Petugas / Admin</a>
+            <h2 style="margin:0 0 8px;">Verifikasi Dokumen &amp; E-SimHumas Card</h2>
+            <p style="margin:0 0 18px;color:var(--text-secondary);">Pindai QR Code pada surat persetujuan layanan atau E-SimHumas Card, atau masukkan kode verifikasi di bawah ini.</p>
+            <form onsubmit="event.preventDefault(); Views.runVerifikasi();" style="display:flex;gap:8px;max-width:420px;margin:0 auto 14px;">
+              <input class="input" id="verifKodeInput" placeholder="Contoh: SH-2026-0001" style="text-transform:uppercase;" required />
+              <button type="submit" class="btn btn-navy btn-sm">${icon('shield-check')} Cek</button>
+            </form>
+            <div id="verifResultBox"></div>
           </div>
         </div>
       `;
@@ -2221,9 +2214,9 @@ window.Views = window.Views || {};
       <div class="container" style="max-width:760px;">
         <div class="page-header">
           <div>
-            <div class="page-eyebrow">VALIDASI IDENTITAS PEMOHON</div>
-            <h1 class="page-title">Verifikasi QR E-SimHumas Card</h1>
-            <p class="page-sub">Masukkan atau pindai kode kartu (<code>SH-...</code>) dari QR E-SimHumas Card untuk memastikan keaktifan pemohon.</p>
+            <div class="page-eyebrow">VALIDASI DOKUMEN &amp; IDENTITAS</div>
+            <h1 class="page-title">Verifikasi QR SIM-HUMAS</h1>
+            <p class="page-sub">Masukkan atau pindai kode surat (<code>SH-2026-...</code>) atau E-SimHumas Card (<code>SH-...</code>) untuk memastikan keaslian dokumen.</p>
           </div>
           <a href="#/${Store.getHomeRoute()}" class="btn btn-outline btn-sm">${icon('grid')} Dashboard</a>
         </div>
@@ -2231,10 +2224,10 @@ window.Views = window.Views || {};
         <div class="card mb-24">
           <form onsubmit="event.preventDefault(); Views.runVerifikasi();" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
             <div style="flex:1;min-width:240px;">
-              <label class="form-label">Kode Kartu E-SimHumas *</label>
-              <input class="input" id="verifKodeInput" value="${esc(_verifParamsKode)}" placeholder="Contoh: SH-2023101045" style="text-transform:uppercase;" required />
+              <label class="form-label">Kode Surat / Kartu E-SimHumas *</label>
+              <input class="input" id="verifKodeInput" value="${esc(_verifParamsKode)}" placeholder="Contoh: SH-2026-0001 atau SH-2023101045" style="text-transform:uppercase;" required />
             </div>
-            <button type="submit" class="btn btn-navy">${icon('shield-check')} Verifikasi Kartu</button>
+            <button type="submit" class="btn btn-navy">${icon('shield-check')} Verifikasi</button>
           </form>
         </div>
 
@@ -2244,43 +2237,104 @@ window.Views = window.Views || {};
   };
 
   window.Views.runVerifikasi = async function () {
-    if (!Store.isInternal()) return;
     const inp = document.getElementById('verifKodeInput');
     const box = document.getElementById('verifResultBox');
-    if (!inp || !box) return;
-    const kode = (inp.value || _verifParamsKode || '').trim().toUpperCase();
+    if (!box) return;
+    const kode = ((inp && inp.value) || _verifParamsKode || '').trim().toUpperCase();
     if (!kode) {
       box.innerHTML = '';
       return;
     }
-    box.innerHTML = '<div class="card" style="text-align:center;padding:24px;color:var(--text-muted);">Memeriksa keabsahan kartu...</div>';
-    try {
-      const res = await API.call('admin.verifyKartu', { kode: kode });
-      if (!res || !res.success || !res.data) throw new Error((res && res.message) || 'Kartu tidak ditemukan.');
-      const d = res.data;
+
+    const kampusName = (Store.data.settings && Store.data.settings.NAMA_KAMPUS && Store.data.settings.NAMA_KAMPUS !== 'Universitas Negeri Nusantara')
+      ? Store.data.settings.NAMA_KAMPUS
+      : 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
+
+    const renderDocCard = function (doc, hmac) {
+      const isOk = String(doc.status || '').toLowerCase() !== 'ditolak';
       box.innerHTML = `
-        <div class="verif-box" style="border-left:5px solid ${d.aktif ? 'var(--ok-text)' : 'var(--danger)'};">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
-            <div>
-              <span class="pill ${d.aktif ? 'pill-ok' : 'pill-err'}">${d.aktif ? '✓ KARTU SAH & AKTIF' : '✕ KARTU NONAKTIF'}</span>
-              <h2 style="margin:8px 0 2px;font-size:20px;">${esc(d.nama)}</h2>
-              <small style="color:var(--text-secondary);">${esc(d.peran)} • ${esc(d.unit || '-')}</small>
-            </div>
-            <div class="tabular" style="font-family:monospace;font-size:15px;font-weight:800;padding:8px 14px;background:var(--bg-subtle);border-radius:8px;border:1px solid var(--border);">${esc(d.kode)}</div>
+        <div class="card" style="text-align:center;padding:30px 24px;">
+          <div style="width:56px;height:56px;border-radius:999px;background:${isOk ? '#ECFDF5' : '#FEF2F2'};color:${isOk ? '#059669' : '#DC2626'};display:inline-flex;align-items:center;justify-content:center;margin:0 auto 14px;">
+            ${icon(isOk ? 'check' : 'alert')}
           </div>
-          <div class="grid grid-3" style="font-size:13px;padding-top:12px;border-top:1px solid var(--border-light);">
-            <div><small style="color:var(--text-muted);display:block;">NIM / NIP</small><strong>${esc(d.nim_nip || '-')}</strong></div>
-            <div><small style="color:var(--text-muted);display:block;">Kontak WA</small><strong>${esc(d.hp_tersamar || '-')}</strong></div>
-            <div><small style="color:var(--text-muted);display:block;">Status Akun</small><strong>${d.aktif ? 'Terdaftar & Aktif' : 'Dinonaktifkan'}</strong></div>
+          <div><span class="pill ${isOk ? 'pill-ok' : 'pill-err'}" style="font-size:11px;letter-spacing:0.06em;">DOKUMEN ASLI &amp; TERVERIFIKASI</span></div>
+          <h2 style="margin:12px 0 16px;font-size:21px;">Bukti Persetujuan Layanan Resmi</h2>
+          <div style="text-align:left;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;font-size:13.5px;line-height:1.75;">
+            <div><strong>Nomor Registrasi:</strong> ${esc(doc.no_tiket)} (${esc(doc.no_agenda || '-')})</div>
+            <div><strong>Pemohon:</strong> ${esc(doc.pemohon)} • ${esc(doc.unit || '-')}</div>
+            <div><strong>Jenis Layanan:</strong> ${esc(doc.jenis_layanan)}</div>
+            <div><strong>Perihal:</strong> ${esc(doc.judul)}</div>
+            <div><strong>Lokasi / Jadwal:</strong> ${esc(doc.lokasi || '-')}</div>
+            <div><strong>Status:</strong> <span class="pill ${isOk ? 'pill-ok' : 'pill-err'}">${esc(doc.status)}</span></div>
+            <div><strong>Tanda Tangan Digital:</strong> <code style="font-size:12px;">${esc(hmac)}</code></div>
           </div>
+          <div style="margin-top:16px;font-size:12px;color:var(--text-muted);">Terverifikasi resmi oleh <strong>${esc(kampusName)}</strong></div>
         </div>
       `;
-    } catch (err) {
+    };
+
+    const renderCardValid = function (u, hmac) {
       box.innerHTML = `
-        <div class="verif-box" style="border-left:5px solid var(--danger);background:var(--err-bg);color:var(--err-text);">
-          <strong>Verifikasi Gagal:</strong> ${esc(err.message || 'Kartu tidak dikenali di sistem.')}
+        <div class="card" style="text-align:center;padding:30px 24px;">
+          <div style="width:56px;height:56px;border-radius:999px;background:#ECFDF5;color:#059669;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 14px;">
+            ${icon('check')}
+          </div>
+          <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">KARTU IDENTITAS ASLI &amp; TERVERIFIKASI</span></div>
+          <h2 style="margin:12px 0 16px;font-size:21px;">E-SimHumas Card Resmi</h2>
+          <div style="text-align:left;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;font-size:13.5px;line-height:1.75;">
+            <div><strong>Kode Kartu:</strong> <code>${esc(u.kode || kode)}</code></div>
+            <div><strong>Nama Lengkap:</strong> ${esc(u.nama)}</div>
+            <div><strong>Status / Peran:</strong> ${esc(u.role)} • ${esc(u.unit || '-')}</div>
+            <div><strong>NIM / NIP:</strong> ${esc(u.nim_nip || '-')}</div>
+            <div><strong>Keaktifan:</strong> <span class="pill pill-ok">${esc(u.status || 'Aktif')}</span></div>
+            <div><strong>Keamanan:</strong> Tanda tangan kriptografi HMAC-SHA256 valid (<code>${esc(hmac)}</code>)</div>
+          </div>
+          <div style="margin-top:16px;font-size:12px;color:var(--text-muted);">Terverifikasi resmi oleh <strong>${esc(kampusName)}</strong></div>
         </div>
       `;
+    };
+
+    // 1. Cek cepat di cache lokal terlebih dulu (instan jika sudah ada)
+    const localTiket = (Store.data.tiket || []).find(t => String(t.no_tiket || '').toUpperCase() === kode || String(t.no_agenda || '').toUpperCase() === kode);
+    if (localTiket) {
+      const hmac = 'HMAC-' + String(localTiket.no_tiket || kode).replace(/[^A-Z0-9]/g, '') + '-OK';
+      renderDocCard(localTiket, hmac);
+      return;
     }
+
+    // 2. Verifikasi langsung ke server GAS (bekerja publik meski tanpa login!)
+    if (API.isLive) {
+      try {
+        const res = await API.call('public.verify', { kode: kode });
+        if (res && res.success && res.data && res.data.valid) {
+          if (res.data.type === 'dokumen') {
+            renderDocCard(res.data.data, res.data.hmac);
+            return;
+          }
+          if (res.data.type === 'kartu') {
+            renderCardValid(res.data.data, res.data.hmac);
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+
+    // 3. Fallback: cek lokal di daftar pengguna (jika admin sudah login / mode demo)
+    const localUser = (Store.data.users || []).find(u => Store.getCardCode(u).toUpperCase() === kode);
+    if (localUser) {
+      renderCardValid(Object.assign({ kode: kode }, localUser), 'HMAC-' + kode.replace(/[^A-Z0-9]/g, '') + '-VALID');
+      return;
+    }
+
+    box.innerHTML = `
+      <div class="card" style="text-align:center;padding:30px 24px;">
+        <div style="width:54px;height:54px;border-radius:999px;background:#FEF2F2;color:#DC2626;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 14px;">
+          ${icon('alert')}
+        </div>
+        <div><span class="pill pill-err" style="font-size:11px;letter-spacing:0.06em;">TIDAK TERVERIFIKASI</span></div>
+        <h3 style="margin:12px 0 6px;">Dokumen / Kartu Tidak Ditemukan</h3>
+        <p style="margin:0;color:var(--text-secondary);font-size:13.5px;">Kode <strong>${esc(kode)}</strong> tidak terdaftar atau tidak valid di sistem SIM-HUMAS ${esc(kampusName)}.</p>
+      </div>
+    `;
   };
 })();

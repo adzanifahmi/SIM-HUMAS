@@ -40,7 +40,7 @@
   ];
 
   // Rute yang diizinkan: publik/mahasiswa/dosen HANYA 4 halaman layanan + login!
-  const PUBLIC_FOUR_ROUTES = ['servicedesk', 'ajukan', 'lacak-tiket', 'booking', 'login', 'beranda', 'pengajuan-saya', 'profil'];
+  const PUBLIC_FOUR_ROUTES = ['servicedesk', 'ajukan', 'lacak-tiket', 'booking', 'login', 'beranda', 'pengajuan-saya', 'profil', 'verifikasi'];
 
   const MEDIA_ONLY_ROUTES = ['media', 'media-kalender', 'media-toolkit', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'humas'];
 
@@ -351,6 +351,10 @@
     _state = defaultSeed();
     saveJSON('data', _state);
   }
+  if (_state && _state.settings && (!_state.settings.NAMA_KAMPUS || _state.settings.NAMA_KAMPUS === 'Universitas Negeri Nusantara')) {
+    _state.settings.NAMA_KAMPUS = 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
+    saveJSON('data', _state);
+  }
 
   // PENTING: Jika terhubung GAS Live, jangan pernah memaksa user masuk ke akun demo!
   // Mulai sebagai pengunjung publik (null) kecuali memang sudah login di browser ini.
@@ -648,6 +652,9 @@
           _state[k] = boot[k];
         }
       });
+      if (_state.settings && (!_state.settings.NAMA_KAMPUS || _state.settings.NAMA_KAMPUS === 'Universitas Negeri Nusantara')) {
+        _state.settings.NAMA_KAMPUS = 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
+      }
       const after = JSON.stringify(_state);
       if (before !== after) {
         saveJSON('data', _state);
