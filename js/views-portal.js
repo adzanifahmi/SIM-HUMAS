@@ -2319,10 +2319,13 @@ window.Views = window.Views || {};
       } catch (e) {}
     }
 
-    // 3. Fallback: cek lokal di daftar pengguna (jika admin sudah login / mode demo)
-    const localUser = (Store.data.users || []).find(u => Store.getCardCode(u).toUpperCase() === kode);
+    // 3. Fallback: cek lokal di daftar pengguna & sesi aktif
+    const cleanA = s => String(s || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    const kodeA = cleanA(kode);
+    const poolUsers = (Store.data.users || []).concat(Store.user ? [Store.user] : []);
+    const localUser = poolUsers.find(u => cleanA(Store.getCardCode(u)) === kodeA);
     if (localUser) {
-      renderCardValid(Object.assign({ kode: kode }, localUser), 'HMAC-' + kode.replace(/[^A-Z0-9]/g, '') + '-VALID');
+      renderCardValid(Object.assign({ kode: kode }, localUser), 'HMAC-' + kodeA + '-VALID');
       return;
     }
 
