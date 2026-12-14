@@ -39,9 +39,23 @@
   function setConnUI(state, text) {
     const pill = document.getElementById('connStatusPill');
     const lbl = document.getElementById('connStatusText');
-    if (!pill || !lbl) return;
-    pill.className = 'conn-pill' + (state ? ' ' + state : '');
-    lbl.textContent = text;
+    if (pill && lbl) {
+      pill.className = 'conn-pill' + (state ? ' ' + state : '');
+      lbl.textContent = text;
+    }
+    let loader = document.getElementById('syncLogoLoader');
+    if (state === 'syncing') {
+      if (!loader) {
+        loader = document.createElement('div');
+        loader.id = 'syncLogoLoader';
+        loader.className = 'sync-logo-loader';
+        loader.innerHTML = '<img src="assets/logo-simhumas.png" alt="SIM-HUMAS" class="sync-logo-img"/><span>Menyinkronkan...</span>';
+        document.body.appendChild(loader);
+      }
+      loader.classList.add('active');
+    } else if (loader) {
+      loader.classList.remove('active');
+    }
   }
 
   function makeReqId() {

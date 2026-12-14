@@ -1459,11 +1459,8 @@ window.Views = window.Views || {};
                     <div class="ecard-col-left">
                       <div class="ecard-qr-inline">
                         <a href="#/verifikasi?kode=${encodeURIComponent(cardCode)}" class="ecard-qr" title="Pindai atau klik untuk verifikasi kartu (Admin)">
-                          ${UIHelpers.qrSvg(verifyUrl, 48, '#0D1C1F') || UIHelpers.makeTicketQrSvg(cardCode, 3)}
+                          ${UIHelpers.qrSvg(verifyUrl, 56, '#0D1C1F') || UIHelpers.makeTicketQrSvg(cardCode, 3)}
                         </a>
-                        <div id="cardAvatarBox" class="ecard-photo">
-                          ${avatarUrl ? `<img src="${avatarUrl}" alt="Foto Profil"/>` : initials}
-                        </div>
                       </div>
                       <div class="ecard-meta-row">
                         <span class="ecard-meta-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h2"/><path d="M15 12h2"/><path d="M7 16h10"/></svg></span>
@@ -1909,52 +1906,17 @@ window.Views = window.Views || {};
     ctx.fillText('KARTU RESMI', W - 44, 584);
     ctx.textAlign = 'left';
 
-    const drawCardBorderAndSave = function () {
-      ctx.restore();
-      rr(2, 2, W - 4, H - 4, 32);
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.16)';
-      ctx.lineWidth = 3;
-      ctx.stroke();
+    ctx.restore();
+    rr(2, 2, W - 4, H - 4, 32);
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.16)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
 
-      const a = document.createElement('a');
-      a.download = 'E-SimHumas-Card-' + (u.nim_nip || 'User') + '.png';
-      a.href = canvas.toDataURL('image/png');
-      a.click();
-      App.toast('E-SimHumas Card berhasil diunduh!', 'ok');
-    };
-
-    const avatarUrl = Store.getAvatar(u);
-    const px = 172, py = 224, pw = 88, ph = 110;
-    if (avatarUrl) {
-      const img = new Image();
-      img.onload = function () {
-        ctx.save();
-        rr(px, py, pw, ph, 12);
-        ctx.clip();
-        ctx.drawImage(img, px, py, pw, ph);
-        ctx.restore();
-        rr(px, py, pw, ph, 12);
-        ctx.strokeStyle = '#0D1C1F';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-        drawCardBorderAndSave();
-      };
-      img.src = avatarUrl;
-    } else {
-      rr(px, py, pw, ph, 12);
-      ctx.fillStyle = '#F1F5F9';
-      ctx.fill();
-      ctx.strokeStyle = '#0D1C1F';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.fillStyle = '#0D1C1F';
-      ctx.font = '800 32px sans-serif';
-      const ini = String(u.nama || 'U').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
-      ctx.textAlign = 'center';
-      ctx.fillText(ini, px + pw / 2, py + ph / 2 + 11);
-      ctx.textAlign = 'left';
-      drawCardBorderAndSave();
-    }
+    const a = document.createElement('a');
+    a.download = 'E-SimHumas-Card-' + (u.nim_nip || 'User') + '.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+    App.toast('E-SimHumas Card berhasil diunduh!', 'ok');
   };
 
   window.Views.saveProfil = async function (e) {
