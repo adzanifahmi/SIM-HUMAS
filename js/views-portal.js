@@ -1837,21 +1837,21 @@ window.Views = window.Views || {};
                         <option value="">1. Pilih Provinsi...</option>
                         ${Object.keys(WILAYAH).map(p => `<option value="${esc(p)}" ${initProv === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
                       </select>
-                      <select class="select" id="profTtlKota" onchange="Views.onTtlStepChange()" style="display:${initProv ? 'block' : 'none'};">
+                      <select class="select" id="profTtlKota" onchange="Views.onTtlStepChange('kota')" style="display:${initProv ? 'block' : 'none'};">
                         <option value="">2. Pilih Kab / Kota...</option>
                         ${kotaOpts.map(k => `<option value="${esc(k)}" ${initKota === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}
                       </select>
                     </div>
                     <div class="grid grid-3" style="gap:8px;">
-                      <select class="select" id="profTtlThn" onchange="Views.onTtlStepChange()" style="display:${initKota ? 'block' : 'none'};">
+                      <select class="select" id="profTtlThn" onchange="Views.onTtlStepChange('thn')" style="display:${initKota ? 'block' : 'none'};">
                         <option value="">3. Tahun</option>
                         ${YEARS.map(y => `<option value="${y}" ${initThn === y ? 'selected' : ''}>${y}</option>`).join('')}
                       </select>
-                      <select class="select" id="profTtlBln" onchange="Views.onTtlStepChange()" style="display:${initThn ? 'block' : 'none'};">
+                      <select class="select" id="profTtlBln" onchange="Views.onTtlStepChange('bln')" style="display:${initThn ? 'block' : 'none'};">
                         <option value="">4. Bulan</option>
                         ${MONTHS.map(m => `<option value="${m[0]}" ${initBln === m[0] ? 'selected' : ''}>${m[1]}</option>`).join('')}
                       </select>
-                      <select class="select" id="profTtlTgl" onchange="Views.onTtlStepChange()" style="display:${initBln ? 'block' : 'none'};">
+                      <select class="select" id="profTtlTgl" onchange="Views.onTtlStepChange('tgl')" style="display:${initBln ? 'block' : 'none'};">
                         <option value="">5. Tanggal</option>
                         ${DAYS.map(d => `<option value="${d}" ${initTgl === d ? 'selected' : ''}>${d}</option>`).join('')}
                       </select>
@@ -1999,6 +1999,16 @@ window.Views = window.Views || {};
     'NTB / NTT / Maluku / Papua': ['Kota Mataram', 'Kota Kupang', 'Kota Ambon', 'Kota Jayapura', 'Kota Sorong']
   };
 
+  function autoOpenNextSelect(el) {
+    if (!el || el.style.display === 'none') return;
+    setTimeout(function () {
+      try {
+        el.focus();
+        if (typeof el.showPicker === 'function') el.showPicker();
+      } catch (e) {}
+    }, 60);
+  }
+
   window.Views.onTtlProvChange = function () {
     const prov = document.getElementById('profTtlProv')?.value || '';
     const kotaEl = document.getElementById('profTtlKota');
@@ -2006,10 +2016,11 @@ window.Views = window.Views || {};
     const list = TTL_WILAYAH_MAP[prov] || [];
     kotaEl.style.display = prov ? 'block' : 'none';
     kotaEl.innerHTML = '<option value="">2. Pilih Kab / Kota...</option>' + list.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('');
-    Views.onTtlStepChange();
+    Views.onTtlStepChange('prov');
+    if (prov) autoOpenNextSelect(kotaEl);
   };
 
-  window.Views.onTtlStepChange = function () {
+  window.Views.onTtlStepChange = function (changedStep) {
     const prov = document.getElementById('profTtlProv')?.value || '';
     const kotaEl = document.getElementById('profTtlKota');
     const thnEl = document.getElementById('profTtlThn');
@@ -2037,6 +2048,10 @@ window.Views = window.Views || {};
     const combined = (kota && dateStr) ? (kota + ', ' + dateStr) : (kota || dateStr || '');
     if (hidden) hidden.value = combined;
     if (prev) prev.innerHTML = combined ? ('Tersimpan: <strong>' + esc(combined) + '</strong>') : 'Mulai dengan memilih Provinsi terlebih dahulu.';
+
+    if (changedStep === 'kota' && kota) autoOpenNextSelect(thnEl);
+    else if (changedStep === 'thn' && thn) autoOpenNextSelect(blnEl);
+    else if (changedStep === 'bln' && bln) autoOpenNextSelect(tglEl);
   };
 
   window.Views.downloadECard = function () {
