@@ -3203,7 +3203,7 @@
 
         ${_humasTab === 'berita' ? `
           <div class="grid grid-3">
-            ${d.berita.map(b => `
+            ${d.berita.slice().sort((a, b) => String(b.tgl_terbit || b.created_at || '').localeCompare(String(a.tgl_terbit || a.created_at || ''))).map(b => `
               <div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
                 <div>
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">

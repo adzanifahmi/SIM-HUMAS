@@ -211,18 +211,32 @@ window.Views = window.Views || {};
         </div>
 
         ${(() => {
-          const pubNews = (Store.data.berita || []).filter(b => b.status === 'Terbit').slice(0, 6);
+          const pubNews = (Store.data.berita || [])
+            .filter(b => b.status === 'Terbit')
+            .slice()
+            .sort(function (a, b) {
+              const da = String(a.tgl_terbit || a.created_at || '');
+              const db = String(b.tgl_terbit || b.created_at || '');
+              return db.localeCompare(da);
+            })
+            .slice(0, 7);
           if (!pubNews.length) return '';
           return `
             <div class="sec-head">
               <div>
                 <h2 class="sec-title">Berita &amp; Press Release Terbaru</h2>
-                <p class="page-sub" style="margin-top:4px;">Klik berita untuk membaca selengkapnya di portal berita resmi.</p>
+                <p class="page-sub" style="margin-top:4px;">Diurutkan dari berita terbaru. ${pubNews.length > 3 ? 'Geser ke kiri untuk melihat hingga 7 berita terakhir.' : 'Klik berita untuk membaca selengkapnya.'}</p>
               </div>
+              ${pubNews.length > 3 ? `
+                <div class="news-nav-group">
+                  <button type="button" class="news-nav-btn" aria-label="Berita sebelumnya" onclick="Views.scrollNewsCarousel(-1)">‹</button>
+                  <button type="button" class="news-nav-btn" aria-label="Berita berikutnya" onclick="Views.scrollNewsCarousel(1)">›</button>
+                </div>
+              ` : ''}
             </div>
-            <div class="grid grid-3 mb-24">
+            <div id="pubNewsCarousel" class="news-carousel mb-24" data-lenis-prevent>
               ${pubNews.map(b => `
-                <a href="${esc(b.isi || '#')}" target="_blank" rel="noopener" class="card card-hover" style="padding:0;overflow:hidden;display:flex;flex-direction:column;">
+                <a href="${esc(b.isi || '#')}" target="_blank" rel="noopener" class="card card-hover news-slide-card" style="padding:0;overflow:hidden;display:flex;flex-direction:column;">
                   ${b.cover_url ? `<img src="${esc(b.cover_url)}" alt="" style="width:100%;height:150px;object-fit:cover;display:block;" onerror="this.style.display='none';"/>` : `<div style="height:110px;background:linear-gradient(135deg,#0B2945,#1A4B7A);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;">${esc(b.kategori || 'Berita')}</div>`}
                   <div style="padding:14px;flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
                     <div>
@@ -295,6 +309,20 @@ window.Views = window.Views || {};
         </div>
       </div>
     `;
+  };
+
+  window.Views.scrollNewsCarousel = function (dir) {
+    const el = document.getElementById('pubNewsCarousel');
+    if (!el) return;
+    const card = el.querySelector('.news-slide-card');
+    const step = card ? (card.getBoundingClientRect().width + 16) : 340;
+    if (dir > 0 && el.scrollLeft + el.clientWidth >= el.scrollWidth - 8) {
+      el.scrollTo({ left: 0, behavior: 'smooth' });
+    } else if (dir < 0 && el.scrollLeft <= 8) {
+      el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' });
+    } else {
+      el.scrollBy({ left: dir * step, behavior: 'smooth' });
+    }
   };
 
   window.Views.toggleFaq = function (btn) {
