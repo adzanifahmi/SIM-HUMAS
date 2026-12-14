@@ -468,7 +468,7 @@ window.Views = window.Views || {};
             <div id="tkDynamicFields" style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;margin-bottom:14px;border:1px solid var(--border-light);"></div>
 
             <!-- Nomor Surat & Upload Surat (Semua Layanan kecuali Publikasi Berita) -->
-            <div id="tkSuratSection" style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;margin-bottom:14px;border:1px solid var(--border-light);${presetJenis === 'Publikasi Berita' ? 'display:none;' : ''}">
+            <div id="tkSuratSection" style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;margin-bottom:14px;border:1px solid var(--border-light);${selectedJenis === 'Publikasi Berita' ? 'display:none;' : ''}">
               <div class="grid grid-2">
                 <div class="form-group" style="margin-bottom:6px;">
                   <label class="form-label">Nomor Surat (Opsional)</label>
