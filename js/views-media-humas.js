@@ -1940,7 +1940,16 @@
             <a href="#/media-kalender" class="btn btn-outline btn-xs">Lihat Semua Konten</a>
           </div>
           <div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;">
-            ${sortedByViews.slice(0, 8).map(c => `
+            ${sortedByViews.slice(0, 8).map(c => {
+              const hasMetrics = !!(c.metrics_updated_at || Number(c.reach || 0) > 0 || Number(c.likes || 0) > 0);
+              const daysSince = c.date ? Math.floor((Date.now() - new Date(c.date + 'T00:00:00').getTime()) / 86400000) : 0;
+              const isOverdueH7 = !hasMetrics && c.date && daysSince >= 7;
+              const badgeBg = hasMetrics ? 'var(--ok-bg)' : (isOverdueH7 ? 'var(--err-bg)' : 'var(--bg-subtle)');
+              const badgeCol = hasMetrics ? 'var(--ok-text)' : (isOverdueH7 ? 'var(--err-text)' : 'var(--warn-text)');
+              const badgeTxt = c.metrics_updated_at
+                ? '✅ Update: ' + esc(c.metrics_updated_at)
+                : (hasMetrics ? '✅ Metrik terisi' : (isOverdueH7 ? '🔴 Terlambat Update H+' + daysSince : '🕒 Wajib update H+7 pasca upload'));
+              return `
               <div onclick="Views.openMetricUpdateModal('${esc(c.id)}')" style="min-width:218px;max-width:218px;border:1px solid var(--border-light);border-radius:12px;overflow:hidden;background:var(--bg-surface);cursor:pointer;flex-shrink:0;">
                 <div style="height:110px;background:linear-gradient(135deg,#0B2945,#1A4B7A);color:#fff;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;">
                   ${c.thumb_url ? `<img src="${esc(c.thumb_url)}" alt="" style="width:100%;height:100%;object-fit:cover;"/>` : `<strong style="font-size:12px;padding:10px;text-align:center;">${esc(c.type || 'Konten')}</strong>`}
@@ -1955,12 +1964,12 @@
                     <span>💬 ${fmtNum(c.comments)}</span>
                     <span>↗ ${fmtNum(c.shares)}</span>
                   </div>
-                  <div style="font-size:10.5px;padding:4px 7px;border-radius:6px;background:var(--bg-subtle);color:${c.metrics_updated_at ? 'var(--ok-text)' : 'var(--warn-text)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                    ${c.metrics_updated_at ? '✅ Update: ' + esc(c.metrics_updated_at) : '🕒 Wajib update H+7 pasca upload'}
+                  <div style="font-size:10.5px;font-weight:700;padding:4px 7px;border-radius:6px;background:${badgeBg};color:${badgeCol};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                    ${badgeTxt}
                   </div>
                 </div>
               </div>
-            `).join('') || '<div style="padding:20px;color:var(--text-muted);">Belum ada konten tayang.</div>'}
+            `; }).join('') || '<div style="padding:20px;color:var(--text-muted);">Belum ada konten tayang.</div>'}
           </div>
         </div>
 
