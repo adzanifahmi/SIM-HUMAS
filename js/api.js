@@ -255,13 +255,16 @@
     // Real-time version check + SWR Background Sync
     checkRealtimeSync: async function () {
       if (!isLive || !navigator.onLine) return;
-      if (this._lastWriteAt && (Date.now() - this._lastWriteAt) < 4000) return;
+      if ((window.__pendingWrites || 0) > 0) return;
+      if (this._lastWriteAt && (Date.now() - this._lastWriteAt) < 6000) return;
+      const epochAtStart = _writeEpoch;
       try {
         const resp = await fetch(GAS_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ action: 'public.version', data: {}, token: Store.token })
         });
+        if (epochAtStart !== _writeEpoch) return;
         const res = await resp.json();
         if (res && res.success && res.data && res.data.v) {
           if (this._lastVer && this._lastVer !== String(res.data.v)) {
@@ -282,9 +285,11 @@
       const now = Date.now();
       if (!force && (now - _lastSyncAt) < 5000) return;
       _lastSyncAt = now;
+      const epochAtStart = _writeEpoch;
       try {
         const act = Store.token ? 'app.bootstrap' : 'public.bootstrap';
         const res = await this.call(act, {});
+        if (epochAtStart !== _writeEpoch || (window.__pendingWrites || 0) > 0) return;
         if (res && res.success && res.data) {
           if (res.data.ver) this._lastVer = String(res.data.ver);
           Store.mergeBootstrap(res.data);
