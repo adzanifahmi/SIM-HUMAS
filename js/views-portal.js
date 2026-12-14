@@ -445,7 +445,33 @@ window.Views = window.Views || {};
             <div class="grid grid-2">
               <div class="form-group">
                 <label class="form-label">${statusPemohon === 'Eksternal' ? 'Instansi / Perusahaan *' : 'Unit / Prodi / Organisasi *'}</label>
-                <input class="input" id="tkUnit" value="${esc(unitClean)}" required />
+                ${statusPemohon === 'Eksternal' ? `
+                  <input class="input" id="tkUnit" value="${esc(unitClean)}" required placeholder="Nama instansi / perusahaan / lembaga" />
+                ` : (() => {
+                  const unitOpts = [
+                    'Pendidikan Agama Islam',
+                    'Manajemen Pendidikan Islam',
+                    'Pendidikan Guru Madrasah Ibtidaiyah',
+                    'Ekonomi Syariah',
+                    'Pascasarjana',
+                    'HMPS PAI',
+                    'HMPS MPI',
+                    'HMPS PGMI',
+                    'HMPS ES',
+                    'DEMA',
+                    'SEMA',
+                    'FMBK'
+                  ];
+                  const isCustom = !!(unitClean && !unitOpts.includes(unitClean));
+                  return `
+                    <select class="select" id="tkUnit" required onchange="Views.onUnitSelectChange(this)">
+                      <option value="">-- Pilih Unit / Prodi / Organisasi --</option>
+                      ${unitOpts.map(o => `<option value="${esc(o)}" ${unitClean === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}
+                      <option value="__LAIN__" ${isCustom ? 'selected' : ''}>Unit Lain...</option>
+                    </select>
+                    <input class="input" id="tkUnitLain" value="${isCustom ? esc(unitClean) : ''}" placeholder="Tuliskan nama unit / organisasi lainnya..." style="margin-top:8px;${isCustom ? '' : 'display:none;'}" ${isCustom ? 'required' : ''} />
+                  `;
+                })()}
               </div>
               <div class="form-group">
                 <label class="form-label">No. WhatsApp Aktif *</label>
@@ -754,7 +780,8 @@ window.Views = window.Views || {};
     const urgensi = document.getElementById('tkUrgensi').value;
     const pemohon = (Store.user && Store.user.nama) ? Store.user.nama : document.getElementById('tkPemohon').value.trim();
     const nimNip = (Store.user && Store.user.nim_nip) ? Store.user.nim_nip : (document.getElementById('tkNimNip')?.value.trim() || '');
-    const rawUnit = document.getElementById('tkUnit').value.trim();
+    const unitVal = document.getElementById('tkUnit').value.trim();
+    const rawUnit = unitVal === '__LAIN__' ? (document.getElementById('tkUnitLain')?.value.trim() || '') : unitVal;
     const hp = document.getElementById('tkHp').value.trim();
     const email = Store.user ? Store.user.email : (document.getElementById('tkEmailPub')?.value.trim() || '');
     const judul = document.getElementById('tkJudul').value.trim();
@@ -896,6 +923,20 @@ window.Views = window.Views || {};
       <button class="btn btn-outline btn-sm" onclick="App.closeModal()">Selesai</button>
       <button class="btn btn-gold btn-sm" onclick="window.print()">${icon('printer')} Cetak / Simpan Bukti PDF</button>
     `);
+  };
+
+  window.Views.onUnitSelectChange = function (sel) {
+    const inp = document.getElementById('tkUnitLain');
+    if (!inp) return;
+    if (sel.value === '__LAIN__') {
+      inp.style.display = '';
+      inp.required = true;
+      inp.focus();
+    } else {
+      inp.style.display = 'none';
+      inp.required = false;
+      inp.value = '';
+    }
   };
 
   // ==========================================================================
