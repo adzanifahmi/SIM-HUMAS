@@ -448,7 +448,7 @@ window.Views = window.Views || {};
                 ${statusPemohon === 'Eksternal' ? `
                   <input class="input" id="tkUnit" value="${esc(unitClean)}" required placeholder="Nama instansi / perusahaan / lembaga" />
                 ` : `
-                  <input class="input" id="tkUnit" value="${esc(unitClean)}" required autocomplete="off" placeholder="Ketik untuk mencari (mis: PAI, HMPS, DEMA, atau unit lain)..." oninput="Views.filterUnitSuggest(this)" onblur="setTimeout(function(){Views.hideUnitSuggest();}, 160)" />
+                  <input class="input" id="tkUnit" value="" required autocomplete="off" placeholder="Ketik untuk mencari (mis: PAI, HMPS, DEMA, atau unit lain)..." oninput="Views.filterUnitSuggest(this)" onblur="setTimeout(function(){Views.hideUnitSuggest();}, 160)" />
                   <div id="tkUnitSuggest" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-sm);box-shadow:var(--shadow-lg);max-height:210px;overflow-y:auto;z-index:60;"></div>
                 `}
               </div>
@@ -466,6 +466,21 @@ window.Views = window.Views || {};
 
             <!-- Field Dinamis Khusus Sesuai Jenis Layanan -->
             <div id="tkDynamicFields" style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;margin-bottom:14px;border:1px solid var(--border-light);"></div>
+
+            <!-- Nomor Surat & Upload Surat (Semua Layanan kecuali Publikasi Berita) -->
+            <div id="tkSuratSection" style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;margin-bottom:14px;border:1px solid var(--border-light);${presetJenis === 'Publikasi Berita' ? 'display:none;' : ''}">
+              <div class="grid grid-2">
+                <div class="form-group" style="margin-bottom:6px;">
+                  <label class="form-label">Nomor Surat (Opsional)</label>
+                  <input class="input" id="tkNoSurat" placeholder="Contoh: 012/HMPS-PAI/IAIHM/XII/2026" />
+                </div>
+                <div class="form-group" style="margin-bottom:6px;">
+                  <label class="form-label">Upload Surat (Opsional — Disarankan Langsung Upload)</label>
+                  <input type="file" class="input" id="tkSuratFile" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" style="padding:7px 10px;" />
+                </div>
+              </div>
+              <small style="display:block;color:var(--text-muted);font-size:12px;">💡 Upload surat bersifat opsional (bisa menyusul jika diminta), namun lebih baik langsung diunggah agar pengajuan lebih cepat diproses.</small>
+            </div>
 
             <div class="form-group" id="tkDeskGroup">
               <label class="form-label" id="tkDeskLabel">Rincian Kebutuhan / Deskripsi Lengkap *</label>
@@ -531,6 +546,8 @@ window.Views = window.Views || {};
       inpDesk.required = jenis !== 'Laporan Kerusakan';
     }
     if (grpDesk) grpDesk.style.display = jenis === 'Laporan Kerusakan' ? 'none' : '';
+    const secSurat = document.getElementById('tkSuratSection');
+    if (secSurat) secSurat.style.display = jenis === 'Publikasi Berita' ? 'none' : '';
 
     const besok = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
     const lusa = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
@@ -564,10 +581,6 @@ window.Views = window.Views || {};
             <label class="form-label">Jam Selesai *</label>
             <input type="time" class="input" id="tkJamSelesai" value="10:00" required onchange="Views.liveCheckRoom()" />
           </div>
-        </div>
-        <div class="form-group" style="margin-bottom:8px;">
-          <label class="form-label">Upload Surat Peminjaman (PDF / Gambar / Doc)</label>
-          <input type="file" class="input" id="tkSuratFile" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" style="padding:7px 10px;" />
         </div>
         <div id="roomAvailabilityAlert" style="font-size:12.5px;font-weight:600;margin-top:4px;"></div>
       `;
@@ -769,6 +782,7 @@ window.Views = window.Views || {};
     const jmMulai = document.getElementById('tkJamMulai')?.value || '';
     const jmSelesai = document.getElementById('tkJamSelesai')?.value || '';
     const slot = (jmMulai && jmSelesai) ? (jmMulai + ' - ' + jmSelesai) : (document.getElementById('tkSlotJam')?.value || '');
+    const noSurat = document.getElementById('tkNoSurat')?.value.trim() || '';
     const suratFile = document.getElementById('tkSuratFile')?.files?.[0];
     const deskripsiRaw = document.getElementById('tkDesk')?.value.trim() || '';
 
@@ -779,7 +793,8 @@ window.Views = window.Views || {};
         return val ? `${el.dataset.label || id}: ${val}` : '';
       })
       .filter(Boolean);
-    if (suratFile) extras.push('Surat Peminjaman: ' + suratFile.name);
+    if (noSurat) extras.push('No. Surat: ' + noSurat);
+    if (suratFile) extras.push('Lampiran Surat: ' + suratFile.name);
     const deskripsi = (nimNip && nimNip !== '-' ? '[NIM/NIP: ' + nimNip + '] ' : '') + (extras.length ? '[' + extras.join(' | ') + ']\n' : '') + deskripsiRaw;
 
     // Pengajuan ruang langsung masuk ke antrean verifikasi Staf Sarpras / Admin
