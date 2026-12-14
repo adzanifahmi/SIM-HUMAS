@@ -3227,7 +3227,7 @@
           </div>
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>Nama</th><th>Instansi</th><th>Kategori</th><th>Jabatan</th><th>Kontak</th></tr></thead>
+              <thead><tr><th>Nama</th><th>Instansi</th><th>Kategori</th><th>Jabatan</th><th>Kontak</th><th style="text-align:right;">Aksi</th></tr></thead>
               <tbody>
                 ${d.kontak.length ? d.kontak.map(c => `
                   <tr>
@@ -3236,8 +3236,12 @@
                     <td>${pill(c.kategori)}</td>
                     <td>${esc(c.jabatan)}</td>
                     <td>${esc(c.hp)}<small style="display:block;color:var(--text-muted);">${esc(c.email)}</small></td>
+                    <td style="text-align:right;white-space:nowrap;">
+                      <button type="button" class="icon-btn" title="Edit Kontak" onclick="Views.openAddKontakModal('${esc(c.id)}')">${icon('edit')}</button>
+                      <button type="button" class="icon-btn" title="Hapus Permanen" style="color:#DC2626;" onclick="Views.deleteKontak('${esc(c.id)}')">${icon('trash')}</button>
+                    </td>
                   </tr>
-                `).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:20px;">Belum ada data kontak media &amp; mitra.</td></tr>`}
+                `).join('') : `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px;">Belum ada data kontak media &amp; mitra.</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -3248,10 +3252,16 @@
           </div>
           <div class="grid grid-3">
             ${d.kegiatan.length ? d.kegiatan.map(k => `
-              <div class="card">
-                <div style="display:flex;justify-content:space-between;margin-bottom:8px;">${pill(k.status)}<small>${esc(k.kategori)}</small></div>
-                <h3 style="margin:0 0 6px;font-size:15px;">${esc(k.nama)}</h3>
-                <small style="color:var(--text-secondary);display:block;">${icon('map-pin')} ${esc(k.lokasi)} • ${esc(k.tanggal)}</small>
+              <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">${pill(k.status)}<small>${esc(k.kategori)}</small></div>
+                  <h3 style="margin:0 0 6px;font-size:15px;">${esc(k.nama)}</h3>
+                  <small style="color:var(--text-secondary);display:block;">${icon('map-pin')} ${esc(k.lokasi)} • ${esc(k.tanggal)}</small>
+                </div>
+                <div style="display:flex;justify-content:flex-end;gap:6px;padding-top:8px;border-top:1px solid var(--border-light);">
+                  <button type="button" class="btn btn-outline btn-xs" onclick="Views.openAddAgendaModal('${esc(k.id)}')">${icon('edit')} Edit</button>
+                  <button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteAgenda('${esc(k.id)}')">${icon('trash')} Hapus</button>
+                </div>
               </div>
             `).join('') : `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:24px;">Belum ada agenda atau event kehumasan.</div>`}
           </div>
@@ -3311,28 +3321,35 @@
     }
   };
 
-  window.Views.openAddKontakModal = function () {
-    App.openModal('Tambah Database Kontak Media & Mitra', `
-      <form id="frmKontak" onsubmit="Views.saveNewKontak(event)">
+  window.Views.openAddKontakModal = function (id) {
+    const existing = id ? (Store.data.kontak || []).find(x => x.id === id) : null;
+    const katOpts = ['Media Massa', 'Jurnalis', 'Mitra Kampus', 'Komunitas', 'Instansi Pemerintah'];
+    App.openModal(existing ? 'Edit Kontak Media & Mitra' : 'Tambah Database Kontak Media & Mitra', `
+      <form id="frmKontak" onsubmit="Views.saveNewKontak(event, '${esc(id || '')}')">
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Nama Lengkap *</label><input class="input" id="ktNama" required placeholder="Contoh: Budi Santoso"/></div>
-          <div class="form-group"><label class="form-label">Instansi / Media *</label><input class="input" id="ktInstansi" required placeholder="Contoh: Kompas / Mitra"/></div>
+          <div class="form-group"><label class="form-label">Nama Lengkap *</label><input class="input" id="ktNama" required value="${esc(existing ? existing.nama : '')}" placeholder="Contoh: Budi Santoso"/></div>
+          <div class="form-group"><label class="form-label">Instansi / Media *</label><input class="input" id="ktInstansi" required value="${esc(existing ? existing.instansi : '')}" placeholder="Contoh: Kompas / Mitra"/></div>
         </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Kategori</label><select class="select" id="ktKat"><option>Media Massa</option><option>Jurnalis</option><option>Mitra Kampus</option><option>Komunitas</option><option>Instansi Pemerintah</option></select></div>
-          <div class="form-group"><label class="form-label">Jabatan</label><input class="input" id="ktJabatan" placeholder="Contoh: Redaktur / Humas"/></div>
+          <div class="form-group"><label class="form-label">Kategori</label><select class="select" id="ktKat">${katOpts.map(o => `<option ${existing && existing.kategori === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Jabatan</label><input class="input" id="ktJabatan" value="${esc(existing && existing.jabatan !== '-' ? existing.jabatan : '')}" placeholder="Contoh: Redaktur / Humas"/></div>
         </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">No. HP / WhatsApp *</label><input class="input" id="ktHp" required placeholder="081234567890"/></div>
-          <div class="form-group"><label class="form-label">Email</label><input type="email" class="input" id="ktEmail" placeholder="email@media.com"/></div>
+          <div class="form-group"><label class="form-label">No. HP / WhatsApp *</label><input class="input" id="ktHp" required value="${esc(existing ? existing.hp : '')}" placeholder="081234567890"/></div>
+          <div class="form-group"><label class="form-label">Email</label><input type="email" class="input" id="ktEmail" value="${esc(existing && existing.email !== '-' ? existing.email : '')}" placeholder="email@media.com"/></div>
         </div>
       </form>
-    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-navy btn-sm" onclick="document.getElementById('frmKontak').requestSubmit()">Simpan Kontak</button>`);
+    `, `
+      ${existing ? `<button type="button" class="btn btn-danger-outline btn-sm" style="margin-right:auto;" onclick="Views.deleteKontak('${esc(existing.id)}', true)">Hapus Permanen</button>` : ''}
+      <button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
+      <button class="btn btn-navy btn-sm" onclick="document.getElementById('frmKontak').requestSubmit()">${existing ? 'Simpan Perubahan' : 'Simpan Kontak'}</button>
+    `);
   };
 
-  window.Views.saveNewKontak = async function (e) {
+  window.Views.saveNewKontak = async function (e, editId) {
     e.preventDefault();
-    const tempId = 'KTK-' + Date.now().toString().slice(-4);
+    const isEdit = !!editId;
+    const tempId = editId || ('KTK-' + Date.now().toString().slice(-4));
     const item = {
       id: tempId,
       nama: document.getElementById('ktNama').value.trim(),
@@ -3344,15 +3361,20 @@
     };
     Store.mutate(function (s) {
       if (!Array.isArray(s.kontak)) s.kontak = [];
-      s.kontak.unshift(item);
+      if (isEdit) {
+        const idx = s.kontak.findIndex(x => x.id === editId);
+        if (idx >= 0) s.kontak[idx] = Object.assign({}, s.kontak[idx], item);
+      } else {
+        s.kontak.unshift(item);
+      }
     });
     _humasTab = 'kontak';
     App.closeModal();
     App.rerenderActive();
-    App.toast('Kontak media & mitra disimpan!', 'ok');
+    App.toast(isEdit ? 'Kontak media & mitra diperbarui!' : 'Kontak media & mitra disimpan!', 'ok');
     try {
-      const res = await API.call('kontak.create', item);
-      if (res && res.success && res.data) {
+      const res = await API.call(isEdit ? 'kontak.update' : 'kontak.create', item);
+      if (res && res.success && res.data && !isEdit) {
         Store.mutate(function (s) {
           const idx = (s.kontak || []).findIndex(x => x.id === tempId);
           if (idx >= 0) s.kontak[idx] = res.data;
@@ -3363,25 +3385,48 @@
     }
   };
 
-  window.Views.openAddAgendaModal = function () {
-    App.openModal('Tambah Agenda & Event Kehumasan', `
-      <form id="frmAgenda" onsubmit="Views.saveNewAgenda(event)">
-        <div class="form-group"><label class="form-label">Nama Agenda / Event *</label><input class="input" id="agNama" required placeholder="Contoh: Konferensi Pers PMB 2027"/></div>
-        <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Kategori</label><select class="select" id="agKat"><option>Konferensi Pers</option><option>Liputan</option><option>Kerja Sama</option><option>Seremonial</option><option>Publikasi</option></select></div>
-          <div class="form-group"><label class="form-label">Status</label><select class="select" id="agStatus"><option>Terjadwal</option><option>Berlangsung</option><option>Selesai</option></select></div>
-        </div>
-        <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Tanggal *</label><input type="date" class="input" id="agTgl" required value="${new Date().toISOString().slice(0, 10)}"/></div>
-          <div class="form-group"><label class="form-label">Lokasi *</label><input class="input" id="agLokasi" required placeholder="Contoh: Auditorium IAIHM"/></div>
-        </div>
-      </form>
-    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmAgenda').requestSubmit()">Simpan Agenda</button>`);
+  window.Views.deleteKontak = async function (id, fromModal) {
+    if (!confirm('Hapus permanen kontak media & mitra ini dari database?')) return;
+    Store.mutate(function (s) {
+      s.kontak = (s.kontak || []).filter(x => x.id !== id);
+    });
+    if (fromModal) App.closeModal();
+    App.rerenderActive();
+    App.toast('Kontak dihapus permanen.', 'ok');
+    try {
+      await API.call('kontak.delete', { id: id });
+    } catch (err) {
+      App.toast((err && err.message) || 'Gagal menghapus kontak di server GAS.', 'err');
+    }
   };
 
-  window.Views.saveNewAgenda = async function (e) {
+  window.Views.openAddAgendaModal = function (id) {
+    const existing = id ? (Store.data.kegiatan || []).find(x => x.id === id) : null;
+    const katOpts = ['Konferensi Pers', 'Liputan', 'Kerja Sama', 'Seremonial', 'Publikasi'];
+    const stOpts = ['Terjadwal', 'Berlangsung', 'Selesai'];
+    App.openModal(existing ? 'Edit Agenda & Event Kehumasan' : 'Tambah Agenda & Event Kehumasan', `
+      <form id="frmAgenda" onsubmit="Views.saveNewAgenda(event, '${esc(id || '')}')">
+        <div class="form-group"><label class="form-label">Nama Agenda / Event *</label><input class="input" id="agNama" required value="${esc(existing ? existing.nama : '')}" placeholder="Contoh: Konferensi Pers PMB 2027"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Kategori</label><select class="select" id="agKat">${katOpts.map(o => `<option ${existing && existing.kategori === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Status</label><select class="select" id="agStatus">${stOpts.map(o => `<option ${existing && existing.status === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Tanggal *</label><input type="date" class="input" id="agTgl" required value="${esc(existing && existing.tanggal ? existing.tanggal : new Date().toISOString().slice(0, 10))}"/></div>
+          <div class="form-group"><label class="form-label">Lokasi *</label><input class="input" id="agLokasi" required value="${esc(existing ? existing.lokasi : '')}" placeholder="Contoh: Auditorium IAIHM"/></div>
+        </div>
+      </form>
+    `, `
+      ${existing ? `<button type="button" class="btn btn-danger-outline btn-sm" style="margin-right:auto;" onclick="Views.deleteAgenda('${esc(existing.id)}', true)">Hapus Permanen</button>` : ''}
+      <button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
+      <button class="btn btn-gold btn-sm" onclick="document.getElementById('frmAgenda').requestSubmit()">${existing ? 'Simpan Perubahan' : 'Simpan Agenda'}</button>
+    `);
+  };
+
+  window.Views.saveNewAgenda = async function (e, editId) {
     e.preventDefault();
-    const tempId = 'EVT-' + Date.now().toString().slice(-4);
+    const isEdit = !!editId;
+    const tempId = editId || ('EVT-' + Date.now().toString().slice(-4));
     const item = {
       id: tempId,
       nama: document.getElementById('agNama').value.trim(),
@@ -3392,15 +3437,20 @@
     };
     Store.mutate(function (s) {
       if (!Array.isArray(s.kegiatan)) s.kegiatan = [];
-      s.kegiatan.unshift(item);
+      if (isEdit) {
+        const idx = s.kegiatan.findIndex(x => x.id === editId);
+        if (idx >= 0) s.kegiatan[idx] = Object.assign({}, s.kegiatan[idx], item);
+      } else {
+        s.kegiatan.unshift(item);
+      }
     });
     _humasTab = 'event';
     App.closeModal();
     App.rerenderActive();
-    App.toast('Agenda & event kehumasan disimpan!', 'ok');
+    App.toast(isEdit ? 'Agenda & event kehumasan diperbarui!' : 'Agenda & event kehumasan disimpan!', 'ok');
     try {
-      const res = await API.call('kegiatan.create', item);
-      if (res && res.success && res.data) {
+      const res = await API.call(isEdit ? 'kegiatan.update' : 'kegiatan.create', item);
+      if (res && res.success && res.data && !isEdit) {
         Store.mutate(function (s) {
           const idx = (s.kegiatan || []).findIndex(x => x.id === tempId);
           if (idx >= 0) s.kegiatan[idx] = res.data;
@@ -3408,6 +3458,21 @@
       }
     } catch (err) {
       App.toast((err && err.message) || 'Gagal sinkron agenda ke server GAS (pastikan Kode.gs sudah di-deploy ulang).', 'err');
+    }
+  };
+
+  window.Views.deleteAgenda = async function (id, fromModal) {
+    if (!confirm('Hapus permanen agenda & event ini dari database?')) return;
+    Store.mutate(function (s) {
+      s.kegiatan = (s.kegiatan || []).filter(x => x.id !== id);
+    });
+    if (fromModal) App.closeModal();
+    App.rerenderActive();
+    App.toast('Agenda dihapus permanen.', 'ok');
+    try {
+      await API.call('kegiatan.delete', { id: id });
+    } catch (err) {
+      App.toast((err && err.message) || 'Gagal menghapus agenda di server GAS.', 'err');
     }
   };
 })();
