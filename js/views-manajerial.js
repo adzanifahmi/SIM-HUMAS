@@ -143,12 +143,37 @@ window.Views = window.Views || {};
             </div>
             <strong style="font-size:12.5px;display:block;margin-bottom:8px;color:var(--text-secondary);">Aktivitas Sistem Terbaru:</strong>
             <div style="display:flex;flex-direction:column;gap:8px;">
-              ${d.logs.slice(0, 4).map(l => `
-                <div style="padding:8px 10px;border:1px solid var(--border-light);border-radius:8px;font-size:12px;">
-                  <div style="display:flex;justify-content:space-between;"><strong>${esc(l.peran)}</strong><small style="color:var(--text-muted);">${esc(l.timestamp)}</small></div>
-                  <span style="color:var(--text-secondary);">${esc(l.aksi)} — ${esc(l.detail)}</span>
-                </div>
-              `).join('')}
+              ${(() => {
+                const liveLogs = (API.isLive ? d.logs.filter(l => !/^Hari ini, 09:(15|45)$/.test(String(l.timestamp || ''))) : d.logs).slice(0, 5);
+                const fmtAksi = function (aksi, entitas) {
+                  const map = {
+                    CREATE_PUBLIC: 'Mengajukan layanan baru',
+                    CREATE: 'Membuat data baru',
+                    KEPUTUSAN_DISETUJUI: 'Menyetujui permohonan',
+                    KEPUTUSAN_DITOLAK: 'Menolak permohonan',
+                    UPDATE_STATUS: 'Memperbarui status',
+                    DELETE_TIKET: 'Menghapus tiket',
+                    SAVE_CONTENT: 'Menyimpan konten media',
+                    SAVE_USER: 'Memperbarui data pengguna',
+                    DELETE_USER: 'Menghapus akun pengguna'
+                  };
+                  return map[aksi] || (String(aksi || '').replace(/_/g, ' ').toLowerCase() + (entitas ? ' (' + entitas + ')' : ''));
+                };
+                const routeOf = function (entitas) {
+                  if (/TIKET/i.test(entitas)) return 'tiket';
+                  if (/MEDIA/i.test(entitas)) return 'media';
+                  if (/BOOKING/i.test(entitas)) return 'booking';
+                  if (/HUMAS/i.test(entitas)) return 'humas';
+                  if (/ADMIN/i.test(entitas)) return 'admin';
+                  return 'admin-dashboard';
+                };
+                return liveLogs.map(l => `
+                  <a href="#/${routeOf(l.entitas)}" style="display:block;padding:8px 10px;border:1px solid var(--border-light);border-radius:8px;font-size:12px;transition:background .15s;" onmouseover="this.style.background='var(--bg-subtle)'" onmouseout="this.style.background='transparent'">
+                    <div style="display:flex;justify-content:space-between;gap:8px;"><strong>${esc(l.peran)}</strong><small style="color:var(--text-muted);">${esc(l.timestamp)}</small></div>
+                    <span style="color:var(--text-secondary);">${esc(fmtAksi(l.aksi, l.entitas))}${l.detail && l.detail !== '{}' ? ' — ' + esc(l.detail) : ''}</span>
+                  </a>
+                `).join('') || '<div style="padding:12px;text-align:center;color:var(--text-muted);font-size:12px;">Belum ada aktivitas tercatat.</div>';
+              })()}
             </div>
           </div>
         </div>
