@@ -186,7 +186,7 @@ window.Views = window.Views || {};
                   <h3 style="margin:0 0 6px;font-size:15.5px;">${esc(name)}</h3>
                   <p style="margin:0;font-size:13px;color:var(--text-secondary);">${esc(m.desc)}</p>
                 </div>
-                <span style="font-size:13px;font-weight:700;color:var(--navy);display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
+                <span style="font-size:13px;font-weight:700;color:var(--text-primary);display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
                   <span>Buka Formulir</span> ${icon('arrow-right')}
                 </span>
               </a>
