@@ -458,7 +458,7 @@ window.Views = window.Views || {};
             <!-- Field Dinamis Khusus Sesuai Jenis Layanan -->
             <div id="tkDynamicFields" style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;margin-bottom:14px;border:1px solid var(--border-light);"></div>
 
-            <div class="form-group">
+            <div class="form-group" id="tkDeskGroup">
               <label class="form-label" id="tkDeskLabel">Rincian Kebutuhan / Deskripsi Lengkap *</label>
               <textarea class="textarea" id="tkDesk" required placeholder="Jelaskan detail kegiatan, jumlah peserta, peralatan tambahan, atau spesifikasi layanan yang dibutuhkan..."></textarea>
             </div>
@@ -514,9 +514,14 @@ window.Views = window.Views || {};
     const inpJudul = document.getElementById('tkJudul');
     const lblDesk = document.getElementById('tkDeskLabel');
     const inpDesk = document.getElementById('tkDesk');
+    const grpDesk = document.getElementById('tkDeskGroup');
     if (inpJudul) inpJudul.placeholder = cfg.judulPh;
-    if (lblDesk) lblDesk.textContent = cfg.deskLabel;
-    if (inpDesk) inpDesk.placeholder = cfg.deskPh;
+    if (lblDesk) lblDesk.textContent = jenis === 'Peminjaman Ruangan' ? 'Susunan Acara Singkat *' : cfg.deskLabel;
+    if (inpDesk) {
+      inpDesk.placeholder = jenis === 'Peminjaman Ruangan' ? 'Tuliskan susunan acara singkat dari pembukaan hingga selesai...' : cfg.deskPh;
+      inpDesk.required = jenis !== 'Laporan Kerusakan';
+    }
+    if (grpDesk) grpDesk.style.display = jenis === 'Laporan Kerusakan' ? 'none' : '';
 
     const besok = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
     const lusa = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
@@ -537,20 +542,23 @@ window.Views = window.Views || {};
             <input type="number" min="1" class="input" id="tkExtra1" data-label="Jumlah Peserta" required placeholder="Contoh: 80" />
           </div>
         </div>
-        <div class="grid grid-2">
+        <div class="grid grid-3">
           <div class="form-group" style="margin-bottom:8px;">
             <label class="form-label">Tanggal Pemakaian *</label>
             <input type="date" class="input" id="tkTarget" value="${besok}" required onchange="Views.liveCheckRoom()" />
           </div>
           <div class="form-group" style="margin-bottom:8px;">
-            <label class="form-label">Slot Jam Pemakaian *</label>
-            <select class="select" id="tkSlotJam" onchange="Views.liveCheckRoom()">
-              <option value="08:00 - 10:00">08:00 - 10:00 WIB</option>
-              <option value="10:30 - 12:30">10:30 - 12:30 WIB</option>
-              <option value="13:30 - 15:30">13:30 - 15:30 WIB</option>
-              <option value="16:00 - 18:00">16:00 - 18:00 WIB</option>
-            </select>
+            <label class="form-label">Jam Mulai *</label>
+            <input type="time" class="input" id="tkJamMulai" value="08:00" required onchange="Views.liveCheckRoom()" />
           </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Jam Selesai *</label>
+            <input type="time" class="input" id="tkJamSelesai" value="10:00" required onchange="Views.liveCheckRoom()" />
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label class="form-label">Upload Surat Peminjaman (PDF / Gambar / Doc)</label>
+          <input type="file" class="input" id="tkSuratFile" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" style="padding:7px 10px;" />
         </div>
         <div id="roomAvailabilityAlert" style="font-size:12.5px;font-weight:600;margin-top:4px;"></div>
       `;
@@ -603,20 +611,6 @@ window.Views = window.Views || {};
           <div class="form-group" style="margin-bottom:8px;">
             <label class="form-label">Lokasi / Gedung / Ruang *</label>
             <input class="input" id="tkLokasiManual" required placeholder="Contoh: Gedung B Ruang 204" />
-          </div>
-        </div>
-        <div class="grid grid-2">
-          <div class="form-group" style="margin-bottom:4px;">
-            <label class="form-label">Target Perbaikan Diharapkan *</label>
-            <input type="date" class="input" id="tkTarget" value="${besok}" required />
-          </div>
-          <div class="form-group" style="margin-bottom:4px;">
-            <label class="form-label">Dampak Kerusakan *</label>
-            <select class="select" id="tkExtra2" data-label="Dampak">
-              <option value="Mengganggu Perkuliahan/Acara">Mengganggu Perkuliahan / Acara</option>
-              <option value="Berbahaya / Darurat">Berbahaya / Darurat</option>
-              <option value="Pemeliharaan Rutin">Pemeliharaan Rutin</option>
-            </select>
           </div>
         </div>
       `;
@@ -739,7 +733,9 @@ window.Views = window.Views || {};
     const box = document.getElementById('roomAvailabilityAlert');
     const ruang = document.getElementById('tkRuangSelect')?.value || '';
     const tgl = document.getElementById('tkTarget')?.value || '';
-    const slot = document.getElementById('tkSlotJam')?.value || '';
+    const jmMulai = document.getElementById('tkJamMulai')?.value || '';
+    const jmSelesai = document.getElementById('tkJamSelesai')?.value || '';
+    const slot = (jmMulai && jmSelesai) ? (jmMulai + ' - ' + jmSelesai) : (document.getElementById('tkSlotJam')?.value || '');
     if (!box) return;
     if (!ruang) {
       box.innerHTML = '<span style="color:var(--text-muted);">ℹ️ Pilih ruangan di atas jika permohonan Anda memerlukan pemakaian ruang kampus.</span>';
@@ -767,8 +763,11 @@ window.Views = window.Views || {};
     const ruang = document.getElementById('tkRuangSelect')?.value || '';
     const lokasiManual = document.getElementById('tkLokasiManual')?.value.trim() || '';
     const tgl = document.getElementById('tkTarget')?.value || '';
-    const slot = document.getElementById('tkSlotJam')?.value || '';
-    const deskripsiRaw = document.getElementById('tkDesk').value.trim();
+    const jmMulai = document.getElementById('tkJamMulai')?.value || '';
+    const jmSelesai = document.getElementById('tkJamSelesai')?.value || '';
+    const slot = (jmMulai && jmSelesai) ? (jmMulai + ' - ' + jmSelesai) : (document.getElementById('tkSlotJam')?.value || '');
+    const suratFile = document.getElementById('tkSuratFile')?.files?.[0];
+    const deskripsiRaw = document.getElementById('tkDesk')?.value.trim() || '';
 
     const extras = ['tkExtra1', 'tkExtra2', 'tkExtra3']
       .map(id => {
@@ -777,6 +776,7 @@ window.Views = window.Views || {};
         return val ? `${el.dataset.label || id}: ${val}` : '';
       })
       .filter(Boolean);
+    if (suratFile) extras.push('Surat Peminjaman: ' + suratFile.name);
     const deskripsi = (nimNip && nimNip !== '-' ? '[NIM/NIP: ' + nimNip + '] ' : '') + (extras.length ? '[' + extras.join(' | ') + ']\n' : '') + deskripsiRaw;
 
     if (ruang && Store.checkRoomConflict(ruang, tgl, slot)) {
