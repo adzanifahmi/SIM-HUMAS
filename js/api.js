@@ -36,7 +36,7 @@
     }
   };
 
-  function setConnUI(state, text) {
+  function setConnUI(state, text, showOverlay) {
     const pill = document.getElementById('connStatusPill');
     const lbl = document.getElementById('connStatusText');
     if (pill && lbl) {
@@ -44,12 +44,12 @@
       lbl.textContent = text;
     }
     let loader = document.getElementById('syncLogoLoader');
-    if (state === 'syncing') {
+    if (state === 'syncing' && showOverlay) {
       if (!loader) {
         loader = document.createElement('div');
         loader.id = 'syncLogoLoader';
-        loader.className = 'sync-logo-loader';
-        loader.innerHTML = '<img src="assets/logo-simhumas.png" alt="SIM-HUMAS" class="sync-logo-img"/><span>Menyinkronkan...</span>';
+        loader.className = 'sync-logo-backdrop';
+        loader.innerHTML = '<div class="sync-logo-pill"><div class="sync-logo-ring"><img src="assets/logo-simhumas.png" alt="SIM-HUMAS" class="sync-logo-img"/></div><span>Menyinkronkan...</span></div>';
         document.body.appendChild(loader);
       }
       loader.classList.add('active');
@@ -62,9 +62,9 @@
     return 'rq_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
   }
 
-  async function fetchGAS(payload, isWrite) {
-    const timeoutMs = isWrite ? 60000 : 25000;
-    const maxRetry = isWrite ? 1 : 2;
+  async function fetchGAS(payload, isWrite, silentBg) {
+    const timeoutMs = isWrite ? 15000 : 10000;
+    const maxRetry = isWrite ? 1 : 1;
     let lastErr = null;
 
     for (let attempt = 0; attempt <= maxRetry; attempt++) {
@@ -72,7 +72,7 @@
       const timer = setTimeout(function () { ctrl.abort(); }, timeoutMs);
       const t0 = performance.now();
       try {
-        setConnUI('syncing', 'Menyinkronkan...');
+        setConnUI('syncing', 'Menyinkronkan...', !silentBg);
         const res = await fetch(GAS_URL, {
           method: 'POST',
           redirect: 'follow',
