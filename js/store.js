@@ -590,6 +590,45 @@
 
     mergeBootstrap: function (boot) {
       if (!boot || typeof boot !== 'object') return false;
+      const normD = function (v) {
+        if (!v || typeof v !== 'string') return v;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+        if (/^\d{4}-\d{2}-\d{2}T/.test(v)) {
+          const dt = new Date(v);
+          if (!isNaN(dt.getTime())) {
+            const y = dt.getFullYear(), m = String(dt.getMonth() + 1).padStart(2, '0'), d = String(dt.getDate()).padStart(2, '0');
+            return y + '-' + m + '-' + d;
+          }
+        }
+        return v;
+      };
+      const normT = function (v) {
+        if (!v || typeof v !== 'string') return v;
+        if (/^\d{2}:\d{2}$/.test(v)) return v;
+        if (/^1899-12-30T/.test(v)) {
+          const dt = new Date(v);
+          if (!isNaN(dt.getTime())) {
+            return String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0');
+          }
+        }
+        return v;
+      };
+      if (Array.isArray(boot.tiket)) boot.tiket.forEach(t => { if (t.target_selesai) t.target_selesai = normD(t.target_selesai); });
+      if (Array.isArray(boot.booking)) boot.booking.forEach(b => { if (b.tanggal) b.tanggal = normD(b.tanggal); });
+      if (Array.isArray(boot.berita)) boot.berita.forEach(b => { if (b.tgl_terbit) b.tgl_terbit = normD(b.tgl_terbit); });
+      if (boot.mediaData && Array.isArray(boot.mediaData.contents)) {
+        boot.mediaData.contents.forEach(c => {
+          if (c.date) c.date = normD(c.date);
+          if (c.deadline) c.deadline = normD(c.deadline);
+          if (c.time) c.time = normT(c.time);
+        });
+      }
+      if (boot.mediaData && Array.isArray(boot.mediaData.campaigns)) {
+        boot.mediaData.campaigns.forEach(c => {
+          if (c.start) c.start = normD(c.start);
+          if (c.end) c.end = normD(c.end);
+        });
+      }
       const before = JSON.stringify(_state);
       Object.keys(boot).forEach(function (k) {
         if (boot[k] !== undefined && boot[k] !== null) {
