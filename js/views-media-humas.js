@@ -83,21 +83,9 @@
     return (c && c.name) || '-';
   }
 
-  function mediaSubNav(activeRoute) {
-    const tabs = [
-      ['media', 'Dashboard', 'grid'],
-      ['media-kalender', 'Kalender Konten', 'calendar-check'],
-      ['media-toolkit', 'Content Toolkit', 'palette'],
-      ['media-campaign', 'Campaign', 'flag'],
-      ['media-ideas', 'Bank Ideas', 'sparkles'],
-      ['dam', 'Resources & DAM', 'images'],
-      ['analytics', 'Analytics', 'trending-up']
-    ];
+  function mediaSubNav() {
     return `
-      <div class="pv-subnav no-print">
-        <div class="pv-tabs">
-          ${tabs.map(t => `<a href="#/${t[0]}" class="pv-tab ${activeRoute === t[0] ? 'active' : ''}">${icon(t[2])} <span>${t[1]}</span></a>`).join('')}
-        </div>
+      <div class="pv-subnav no-print" style="justify-content:flex-end;">
         <div class="pv-actions">
           <button type="button" class="btn btn-outline btn-xs" onclick="Views.openMediaSettingsModal()">${icon('settings')} Master Media</button>
           <button type="button" class="btn btn-navy btn-xs" onclick="Views.openAiAssistantModal()">${icon('sparkles')} AI Assistant</button>
