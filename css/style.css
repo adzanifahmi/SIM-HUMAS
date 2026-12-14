@@ -224,6 +224,14 @@ button { cursor: pointer; }
 .nav-item .chev svg { width: 14px; height: 14px; opacity: 0.75; }
 
 .nav-dropdown { position: relative; }
+.dropdown-menu::before {
+  content: '';
+  position: absolute;
+  top: -12px;
+  left: 0;
+  right: 0;
+  height: 12px;
+}
 .dropdown-menu {
   display: none;
   position: absolute;
