@@ -614,6 +614,8 @@
     }
   };
 
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+
   document.addEventListener('DOMContentLoaded', function () {
     hydrateIcons();
     API.initStatus();

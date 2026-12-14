@@ -107,6 +107,7 @@ body {
   margin: 0;
   display: flex;
   flex-direction: column;
+  touch-action: pan-x pan-y;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: 14px;
   line-height: 1.5;
