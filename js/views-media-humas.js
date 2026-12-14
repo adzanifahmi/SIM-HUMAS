@@ -1402,31 +1402,64 @@
         </div>
 
         ${_campView === 'gallery' ? `
-          <div class="grid grid-3">
+          <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">${list.length} campaign</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:16px;">
             ${list.map(c => {
               const items = (d.contents || []).filter(k => k.campaignId === c.id);
               const pub = items.filter(k => k.status === 'published').length;
               const pct = Math.min(100, Math.round((pub / Math.max(1, c.target)) * 100));
+              const fmtDt = function (iso) {
+                if (!iso) return '-';
+                const dt = new Date(iso + 'T00:00:00');
+                return isNaN(dt.getTime()) ? iso : dt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+              };
+              const stLabel = CAMP_STATUS_LABELS[c.status] || c.status || 'Aktif';
+              const isAktif = String(c.status || 'active').toLowerCase() === 'active';
+              const stStyle = isAktif
+                ? 'background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;'
+                : 'background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;';
               return `
-                <div class="card card-hover" style="border-top:4px solid ${esc(c.color || '#0B2945')};display:flex;flex-direction:column;justify-content:space-between;gap:12px;cursor:pointer;" onclick="Views.openCampaignModal('${esc(c.id)}')">
+                <div class="card card-hover" style="border-top:4px solid ${esc(c.color || '#0B2945')};padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
                   <div>
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                      <span class="pill pill-navy">${esc(CAMP_STATUS_LABELS[c.status] || c.status)}</span>
-                      <small style="color:var(--text-muted);">${esc(c.start || '-')} s/d ${esc(c.end || '-')}</small>
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;">
+                      <h3 style="margin:0;font-size:15.5px;font-weight:700;line-height:1.3;">${esc(c.name)}</h3>
+                      <span style="flex-shrink:0;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:6px;${stStyle}">${esc(stLabel)}</span>
                     </div>
-                    <h3 style="margin:0 0 4px;font-size:16px;">${esc(c.name)}</h3>
-                    <small style="color:var(--text-secondary);display:block;margin-bottom:8px;">${esc(c.brand)} • PIC: ${esc(c.pic)}</small>
-                    <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px;">
-                      ${(c.platforms || []).map(p => `<span class="pill pill-muted">${esc(p)}</span>`).join('')}
+                    <small style="color:var(--text-muted);display:block;font-size:12px;margin-bottom:14px;">${esc(c.brand || '-')} • ${esc(c.client || 'Internal')}</small>
+
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-bottom:14px;">
+                      <div>
+                        <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">Periode</div>
+                        <div style="font-size:12.5px;font-weight:600;color:var(--text-primary);line-height:1.3;">${esc(fmtDt(c.start))} – ${esc(fmtDt(c.end))}</div>
+                      </div>
+                      <div>
+                        <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">Budget</div>
+                        <div class="tabular" style="font-size:12.5px;font-weight:600;color:var(--text-primary);">${fmtRp(c.budget)}</div>
+                      </div>
+                      <div>
+                        <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">Penanggung jawab</div>
+                        <div style="font-size:12.5px;font-weight:600;color:var(--text-primary);">${esc(c.pic || '-')}</div>
+                      </div>
+                      <div>
+                        <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">Konten dibuat</div>
+                        <div class="tabular" style="font-size:12.5px;font-weight:600;color:var(--text-primary);">${items.length} konten</div>
+                      </div>
                     </div>
-                  </div>
-                  <div>
-                    <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
-                      <span>Progress (${pub}/${c.target} tayang)</span>
-                      <strong class="tabular">${pct}%</strong>
+
+                    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px;">
+                      ${(c.platforms || []).map(p => `<span style="font-size:11px;font-weight:500;padding:3px 9px;border-radius:6px;background:var(--bg-subtle);border:1px solid var(--border-light);color:var(--text-secondary);">${esc(p)}</span>`).join('')}
+                    </div>
+
+                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:6px;">
+                      <span style="color:var(--text-muted);">Progress tayang</span>
+                      <strong class="tabular" style="color:var(--text-primary);">${pub}/${c.target || 0}</strong>
                     </div>
                     <div class="pv-prog-bar"><i style="width:${pct}%;background:${esc(c.color || '#0B2945')};"></i></div>
-                    <small style="display:block;margin-top:6px;color:var(--text-muted);">Budget: ${fmtRp(c.budget)} • ${items.length} konten</small>
+                  </div>
+
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="App.go('analytics')">Lihat performa</button>
+                    <button type="button" class="icon-btn" title="Edit Campaign" onclick="Views.openCampaignModal('${esc(c.id)}')">${icon('edit')}</button>
                   </div>
                 </div>
               `;
@@ -3297,10 +3330,11 @@
     `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-navy btn-sm" onclick="document.getElementById('frmKontak').requestSubmit()">Simpan Kontak</button>`);
   };
 
-  window.Views.saveNewKontak = function (e) {
+  window.Views.saveNewKontak = async function (e) {
     e.preventDefault();
+    const tempId = 'KTK-' + Date.now().toString().slice(-4);
     const item = {
-      id: 'KTK-' + Date.now().toString().slice(-4),
+      id: tempId,
       nama: document.getElementById('ktNama').value.trim(),
       instansi: document.getElementById('ktInstansi').value.trim(),
       kategori: document.getElementById('ktKat').value,
@@ -3315,8 +3349,18 @@
     _humasTab = 'kontak';
     App.closeModal();
     App.rerenderActive();
-    App.toast('Kontak media & mitra berhasil ditambahkan!', 'ok');
-    API.call('kontak.create', item).catch(function () {});
+    App.toast('Kontak media & mitra disimpan!', 'ok');
+    try {
+      const res = await API.call('kontak.create', item);
+      if (res && res.success && res.data) {
+        Store.mutate(function (s) {
+          const idx = (s.kontak || []).findIndex(x => x.id === tempId);
+          if (idx >= 0) s.kontak[idx] = res.data;
+        });
+      }
+    } catch (err) {
+      App.toast((err && err.message) || 'Gagal sinkron kontak ke server GAS (pastikan Kode.gs sudah di-deploy ulang).', 'err');
+    }
   };
 
   window.Views.openAddAgendaModal = function () {
@@ -3335,10 +3379,11 @@
     `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmAgenda').requestSubmit()">Simpan Agenda</button>`);
   };
 
-  window.Views.saveNewAgenda = function (e) {
+  window.Views.saveNewAgenda = async function (e) {
     e.preventDefault();
+    const tempId = 'EVT-' + Date.now().toString().slice(-4);
     const item = {
-      id: 'EVT-' + Date.now().toString().slice(-4),
+      id: tempId,
       nama: document.getElementById('agNama').value.trim(),
       kategori: document.getElementById('agKat').value,
       status: document.getElementById('agStatus').value,
@@ -3352,7 +3397,17 @@
     _humasTab = 'event';
     App.closeModal();
     App.rerenderActive();
-    App.toast('Agenda & event kehumasan berhasil ditambahkan!', 'ok');
-    API.call('kegiatan.create', item).catch(function () {});
+    App.toast('Agenda & event kehumasan disimpan!', 'ok');
+    try {
+      const res = await API.call('kegiatan.create', item);
+      if (res && res.success && res.data) {
+        Store.mutate(function (s) {
+          const idx = (s.kegiatan || []).findIndex(x => x.id === tempId);
+          if (idx >= 0) s.kegiatan[idx] = res.data;
+        });
+      }
+    } catch (err) {
+      App.toast((err && err.message) || 'Gagal sinkron agenda ke server GAS (pastikan Kode.gs sudah di-deploy ulang).', 'err');
+    }
   };
 })();
