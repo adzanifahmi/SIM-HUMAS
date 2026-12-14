@@ -234,9 +234,14 @@ window.Views = window.Views || {};
               ` : ''}
             </div>
             <div id="pubNewsCarousel" class="news-carousel mb-24" data-lenis-prevent>
-              ${pubNews.map(b => `
+              ${pubNews.map(b => {
+                const rawCover = String(b.cover_url || '').trim();
+                const fastCover = /^https?:\/\//i.test(rawCover)
+                  ? ('https://wsrv.nl/?url=' + encodeURIComponent(rawCover) + '&w=560&h=300&fit=cover&output=webp&q=75')
+                  : rawCover;
+                return `
                 <a href="${esc(b.isi || '#')}" target="_blank" rel="noopener" class="card card-hover news-slide-card" style="padding:0;overflow:hidden;display:flex;flex-direction:column;">
-                  ${b.cover_url ? `<img src="${esc(b.cover_url)}" alt="" style="width:100%;height:150px;object-fit:cover;display:block;" onerror="this.style.display='none';"/>` : `<div style="height:110px;background:linear-gradient(135deg,#0B2945,#1A4B7A);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;">${esc(b.kategori || 'Berita')}</div>`}
+                  ${rawCover ? `<img src="${esc(fastCover)}" data-orig="${esc(rawCover)}" alt="" loading="lazy" decoding="async" style="width:100%;height:150px;object-fit:cover;display:block;background:var(--bg-subtle);" onerror="if(this.src!==this.dataset.orig){this.src=this.dataset.orig;}else{this.style.display='none';}"/>` : `<div style="height:110px;background:linear-gradient(135deg,#0B2945,#1A4B7A);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;">${esc(b.kategori || 'Berita')}</div>`}
                   <div style="padding:14px;flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
                     <div>
                       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -249,7 +254,7 @@ window.Views = window.Views || {};
                     <span style="font-size:12px;font-weight:700;color:var(--info-text,#2563EB);">Baca Berita Selengkapnya ↗</span>
                   </div>
                 </a>
-              `).join('')}
+              `; }).join('')}
             </div>
           `;
         })()}

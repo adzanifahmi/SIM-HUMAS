@@ -3263,7 +3263,7 @@
   window.Views.setHumasTab = function (t) { _humasTab = t; App.rerenderActive(); };
   let _autoSyncedBeritaDates = false;
   window.Views.autoSyncBeritaDatesIfNeeded = function () {
-    if (_autoSyncedBeritaDates || !API.isLive) return;
+    if (_autoSyncedBeritaDates || !API.isLive || !Store.isInternal()) return;
     const list = (Store.data && Store.data.berita) || [];
     const needsSync = list.some(b => /^https?:\/\//i.test(String(b.isi || '')) && (!b.tgl_terbit || b.tgl_terbit === '2020-01-01' || b.tgl_terbit === '2026-12-14'));
     if (!needsSync) return;

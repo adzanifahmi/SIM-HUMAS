@@ -114,7 +114,9 @@
         }
       }
     }
-    setConnUI('offline', navigator.onLine ? 'Gangguan GAS' : 'Offline', false);
+    if (!silentBg && !isBulkSync) {
+      setConnUI('offline', navigator.onLine ? 'Gangguan GAS' : 'Offline', false);
+    }
     throw lastErr || new Error('Gagal menghubungi server GAS.');
   }
 
