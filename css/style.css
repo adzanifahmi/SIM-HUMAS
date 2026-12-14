@@ -1342,157 +1342,214 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   .dropdown-menu.dropdown-mega { grid-template-columns: 1fr; min-width: 300px; max-height: 70vh; overflow-y: auto; }
 }
 
-/* ===== E-SIMHUMAS CARD PREMIUM (SPLIT MATTE CHARCOAL & WHITE) ===== */
+/* ===== E-SIMHUMAS CARD PREMIUM (EXECUTIVE LAYOUT ALA E-SUJIVA) ===== */
 .ecard {
   position: relative;
   width: 100%;
-  max-width: 490px;
+  max-width: 500px;
   aspect-ratio: 1.586 / 1;
   margin: 0 auto;
   border-radius: 16px;
-  padding: 0;
-  color: #1E293B;
+  padding: 16px 20px 13px;
+  color: #FFFFFF;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: #FFFFFF;
-  border: 1px solid rgba(15, 23, 42, 0.14);
-  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.22);
-}
-.ecard-dark-band {
-  background-color: #0D1C1F;
+  justify-content: space-between;
+  background-color: #0B253A;
   background-image:
-    repeating-linear-gradient(45deg, rgba(255,255,255,0.028) 0 1px, transparent 1px 4px),
-    repeating-linear-gradient(-45deg, rgba(255,255,255,0.028) 0 1px, transparent 1px 4px),
-    linear-gradient(135deg, #071113 0%, #112A30 55%, #0A191C 100%);
-  color: #FFFFFF;
-  padding: 15px 22px 13px;
+    repeating-linear-gradient(125deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 12px),
+    radial-gradient(circle at 88% 12%, rgba(229,198,135,0.16), transparent 44%),
+    linear-gradient(135deg, #071928 0%, #0E2F4A 52%, #091E30 100%);
+  border: 1px solid rgba(229, 198, 135, 0.34);
+  box-shadow: 0 18px 38px rgba(7, 25, 40, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  text-align: left;
+}
+.ecard-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 14px;
-  flex-shrink: 0;
-  border-bottom: 2px solid #1E3A40;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(229, 198, 135, 0.22);
 }
 .ecard-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .ecard-logo {
-  width: 36px; height: 36px; border-radius: 8px; flex-shrink: 0;
-  background: transparent;
+  width: 36px; height: 36px; border-radius: 9px; flex-shrink: 0;
+  background: rgba(5, 16, 26, 0.65);
+  border: 1px solid rgba(229, 198, 135, 0.42);
+  padding: 5px;
   display: inline-flex; align-items: center; justify-content: center;
 }
 .ecard-logo img { width: 100%; height: 100%; object-fit: contain; filter: brightness(0) invert(1); }
 .ecard-title {
-  font-size: 15px; font-weight: 800; letter-spacing: 0.1em; white-space: nowrap; color: #FFFFFF;
+  font-size: 15px; font-weight: 800; letter-spacing: 0.08em; white-space: nowrap; color: #FFFFFF; line-height: 1.15;
 }
-.ecard-sub { font-size: 10px; letter-spacing: 0.04em; color: rgba(255,255,255,0.7); white-space: nowrap; }
-.ecard-dark-right { text-align: right; min-width: 0; flex: 1; }
-.ecard-name { font-size: 18px; font-weight: 700; line-height: 1.18; color: #FFFFFF; word-break: break-word; }
-.ecard-role-sub { font-size: 11.5px; font-weight: 500; color: rgba(255,255,255,0.78); margin-top: 2px; }
-.ecard-white-band {
-  flex: 1;
-  background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
-  padding: 13px 22px 10px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 0;
-}
-.ecard-body {
-  display: grid;
-  grid-template-columns: 1.02fr 0.98fr;
-  gap: 16px;
-  align-items: center;
-  flex: 1;
-  min-height: 0;
-}
-.ecard-col-left {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  min-width: 0;
-}
-.ecard-col-right {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 11px;
-  min-width: 0;
-  padding-left: 16px;
-  border-left: 1px solid #E2E8F0;
-}
-.ecard-qr-inline { display: flex; align-items: center; gap: 10px; }
-.ecard-qr {
+.ecard-sub { font-size: 8.5px; font-weight: 700; letter-spacing: 0.1em; color: #E5C687; white-space: nowrap; margin-top: 2px; text-transform: uppercase; }
+.ecard-verified-pill {
   flex-shrink: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #F3DFA8, #D9B464);
+  color: #091E30;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+}
+.ecard-subbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ecard-role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(229, 198, 135, 0.34);
+  color: #F3DFA8;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ecard-code-muted {
+  font-family: 'Courier New', monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.72);
+}
+.ecard-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px;
+  flex: 1;
+  margin: 8px 0 6px;
+  min-height: 0;
+}
+.ecard-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ecard-lbl {
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #D7C28D;
+  line-height: 1.1;
+}
+.ecard-name {
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.18;
+  color: #FFFFFF;
+  text-transform: uppercase;
+  word-break: break-word;
+  margin-top: 1px;
+}
+.ecard-nim {
+  font-family: 'Courier New', monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #FFFFFF;
+  margin-top: 1px;
+}
+.ecard-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  margin-top: 2px;
+}
+.ecard-val {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #FFFFFF;
+  line-height: 1.25;
+  word-break: break-word;
+  margin-top: 1px;
+}
+.ecard-qr-col {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.ecard-code-gold {
+  font-family: 'Courier New', monospace;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #F3DFA8, #D9B464);
+  color: #091E30;
+  white-space: nowrap;
+}
+.ecard-qr {
   background: #FFFFFF;
-  border: 1px solid #CBD5E1;
-  border-radius: 8px;
-  padding: 4px;
+  border-radius: 10px;
+  padding: 5px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
 }
-.ecard-qr svg { display: block; width: 64px; height: 64px; }
-.ecard-photo {
-  width: 44px; height: 56px; border-radius: 6px; flex-shrink: 0; overflow: hidden;
-  background: #F1F5F9;
-  border: 1.5px solid #0D1C1F;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 15px; font-weight: 800; color: #0D1C1F;
-}
-.ecard-photo img { width: 100%; height: 100%; object-fit: cover; }
-.ecard-meta-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  min-width: 0;
-}
-.ecard-meta-ico {
-  width: 24px; height: 24px; border-radius: 999px; flex-shrink: 0;
-  border: 1px solid #CBD5E1; background: #FFFFFF; color: #0D1C1F;
-  display: inline-flex; align-items: center; justify-content: center;
-  margin-top: 1px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
-}
-.ecard-meta-ico svg { width: 12px; height: 12px; }
-.ecard-meta-txt { min-width: 0; flex: 1; }
-.ecard-lbl { font-size: 9px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: #64748B; line-height: 1.15; }
-.ecard-val { font-size: 13.5px; font-weight: 700; color: #0F172A; line-height: 1.25; word-break: break-word; margin-top: 1px; }
-.ecard-code-pill {
-  display: inline-block;
-  font-family: 'Courier New', monospace; font-size: 12px; font-weight: 800; letter-spacing: 0.08em;
-  padding: 3px 10px; border-radius: 6px; background: #0D1C1F;
-  border: 1px solid #0D1C1F; color: #FFFFFF; white-space: nowrap;
-  margin-top: 3px;
+.ecard-qr svg { display: block; width: 70px; height: 70px; }
+.ecard-qr-cap {
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #E5C687;
+  text-transform: uppercase;
 }
 .ecard-foot {
-  display: flex; justify-content: space-between; align-items: center; gap: 8px;
-  padding-top: 7px; border-top: 1px solid #E2E8F0;
-  font-size: 9px; color: #64748B;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 8.5px;
+  color: rgba(255, 255, 255, 0.72);
 }
-.ecard-foot b { color: #0D1C1F; font-weight: 800; letter-spacing: 0.06em; }
+.ecard-foot b { color: #E5C687; font-weight: 700; letter-spacing: 0.02em; }
 @media (max-width: 460px) {
-  .ecard { aspect-ratio: 1.586 / 1; border-radius: 12px; }
-  .ecard-dark-band { padding: 10px 14px 9px; gap: 8px; }
-  .ecard-logo { width: 28px; height: 28px; }
+  .ecard { aspect-ratio: 1.586 / 1; border-radius: 12px; padding: 11px 13px 9px; }
+  .ecard-top { padding-bottom: 6px; }
+  .ecard-logo { width: 26px; height: 26px; padding: 4px; border-radius: 7px; }
   .ecard-title { font-size: 11.5px; }
-  .ecard-sub { font-size: 7.5px; }
-  .ecard-name { font-size: 13.5px; }
-  .ecard-role-sub { font-size: 9px; }
-  .ecard-white-band { padding: 9px 14px 7px; }
-  .ecard-body { grid-template-columns: 1.02fr 0.98fr; gap: 10px; }
-  .ecard-col-left { gap: 5px; }
-  .ecard-col-right { gap: 6px; padding-left: 10px; }
-  .ecard-qr svg { width: 42px; height: 42px; }
-  .ecard-photo { width: 32px; height: 42px; font-size: 12px; }
-  .ecard-meta-row { gap: 6px; }
-  .ecard-meta-ico { width: 18px; height: 18px; }
-  .ecard-meta-ico svg { width: 10px; height: 10px; }
-  .ecard-lbl { font-size: 7px; }
-  .ecard-val { font-size: 10px; line-height: 1.2; }
-  .ecard-code-pill { font-size: 9px; padding: 2px 6px; }
-  .ecard-foot { padding-top: 5px; font-size: 7.5px; }
+  .ecard-sub { font-size: 6.5px; }
+  .ecard-verified-pill { padding: 3px 8px; font-size: 7.5px; }
+  .ecard-subbar { margin-top: 5px; }
+  .ecard-role-pill { padding: 2px 7px; font-size: 7.5px; }
+  .ecard-code-muted { font-size: 8px; }
+  .ecard-main { margin: 5px 0 4px; gap: 8px; }
+  .ecard-info { gap: 4px; }
+  .ecard-lbl { font-size: 6px; }
+  .ecard-name { font-size: 12px; }
+  .ecard-nim { font-size: 9.5px; }
+  .ecard-meta-grid { gap: 4px 8px; }
+  .ecard-val { font-size: 8px; }
+  .ecard-code-gold { font-size: 7px; padding: 1.5px 6px; }
+  .ecard-qr { padding: 3.5px; border-radius: 7px; }
+  .ecard-qr svg { width: 48px; height: 48px; }
+  .ecard-qr-cap { font-size: 6px; }
+  .ecard-foot { padding-top: 5px; font-size: 6.5px; }
 }
 
 /* --- SYNC LOGO LOADER (CENTERED BACKDROP + DARK PILL + SKY-BLUE LOGO) --- */

@@ -1384,6 +1384,74 @@ window.Views = window.Views || {};
   // ==========================================================================
   let _cropImg = null;
 
+  function buildECardHtml(d) {
+    const code = d.kode || 'SH-USER';
+    const verifyUrl = (location.origin !== 'null' ? location.origin + location.pathname : 'https://simhumas.vercel.app/') + '#/verifikasi?kode=' + encodeURIComponent(code);
+    return `
+      <div id="eSimHumasCard" class="ecard">
+        <div class="ecard-top">
+          <div class="ecard-brand">
+            <span class="ecard-logo"><img src="assets/logo-simhumas.png" alt="SH"/></span>
+            <div>
+              <div class="ecard-title">SIM-HUMAS</div>
+              <div class="ecard-sub">E-SIMHUMAS • KARTU IDENTITAS STAF</div>
+            </div>
+          </div>
+          <span class="ecard-verified-pill">✓ TERVERIFIKASI</span>
+        </div>
+
+        <div class="ecard-subbar">
+          <span class="ecard-role-pill">✦ ${esc(d.role || 'Staf')}</span>
+          <span class="ecard-code-muted">${esc(code)}</span>
+        </div>
+
+        <div class="ecard-main">
+          <div class="ecard-info">
+            <div>
+              <div class="ecard-lbl">NAMA LENGKAP</div>
+              <div class="ecard-name">${esc(d.nama || '-')}</div>
+            </div>
+            <div>
+              <div class="ecard-lbl">NOMOR INDUK / NIP</div>
+              <div class="ecard-nim">${esc(d.nim_nip || '-')}</div>
+            </div>
+            <div class="ecard-meta-grid">
+              <div>
+                <div class="ecard-lbl">TEMPAT / TGL LAHIR</div>
+                <div class="ecard-val">${esc(d.ttl || 'Belum diisi')}</div>
+              </div>
+              <div>
+                <div class="ecard-lbl">KEANGGOTAAN</div>
+                <div class="ecard-val">${esc(d.keanggotaan || 'Aktif')}</div>
+              </div>
+              <div>
+                <div class="ecard-lbl">DOMISILI</div>
+                <div class="ecard-val">${esc(d.alamat || 'Belum diisi')}</div>
+              </div>
+              <div>
+                <div class="ecard-lbl">UNIT / PRODI</div>
+                <div class="ecard-val">${esc(d.unit || '-')}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ecard-qr-col">
+            <span class="ecard-code-gold">${esc(code)}</span>
+            <a href="#/verifikasi?kode=${encodeURIComponent(code)}" class="ecard-qr" title="Pindai atau klik untuk verifikasi kartu">
+              ${UIHelpers.qrSvg(verifyUrl, 70, '#091E30') || UIHelpers.makeTicketQrSvg(code, 3)}
+            </a>
+            <span class="ecard-qr-cap">VERIFIED QR</span>
+          </div>
+        </div>
+
+        <div class="ecard-foot">
+          <span>Jl. Cengger Ayam, No. 24 Lowokwaru Kota Malang</span>
+          <b>IAI KH. Ahmad Hasyim Muzadi</b>
+        </div>
+      </div>
+    `;
+  }
+
   window.Views.profil = function () {
     const u = Store.user;
     if (!u) {
@@ -1409,13 +1477,14 @@ window.Views = window.Views || {};
     const cardCode = Store.getCardCode(u);
     const verifyUrl = (location.origin !== 'null' ? location.origin + location.pathname : '') + '#/verifikasi?kode=' + encodeURIComponent(cardCode);
 
+    const isStaff = Store.isInternal();
     return `
       <div class="container" style="max-width:1080px;">
         <div class="page-header">
           <div>
-            <div class="page-eyebrow">PROFIL PENGGUNA &amp; KARTU DIGITAL</div>
-            <h1 class="page-title">Profil Saya &amp; E-SimHumas Card</h1>
-            <p class="page-sub">Kelola identitas resmi, foto profil yang dapat disesuaikan, dan kartu anggota digital ber-QR verifikasi admin.</p>
+            <div class="page-eyebrow">${isStaff ? 'PROFIL STAF &amp; KARTU DIGITAL' : 'PROFIL PENGGUNA'}</div>
+            <h1 class="page-title">${isStaff ? 'Profil Saya &amp; E-SimHumas Card' : 'Profil Saya'}</h1>
+            <p class="page-sub">${isStaff ? 'Kelola identitas resmi, foto profil yang dapat disesuaikan, dan kartu identitas staf ber-QR verifikasi.' : 'Kelola identitas resmi dan foto profil Anda untuk kemudahan pengajuan layanan.'}</p>
           </div>
           ${!Store.isProfileIncomplete() ? `<a href="#/ajukan" class="btn btn-outline btn-sm" data-nav="ajukan">${icon('file-plus')} Kembali ke Ajukan Layanan</a>` : ''}
         </div>
@@ -1428,95 +1497,36 @@ window.Views = window.Views || {};
         ` : ''}
 
         <div class="grid grid-2" style="align-items:start;gap:20px;">
-          <!-- KOLOM KIRI: E-SIMHUMAS CARD & UPLOAD FOTO -->
+          <!-- KOLOM KIRI: E-SIMHUMAS CARD (KHUSUS STAF/INTERNAL) & UPLOAD FOTO -->
           <div style="display:flex;flex-direction:column;gap:18px;">
-            <!-- E-SIMHUMAS DIGITAL CARD PREMIUM (Tanpa Barcode Batang, QR Aktif untuk Verifikasi Admin) -->
+            ${isStaff ? `
             <div class="card" style="padding:20px;">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
                 <div>
                   <strong style="font-size:15px;">E-SimHumas Card Resmi</strong>
-                  <small style="display:block;color:var(--text-muted);font-size:12px;">Pindai QR di sudut kartu untuk verifikasi identitas oleh petugas/admin</small>
+                  <small style="display:block;color:var(--text-muted);font-size:12px;">Khusus Staf &amp; Pengelola Internal — pindai QR untuk verifikasi keaslian kartu</small>
                 </div>
                 <span class="pill pill-ok">Aktif</span>
               </div>
 
-              <div id="eSimHumasCard" class="ecard">
-                <div class="ecard-dark-band">
-                  <div class="ecard-brand">
-                    <span class="ecard-logo"><img src="assets/logo-simhumas.png" alt="SH"/></span>
-                    <div>
-                      <div class="ecard-title">E-SIMHUMAS</div>
-                      <div class="ecard-sub">simhumas.vercel.app</div>
-                    </div>
-                  </div>
-                  <div class="ecard-dark-right">
-                    <div class="ecard-name">${esc(u.nama)}</div>
-                    <div class="ecard-role-sub">${esc(curRole)} • ${esc(curUnit || '-')}</div>
-                  </div>
-                </div>
-
-                <div class="ecard-white-band">
-                  <div class="ecard-body">
-                    <div class="ecard-col-left">
-                      <div class="ecard-qr-inline">
-                        <a href="#/verifikasi?kode=${encodeURIComponent(cardCode)}" class="ecard-qr" title="Pindai atau klik untuk verifikasi kartu (Admin)">
-                          ${UIHelpers.qrSvg(verifyUrl, 56, '#0D1C1F') || UIHelpers.makeTicketQrSvg(cardCode, 3)}
-                        </a>
-                      </div>
-                      <div class="ecard-meta-row">
-                        <span class="ecard-meta-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h2"/><path d="M15 12h2"/><path d="M7 16h10"/></svg></span>
-                        <div class="ecard-meta-txt">
-                          <div class="ecard-lbl">NIM / NIP</div>
-                          <div class="ecard-val tabular">${esc(u.nim_nip || '-')}</div>
-                        </div>
-                      </div>
-                      <div class="ecard-meta-row">
-                        <span class="ecard-meta-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg></span>
-                        <div class="ecard-meta-txt">
-                          <div class="ecard-lbl">TEMPAT / TGL LAHIR</div>
-                          <div class="ecard-val">${esc(curTtl || 'Belum diisi')}</div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="ecard-col-right">
-                      <div class="ecard-meta-row">
-                        <span class="ecard-meta-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h3"/><path d="M17 4h3v3"/><path d="M20 17v3h-3"/><path d="M7 20H4v-3"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg></span>
-                        <div class="ecard-meta-txt">
-                          <div class="ecard-lbl">KODE KARTU</div>
-                          <div><span class="ecard-code-pill">${esc(cardCode)}</span></div>
-                        </div>
-                      </div>
-                      <div class="ecard-meta-row">
-                        <span class="ecard-meta-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span>
-                        <div class="ecard-meta-txt">
-                          <div class="ecard-lbl">KEANGGOTAAN</div>
-                          <div class="ecard-val">${esc(curKeanggotaan)}</div>
-                        </div>
-                      </div>
-                      <div class="ecard-meta-row">
-                        <span class="ecard-meta-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
-                        <div class="ecard-meta-txt">
-                          <div class="ecard-lbl">DOMISILI</div>
-                          <div class="ecard-val">${esc(curAlamat || 'Belum diisi')}</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="ecard-foot">
-                    <span>Jl. Cengger Ayam, No. 24 Lowokwaru Kota Malang</span>
-                    <b>KARTU RESMI</b>
-                  </div>
-                </div>
-              </div>
+              ${buildECardHtml({
+                kode: cardCode,
+                nama: u.nama,
+                role: curRole,
+                unit: curUnit || '-',
+                nim_nip: u.nim_nip || '-',
+                ttl: curTtl || 'Belum diisi',
+                keanggotaan: curKeanggotaan,
+                alamat: curAlamat || 'Belum diisi'
+              })}
 
               <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;justify-content:center;" class="no-print">
                 <button type="button" class="btn btn-navy btn-sm" onclick="Views.downloadECard()">${icon('download')} Unduh Kartu (PNG)</button>
                 <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">${icon('printer')} Cetak Kartu</button>
-                ${Store.isInternal() ? `<a href="#/verifikasi?kode=${encodeURIComponent(cardCode)}" class="btn btn-gold btn-sm">${icon('qr')} Uji Scan Admin</a>` : ''}
+                <a href="#/verifikasi?kode=${encodeURIComponent(cardCode)}" class="btn btn-gold btn-sm">${icon('qr')} Uji Scan Admin</a>
               </div>
             </div>
+            ` : ''}
 
             <!-- UPLOAD & PENYESUAIAN FOTO PROFIL (GESER LANGSUNG + ZOOM) -->
             <div class="card no-print" style="padding:20px;">
@@ -2275,21 +2285,28 @@ window.Views = window.Views || {};
 
     const renderCardValid = function (u, hmac) {
       box.innerHTML = `
-        <div class="card" style="text-align:center;padding:30px 24px;">
-          <div style="width:56px;height:56px;border-radius:999px;background:#ECFDF5;color:#059669;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 14px;">
+        <div class="card" style="text-align:center;padding:28px 20px;">
+          <div style="width:54px;height:54px;border-radius:999px;background:#ECFDF5;color:#059669;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 12px;">
             ${icon('check')}
           </div>
           <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">KARTU IDENTITAS ASLI &amp; TERVERIFIKASI</span></div>
-          <h2 style="margin:12px 0 16px;font-size:21px;">E-SimHumas Card Resmi</h2>
-          <div style="text-align:left;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;font-size:13.5px;line-height:1.75;">
-            <div><strong>Kode Kartu:</strong> <code>${esc(u.kode || kode)}</code></div>
-            <div><strong>Nama Lengkap:</strong> ${esc(u.nama)}</div>
-            <div><strong>Status / Peran:</strong> ${esc(u.role)} • ${esc(u.unit || '-')}</div>
-            <div><strong>NIM / NIP:</strong> ${esc(u.nim_nip || '-')}</div>
-            <div><strong>Keaktifan:</strong> <span class="pill pill-ok">${esc(u.status || 'Aktif')}</span></div>
-            <div><strong>Keamanan:</strong> Tanda tangan kriptografi HMAC-SHA256 valid (<code>${esc(hmac)}</code>)</div>
+          <h2 style="margin:10px 0 16px;font-size:21px;">Kartu Identitas Staf Resmi</h2>
+          <div style="margin:0 auto 16px;">
+            ${buildECardHtml({
+              kode: u.kode || kode,
+              nama: u.nama,
+              role: u.role || u.peran || 'Staf',
+              unit: u.unit || '-',
+              nim_nip: u.nim_nip || '-',
+              ttl: u.ttl || '-',
+              keanggotaan: u.keanggotaan || ('Aktif • ' + new Date().getFullYear()),
+              alamat: u.alamat || '-'
+            })}
           </div>
-          <div style="margin-top:16px;font-size:12px;color:var(--text-muted);">Terverifikasi resmi oleh <strong>${esc(kampusName)}</strong></div>
+          <div style="text-align:left;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:12px 15px;font-size:13px;line-height:1.65;">
+            <div><strong>Status Terdaftar:</strong> ${esc(u.role || u.peran || 'Staf')} • ${esc(u.unit || '-')} (<span class="pill pill-ok" style="font-size:11px;">${esc(u.status || 'Aktif')}</span>)</div>
+            <div><strong>Keamanan:</strong> Tanda tangan kriptografi HMAC-SHA256 valid (<code>${esc(hmac)}</code>) • Terverifikasi resmi oleh <strong>${esc(kampusName)}</strong>.</div>
+          </div>
         </div>
       `;
     };
