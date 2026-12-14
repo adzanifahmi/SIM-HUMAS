@@ -445,7 +445,7 @@ window.Views = window.Views || {};
               </div>
               <div class="form-group">
                 <label class="form-label">No. WhatsApp Aktif *</label>
-                <input type="tel" class="input" id="tkHp" value="${esc(u.hp || '')}" required placeholder="Contoh: 081234567890" />
+                <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="tkHp" value="${esc(u.hp || '')}" required placeholder="Contoh: 081234567890" />
               </div>
             </div>
             <small style="display:block;margin:-8px 0 14px;color:var(--text-muted);font-size:12px;">ℹ️ Nama &amp; NIM/NIP terkunci otomatis sesuai akun Anda. Jika ada perubahan, perbarui melalui menu <a href="#/profil" style="color:var(--navy);font-weight:700;text-decoration:underline;">Profil &amp; E-Card</a>.</small>
@@ -1304,7 +1304,7 @@ window.Views = window.Views || {};
                 <div class="form-group"><label class="form-label">Email Aktif</label><input type="email" class="input" id="regEmail" required placeholder="nama@kampus.ac.id / email pribadi"/></div>
                 <div class="grid grid-2">
                   <div class="form-group"><label class="form-label">Password</label><input type="password" class="input" id="regPass" required minlength="6" placeholder="Minimal 6 karakter"/></div>
-                  <div class="form-group"><label class="form-label">Buat PIN 6-Digit</label><input type="password" maxlength="6" pattern="\\d{6}" class="input" id="regPin" required placeholder="6 angka"/></div>
+                  <div class="form-group"><label class="form-label">Buat PIN 6-Digit</label><input type="password" inputmode="numeric" maxlength="6" pattern="\\d{6}" class="input" id="regPin" required placeholder="6 angka"/></div>
                 </div>
                 <button type="submit" class="btn btn-gold btn-block">${icon('check-circle')} Daftar &amp; Lengkapi Identitas</button>
               </form>
@@ -1765,7 +1765,7 @@ window.Views = window.Views || {};
                 </div>
                 <div class="form-group">
                   <label class="form-label">NIM / NIP (Opsional bagi Eksternal)</label>
-                  <input class="input" id="profNim" value="${esc(u.nim_nip || '')}" placeholder="Contoh: 2077011628"/>
+                  <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profNim" value="${esc(u.nim_nip || '')}" placeholder="Contoh: 2077011628"/>
                 </div>
               </div>
 
@@ -1795,7 +1795,7 @@ window.Views = window.Views || {};
                 </div>
                 <div class="form-group">
                   <label class="form-label">No. WhatsApp Aktif *</label>
-                  <input class="input" id="profHp" required value="${esc(u.hp || '')}" placeholder="081234567890"/>
+                  <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profHp" required value="${esc(u.hp || '')}" placeholder="081234567890"/>
                 </div>
               </div>
 

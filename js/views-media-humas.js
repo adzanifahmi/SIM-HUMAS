@@ -3338,7 +3338,7 @@
           <div class="form-group"><label class="form-label">Jabatan</label><input class="input" id="ktJabatan" value="${esc(existing && existing.jabatan !== '-' ? existing.jabatan : '')}" placeholder="Contoh: Redaktur / Humas"/></div>
         </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">No. HP / WhatsApp *</label><input class="input" id="ktHp" required value="${esc(existing ? existing.hp : '')}" placeholder="081234567890"/></div>
+          <div class="form-group"><label class="form-label">No. HP / WhatsApp *</label><input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="ktHp" required value="${esc(existing ? existing.hp : '')}" placeholder="081234567890"/></div>
           <div class="form-group"><label class="form-label">Email</label><input type="email" class="input" id="ktEmail" value="${esc(existing && existing.email !== '-' ? existing.email : '')}" placeholder="email@media.com"/></div>
         </div>
       </form>
