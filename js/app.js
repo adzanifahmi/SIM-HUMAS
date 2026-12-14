@@ -388,6 +388,7 @@
     closeAllDropdowns();
     closeMobileDrawer();
     if (window.__lenis) {
+      window.__lenis.resize();
       window.__lenis.scrollTo(0, { immediate: true, force: true });
     }
     window.scrollTo(0, 0);
