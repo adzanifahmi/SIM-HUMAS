@@ -166,6 +166,33 @@
     const readyIdeas = (d.ideas || []).filter(i => i.status !== 'Converted' && i.status !== 'Archived').slice(0, 4);
     const favRes = (d.resources || []).filter(r => r.favorite).slice(0, 4);
 
+    // Total Deadline & Urutan Deadline Terdekat
+    const deadlineList = contents
+      .filter(c => c.deadline && c.status !== 'published')
+      .slice()
+      .sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)));
+    const todayMs = new Date(today + 'T00:00:00').getTime();
+
+    // Rekap Progres Staf (khusus Super Admin, Koordinator Media, Kepala Unit)
+    const isMediaLead = ['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role);
+    const staffProgress = [];
+    if (isMediaLead) {
+      const byPic = {};
+      contents.forEach(c => {
+        const pic = (c.pic || 'Belum Ditugaskan').trim();
+        if (!byPic[pic]) byPic[pic] = { pic, total: 0, prog: 0, done: 0, rev: 0, nearest: '' };
+        byPic[pic].total++;
+        if (c.status === 'in_progress') byPic[pic].prog++;
+        if (c.status === 'content_done' || c.status === 'scheduled' || c.status === 'published') byPic[pic].done++;
+        if (c.status === 'revision') byPic[pic].rev++;
+        if (c.deadline && c.status !== 'published' && (!byPic[pic].nearest || c.deadline < byPic[pic].nearest)) {
+          byPic[pic].nearest = c.deadline;
+        }
+      });
+      Object.keys(byPic).forEach(k => staffProgress.push(byPic[k]));
+      staffProgress.sort((a, b) => b.total - a.total);
+    }
+
     return `
       <div class="container">
         ${mediaSubNav('media')}
@@ -194,6 +221,71 @@
           <div class="pv-stat"><div class="pv-stat-top"><span>Deadline terlewat</span>${icon('alert')}</div><div class="pv-stat-val tabular" style="color:var(--danger);">${lateDeadline.length}</div><div class="pv-stat-sub">belum selesai</div></div>
           <div class="pv-stat"><div class="pv-stat-top"><span>Lewat jadwal</span>${icon('calendar')}</div><div class="pv-stat-val tabular" style="color:var(--danger);">${overduePost.length}</div><div class="pv-stat-sub">belum tayang</div></div>
         </div>
+
+        <!-- Total Deadline & Urutan Deadline Terdekat -->
+        <div class="card mb-20">
+          <div class="sec-head">
+            <div>
+              <h2 class="sec-title">Total Deadline (${deadlineList.length}) &amp; Urutan Terdekat</h2>
+              <small style="color:var(--text-muted);">Diurutkan otomatis dari deadline paling dekat.</small>
+            </div>
+            <span class="pill ${deadlineList.length ? 'pill-warn' : 'pill-ok'}">${deadlineList.length} Deadline Aktif</span>
+          </div>
+          ${deadlineList.length ? `
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${deadlineList.slice(0, 8).map(c => {
+                const diffDays = Math.round((new Date(c.deadline + 'T00:00:00').getTime() - todayMs) / 86400000);
+                const dlBadge = diffDays < 0
+                  ? `<span class="pill pill-err">Lewat ${Math.abs(diffDays)} hari</span>`
+                  : diffDays === 0
+                    ? `<span class="pill pill-warn">Hari ini</span>`
+                    : `<span class="pill pill-info">H-${diffDays}</span>`;
+                return `
+                  <div onclick="Views.openContentModal('${esc(c.id)}')" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-subtle);border-radius:10px;cursor:pointer;flex-wrap:wrap;">
+                    <div style="min-width:0;flex:1;">
+                      <strong style="display:block;font-size:13.5px;">${esc(c.title)}</strong>
+                      <small style="color:var(--text-muted);">PIC: ${esc(c.pic || '-')} • ${esc(c.platform)} • ${esc(STATUS_LABELS[c.status] || c.status)}</small>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                      <span class="tabular" style="font-size:12.5px;font-weight:700;">${esc(c.deadline)}</span>
+                      ${dlBadge}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : '<div style="padding:14px;text-align:center;color:var(--text-muted);font-size:13px;">Belum ada konten dengan deadline aktif.</div>'}
+        </div>
+
+        ${isMediaLead ? `
+          <div class="card mb-20">
+            <div class="sec-head">
+              <div>
+                <h2 class="sec-title">Progres Konten Staf Media (${staffProgress.length} Staf)</h2>
+                <small style="color:var(--text-muted);">Pantau progres pengerjaan dan deadline terdekat setiap staf.</small>
+              </div>
+            </div>
+            ${staffProgress.length ? `
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>Nama Staf (PIC)</th><th>Total Konten</th><th>Dikerjakan</th><th>Selesai / Terjadwal</th><th>Revisi</th><th>Deadline Terdekat</th></tr></thead>
+                  <tbody>
+                    ${staffProgress.map(sp => `
+                      <tr>
+                        <td><strong>${esc(sp.pic)}</strong></td>
+                        <td class="tabular">${sp.total}</td>
+                        <td class="tabular"><span class="pill pill-info">${sp.prog}</span></td>
+                        <td class="tabular"><span class="pill pill-ok">${sp.done}</span></td>
+                        <td class="tabular"><span class="pill ${sp.rev ? 'pill-warn' : 'pill-info'}">${sp.rev}</span></td>
+                        <td class="tabular">${esc(sp.nearest || '-')}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            ` : '<div style="padding:14px;text-align:center;color:var(--text-muted);font-size:13px;">Belum ada progres konten staf.</div>'}
+          </div>
+        ` : ''}
 
         <!-- Action Center: Prioritas Kerja -->
         <div class="pv-action-center">
@@ -2355,6 +2447,9 @@
     }, prefill || {});
     const notes = cur ? (d.notes || []).filter(n => n.contentId === cur.id) : [];
 
+    const isStafMedia = Store.role === 'Staf Media';
+    const fixedPic = isStafMedia ? ((Store.user && Store.user.nama) || c.pic || '') : c.pic;
+
     App.openModal(cur ? 'Detail & Edit Konten' : 'Konten Baru', `
       <form id="frmPvContent" onsubmit="Views.savePvContent(event, '${esc(c.id)}', '${esc((prefill && prefill._ideaId) || '')}')">
         <div class="grid grid-2">
@@ -2365,10 +2460,8 @@
           <div class="form-group"><label class="form-label">Format</label><select class="select" id="mcType">${s.formats.map(f => `<option value="${esc(f)}" ${c.type === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
           <div class="form-group"><label class="form-label">Content Pillar</label><select class="select" id="mcPillar">${s.pillars.map(p => `<option value="${esc(p)}" ${c.pillar === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
           <div class="form-group"><label class="form-label">Status</label><select class="select" id="mcStatus">${STATUS_LIST.map(st => `<option value="${st}" ${c.status === st ? 'selected' : ''}>${STATUS_LABELS[st]}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label">Tanggal Tayang</label><input type="date" class="input" id="mcDate" value="${esc(c.date)}"/></div>
-          <div class="form-group"><label class="form-label">Jam Tayang</label><input type="time" class="input" id="mcTime" value="${esc(c.time)}"/></div>
-          <div class="form-group"><label class="form-label">Deadline</label><input type="date" class="input" id="mcDeadline" value="${esc(c.deadline)}"/></div>
-          <div class="form-group"><label class="form-label">PIC / Assign Tim</label><input class="input" id="mcPic" value="${esc(c.pic)}"/></div>
+          <div class="form-group"><label class="form-label">Deadline *</label><input type="date" class="input" id="mcDeadline" required value="${esc(c.deadline)}"/></div>
+          <div class="form-group"><label class="form-label">PIC / Assign Tim ${isStafMedia ? '🔒' : ''}</label><input class="input" id="mcPic" value="${esc(fixedPic)}" ${isStafMedia ? 'readonly style="background:var(--bg-subtle);color:var(--text-secondary);"' : ''}/></div>
         </div>
         <div class="form-group"><label class="form-label">Brief Konten</label><textarea class="textarea" id="mcBrief" rows="2">${esc(c.brief)}</textarea></div>
         <div class="grid grid-2">
@@ -2377,18 +2470,6 @@
         </div>
         <div class="form-group"><label class="form-label">Caption</label><textarea class="textarea" id="mcCaption" rows="2">${esc(c.caption)}</textarea></div>
         <div class="form-group"><label class="form-label">Hashtag</label><input class="input" id="mcHashtags" value="${esc(c.hashtags)}"/></div>
-
-        <div style="background:var(--bg-subtle);padding:12px;border-radius:10px;margin-bottom:12px;">
-          <strong style="font-size:13px;display:block;margin-bottom:8px;">Hasil Setelah Tayang (Metrik)</strong>
-          <div class="grid grid-3">
-            <div class="form-group" style="margin-bottom:6px;"><label class="form-label">Reach/View</label><input type="number" min="0" class="input" id="mcReach" value="${Number(c.reach || 0)}" oninput="Views.calcModalEr()"/></div>
-            <div class="form-group" style="margin-bottom:6px;"><label class="form-label">Likes</label><input type="number" min="0" class="input" id="mcLikes" value="${Number(c.likes || 0)}" oninput="Views.calcModalEr()"/></div>
-            <div class="form-group" style="margin-bottom:6px;"><label class="form-label">Komentar</label><input type="number" min="0" class="input" id="mcComments" value="${Number(c.comments || 0)}" oninput="Views.calcModalEr()"/></div>
-            <div class="form-group" style="margin-bottom:6px;"><label class="form-label">Share</label><input type="number" min="0" class="input" id="mcShares" value="${Number(c.shares || 0)}" oninput="Views.calcModalEr()"/></div>
-            <div class="form-group" style="margin-bottom:6px;"><label class="form-label">Save</label><input type="number" min="0" class="input" id="mcSaves" value="${Number(c.saves || 0)}" oninput="Views.calcModalEr()"/></div>
-            <div class="form-group" style="margin-bottom:6px;"><label class="form-label">Engagement Rate</label><input class="input" id="mcEr" readonly value="${erOf(c).toFixed(2)}%"/></div>
-          </div>
-        </div>
 
         ${cur ? `
           <div style="border-top:1px solid var(--border-light);padding-top:10px;">
@@ -2420,6 +2501,9 @@
   window.Views.savePvContent = function (e, existId, fromIdeaId) {
     e.preventDefault();
     const id = existId || ('K' + Date.now().toString(36).toUpperCase());
+    const prev = existId ? (md().contents || []).find(x => x.id === existId) : null;
+    const deadline = document.getElementById('mcDeadline').value;
+    const picVal = Store.role === 'Staf Media' && Store.user ? Store.user.nama : document.getElementById('mcPic').value.trim();
     const item = {
       id: id,
       title: document.getElementById('mcTitle').value.trim(),
@@ -2429,21 +2513,21 @@
       type: document.getElementById('mcType').value,
       pillar: document.getElementById('mcPillar').value,
       status: document.getElementById('mcStatus').value,
-      date: document.getElementById('mcDate').value,
-      time: document.getElementById('mcTime').value,
-      deadline: document.getElementById('mcDeadline').value,
-      pic: document.getElementById('mcPic').value.trim(),
-      assign: document.getElementById('mcPic').value.trim(),
+      date: (prev && prev.date) || deadline || '',
+      time: (prev && prev.time) || '',
+      deadline: deadline,
+      pic: picVal,
+      assign: picVal,
       brief: document.getElementById('mcBrief').value.trim(),
       hasil: document.getElementById('mcHasil').value.trim(),
       publishedUrl: document.getElementById('mcPubUrl').value.trim(),
       caption: document.getElementById('mcCaption').value.trim(),
       hashtags: document.getElementById('mcHashtags').value.trim(),
-      reach: Number(document.getElementById('mcReach').value || 0),
-      likes: Number(document.getElementById('mcLikes').value || 0),
-      comments: Number(document.getElementById('mcComments').value || 0),
-      shares: Number(document.getElementById('mcShares').value || 0),
-      saves: Number(document.getElementById('mcSaves').value || 0)
+      reach: Number((prev && prev.reach) || 0),
+      likes: Number((prev && prev.likes) || 0),
+      comments: Number((prev && prev.comments) || 0),
+      shares: Number((prev && prev.shares) || 0),
+      saves: Number((prev && prev.saves) || 0)
     };
     Store.mutate(function (s) {
       const idx = (s.mediaData.contents || []).findIndex(x => x.id === id);
