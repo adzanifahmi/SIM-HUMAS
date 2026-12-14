@@ -58,7 +58,7 @@
       _syncOverlayTimer = setTimeout(function () {
         const el = document.getElementById('syncLogoLoader');
         if (el) el.classList.remove('active');
-      }, 2000);
+      }, 4500);
     } else if (loader) {
       if (_syncOverlayTimer) { clearTimeout(_syncOverlayTimer); _syncOverlayTimer = null; }
       loader.classList.remove('active');
@@ -71,8 +71,8 @@
 
   async function fetchGAS(payload, isWrite, silentBg) {
     const isBulkSync = payload && payload.action === 'berita.syncDates';
-    const timeoutMs = isBulkSync ? 45000 : (isWrite ? 15000 : 10000);
-    const maxRetry = isBulkSync ? 0 : 1;
+    const timeoutMs = isBulkSync ? 55000 : (isWrite ? 45000 : 25000);
+    const maxRetry = isBulkSync ? 0 : 2;
     let lastErr = null;
 
     for (let attempt = 0; attempt <= maxRetry; attempt++) {
@@ -92,7 +92,7 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const json = await res.json();
         Perf.record(performance.now() - t0, json.ms || 0);
-        setConnUI('', 'Terhubung GAS');
+        setConnUI('', 'Terhubung GAS', false);
 
         // Jika server melaporkan antrean notifikasi (res.nq > 0), drain di background tanpa blokir UI
         if (json.nq > 0) {
@@ -107,13 +107,14 @@
         return json;
       } catch (err) {
         clearTimeout(timer);
-        lastErr = err;
+        const isAbort = err && (err.name === 'AbortError' || String(err.message || '').indexOf('aborted') !== -1);
+        lastErr = isAbort ? new Error('Server GAS sedang sibuk, silakan coba sesaat lagi.') : err;
         if (attempt < maxRetry) {
-          await new Promise(function (r) { setTimeout(r, 600 * (attempt + 1)); });
+          await new Promise(function (r) { setTimeout(r, 700 * (attempt + 1)); });
         }
       }
     }
-    setConnUI('offline', navigator.onLine ? 'Gangguan GAS' : 'Offline');
+    setConnUI('offline', navigator.onLine ? 'Gangguan GAS' : 'Offline', false);
     throw lastErr || new Error('Gagal menghubungi server GAS.');
   }
 
