@@ -827,6 +827,42 @@ window.Views = window.Views || {};
       created_at: new Date().toISOString()
     };
 
+    const btnSubmit = document.getElementById('btnSubmitFormTiket');
+    const origBtnHtml = btnSubmit ? btnSubmit.innerHTML : '';
+    if (btnSubmit) { btnSubmit.disabled = true; btnSubmit.innerHTML = 'Mengirim ke server...'; }
+
+    // Kirim ke server GAS terlebih dahulu agar tersimpan pasti & WA otomatis langsung terkirim
+    const apiAction = Store.token ? 'tiket.create' : 'public.createTiket';
+    try {
+      if (API.isLive) {
+        const res = await API.call(apiAction, {
+          kategori_pemohon: katPemohon,
+          jenis_layanan: jenis,
+          kategori: newTiket.kategori,
+          urgensi: urgensi,
+          pemohon: pemohon,
+          kontak: email,
+          hp: hp,
+          unit: Store.token ? unitFormatted : rawUnit,
+          judul: judul,
+          lokasi: lokasiFormatted,
+          target_selesai: tgl,
+          deskripsi: newTiket.deskripsi
+        });
+        if (!res || !res.success) {
+          if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
+          return App.toast((res && res.message) || 'Gagal menyimpan pengajuan ke server. Silakan coba lagi.', 'err');
+        }
+        if (res.data && res.data.no_tiket) {
+          newTiket.no_tiket = res.data.no_tiket;
+          newTiket.no_agenda = res.data.no_agenda || newTiket.no_agenda;
+        }
+      }
+    } catch (err) {
+      if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
+      return App.toast('Gagal terhubung ke server GAS: ' + (err && err.message ? err.message : 'Coba lagi'), 'err');
+    }
+
     // Simpan ke memori lokal & antrean booking jika pakai ruang
     Store.mutate(function (s) {
       s.tiket.unshift(newTiket);
@@ -835,7 +871,7 @@ window.Views = window.Views || {};
         const dt = new Date(tgl + 'T08:00:00');
         s.booking.push({
           id: 'BKG-' + seq,
-          no_agenda: noAgenda,
+          no_agenda: newTiket.no_agenda,
           fasilitas: ruang,
           hari: !isNaN(dt.getTime()) ? dayNames[dt.getDay()] : 'Senin',
           tanggal: tgl,
@@ -849,7 +885,7 @@ window.Views = window.Views || {};
       if (jenis === 'Laporan Kerusakan') {
         s.perbaikan.unshift({
           id: 'MNT-' + (206 + s.perbaikan.length),
-          no_tiket: noTiket,
+          no_tiket: newTiket.no_tiket,
           judul: judul,
           lokasi: lokasiFormatted,
           kategori: 'Fasilitas',
@@ -864,27 +900,6 @@ window.Views = window.Views || {};
 
     // Simpan tiket terakhir yang diajukan di browser ini agar mudah dilacak oleh Tamu Eksternal!
     try { localStorage.setItem('simhumas:last_submitted', JSON.stringify(newTiket)); } catch (err) {}
-
-    // Kirim ke server GAS di latar belakang (pakai endpoint login atau publik sesuai sesi)
-    const apiAction = Store.token ? 'tiket.create' : 'public.createTiket';
-    API.call(apiAction, {
-      kategori_pemohon: katPemohon,
-      jenis_layanan: jenis,
-      kategori: newTiket.kategori,
-      urgensi: urgensi,
-      pemohon: pemohon,
-      kontak: email,
-      hp: hp,
-      unit: Store.token ? unitFormatted : rawUnit,
-      judul: judul,
-      lokasi: lokasiFormatted,
-      target_selesai: tgl,
-      deskripsi: newTiket.deskripsi
-    }).then(function (res) {
-      if (res && res.success && res.data && res.data.no_tiket) {
-        newTiket.no_tiket = res.data.no_tiket;
-      }
-    }).catch(function () {});
 
     App.go('lacak-tiket');
     setTimeout(function () { Views.openReceiptModal(newTiket); }, 80);
