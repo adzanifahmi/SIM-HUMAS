@@ -106,6 +106,7 @@
   function postRenderHook(route) {
     if ((route === 'servicedesk' || route === 'beranda') && Views.initNewsAutoSlide) Views.initNewsAutoSlide();
     if ((route === 'servicedesk' || route === 'beranda' || route === 'humas') && Views.autoSyncBeritaDatesIfNeeded) Views.autoSyncBeritaDatesIfNeeded();
+    if (route === 'login' && Views.initGoogleSignIn) Views.initGoogleSignIn();
     if (route === 'ajukan' && Views.onFormJenisChange) Views.onFormJenisChange();
     if (route === 'tiket' && Views.renderTiketRows) Views.renderTiketRows();
     if (route === 'inventaris' && Views.renderAsetRows) Views.renderAsetRows();

@@ -1238,12 +1238,21 @@ window.Views = window.Views || {};
           <div class="login-right">
             <div class="grid grid-2 mb-16" style="background:var(--bg-subtle);padding:4px;border-radius:10px;gap:4px;">
               <button type="button" class="btn btn-navy btn-sm" id="tabLoginBtn" onclick="Views.switchAuthTab('login')">${icon('log-in')} Masuk Akun</button>
-              <button type="button" class="btn btn-outline btn-sm" style="border:none;background:transparent;" id="tabRegBtn" onclick="Views.switchAuthTab('reg')">${icon('plus')} Daftar Akun</button>
+              <button type="button" class="btn btn-outline btn-sm" id="tabRegBtn" onclick="Views.switchAuthTab('reg')">${icon('plus')} Daftar Akun</button>
             </div>
 
             <div id="authLoginPane">
               <h2 style="margin:0 0 4px;">Masuk ke SIM-HUMAS</h2>
-              <p style="margin:0 0 18px;color:var(--text-secondary);font-size:13px;">Satu pintu untuk Mahasiswa, Dosen, Kepala Unit, &amp; Admin.</p>
+              <p style="margin:0 0 16px;color:var(--text-secondary);font-size:13px;">Satu pintu untuk Mahasiswa, Dosen, Kepala Unit, &amp; Admin.</p>
+
+              <div id="googleSignInWrap" style="display:none;margin-bottom:14px;">
+                <div id="googleSignInBtn" style="display:flex;justify-content:center;"></div>
+                <div style="display:flex;align-items:center;gap:10px;margin:14px 0 4px;color:var(--text-muted);font-size:11.5px;">
+                  <span style="flex:1;height:1px;background:var(--border-light);"></span>
+                  <span>atau masuk manual</span>
+                  <span style="flex:1;height:1px;background:var(--border-light);"></span>
+                </div>
+              </div>
 
               <form onsubmit="Views.doLogin(event)">
                 <input type="hidden" id="loginModeVal" value="password" />
@@ -1302,8 +1311,12 @@ window.Views = window.Views || {};
   window.Views.switchAuthTab = function (t) {
     document.getElementById('authLoginPane').style.display = t === 'login' ? '' : 'none';
     document.getElementById('authRegPane').style.display = t === 'reg' ? '' : 'none';
-    document.getElementById('tabLoginBtn').className = t === 'login' ? 'btn btn-navy btn-sm' : 'btn btn-outline btn-sm';
-    document.getElementById('tabRegBtn').className = t === 'reg' ? 'btn btn-navy btn-sm' : 'btn btn-outline btn-sm';
+    const bLogin = document.getElementById('tabLoginBtn');
+    const bReg = document.getElementById('tabRegBtn');
+    bLogin.className = t === 'login' ? 'btn btn-navy btn-sm' : 'btn btn-outline btn-sm';
+    bReg.className = t === 'reg' ? 'btn btn-navy btn-sm' : 'btn btn-outline btn-sm';
+    bLogin.style.background = t === 'login' ? '' : 'transparent';
+    bReg.style.background = t === 'reg' ? '' : 'transparent';
   };
 
   window.Views.togglePinLogin = function () {
@@ -1336,6 +1349,59 @@ window.Views = window.Views || {};
     }
     inpSec.value = '';
     inpSec.focus();
+  };
+
+  window.Views.initGoogleSignIn = async function () {
+    if (!API.isLive) return;
+    const wrap = document.getElementById('googleSignInWrap');
+    const slot = document.getElementById('googleSignInBtn');
+    if (!wrap || !slot) return;
+    try {
+      if (!window.__GOOGLE_CLIENT_ID) {
+        const cfg = await API.call('auth.config', {});
+        window.__GOOGLE_CLIENT_ID = (cfg && cfg.success && cfg.data && cfg.data.googleClientId) ? String(cfg.data.googleClientId).trim() : '';
+      }
+      const cid = window.__GOOGLE_CLIENT_ID;
+      if (!cid) return;
+      wrap.style.display = 'block';
+      const tryRender = function (tries) {
+        if (window.google && window.google.accounts && window.google.accounts.id) {
+          window.google.accounts.id.initialize({
+            client_id: cid,
+            callback: Views.onGoogleCredential
+          });
+          slot.innerHTML = '';
+          window.google.accounts.id.renderButton(slot, {
+            theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'filled_black' : 'outline',
+            size: 'large',
+            shape: 'pill',
+            width: Math.min(340, Math.max(240, wrap.clientWidth || 320)),
+            text: 'continue_with'
+          });
+        } else if (tries > 0) {
+          setTimeout(function () { tryRender(tries - 1); }, 250);
+        }
+      };
+      tryRender(16);
+    } catch (e) {}
+  };
+
+  window.Views.onGoogleCredential = async function (response) {
+    if (!response || !response.credential) return;
+    try {
+      const res = await API.call('auth.loginGoogle', { idToken: response.credential });
+      if (!res || !res.success || !res.data) throw new Error((res && res.message) || 'Login Google gagal.');
+      Store.setSession({ token: res.data.token, user: res.data.user });
+      if (res.data.bootstrap) Store.mergeBootstrap(res.data.bootstrap);
+      App.toast(res.message || 'Berhasil masuk dengan akun Google!', 'ok');
+      if (res.data.isNew || !res.data.user.profil_lengkap) {
+        App.go('profil');
+      } else {
+        App.go(Store.getHomeRoute());
+      }
+    } catch (err) {
+      App.toast((err && err.message) || 'Login Google gagal.', 'err');
+    }
   };
 
   window.Views.doLogin = async function (e) {
