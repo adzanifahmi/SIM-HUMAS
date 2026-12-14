@@ -661,7 +661,7 @@
         if (document.visibilityState === 'visible') {
           API.checkRealtimeSync();
         }
-      }, 12000);
+      }, 4000);
       window.addEventListener('focus', function () { API.checkRealtimeSync(); });
       document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'visible') API.checkRealtimeSync();

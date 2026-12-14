@@ -223,7 +223,8 @@
             reqId: makeReqId()
           }, true);
           if (writeRes && writeRes.success && action !== 'media.aiGenerate') {
-            setTimeout(() => { API.revalidateIfStale(true); }, 250);
+            _lastSyncAt = Date.now();
+            this._lastWriteAt = Date.now();
           }
           return writeRes;
         } catch (err) {
@@ -252,6 +253,7 @@
     // Real-time version check + SWR Background Sync
     checkRealtimeSync: async function () {
       if (!isLive || !navigator.onLine) return;
+      if (this._lastWriteAt && (Date.now() - this._lastWriteAt) < 4000) return;
       try {
         const resp = await fetch(GAS_URL, {
           method: 'POST',
