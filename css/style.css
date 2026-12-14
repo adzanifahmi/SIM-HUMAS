@@ -1343,8 +1343,9 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   border-bottom: 1px solid var(--border-light);
 }
 .navbar-right #primaryCtaSlot .btn { white-space: nowrap; }
-@media (max-width: 1280px) {
-  .navbar-right .lang-toggle { display: none; }
+@media (max-width: 640px) {
+  .navbar-right .lang-toggle { padding: 2px; }
+  .navbar-right .lang-btn { padding: 4px 7px; font-size: 11px; }
 }
 @media (max-width: 1100px) {
   .dropdown-menu.dropdown-mega { grid-template-columns: 1fr; min-width: 300px; max-height: 70vh; overflow-y: auto; }
