@@ -2039,7 +2039,7 @@ window.Views = window.Views || {};
     const keanggotaan = document.getElementById('profKeanggotaan')?.value.trim() || '';
     const avatarUrl = Store.getAvatar();
     try {
-      const res = await API.call('auth.updateProfile', { role, nama, nim_nip, unit, hp });
+      const res = await API.call('auth.updateProfile', { role, nama, nim_nip, unit, hp, ttl, keanggotaan, alamat, jabatan });
       if (res && res.success && res.data) {
         if (res.data.token && res.data.user) {
           Store.setSession({
