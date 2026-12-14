@@ -3188,11 +3188,15 @@
             `).join('')}
           </div>
         ` : _humasTab === 'kontak' ? `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+            <strong style="font-size:14px;">Daftar Kontak Media, Jurnalis &amp; Mitra</strong>
+            <button type="button" class="btn btn-navy btn-sm" onclick="Views.openAddKontakModal()">${icon('plus')} Tambah Database</button>
+          </div>
           <div class="table-wrap">
             <table class="data-table">
               <thead><tr><th>Nama</th><th>Instansi</th><th>Kategori</th><th>Jabatan</th><th>Kontak</th></tr></thead>
               <tbody>
-                ${d.kontak.map(c => `
+                ${d.kontak.length ? d.kontak.map(c => `
                   <tr>
                     <td><strong>${esc(c.nama)}</strong></td>
                     <td>${esc(c.instansi)}</td>
@@ -3200,19 +3204,23 @@
                     <td>${esc(c.jabatan)}</td>
                     <td>${esc(c.hp)}<small style="display:block;color:var(--text-muted);">${esc(c.email)}</small></td>
                   </tr>
-                `).join('')}
+                `).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:20px;">Belum ada data kontak media &amp; mitra.</td></tr>`}
               </tbody>
             </table>
           </div>
         ` : `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+            <strong style="font-size:14px;">Agenda &amp; Event Kehumasan</strong>
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddAgendaModal()">${icon('plus')} Tambah Agenda</button>
+          </div>
           <div class="grid grid-3">
-            ${d.kegiatan.map(k => `
+            ${d.kegiatan.length ? d.kegiatan.map(k => `
               <div class="card">
                 <div style="display:flex;justify-content:space-between;margin-bottom:8px;">${pill(k.status)}<small>${esc(k.kategori)}</small></div>
                 <h3 style="margin:0 0 6px;font-size:15px;">${esc(k.nama)}</h3>
                 <small style="color:var(--text-secondary);display:block;">${icon('map-pin')} ${esc(k.lokasi)} • ${esc(k.tanggal)}</small>
               </div>
-            `).join('')}
+            `).join('') : `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:24px;">Belum ada agenda atau event kehumasan.</div>`}
           </div>
         `}
       </div>
@@ -3263,10 +3271,88 @@
       Store.mutate(function (s) { s.berita.unshift(saved); });
       App.closeModal();
       App.rerenderActive();
-      App.toast('Berita & Press Release berhasil diterbitkan ke Web Publik!', 'ok');
+      App.toast('Berita / Press Release berhasil ditambahkan!', 'ok');
     } catch (err) {
-      App.toast(err.message || 'Gagal menyimpan berita.', 'err');
       if (btn) { btn.disabled = false; btn.textContent = 'Simpan & Terbitkan'; }
+      App.toast('Gagal menyimpan berita.', 'err');
     }
+  };
+
+  window.Views.openAddKontakModal = function () {
+    App.openModal('Tambah Database Kontak Media & Mitra', `
+      <form id="frmKontak" onsubmit="Views.saveNewKontak(event)">
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Nama Lengkap *</label><input class="input" id="ktNama" required placeholder="Contoh: Budi Santoso"/></div>
+          <div class="form-group"><label class="form-label">Instansi / Media *</label><input class="input" id="ktInstansi" required placeholder="Contoh: Kompas / Mitra"/></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Kategori</label><select class="select" id="ktKat"><option>Media Massa</option><option>Jurnalis</option><option>Mitra Kampus</option><option>Komunitas</option><option>Instansi Pemerintah</option></select></div>
+          <div class="form-group"><label class="form-label">Jabatan</label><input class="input" id="ktJabatan" placeholder="Contoh: Redaktur / Humas"/></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">No. HP / WhatsApp *</label><input class="input" id="ktHp" required placeholder="081234567890"/></div>
+          <div class="form-group"><label class="form-label">Email</label><input type="email" class="input" id="ktEmail" placeholder="email@media.com"/></div>
+        </div>
+      </form>
+    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-navy btn-sm" onclick="document.getElementById('frmKontak').requestSubmit()">Simpan Kontak</button>`);
+  };
+
+  window.Views.saveNewKontak = function (e) {
+    e.preventDefault();
+    const item = {
+      id: 'KTK-' + Date.now().toString().slice(-4),
+      nama: document.getElementById('ktNama').value.trim(),
+      instansi: document.getElementById('ktInstansi').value.trim(),
+      kategori: document.getElementById('ktKat').value,
+      jabatan: document.getElementById('ktJabatan').value.trim() || '-',
+      hp: document.getElementById('ktHp').value.trim(),
+      email: document.getElementById('ktEmail').value.trim() || '-'
+    };
+    Store.mutate(function (s) {
+      if (!Array.isArray(s.kontak)) s.kontak = [];
+      s.kontak.unshift(item);
+    });
+    _humasTab = 'kontak';
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Kontak media & mitra berhasil ditambahkan!', 'ok');
+    API.call('kontak.create', item).catch(function () {});
+  };
+
+  window.Views.openAddAgendaModal = function () {
+    App.openModal('Tambah Agenda & Event Kehumasan', `
+      <form id="frmAgenda" onsubmit="Views.saveNewAgenda(event)">
+        <div class="form-group"><label class="form-label">Nama Agenda / Event *</label><input class="input" id="agNama" required placeholder="Contoh: Konferensi Pers PMB 2027"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Kategori</label><select class="select" id="agKat"><option>Konferensi Pers</option><option>Liputan</option><option>Kerja Sama</option><option>Seremonial</option><option>Publikasi</option></select></div>
+          <div class="form-group"><label class="form-label">Status</label><select class="select" id="agStatus"><option>Terjadwal</option><option>Berlangsung</option><option>Selesai</option></select></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Tanggal *</label><input type="date" class="input" id="agTgl" required value="${new Date().toISOString().slice(0, 10)}"/></div>
+          <div class="form-group"><label class="form-label">Lokasi *</label><input class="input" id="agLokasi" required placeholder="Contoh: Auditorium IAIHM"/></div>
+        </div>
+      </form>
+    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmAgenda').requestSubmit()">Simpan Agenda</button>`);
+  };
+
+  window.Views.saveNewAgenda = function (e) {
+    e.preventDefault();
+    const item = {
+      id: 'EVT-' + Date.now().toString().slice(-4),
+      nama: document.getElementById('agNama').value.trim(),
+      kategori: document.getElementById('agKat').value,
+      status: document.getElementById('agStatus').value,
+      tanggal: document.getElementById('agTgl').value,
+      lokasi: document.getElementById('agLokasi').value.trim()
+    };
+    Store.mutate(function (s) {
+      if (!Array.isArray(s.kegiatan)) s.kegiatan = [];
+      s.kegiatan.unshift(item);
+    });
+    _humasTab = 'event';
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Agenda & event kehumasan berhasil ditambahkan!', 'ok');
+    API.call('kegiatan.create', item).catch(function () {});
   };
 })();
