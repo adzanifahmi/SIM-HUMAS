@@ -1436,9 +1436,8 @@ window.Views = window.Views || {};
           </div>
 
           <div class="ecard-qr-col">
-            <span class="ecard-code-gold">${esc(code)}</span>
             <a href="#/verifikasi?kode=${encodeURIComponent(code)}" class="ecard-qr" title="Pindai atau klik untuk verifikasi kartu">
-              ${UIHelpers.qrSvg(verifyUrl, 70, '#091E30') || UIHelpers.makeTicketQrSvg(code, 3)}
+              ${UIHelpers.qrSvg(verifyUrl, 74, '#091E30') || UIHelpers.makeTicketQrSvg(code, 3)}
             </a>
             <span class="ecard-qr-cap">VERIFIED QR</span>
           </div>
@@ -1621,20 +1620,77 @@ window.Views = window.Views || {};
                 </div>
               </div>
 
-              <div class="grid grid-2">
-                <div class="form-group">
-                  <label class="form-label">Tempat / Tanggal Lahir</label>
-                  <input class="input" id="profTtl" value="${esc(curTtl)}" placeholder="Contoh: Malang, 12-05-2004"/>
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Keanggotaan</label>
-                  <input class="input" id="profKeanggotaan" value="${esc(curKeanggotaan)}" placeholder="Contoh: Mahasiswa Aktif • Sejak 2024"/>
-                </div>
+              <div class="form-group">
+                <label class="form-label">Tempat / Tanggal Lahir</label>
+                <input type="hidden" id="profTtl" value="${esc(curTtl)}"/>
+                ${(() => {
+                  const WILAYAH = {
+                    'Jawa Timur': ['Kota Malang', 'Kab. Malang', 'Kota Batu', 'Kota Surabaya', 'Kab. Sidoarjo', 'Kab. Gresik', 'Kab. Pasuruan', 'Kota Pasuruan', 'Kab. Probolinggo', 'Kota Probolinggo', 'Kab. Jombang', 'Kab. Mojokerto', 'Kota Mojokerto', 'Kab. Kediri', 'Kota Kediri', 'Kab. Blitar', 'Kota Blitar', 'Kab. Tulungagung', 'Kab. Lumajang', 'Kab. Jember', 'Kab. Banyuwangi', 'Kab. Lamongan', 'Kab. Tuban', 'Kab. Bojonegoro', 'Kab. Madiun', 'Kota Madiun', 'Kab. Ponorogo', 'Kab. Bangkalan', 'Kab. Sampang', 'Kab. Pamekasan', 'Kab. Sumenep'],
+                    'Jawa Tengah': ['Kota Semarang', 'Kota Surakarta', 'Kab. Banyumas', 'Kab. Magelang', 'Kab. Klaten', 'Kab. Kudus', 'Kab. Jepara', 'Kab. Pati', 'Kab. Pekalongan', 'Kab. Tegal', 'Kab. Cilacap', 'Kab. Kebumen', 'Kab. Brebes'],
+                    'DI Yogyakarta': ['Kota Yogyakarta', 'Kab. Sleman', 'Kab. Bantul', 'Kab. Kulon Progo', 'Kab. Gunungkidul'],
+                    'Jawa Barat': ['Kota Bandung', 'Kab. Bandung', 'Kota Bekasi', 'Kab. Bekasi', 'Kota Bogor', 'Kab. Bogor', 'Kota Depok', 'Kota Cirebon', 'Kab. Cirebon', 'Kab. Garut', 'Kab. Tasikmalaya', 'Kab. Majalengka', 'Kab. Indramayu', 'Kab. Karawang', 'Kab. Sukabumi'],
+                    'DKI Jakarta': ['Jakarta Pusat', 'Jakarta Selatan', 'Jakarta Timur', 'Jakarta Barat', 'Jakarta Utara'],
+                    'Banten': ['Kota Tangerang', 'Kota Tangerang Selatan', 'Kab. Tangerang', 'Kota Serang', 'Kota Cilegon'],
+                    'Bali': ['Kota Denpasar', 'Kab. Badung', 'Kab. Gianyar', 'Kab. Buleleng', 'Kab. Tabanan'],
+                    'Sumatra': ['Kota Medan', 'Kota Padang', 'Kota Palembang', 'Kota Pekanbaru', 'Kota Bandar Lampung', 'Kota Banda Aceh', 'Kota Jambi', 'Kota Batam'],
+                    'Kalimantan': ['Kota Banjarmasin', 'Kota Balikpapan', 'Kota Samarinda', 'Kota Pontianak', 'Kota Palangka Raya'],
+                    'Sulawesi': ['Kota Makassar', 'Kota Manado', 'Kota Palu', 'Kota Kendari', 'Kota Gorontalo'],
+                    'NTB / NTT / Maluku / Papua': ['Kota Mataram', 'Kota Kupang', 'Kota Ambon', 'Kota Jayapura', 'Kota Sorong']
+                  };
+                  const parts = String(curTtl || '').split(',');
+                  const initKota = (parts[0] || '').trim();
+                  const initDate = (parts[1] || '').trim();
+                  const dm = initDate.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+                  const initTgl = dm ? String(dm[1]).padStart(2, '0') : '';
+                  const initBln = dm ? String(dm[2]).padStart(2, '0') : '';
+                  const initThn = dm ? dm[3] : '';
+                  let initProv = '';
+                  Object.keys(WILAYAH).forEach(p => { if (WILAYAH[p].includes(initKota)) initProv = p; });
+                  const MONTHS = [['01','Januari'],['02','Februari'],['03','Maret'],['04','April'],['05','Mei'],['06','Juni'],['07','Juli'],['08','Agustus'],['09','September'],['10','Oktober'],['11','November'],['12','Desember']];
+                  const YEARS = [];
+                  for (let y = 2012; y >= 1955; y--) YEARS.push(String(y));
+                  const DAYS = [];
+                  for (let d = 1; d <= 31; d++) DAYS.push(String(d).padStart(2, '0'));
+                  const kotaOpts = initProv ? WILAYAH[initProv] : [];
+                  return `
+                    <div class="grid grid-2" style="gap:8px;margin-bottom:8px;">
+                      <select class="select" id="profTtlProv" onchange="Views.onTtlProvChange()">
+                        <option value="">1. Pilih Provinsi...</option>
+                        ${Object.keys(WILAYAH).map(p => `<option value="${esc(p)}" ${initProv === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+                      </select>
+                      <select class="select" id="profTtlKota" onchange="Views.onTtlStepChange()" ${!initProv ? 'disabled' : ''}>
+                        <option value="">2. Pilih Kab / Kota...</option>
+                        ${kotaOpts.map(k => `<option value="${esc(k)}" ${initKota === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div class="grid grid-3" style="gap:8px;">
+                      <select class="select" id="profTtlThn" onchange="Views.onTtlStepChange()">
+                        <option value="">3. Tahun</option>
+                        ${YEARS.map(y => `<option value="${y}" ${initThn === y ? 'selected' : ''}>${y}</option>`).join('')}
+                      </select>
+                      <select class="select" id="profTtlBln" onchange="Views.onTtlStepChange()">
+                        <option value="">4. Bulan</option>
+                        ${MONTHS.map(m => `<option value="${m[0]}" ${initBln === m[0] ? 'selected' : ''}>${m[1]}</option>`).join('')}
+                      </select>
+                      <select class="select" id="profTtlTgl" onchange="Views.onTtlStepChange()">
+                        <option value="">5. Tanggal</option>
+                        ${DAYS.map(d => `<option value="${d}" ${initTgl === d ? 'selected' : ''}>${d}</option>`).join('')}
+                      </select>
+                    </div>
+                    <small id="profTtlPreview" style="display:block;margin-top:5px;color:var(--text-muted);font-size:11.5px;">${curTtl ? 'Tersimpan: <strong>' + esc(curTtl) + '</strong>' : 'Pilih Provinsi → Kab/Kota → Tahun → Bulan → Tanggal.'}</small>
+                  `;
+                })()}
               </div>
 
-              <div class="form-group">
-                <label class="form-label">Jabatan / Organisasi / Keterangan (Opsional)</label>
-                <input class="input" id="profJabatan" value="${esc(curJabatan)}" placeholder="Contoh: Mahasiswa Aktif / Ketua UKM / Staf Humas"/>
+              <div class="grid grid-2">
+                <div class="form-group">
+                  <label class="form-label">Keanggotaan ${icon('lock')}</label>
+                  <input class="input" id="profKeanggotaan" value="${esc(curKeanggotaan)}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Jabatan / Organisasi (Opsional)</label>
+                  <input class="input" id="profJabatan" value="${esc(curJabatan)}" placeholder="Contoh: Staf Humas / Ketua UKM"/>
+                </div>
               </div>
 
               <div class="form-group">
@@ -1748,6 +1804,43 @@ window.Views = window.Views || {};
     inp.style.display = isOther ? 'block' : 'none';
     inp.required = isOther;
     if (isOther && !inp.value) inp.focus();
+  };
+
+  const TTL_WILAYAH_MAP = {
+    'Jawa Timur': ['Kota Malang', 'Kab. Malang', 'Kota Batu', 'Kota Surabaya', 'Kab. Sidoarjo', 'Kab. Gresik', 'Kab. Pasuruan', 'Kota Pasuruan', 'Kab. Probolinggo', 'Kota Probolinggo', 'Kab. Jombang', 'Kab. Mojokerto', 'Kota Mojokerto', 'Kab. Kediri', 'Kota Kediri', 'Kab. Blitar', 'Kota Blitar', 'Kab. Tulungagung', 'Kab. Lumajang', 'Kab. Jember', 'Kab. Banyuwangi', 'Kab. Lamongan', 'Kab. Tuban', 'Kab. Bojonegoro', 'Kab. Madiun', 'Kota Madiun', 'Kab. Ponorogo', 'Kab. Bangkalan', 'Kab. Sampang', 'Kab. Pamekasan', 'Kab. Sumenep'],
+    'Jawa Tengah': ['Kota Semarang', 'Kota Surakarta', 'Kab. Banyumas', 'Kab. Magelang', 'Kab. Klaten', 'Kab. Kudus', 'Kab. Jepara', 'Kab. Pati', 'Kab. Pekalongan', 'Kab. Tegal', 'Kab. Cilacap', 'Kab. Kebumen', 'Kab. Brebes'],
+    'DI Yogyakarta': ['Kota Yogyakarta', 'Kab. Sleman', 'Kab. Bantul', 'Kab. Kulon Progo', 'Kab. Gunungkidul'],
+    'Jawa Barat': ['Kota Bandung', 'Kab. Bandung', 'Kota Bekasi', 'Kab. Bekasi', 'Kota Bogor', 'Kab. Bogor', 'Kota Depok', 'Kota Cirebon', 'Kab. Cirebon', 'Kab. Garut', 'Kab. Tasikmalaya', 'Kab. Majalengka', 'Kab. Indramayu', 'Kab. Karawang', 'Kab. Sukabumi'],
+    'DKI Jakarta': ['Jakarta Pusat', 'Jakarta Selatan', 'Jakarta Timur', 'Jakarta Barat', 'Jakarta Utara'],
+    'Banten': ['Kota Tangerang', 'Kota Tangerang Selatan', 'Kab. Tangerang', 'Kota Serang', 'Kota Cilegon'],
+    'Bali': ['Kota Denpasar', 'Kab. Badung', 'Kab. Gianyar', 'Kab. Buleleng', 'Kab. Tabanan'],
+    'Sumatra': ['Kota Medan', 'Kota Padang', 'Kota Palembang', 'Kota Pekanbaru', 'Kota Bandar Lampung', 'Kota Banda Aceh', 'Kota Jambi', 'Kota Batam'],
+    'Kalimantan': ['Kota Banjarmasin', 'Kota Balikpapan', 'Kota Samarinda', 'Kota Pontianak', 'Kota Palangka Raya'],
+    'Sulawesi': ['Kota Makassar', 'Kota Manado', 'Kota Palu', 'Kota Kendari', 'Kota Gorontalo'],
+    'NTB / NTT / Maluku / Papua': ['Kota Mataram', 'Kota Kupang', 'Kota Ambon', 'Kota Jayapura', 'Kota Sorong']
+  };
+
+  window.Views.onTtlProvChange = function () {
+    const prov = document.getElementById('profTtlProv')?.value || '';
+    const kotaEl = document.getElementById('profTtlKota');
+    if (!kotaEl) return;
+    const list = TTL_WILAYAH_MAP[prov] || [];
+    kotaEl.disabled = !prov;
+    kotaEl.innerHTML = '<option value="">2. Pilih Kab / Kota...</option>' + list.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('');
+    Views.onTtlStepChange();
+  };
+
+  window.Views.onTtlStepChange = function () {
+    const kota = document.getElementById('profTtlKota')?.value || '';
+    const thn = document.getElementById('profTtlThn')?.value || '';
+    const bln = document.getElementById('profTtlBln')?.value || '';
+    const tgl = document.getElementById('profTtlTgl')?.value || '';
+    const hidden = document.getElementById('profTtl');
+    const prev = document.getElementById('profTtlPreview');
+    const dateStr = (tgl && bln && thn) ? (tgl + '-' + bln + '-' + thn) : '';
+    const combined = (kota && dateStr) ? (kota + ', ' + dateStr) : (kota || dateStr || '');
+    if (hidden) hidden.value = combined;
+    if (prev) prev.innerHTML = combined ? ('Tersimpan: <strong>' + esc(combined) + '</strong>') : 'Pilih Provinsi → Kab/Kota → Tahun → Bulan → Tanggal.';
   };
 
   window.Views.downloadECard = function () {
