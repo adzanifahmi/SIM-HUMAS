@@ -11,7 +11,7 @@
  */
 (function () {
   const ROUTES = [
-    'servicedesk', 'ajukan', 'lacak-tiket', 'booking', 'login', 'profil',
+    'servicedesk', 'ajukan', 'lacak-tiket', 'masukan', 'booking', 'login', 'profil',
     'beranda', 'portal', 'pengajuan-saya',
     'admin-dashboard', 'dasbor', 'tiket',
     'media', 'media-kalender', 'media-toolkit', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'humas',
@@ -146,12 +146,33 @@
     // 1. DESKTOP NAVBAR
     if (desktopNav) {
       if (!isInternal) {
-        // TEPAT 4 MENU SESUAI PERMINTAAN PENGGUNA — BERSIH 100% DARI FITUR KEPALA UNIT & ADMIN!
         const myCount = u ? Store.getMyTickets().length : 0;
+        const svcItems = Store.getServices();
+        const svcIcons = {
+          'Peminjaman Ruangan': 'building',
+          'Peminjaman Barang': 'box',
+          'Laporan Kerusakan': 'wrench',
+          'Publikasi Berita': 'megaphone',
+          'Dokumentasi/Kerjasama Kegiatan': 'video',
+          'Permintaan Desain': 'palette'
+        };
         desktopNav.innerHTML = `
           <a href="#/servicedesk" class="nav-item" data-nav="servicedesk">${icon('headset')} SIM-HUMAS Servicedesk</a>
-          <a href="#/ajukan" class="nav-item" data-nav="ajukan">${icon('file-plus')} Ajukan Layanan</a>
+          <div class="nav-dropdown">
+            <button type="button" class="nav-item nav-drop-btn" data-nav="ajukan" onclick="this.parentElement.classList.toggle('open')">
+              ${icon('file-plus')} Ajukan Layanan ${icon('chevron-down')}
+            </button>
+            <div class="dropdown-menu">
+              ${svcItems.map(sv => `
+                <a href="#/ajukan?jenis=${encodeURIComponent(sv)}" class="drop-item" data-nav="ajukan">
+                  <span class="drop-ico bg-navy-soft">${icon(svcIcons[sv] || 'file-plus')}</span>
+                  <div><strong>${UIHelpers.esc(sv)}</strong></div>
+                </a>
+              `).join('')}
+            </div>
+          </div>
           <a href="#/lacak-tiket" class="nav-item" data-nav="lacak-tiket">${icon('ticket')} Pelacakan Tiket ${myCount ? `<span class="pill pill-warn" style="padding:1px 7px;font-size:11px;">${myCount}</span>` : ''}</a>
+          <a href="#/masukan" class="nav-item" data-nav="masukan">${icon('mail')} Masukan Layanan</a>
         `;
       } else {
         const allowed = Store.getAllowedAdminModules();
@@ -281,6 +302,7 @@
           ['servicedesk', 'SIM-HUMAS Servicedesk', 'headset'],
           ['ajukan', 'Ajukan Layanan (3-in-1)', 'file-plus'],
           ['lacak-tiket', 'Pelacakan Tiket', 'ticket'],
+          ['masukan', 'Masukan Layanan', 'mail'],
           ...(!u ? [['login', 'Masuk Akun Kampus', 'log-in']] : [])
         ];
         drawer.innerHTML = `
@@ -304,6 +326,7 @@
           <a href="#/servicedesk" class="mb-item" data-nav="servicedesk">${icon('headset')}<span>Servicedesk</span></a>
           <a href="#/ajukan" class="mb-item" data-nav="ajukan">${icon('file-plus')}<span>Ajukan</span></a>
           <a href="#/lacak-tiket" class="mb-item" data-nav="lacak-tiket">${icon('ticket')}<span>Lacak Tiket</span></a>
+          <a href="#/masukan" class="mb-item" data-nav="masukan">${icon('mail')}<span>Masukan</span></a>
           <a href="#/${u ? 'profil' : 'login'}" class="mb-item" data-nav="${u ? 'profil' : 'login'}">${icon('user')}<span>${u ? 'Akun' : 'Masuk'}</span></a>
         `;
       } else if (u && (u.role === 'Koordinator Media' || u.role === 'Staf Media')) {

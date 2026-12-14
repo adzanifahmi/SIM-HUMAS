@@ -2692,4 +2692,85 @@ window.Views = window.Views || {};
       </div>
     `;
   };
+
+  // ==========================================================================
+  // MENU PUBLIK: MASUKAN LAYANAN (#/masukan) -> Masuk ke Menu Admin Darurat
+  // ==========================================================================
+  window.Views.masukan = function () {
+    const u = Store.user;
+    return `
+      <div class="container" style="max-width:740px;">
+        <div class="page-header">
+          <div>
+            <div class="page-eyebrow">SUARA PENGGUNA &amp; EVALUASI</div>
+            <h1 class="page-title">Masukan Layanan SIM-HUMAS</h1>
+            <p class="page-sub">Sampaikan kritik, saran, atau evaluasi layanan Media, Humas, dan Sarana Prasarana. Masukan Anda diteruskan langsung ke Admin Darurat / Pengelola Sistem.</p>
+          </div>
+        </div>
+
+        <div class="card" style="padding:24px;">
+          <form onsubmit="Views.submitMasukan(event)">
+            <div class="grid grid-2">
+              <div class="form-group">
+                <label class="form-label">Nama Pengirim *</label>
+                <input class="input" id="msNama" required value="${esc(u ? u.nama : '')}" placeholder="Nama Anda (atau tulis Anonim)"/>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Unit / Status</label>
+                <input class="input" id="msUnit" value="${esc(u ? (u.role + (u.unit ? ' • ' + u.unit : '')) : '')}" placeholder="Contoh: Mahasiswa PAI / Dosen / Eksternal"/>
+              </div>
+            </div>
+            <div class="grid grid-2">
+              <div class="form-group">
+                <label class="form-label">Kategori Masukan *</label>
+                <select class="select" id="msKategori" required>
+                  <option value="Layanan Sarana & Prasarana">Layanan Sarana &amp; Prasarana</option>
+                  <option value="Layanan Media & Humas">Layanan Media &amp; Humas</option>
+                  <option value="Kualitas Aplikasi / Web">Kualitas Aplikasi / Web</option>
+                  <option value="Kecepatan Respon Petugas">Kecepatan Respon Petugas</option>
+                  <option value="Lainnya">Lainnya</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Penilaian Layanan</label>
+                <select class="select" id="msRating">
+                  <option value="5">⭐⭐⭐⭐⭐ (5 — Sangat Baik)</option>
+                  <option value="4">⭐⭐⭐⭐ (4 — Baik)</option>
+                  <option value="3">⭐⭐⭐ (3 — Cukup)</option>
+                  <option value="2">⭐⭐ (2 — Kurang)</option>
+                  <option value="1">⭐ (1 — Perlu Perbaikan)</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Isi Masukan / Saran *</label>
+              <textarea class="textarea" id="msPesan" rows="4" required placeholder="Tuliskan masukan, saran perbaikan, atau kendala yang Anda alami..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-gold btn-block">${icon('check-circle')} Kirim Masukan ke Admin</button>
+          </form>
+        </div>
+      </div>
+    `;
+  };
+
+  window.Views.submitMasukan = async function (e) {
+    e.preventDefault();
+    const item = {
+      id: 'MSK-' + Date.now().toString().slice(-5),
+      nama: document.getElementById('msNama').value.trim(),
+      email: (Store.user && Store.user.email) || '',
+      unit: document.getElementById('msUnit').value.trim() || '-',
+      kategori: document.getElementById('msKategori').value,
+      rating: Number(document.getElementById('msRating').value || 5),
+      pesan: document.getElementById('msPesan').value.trim(),
+      created_at: new Date().toISOString()
+    };
+    Store.mutate(function (s) {
+      if (!Array.isArray(s.masukan)) s.masukan = [];
+      s.masukan.unshift(item);
+    });
+    document.getElementById('msPesan').value = '';
+    App.toast('Terima kasih! Masukan Anda telah terkirim ke Admin Darurat.', 'ok');
+    API.call('public.createMasukan', item).catch(function () {});
+  };
 })();

@@ -757,6 +757,7 @@ window.Views = window.Views || {};
 
         <div class="tab-bar mb-24">
           <button type="button" class="tab-btn ${_adminTab === 'users' ? 'active' : ''}" onclick="Views.setAdminTab('users')">${icon('users')} Pengguna &amp; RBAC (9 Peran)</button>
+          <button type="button" class="tab-btn ${_adminTab === 'masukan' ? 'active' : ''}" onclick="Views.setAdminTab('masukan')">${icon('mail')} Masukan Layanan (${(d.masukan || []).length})</button>
           <button type="button" class="tab-btn ${_adminTab === 'secrets' ? 'active' : ''}" onclick="Views.setAdminTab('secrets')">${icon('lock')} Rahasia Script Properties</button>
           <button type="button" class="tab-btn ${_adminTab === 'migrasi' ? 'active' : ''}" onclick="Views.setAdminTab('migrasi')">${icon('database')} Migrasi Database</button>
           <button type="button" class="tab-btn ${_adminTab === 'logs' ? 'active' : ''}" onclick="Views.setAdminTab('logs')">${icon('shield-check')} Log Aktivitas &amp; Performa</button>
@@ -830,6 +831,46 @@ window.Views = window.Views || {};
                 </tbody>
               </table>
             </div>
+          </div>`;
+        })() : _adminTab === 'masukan' ? (() => {
+          const list = (d.masukan || []).slice().reverse();
+          return `
+          <div class="card">
+            <div class="sec-head">
+              <div>
+                <h2 class="sec-title">Masukan &amp; Aspirasi Layanan (${list.length})</h2>
+                <div style="font-size:12.5px;color:var(--text-muted);">Semua kritik, saran, dan evaluasi dari pengguna portal publik masuk di sini.</div>
+              </div>
+            </div>
+            ${list.length ? `
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>TANGGAL</th>
+                      <th>PENGIRIM &amp; UNIT</th>
+                      <th>KATEGORI</th>
+                      <th>RATING</th>
+                      <th>PESAN / MASUKAN</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${list.map(m => `
+                      <tr>
+                        <td class="tabular" style="white-space:nowrap;">${esc(String(m.created_at || '-').slice(0, 16).replace('T', ' '))}</td>
+                        <td>
+                          <strong>${esc(m.nama || 'Anonim')}</strong>
+                          <small style="display:block;color:var(--text-muted);">${esc(m.unit || '-')}${m.email ? ' • ' + esc(m.email) : ''}</small>
+                        </td>
+                        <td><span class="pill pill-info">${esc(m.kategori || 'Umum')}</span></td>
+                        <td class="tabular" style="white-space:nowrap;">${'★'.repeat(Math.max(1, Math.min(5, Number(m.rating || 5))))} <small style="color:var(--text-muted);">(${esc(m.rating || 5)}/5)</small></td>
+                        <td style="max-width:420px;white-space:pre-wrap;line-height:1.5;">${esc(m.pesan || '')}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            ` : `<div style="text-align:center;padding:36px 16px;color:var(--text-muted);">Belum ada masukan layanan yang masuk.</div>`}
           </div>`;
         })() : _adminTab === 'secrets' ? `
           <div class="card">

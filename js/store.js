@@ -40,7 +40,7 @@
   ];
 
   // Rute yang diizinkan: publik/mahasiswa/dosen HANYA 4 halaman layanan + login!
-  const PUBLIC_FOUR_ROUTES = ['servicedesk', 'ajukan', 'lacak-tiket', 'booking', 'login', 'beranda', 'pengajuan-saya', 'profil', 'verifikasi'];
+  const PUBLIC_FOUR_ROUTES = ['servicedesk', 'ajukan', 'lacak-tiket', 'masukan', 'booking', 'login', 'beranda', 'pengajuan-saya', 'profil', 'verifikasi'];
 
   const MEDIA_ONLY_ROUTES = ['media', 'media-kalender', 'media-toolkit', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'humas'];
 
@@ -199,6 +199,7 @@
         { id: 'KTK-01', nama: 'Hendra Kusuma', instansi: 'Kompas Edukasi', kategori: 'Media', jabatan: 'Redaktur Pendidikan', hp: '0812-8801-2233', email: 'hendra@kompas.example.com' },
         { id: 'KTK-02', nama: 'Ir. Bambang Wibowo', instansi: 'PT Energi Nusantara', kategori: 'Mitra', jabatan: 'VP CSR & Kemitraan', hp: '0811-9023-4411', email: 'bambang@energi.example.com' }
       ],
+      masukan: [],
       inventaris: [
         { kode_aset: 'INV-2026-001', nama: 'Laptop Dell Latitude 5440', kategori: 'Elektronik & IT', lokasi: 'Gedung Rektorat Lt. 2', tahun: 2025, harga: 18500000, kondisi: 'Baik', penanggung_jawab: 'Budi Santoso, S.Kom', qr_aktif: true },
         { kode_aset: 'INV-2026-002', nama: 'Proyektor Laser Epson EB-L630U', kategori: 'Audio Visual', lokasi: 'Aula Utama Kampus', tahun: 2024, harga: 32000000, kondisi: 'Baik', penanggung_jawab: 'Rina Kusuma, M.M.', qr_aktif: true },
