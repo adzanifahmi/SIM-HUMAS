@@ -2490,12 +2490,36 @@
 
   let _metricImgs = [];
 
+  function resolveContentThumb(c) {
+    if (!c) return '';
+    if (c.thumb_url) return c.thumb_url;
+    const pub = String(c.publishedUrl || '').trim();
+    if (!pub) return '';
+    const ytM = pub.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+    const igM = pub.match(/instagram\.com\/(?:p|reel|tv)\/([A-Za-z0-9_-]+)/);
+    if (ytM) return 'https://i.ytimg.com/vi/' + ytM[1] + '/hqdefault.jpg';
+    if (igM) return 'https://www.instagram.com/p/' + igM[1] + '/media/?size=m';
+    if (/\.(jpg|jpeg|png|webp)(\?|$)/i.test(pub)) return pub;
+    return '';
+  }
+
   window.Views.openMetricUpdateModal = function (contentId) {
     const c = (md().contents || []).find(x => x.id === contentId);
     if (!c) return;
     _metricImgs = [];
+    const thumb = resolveContentThumb(c);
     App.openModal('Update Metrik — ' + c.title, `
       <div id="muPasteZone" tabindex="0" onpaste="Views.onMetricImgPaste(event)" style="outline:none;">
+        ${thumb ? `
+          <div style="display:flex;align-items:center;gap:12px;padding:10px;background:var(--bg-subtle);border-radius:10px;margin-bottom:12px;">
+            <img src="${esc(thumb)}" alt="" style="width:68px;height:68px;object-fit:cover;border-radius:8px;flex-shrink:0;border:1px solid var(--border);" onerror="this.style.display='none';"/>
+            <div style="min-width:0;flex:1;">
+              <strong style="display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.title)}</strong>
+              <small style="color:var(--text-muted);display:block;">${esc(c.platform)} • ${esc(c.date || '-')}</small>
+              ${c.publishedUrl ? `<a href="${esc(c.publishedUrl)}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:var(--info-text,#2563EB);">↗ Buka Postingan Asli</a>` : ''}
+            </div>
+          </div>
+        ` : ''}
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;background:var(--bg-subtle);border-radius:10px;margin-bottom:12px;font-size:12.5px;">
           <span>🕒 <strong>Aturan:</strong> Update metrik 7 hari pasca upload (bisa diperbarui kapan saja).</span>
           <span style="color:var(--text-muted);">${c.metrics_updated_at ? 'Terakhir update: <b>' + esc(c.metrics_updated_at) + '</b>' : 'Belum pernah diupdate'}</span>
