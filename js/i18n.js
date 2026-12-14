@@ -254,7 +254,19 @@
     'Contoh: SH-2026-0001': 'e.g. SH-2026-0001'
   };
 
-  let _lang = localStorage.getItem('simhumas:lang') || 'id';
+  function todayLocalKey() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function resolveInitialLang() {
+    const saved = localStorage.getItem('simhumas:lang');
+    const savedDate = localStorage.getItem('simhumas:lang_date');
+    if (saved === 'id' && savedDate === todayLocalKey()) return 'id';
+    return 'en';
+  }
+
+  let _lang = resolveInitialLang();
   let _observer = null;
   let _rafId = null;
   let _pendingNodes = [];
@@ -418,12 +430,15 @@
 
   window.SimI18n = {
     getLang: function () { return _lang; },
-    apply: function (lang) {
-      _lang = (lang === 'en') ? 'en' : 'id';
+    apply: function (lang, persistChoice) {
+      _lang = (lang === 'id') ? 'id' : 'en';
       _pendingNodes = [];
       if (_batchTimer) { clearTimeout(_batchTimer); _batchTimer = null; }
       document.documentElement.lang = _lang;
-      localStorage.setItem('simhumas:lang', _lang);
+      if (persistChoice !== false) {
+        localStorage.setItem('simhumas:lang', _lang);
+        localStorage.setItem('simhumas:lang_date', todayLocalKey());
+      }
       ensureObserver();
       walkAndApply(document.body, _lang);
     },

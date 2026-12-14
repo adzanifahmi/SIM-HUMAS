@@ -494,15 +494,14 @@
     setTimeout(() => document.getElementById('gsInput')?.focus(), 40);
   }
 
-  function applyLang(lang) {
-    const dict = I18N[lang] || I18N.id;
+  function applyLang(lang, isUserClick) {
+    const dict = I18N[lang] || I18N.en;
     document.querySelectorAll('[data-i18n]').forEach(el => {
       const k = el.getAttribute('data-i18n');
       if (dict[k]) el.textContent = dict[k];
     });
     document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-lang') === lang));
-    localStorage.setItem('simhumas:lang', lang);
-    if (window.SimI18n) window.SimI18n.apply(lang);
+    if (window.SimI18n) window.SimI18n.apply(lang, !!isUserClick);
   }
 
   function applyTheme(theme) {
@@ -620,7 +619,7 @@
     renderAuthArea();
 
     applyTheme(localStorage.getItem('simhumas:theme') || 'light');
-    applyLang(localStorage.getItem('simhumas:lang') || 'id');
+    applyLang(window.SimI18n ? window.SimI18n.getLang() : 'en', false);
 
     document.addEventListener('click', function (e) {
       if (!e.target.closest('.nav-dropdown') && !e.target.closest('.user-menu-wrap')) closeAllDropdowns();
@@ -636,7 +635,7 @@
     document.getElementById('btnThemeToggle')?.addEventListener('click', function () {
       applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
     });
-    document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => applyLang(b.getAttribute('data-lang'))));
+    document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => applyLang(b.getAttribute('data-lang'), true)));
     document.getElementById('btnGlobalSearch')?.addEventListener('click', openGlobalSearch);
     document.getElementById('modalCloseBtn')?.addEventListener('click', App.closeModal);
     document.getElementById('modalBackdrop')?.addEventListener('click', function (e) {
