@@ -215,6 +215,7 @@
       if (!isRead) {
         _writeEpoch++;
         window.__pendingWrites = (window.__pendingWrites || 0) + 1;
+        this._lastWriteAt = Date.now();
         try {
           const writeRes = await fetchGAS({
             action: action,
@@ -233,6 +234,7 @@
           }
           throw err;
         } finally {
+          this._lastWriteAt = Date.now();
           window.__pendingWrites = Math.max(0, (window.__pendingWrites || 1) - 1);
         }
       }
@@ -275,6 +277,8 @@
     // SWR Background Sync: tidak pernah memblokir tampilan
     revalidateIfStale: async function (force) {
       if (!isLive || !navigator.onLine) return;
+      if ((window.__pendingWrites || 0) > 0) return;
+      if (this._lastWriteAt && (Date.now() - this._lastWriteAt) < 6000) return;
       const now = Date.now();
       if (!force && (now - _lastSyncAt) < 5000) return;
       _lastSyncAt = now;
