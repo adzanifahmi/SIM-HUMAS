@@ -954,6 +954,31 @@ window.Views = window.Views || {};
       App.toast(err.message, 'err');
     }
   };
+  window.Views.simulateSpecificUser = function (email) {
+    const em = String(email || '').toLowerCase().trim();
+    const u = (Store.data.users || []).find(x => String(x.email || '').toLowerCase().trim() === em);
+    if (!u) { App.toast('Akun tidak ditemukan.', 'err'); return; }
+    Store.setSession({
+      token: Store.token || 'demo-sim-' + Date.now(),
+      user: {
+        id: u.id,
+        email: u.email,
+        nim_nip: u.nim_nip || '',
+        nama: u.nama,
+        role: u.peran || u.role || 'Mahasiswa',
+        unit: u.unit || '',
+        hp: u.hp || '',
+        ttl: u.ttl || '',
+        keanggotaan: u.keanggotaan || '',
+        alamat: u.alamat || '',
+        jabatan: u.jabatan || '',
+        profil_lengkap: true
+      }
+    });
+    App.toast('Simulasi aktif sebagai: ' + u.nama + ' (' + (u.peran || u.role) + ')', 'ok');
+    App.go(Store.getHomeRoute());
+  };
+
   window.Views.openAddUserModal = function () {
     App.openModal('Tambah Pengguna SIM-HUMAS', `
       <form id="frmUser" onsubmit="Views.saveNewUser(event)">
@@ -1013,7 +1038,7 @@ window.Views = window.Views || {};
             <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">@${esc(handle)} • ${esc(u.peran)}</div>
             <span class="adm-sub-badge">${u.avatar_url ? 'Foto Profil Tersedia' : 'Belum Ada Foto Profil'}</span>
           </div>
-          <button type="button" class="btn btn-outline btn-xs" onclick="App.closeModal();Views.quickDemoRole('${esc(u.peran)}')">Simulasi Peran</button>
+          <button type="button" class="btn btn-outline btn-xs" onclick="App.closeModal();Views.simulateSpecificUser('${esc(u.email)}')">Simulasi Peran</button>
         </div>
 
         <div class="grid grid-2">

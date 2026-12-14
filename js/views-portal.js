@@ -1258,7 +1258,7 @@ window.Views = window.Views || {};
                 <input type="hidden" id="loginModeVal" value="password" />
                 <div class="form-group">
                   <label class="form-label" id="loginIdLabel">Username / Email / NIM / NIP</label>
-                  <input type="text" class="input" id="loginId" placeholder="Contoh: email@kampus.ac.id, NIM, atau username" required />
+                  <input type="text" class="input" id="loginId" placeholder="Contoh: email@kampus.ac.id, NIM, atau username" onblur="Views.checkLoginMethods()" required />
                 </div>
                 <div class="form-group">
                   <label class="form-label" id="loginSecLabel">Password</label>
@@ -1324,6 +1324,31 @@ window.Views = window.Views || {};
     bReg.className = t === 'reg' ? 'btn btn-navy btn-sm' : 'btn btn-outline btn-sm';
     bLogin.style.background = t === 'login' ? '' : 'transparent';
     bReg.style.background = t === 'reg' ? '' : 'transparent';
+  };
+
+  window.Views.checkLoginMethods = async function () {
+    const id = document.getElementById('loginId')?.value.trim() || '';
+    const btnToggle = document.getElementById('btnTogglePinLogin');
+    const modeInp = document.getElementById('loginModeVal');
+    if (!id || id.toLowerCase() === 'darurat' || !API.isLive || !btnToggle || !modeInp) return;
+    try {
+      const res = await API.call('auth.checkMethods', { identifier: id });
+      if (!res || !res.success || !res.data || !res.data.found) {
+        btnToggle.style.display = '';
+        return;
+      }
+      const hasPass = !!res.data.hasPass;
+      const hasPin = !!res.data.hasPin;
+      if (hasPass && hasPin) {
+        btnToggle.style.display = '';
+      } else if (hasPin && !hasPass) {
+        if (modeInp.value !== 'pin') Views.togglePinLogin();
+        btnToggle.style.display = 'none';
+      } else if (hasPass && !hasPin) {
+        if (modeInp.value !== 'password') Views.togglePinLogin();
+        btnToggle.style.display = 'none';
+      }
+    } catch (e) {}
   };
 
   window.Views.togglePinLogin = function () {
@@ -1764,7 +1789,7 @@ window.Views = window.Views || {};
                   <input class="input" id="profNama" required value="${esc(u.nama || '')}"/>
                 </div>
                 <div class="form-group">
-                  <label class="form-label">NIM / NIP (Opsional bagi Eksternal)</label>
+                  <label class="form-label">NIM / NIP (Untuk Login — Opsional bagi Eksternal)</label>
                   <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profNim" value="${esc(u.nim_nip || '')}" placeholder="Contoh: 2077011628"/>
                 </div>
               </div>
@@ -1872,9 +1897,15 @@ window.Views = window.Views || {};
                 </div>
               </div>
 
-              <div class="form-group">
-                <label class="form-label">Domisili</label>
-                <input class="input" id="profAlamat" value="${esc(curAlamat)}" placeholder="Contoh: Kota Malang, Jawa Timur"/>
+              <div class="grid grid-2">
+                <div class="form-group">
+                  <label class="form-label">Domisili</label>
+                  <input class="input" id="profAlamat" value="${esc(curAlamat)}" placeholder="Contoh: Kota Malang, Jawa Timur"/>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">PIN 6-Digit (Untuk Login Cepat)</label>
+                  <input type="password" inputmode="numeric" maxlength="6" pattern="\\d{6}" class="input" id="profPin" placeholder="Isi 6 angka PIN untuk login"/>
+                </div>
               </div>
 
               <button type="submit" class="btn btn-gold btn-block">${icon('check-circle')} Simpan Profil &amp; Perbarui E-Card</button>
@@ -2248,9 +2279,14 @@ window.Views = window.Views || {};
     const alamat = document.getElementById('profAlamat')?.value.trim() || '';
     const ttl = document.getElementById('profTtl')?.value.trim() || '';
     const keanggotaan = document.getElementById('profKeanggotaan')?.value.trim() || '';
+    const pin = document.getElementById('profPin')?.value.trim() || '';
+    if (pin && !/^\d{6}$/.test(pin)) {
+      App.toast('PIN harus terdiri dari tepat 6 angka.', 'err');
+      return;
+    }
     const avatarUrl = Store.getAvatar();
     try {
-      const res = await API.call('auth.updateProfile', { role, nama, nim_nip, unit, hp, ttl, keanggotaan, alamat, jabatan });
+      const res = await API.call('auth.updateProfile', { role, nama, nim_nip, unit, hp, ttl, keanggotaan, alamat, jabatan, pin });
       if (res && res.success && res.data) {
         if (res.data.token && res.data.user) {
           Store.setSession({
