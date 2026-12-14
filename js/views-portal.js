@@ -933,29 +933,31 @@ window.Views = window.Views || {};
     { label: 'FMBK', keys: 'fmbk forum' }
   ];
 
-  window.Views.filterUnitSuggest = function (inp) {
-    const box = document.getElementById('tkUnitSuggest');
+  window.Views.filterUnitSuggest = function (inp, boxId, inputId) {
+    const bId = boxId || 'tkUnitSuggest';
+    const iId = inputId || 'tkUnit';
+    const box = document.getElementById(bId);
     if (!box) return;
     const q = String(inp.value || '').trim().toLowerCase();
     if (!q) { box.style.display = 'none'; box.innerHTML = ''; return; }
     const hits = UNIT_SUGGEST_LIST.filter(x => x.keys.includes(q));
     if (!hits.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
     box.innerHTML = hits.map(h => `
-      <div onmousedown="Views.pickUnitSuggest('${esc(h.label)}')" style="padding:10px 14px;cursor:pointer;font-size:13.5px;border-bottom:1px solid var(--border-light);transition:background 100ms;" onmouseover="this.style.background='var(--bg-subtle)'" onmouseout="this.style.background=''">
+      <div onmousedown="Views.pickUnitSuggest('${esc(h.label)}','${esc(bId)}','${esc(iId)}')" style="padding:10px 14px;cursor:pointer;font-size:13.5px;border-bottom:1px solid var(--border-light);transition:background 100ms;" onmouseover="this.style.background='var(--bg-subtle)'" onmouseout="this.style.background=''">
         ${esc(h.label)}
       </div>
     `).join('');
     box.style.display = 'block';
   };
 
-  window.Views.pickUnitSuggest = function (val) {
-    const inp = document.getElementById('tkUnit');
+  window.Views.pickUnitSuggest = function (val, boxId, inputId) {
+    const inp = document.getElementById(inputId || 'tkUnit');
     if (inp) inp.value = val;
-    Views.hideUnitSuggest();
+    Views.hideUnitSuggest(boxId || 'tkUnitSuggest');
   };
 
-  window.Views.hideUnitSuggest = function () {
-    const box = document.getElementById('tkUnitSuggest');
+  window.Views.hideUnitSuggest = function (boxId) {
+    const box = document.getElementById(boxId || 'tkUnitSuggest');
     if (box) box.style.display = 'none';
   };
 
@@ -2759,6 +2761,18 @@ window.Views = window.Views || {};
   // ==========================================================================
   window.Views.masukan = function () {
     const u = Store.user;
+    if (!u) {
+      return `
+        <div class="container" style="max-width:620px;">
+          <div class="card" style="text-align:center;padding:36px 24px;margin-top:24px;">
+            <div style="width:54px;height:54px;border-radius:14px;background:var(--bg-subtle);color:var(--navy);display:inline-flex;align-items:center;justify-content:center;margin-bottom:14px;">${icon('lock')}</div>
+            <h2 style="margin:0 0 8px;">Masuk Terlebih Dahulu</h2>
+            <p style="color:var(--text-secondary);margin:0 0 20px;font-size:14px;">Fitur <strong>Masukan Layanan</strong> hanya dapat diisi oleh pengguna yang sudah memiliki akun SIM-HUMAS agar identitas pengirim terverifikasi.</p>
+            <a href="#/login" class="btn btn-gold">${icon('login')} Masuk / Daftar Akun</a>
+          </div>
+        </div>
+      `;
+    }
     return `
       <div class="container" style="max-width:740px;">
         <div class="page-header">
@@ -2773,12 +2787,13 @@ window.Views = window.Views || {};
           <form onsubmit="Views.submitMasukan(event)">
             <div class="grid grid-2">
               <div class="form-group">
-                <label class="form-label">Nama Pengirim *</label>
-                <input class="input" id="msNama" required value="${esc(u ? u.nama : '')}" placeholder="Nama Anda (atau tulis Anonim)"/>
+                <label class="form-label">Nama Pengirim ${icon('lock')} *</label>
+                <input class="input" id="msNama" required readonly value="${esc(u.nama)}" style="background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;"/>
               </div>
-              <div class="form-group">
-                <label class="form-label">Unit / Status</label>
-                <input class="input" id="msUnit" value="${esc(u ? (u.role + (u.unit ? ' • ' + u.unit : '')) : '')}" placeholder="Contoh: Mahasiswa PAI / Dosen / Eksternal"/>
+              <div class="form-group" style="position:relative;">
+                <label class="form-label">Unit / Prodi / Organisasi *</label>
+                <input class="input" id="msUnit" required value="" autocomplete="off" placeholder="Ketik untuk mencari (mis: PAI, HMPS, DEMA, atau unit lain)..." oninput="Views.filterUnitSuggest(this, 'msUnitSuggest', 'msUnit')" onblur="setTimeout(function(){Views.hideUnitSuggest('msUnitSuggest');}, 160)"/>
+                <div id="msUnitSuggest" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-sm);box-shadow:var(--shadow-lg);max-height:210px;overflow-y:auto;z-index:60;"></div>
               </div>
             </div>
             <div class="grid grid-2">
