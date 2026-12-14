@@ -384,6 +384,7 @@
     runPageMotion(node);
 
     updateNavHighlight(route);
+    if (window.SimI18n) window.SimI18n.refresh();
     closeAllDropdowns();
     closeMobileDrawer();
     if (window.__lenis) {
@@ -500,6 +501,7 @@
     });
     document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-lang') === lang));
     localStorage.setItem('simhumas:lang', lang);
+    if (window.SimI18n) window.SimI18n.apply(lang);
   }
 
   function applyTheme(theme) {
