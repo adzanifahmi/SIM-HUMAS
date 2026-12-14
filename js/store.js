@@ -79,6 +79,7 @@
     { route: 'dasbor', group: 'Pusat Pantau', ico: 'shield-check', bg: 'bg-gold-soft', title: 'Keputusan Kepala Unit', sub: 'Persetujuan & resolusi konflik jadwal', badgeFn: s => s.tiket.filter(t => t.status === 'Menunggu' || t.status === 'Ditinjau').length },
     { route: 'tiket', group: 'Pusat Pantau', ico: 'ticket', bg: 'bg-blue-soft', title: 'Semua Tiket Masuk', sub: 'Triage 3 pintu, SLA & penugasan PIC', badgeFn: s => s.tiket.filter(t => t.status === 'Menunggu').length },
     { route: 'verifikasi', group: 'Pusat Pantau', ico: 'qr', bg: 'bg-teal-soft', title: 'Verifikasi Kartu (Scan QR)', sub: 'Validasi E-SimHumas Card pemohon' },
+    { route: 'lacak-tiket', group: 'Pusat Pantau', ico: 'ticket', bg: 'bg-blue-soft', title: 'Pelacakan Tiket', sub: 'Pantau status tiket pengajuan saya' },
 
     { route: 'media', group: 'Media & Humas', ico: 'grid', bg: 'bg-blue-soft', title: 'Dashboard Media', sub: 'Ringkasan, prioritas kerja & performa' },
     { route: 'media-kalender', group: 'Media & Humas', ico: 'calendar-check', bg: 'bg-navy-soft', title: 'Kalender Konten', sub: 'Planner drag & drop, daftar & export', badgeFn: s => (s.mediaData && s.mediaData.contents ? s.mediaData.contents.filter(c => c.status === 'revision' || c.status === 'content_done').length : 0) },
