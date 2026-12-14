@@ -70,8 +70,9 @@
   }
 
   async function fetchGAS(payload, isWrite, silentBg) {
-    const timeoutMs = isWrite ? 15000 : 10000;
-    const maxRetry = isWrite ? 1 : 1;
+    const isBulkSync = payload && payload.action === 'berita.syncDates';
+    const timeoutMs = isBulkSync ? 45000 : (isWrite ? 15000 : 10000);
+    const maxRetry = isBulkSync ? 0 : 1;
     let lastErr = null;
 
     for (let attempt = 0; attempt <= maxRetry; attempt++) {
@@ -79,7 +80,7 @@
       const timer = setTimeout(function () { ctrl.abort(); }, timeoutMs);
       const t0 = performance.now();
       try {
-        setConnUI('syncing', 'Menyinkronkan...', !silentBg);
+        setConnUI('syncing', 'Menyinkronkan...', !silentBg && !isBulkSync);
         const res = await fetch(GAS_URL, {
           method: 'POST',
           redirect: 'follow',
