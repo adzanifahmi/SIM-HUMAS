@@ -1949,11 +1949,22 @@
               const badgeTxt = c.metrics_updated_at
                 ? '✅ Update: ' + esc(c.metrics_updated_at)
                 : (hasMetrics ? '✅ Metrik terisi' : (isOverdueH7 ? '🔴 Terlambat Update H+' + daysSince : '🕒 Wajib update H+7 pasca upload'));
+              const pub = String(c.publishedUrl || '').trim();
+              let autoThumb = c.thumb_url || '';
+              if (!autoThumb && pub) {
+                const ytM = pub.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+                const igM = pub.match(/instagram\.com\/(?:p|reel|tv)\/([A-Za-z0-9_-]+)/);
+                if (ytM) autoThumb = 'https://i.ytimg.com/vi/' + ytM[1] + '/hqdefault.jpg';
+                else if (igM) autoThumb = 'https://www.instagram.com/p/' + igM[1] + '/media/?size=m';
+                else if (/\.(jpg|jpeg|png|webp)(\?|$)/i.test(pub)) autoThumb = pub;
+              }
               return `
               <div onclick="Views.openMetricUpdateModal('${esc(c.id)}')" style="min-width:218px;max-width:218px;border:1px solid var(--border-light);border-radius:12px;overflow:hidden;background:var(--bg-surface);cursor:pointer;flex-shrink:0;">
                 <div style="height:110px;background:linear-gradient(135deg,#0B2945,#1A4B7A);color:#fff;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;">
-                  ${c.thumb_url ? `<img src="${esc(c.thumb_url)}" alt="" style="width:100%;height:100%;object-fit:cover;"/>` : `<strong style="font-size:12px;padding:10px;text-align:center;">${esc(c.type || 'Konten')}</strong>`}
+                  ${autoThumb ? `<img src="${esc(autoThumb)}" alt="" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';"/>` : ''}
+                  <strong style="font-size:12px;padding:10px;text-align:center;display:${autoThumb ? 'none' : 'flex'};align-items:center;justify-content:center;">${esc(c.type || 'Konten')}</strong>
                   <span class="pill pill-gold" style="position:absolute;top:8px;left:8px;font-size:10px;">${esc(c.platform)}</span>
+                  ${pub ? `<a href="${esc(pub)}" target="_blank" rel="noopener" onclick="event.stopPropagation();" style="position:absolute;top:8px;right:8px;font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,0.6);color:#fff;font-weight:700;">↗ Post</a>` : ''}
                 </div>
                 <div style="padding:10px;">
                   <div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px;">${esc(c.title)}</div>
