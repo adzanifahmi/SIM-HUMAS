@@ -1362,31 +1362,49 @@ window.Views = window.Views || {};
                     <div class="ecard-col-left">
                       <div class="ecard-qr-inline">
                         <a href="#/verifikasi?kode=${encodeURIComponent(cardCode)}" class="ecard-qr" title="Pindai atau klik untuk verifikasi kartu (Admin)">
-                          ${UIHelpers.qrSvg(verifyUrl, 46, '#0D1C1F') || UIHelpers.makeTicketQrSvg(cardCode, 3)}
+                          ${UIHelpers.qrSvg(verifyUrl, 48, '#0D1C1F') || UIHelpers.makeTicketQrSvg(cardCode, 3)}
                         </a>
                         <div id="cardAvatarBox" class="ecard-photo">
                           ${avatarUrl ? `<img src="${avatarUrl}" alt="Foto Profil"/>` : initials}
                         </div>
                       </div>
-                      <div>
-                        <div class="ecard-lbl">NIM / NIP</div>
-                        <div class="ecard-val tabular">${esc(u.nim_nip || '-')}</div>
+                      <div class="ecard-meta-row">
+                        <span class="ecard-meta-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h2"/><path d="M15 12h2"/><path d="M7 16h10"/></svg></span>
+                        <div class="ecard-meta-txt">
+                          <div class="ecard-lbl">NIM / NIP</div>
+                          <div class="ecard-val tabular">${esc(u.nim_nip || '-')}</div>
+                        </div>
                       </div>
-                      <div>
-                        <div class="ecard-lbl">TEMPAT / TGL LAHIR</div>
-                        <div class="ecard-val">${esc(curTtl || 'Belum diisi')}</div>
+                      <div class="ecard-meta-row">
+                        <span class="ecard-meta-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg></span>
+                        <div class="ecard-meta-txt">
+                          <div class="ecard-lbl">TEMPAT / TGL LAHIR</div>
+                          <div class="ecard-val">${esc(curTtl || 'Belum diisi')}</div>
+                        </div>
                       </div>
                     </div>
 
                     <div class="ecard-col-right">
-                      <span class="ecard-code-pill">${esc(cardCode)}</span>
-                      <div>
-                        <div class="ecard-lbl">KEANGGOTAAN</div>
-                        <div class="ecard-val">${esc(curKeanggotaan)}</div>
+                      <div class="ecard-meta-row">
+                        <span class="ecard-meta-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h3"/><path d="M17 4h3v3"/><path d="M20 17v3h-3"/><path d="M7 20H4v-3"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg></span>
+                        <div class="ecard-meta-txt">
+                          <div class="ecard-lbl">KODE KARTU</div>
+                          <div><span class="ecard-code-pill">${esc(cardCode)}</span></div>
+                        </div>
                       </div>
-                      <div>
-                        <div class="ecard-lbl">DOMISILI</div>
-                        <div class="ecard-val">${esc(curAlamat || 'Belum diisi')}</div>
+                      <div class="ecard-meta-row">
+                        <span class="ecard-meta-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span>
+                        <div class="ecard-meta-txt">
+                          <div class="ecard-lbl">KEANGGOTAAN</div>
+                          <div class="ecard-val">${esc(curKeanggotaan)}</div>
+                        </div>
+                      </div>
+                      <div class="ecard-meta-row">
+                        <span class="ecard-meta-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+                        <div class="ecard-meta-txt">
+                          <div class="ecard-lbl">DOMISILI</div>
+                          <div class="ecard-val">${esc(curAlamat || 'Belum diisi')}</div>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1631,10 +1649,12 @@ window.Views = window.Views || {};
     const u = Store.user;
     if (!u) return;
     const extra = Store.getProfileExtra(u.email);
+    const curRole = u.role || 'Mahasiswa';
     const curUnit = u.unit || extra.unit || '-';
     const curTtl = u.ttl || extra.ttl || 'Belum diisi';
     const curKeanggotaan = u.keanggotaan || extra.keanggotaan || ('Aktif • ' + new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' }));
     const curAlamat = u.alamat || extra.alamat || 'Belum diisi';
+    const cardCode = Store.getCardCode(u);
     const W = 980, H = 618;
     const canvas = document.createElement('canvas');
     canvas.width = W;
@@ -1656,173 +1676,146 @@ window.Views = window.Views || {};
     }
 
     ctx.save();
-    rr(2, 2, W - 4, H - 4, 34);
+    rr(2, 2, W - 4, H - 4, 32);
     ctx.clip();
 
-    // Base white card + dark executive top band (split design)
+    // Base pure white card
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, W, H);
 
-    const bandH = 196;
-    const bgGrad = ctx.createLinearGradient(0, 0, W, bandH);
-    bgGrad.addColorStop(0, '#041323');
-    bgGrad.addColorStop(0.6, '#0B2945');
-    bgGrad.addColorStop(1, '#10385C');
-    ctx.fillStyle = bgGrad;
+    // Top Matte Charcoal-Teal Band (#0D1C1F + subtle cross-hatch weave)
+    const bandH = 192;
+    const bandGrad = ctx.createLinearGradient(0, 0, W, bandH);
+    bandGrad.addColorStop(0, '#091315');
+    bandGrad.addColorStop(0.55, '#102428');
+    bandGrad.addColorStop(1, '#0B191C');
+    ctx.fillStyle = bandGrad;
     ctx.fillRect(0, 0, W, bandH);
 
-    // Gold divider line between dark band and white band
-    ctx.fillStyle = '#F5C443';
-    ctx.fillRect(0, bandH, W, 5);
-
-    const glowGold = ctx.createRadialGradient(W, 0, 20, W, 0, W * 0.65);
-    glowGold.addColorStop(0, 'rgba(245,196,67,0.28)');
-    glowGold.addColorStop(0.65, 'rgba(245,196,67,0)');
-    ctx.fillStyle = glowGold;
-    ctx.fillRect(0, 0, W, H);
-
-    const glowCyan = ctx.createRadialGradient(0, H, 20, 0, H, W * 0.55);
-    glowCyan.addColorStop(0, 'rgba(56,189,248,0.18)');
-    glowCyan.addColorStop(0.65, 'rgba(56,189,248,0)');
-    ctx.fillStyle = glowCyan;
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.strokeStyle = 'rgba(255,255,255,0.035)';
-    ctx.lineWidth = 3;
-    for (let x = -H; x < W + H; x += 28) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+    ctx.lineWidth = 1.5;
+    for (let x = -bandH; x < W + bandH; x += 10) {
       ctx.beginPath();
-      ctx.moveTo(x, H);
-      ctx.lineTo(x + H * 0.48, 0);
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + bandH, bandH);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + bandH, 0);
+      ctx.lineTo(x, bandH);
       ctx.stroke();
     }
 
-    const shGrad = ctx.createLinearGradient(36, 30, 104, 98);
-    shGrad.addColorStop(0, '#FFE28A');
-    shGrad.addColorStop(0.55, '#F5C443');
-    shGrad.addColorStop(1, '#D9A520');
-    rr(36, 30, 68, 68, 18);
-    ctx.fillStyle = shGrad;
-    ctx.fill();
-    ctx.fillStyle = '#0B2945';
-    ctx.font = '900 26px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('SH', 70, 73);
+    // Top band left brand
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 28px sans-serif';
+    ctx.fillText('E-SIMHUMAS', 44, 92);
+    ctx.fillStyle = 'rgba(255,255,255,0.68)';
+    ctx.font = '500 18px sans-serif';
+    ctx.fillText('simhumas.vercel.app', 44, 122);
+
+    // Top band right identity
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 30px sans-serif';
+    ctx.fillText(String(u.nama || '').slice(0, 28), W - 44, 90);
+    ctx.fillStyle = 'rgba(255,255,255,0.74)';
+    ctx.font = '500 20px sans-serif';
+    ctx.fillText(String(curRole + ' • ' + curUnit).slice(0, 42), W - 44, 124);
     ctx.textAlign = 'left';
 
-    ctx.fillStyle = '#FFE28A';
-    ctx.font = '800 25px sans-serif';
-    ctx.fillText('E-SIMHUMAS CARD', 122, 58);
-    ctx.fillStyle = 'rgba(255,255,255,0.72)';
-    ctx.font = '600 17px sans-serif';
-    ctx.fillText('KARTU IDENTITAS RESMI', 122, 85);
-
-    const roleLabel = '✓ TERVERIFIKASI • ' + String(u.role || 'Pengguna');
-    ctx.font = '800 19px sans-serif';
-    const rw = ctx.measureText(roleLabel).width + 44;
-    const rx = W - 36 - rw;
-    const pillGrad = ctx.createLinearGradient(rx, 42, rx + rw, 84);
-    pillGrad.addColorStop(0, '#FFE28A');
-    pillGrad.addColorStop(1, '#F5C443');
-    rr(rx, 42, rw, 44, 22);
-    ctx.fillStyle = pillGrad;
-    ctx.fill();
-    ctx.fillStyle = '#0B2945';
-    ctx.fillText(roleLabel, rx + 22, 71);
-
-    ctx.strokeStyle = 'rgba(245,196,67,0.26)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(36, 118);
-    ctx.lineTo(W - 36, 118);
-    ctx.stroke();
-
-    ctx.fillStyle = 'rgba(255,226,138,0.85)';
-    ctx.font = '700 15px sans-serif';
-    ctx.fillText('NAMA LENGKAP', 202, 168);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 32px sans-serif';
-    ctx.fillText(String(u.nama || '').slice(0, 32), 202, 206);
-
-    ctx.fillStyle = 'rgba(255,226,138,0.85)';
-    ctx.font = '700 15px sans-serif';
-    ctx.fillText('NOMOR INDUK MAHASISWA', 202, 248);
-    ctx.fillText('PROGRAM STUDI', 454, 248);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 21px sans-serif';
-    ctx.fillText(String(u.nim_nip || '-'), 202, 276);
-    ctx.fillText(String(curUnit || '-').slice(0, 28), 454, 276);
-
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(36, 336);
-    ctx.lineTo(740, 336);
-    ctx.stroke();
-
-    ctx.fillStyle = 'rgba(255,226,138,0.85)';
-    ctx.font = '700 15px sans-serif';
-    ctx.fillText('TEMPAT / TGL LAHIR', 36, 370);
-    ctx.fillText('KEANGGOTAAN', 360, 370);
-    ctx.fillText('DOMISILI', 36, 444);
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 20px sans-serif';
-    ctx.fillText(String(curTtl).slice(0, 28), 36, 398);
-    ctx.fillText(String(curKeanggotaan).slice(0, 28), 360, 398);
-    ctx.fillText(String(curAlamat).slice(0, 46), 36, 472);
-
-    const cardCode = Store.getCardCode(u);
-    rr(774, 294, 170, 36, 18);
-    ctx.fillStyle = 'rgba(245,196,67,0.18)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(245,196,67,0.58)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.fillStyle = '#FFE28A';
-    ctx.font = '800 17px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(cardCode, 859, 318);
-
+    // White band — QR box (top-left)
     const verifyUrl = (location.origin !== 'null' ? location.origin + location.pathname : '') + '#/verifikasi?kode=' + encodeURIComponent(cardCode);
     const mat = UIHelpers.qrMatrix(verifyUrl);
-    rr(784, 344, 150, 162, 20);
+    rr(44, 224, 110, 110, 12);
     ctx.fillStyle = '#FFFFFF';
     ctx.fill();
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 2;
+    ctx.stroke();
     if (mat) {
       const n = mat.length;
-      const cell = Math.floor(124 / n);
-      const pad = Math.floor((150 - cell * n) / 2);
-      ctx.fillStyle = '#0B2945';
+      const cell = Math.floor(94 / n);
+      const pad = Math.floor((110 - cell * n) / 2);
+      ctx.fillStyle = '#0D1C1F';
       for (let r = 0; r < n; r++) {
         for (let c = 0; c < n; c++) {
-          if (mat[r][c]) ctx.fillRect(784 + pad + c * cell, 354 + r * cell, cell, cell);
+          if (mat[r][c]) ctx.fillRect(44 + pad + c * cell, 224 + pad + r * cell, cell, cell);
         }
       }
     }
-    ctx.fillStyle = '#0B2945';
-    ctx.font = '800 13px sans-serif';
-    ctx.fillText('VERIFIED QR', 859, 496);
-    ctx.textAlign = 'left';
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-    ctx.lineWidth = 1.5;
+    // Left column text rows
+    function drawMetaRow(x, y, label, val, isMonoPill) {
+      ctx.beginPath();
+      ctx.arc(x + 18, y + 18, 18, 0, Math.PI * 2);
+      ctx.fillStyle = '#F8FAFC';
+      ctx.fill();
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#0D1C1F';
+      ctx.beginPath();
+      ctx.arc(x + 18, y + 18, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#64748B';
+      ctx.font = '700 15px sans-serif';
+      ctx.fillText(label, x + 50, y + 13);
+
+      if (isMonoPill) {
+        ctx.font = '800 19px monospace';
+        const pw = ctx.measureText(val).width + 24;
+        rr(x + 50, y + 21, pw, 32, 8);
+        ctx.fillStyle = '#F1F5F9';
+        ctx.fill();
+        ctx.strokeStyle = '#CBD5E1';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = '#0D1C1F';
+        ctx.fillText(val, x + 62, y + 43);
+      } else {
+        ctx.fillStyle = '#0F172A';
+        ctx.font = '600 20px sans-serif';
+        ctx.fillText(String(val).slice(0, 32), x + 50, y + 40);
+      }
+    }
+
+    drawMetaRow(44, 366, 'NIM / NIP', String(u.nim_nip || '-'), false);
+    drawMetaRow(44, 444, 'TEMPAT / TGL LAHIR', String(curTtl || 'Belum diisi'), false);
+
+    // Subtle vertical divider between columns
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(36, 544);
-    ctx.lineTo(W - 36, 544);
+    ctx.moveTo(498, 228);
+    ctx.lineTo(498, 518);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.78)';
-    ctx.font = '600 18px sans-serif';
-    ctx.fillText('Jl. Cengger Ayam, No. 24 Lowokwaru Kota Malang', 36, 580);
-    ctx.fillStyle = '#FFE28A';
-    ctx.font = '800 18px sans-serif';
+
+    // Right column rows
+    drawMetaRow(534, 240, 'KODE KARTU', cardCode, true);
+    drawMetaRow(534, 336, 'KEANGGOTAAN', curKeanggotaan, false);
+    drawMetaRow(534, 424, 'DOMISILI', curAlamat || 'Belum diisi', false);
+
+    // Footer
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(44, 546);
+    ctx.lineTo(W - 44, 546);
+    ctx.stroke();
+    ctx.fillStyle = '#64748B';
+    ctx.font = '500 17px sans-serif';
+    ctx.fillText('Jl. Cengger Ayam, No. 24 Lowokwaru Kota Malang', 44, 584);
+    ctx.fillStyle = '#0D1C1F';
+    ctx.font = '800 17px sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText('SIM-HUMAS • KARTU RESMI', W - 36, 580);
+    ctx.fillText('KARTU RESMI', W - 44, 584);
     ctx.textAlign = 'left';
 
     const drawCardBorderAndSave = function () {
       ctx.restore();
-      rr(2, 2, W - 4, H - 4, 34);
-      ctx.strokeStyle = 'rgba(245,196,67,0.78)';
+      rr(2, 2, W - 4, H - 4, 32);
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.16)';
       ctx.lineWidth = 3;
       ctx.stroke();
 
@@ -1834,33 +1827,34 @@ window.Views = window.Views || {};
     };
 
     const avatarUrl = Store.getAvatar(u);
+    const px = 172, py = 224, pw = 88, ph = 110;
     if (avatarUrl) {
       const img = new Image();
       img.onload = function () {
         ctx.save();
-        rr(36, 144, 138, 172, 20);
+        rr(px, py, pw, ph, 12);
         ctx.clip();
-        ctx.drawImage(img, 36, 144, 138, 172);
+        ctx.drawImage(img, px, py, pw, ph);
         ctx.restore();
-        rr(36, 144, 138, 172, 20);
-        ctx.strokeStyle = '#F5C443';
+        rr(px, py, pw, ph, 12);
+        ctx.strokeStyle = '#0D1C1F';
         ctx.lineWidth = 3;
         ctx.stroke();
         drawCardBorderAndSave();
       };
       img.src = avatarUrl;
     } else {
-      rr(36, 144, 138, 172, 20);
-      ctx.fillStyle = 'rgba(255,255,255,0.1)';
+      rr(px, py, pw, ph, 12);
+      ctx.fillStyle = '#F1F5F9';
       ctx.fill();
-      ctx.strokeStyle = '#F5C443';
+      ctx.strokeStyle = '#0D1C1F';
       ctx.lineWidth = 3;
       ctx.stroke();
-      ctx.fillStyle = '#F5C443';
-      ctx.font = '800 44px sans-serif';
+      ctx.fillStyle = '#0D1C1F';
+      ctx.font = '800 32px sans-serif';
       const ini = String(u.nama || 'U').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
       ctx.textAlign = 'center';
-      ctx.fillText(ini, 105, 244);
+      ctx.fillText(ini, px + pw / 2, py + ph / 2 + 11);
       ctx.textAlign = 'left';
       drawCardBorderAndSave();
     }
