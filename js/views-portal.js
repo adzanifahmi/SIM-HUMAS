@@ -1347,59 +1347,53 @@ window.Views = window.Views || {};
                   <div class="ecard-brand">
                     <span class="ecard-logo"><img src="assets/logo-simhumas.png" alt="SH"/></span>
                     <div>
-                      <div class="ecard-title">E-SIMHUMAS CARD</div>
-                      <div class="ecard-sub">KARTU IDENTITAS RESMI</div>
+                      <div class="ecard-title">E-SIMHUMAS</div>
+                      <div class="ecard-sub">simhumas.vercel.app</div>
                     </div>
                   </div>
                   <div class="ecard-dark-right">
                     <div class="ecard-name">${esc(u.nama)}</div>
-                    <div class="ecard-role-sub">✓ TERVERIFIKASI • ${esc(curRole)}</div>
+                    <div class="ecard-role-sub">${esc(curRole)} • ${esc(curUnit || '-')}</div>
                   </div>
                 </div>
 
                 <div class="ecard-white-band">
                   <div class="ecard-body">
-                    <div class="ecard-left-media">
-                      <div id="cardAvatarBox" class="ecard-photo">
-                        ${avatarUrl ? `<img src="${avatarUrl}" alt="Foto Profil"/>` : initials}
+                    <div class="ecard-col-left">
+                      <div class="ecard-qr-inline">
+                        <a href="#/verifikasi?kode=${encodeURIComponent(cardCode)}" class="ecard-qr" title="Pindai atau klik untuk verifikasi kartu (Admin)">
+                          ${UIHelpers.qrSvg(verifyUrl, 46, '#0D1C1F') || UIHelpers.makeTicketQrSvg(cardCode, 3)}
+                        </a>
+                        <div id="cardAvatarBox" class="ecard-photo">
+                          ${avatarUrl ? `<img src="${avatarUrl}" alt="Foto Profil"/>` : initials}
+                        </div>
                       </div>
-                    </div>
-
-                    <div class="ecard-fields">
                       <div>
-                        <div class="ecard-lbl">NOMOR INDUK MAHASISWA</div>
+                        <div class="ecard-lbl">NIM / NIP</div>
                         <div class="ecard-val tabular">${esc(u.nim_nip || '-')}</div>
-                      </div>
-                      <div>
-                        <div class="ecard-lbl">PROGRAM STUDI</div>
-                        <div class="ecard-val">${esc(curUnit || '-')}</div>
                       </div>
                       <div>
                         <div class="ecard-lbl">TEMPAT / TGL LAHIR</div>
                         <div class="ecard-val">${esc(curTtl || 'Belum diisi')}</div>
                       </div>
+                    </div>
+
+                    <div class="ecard-col-right">
+                      <span class="ecard-code-pill">${esc(cardCode)}</span>
                       <div>
                         <div class="ecard-lbl">KEANGGOTAAN</div>
                         <div class="ecard-val">${esc(curKeanggotaan)}</div>
                       </div>
-                      <div style="grid-column:1/-1;">
+                      <div>
                         <div class="ecard-lbl">DOMISILI</div>
                         <div class="ecard-val">${esc(curAlamat || 'Belum diisi')}</div>
                       </div>
-                    </div>
-
-                    <div class="ecard-qrcol">
-                      <span class="ecard-code-pill">${esc(cardCode)}</span>
-                      <a href="#/verifikasi?kode=${encodeURIComponent(cardCode)}" class="ecard-qr" title="Pindai atau klik untuk verifikasi kartu (Admin)">
-                        ${UIHelpers.qrSvg(verifyUrl, 54, '#0B2945') || UIHelpers.makeTicketQrSvg(cardCode, 3)}
-                        <span>VERIFIED QR</span>
-                      </a>
                     </div>
                   </div>
 
                   <div class="ecard-foot">
                     <span>Jl. Cengger Ayam, No. 24 Lowokwaru Kota Malang</span>
-                    <b>SIM-HUMAS • KARTU RESMI</b>
+                    <b>KARTU RESMI</b>
                   </div>
                 </div>
               </div>
