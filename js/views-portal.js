@@ -443,35 +443,14 @@ window.Views = window.Views || {};
               </div>
             </div>
             <div class="grid grid-2">
-              <div class="form-group">
+              <div class="form-group" style="position:relative;">
                 <label class="form-label">${statusPemohon === 'Eksternal' ? 'Instansi / Perusahaan *' : 'Unit / Prodi / Organisasi *'}</label>
                 ${statusPemohon === 'Eksternal' ? `
                   <input class="input" id="tkUnit" value="${esc(unitClean)}" required placeholder="Nama instansi / perusahaan / lembaga" />
-                ` : (() => {
-                  const unitOpts = [
-                    'Pendidikan Agama Islam',
-                    'Manajemen Pendidikan Islam',
-                    'Pendidikan Guru Madrasah Ibtidaiyah',
-                    'Ekonomi Syariah',
-                    'Pascasarjana',
-                    'HMPS PAI',
-                    'HMPS MPI',
-                    'HMPS PGMI',
-                    'HMPS ES',
-                    'DEMA',
-                    'SEMA',
-                    'FMBK'
-                  ];
-                  const isCustom = !!(unitClean && !unitOpts.includes(unitClean));
-                  return `
-                    <select class="select" id="tkUnit" required onchange="Views.onUnitSelectChange(this)">
-                      <option value="">-- Pilih Unit / Prodi / Organisasi --</option>
-                      ${unitOpts.map(o => `<option value="${esc(o)}" ${unitClean === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}
-                      <option value="__LAIN__" ${isCustom ? 'selected' : ''}>Unit Lain...</option>
-                    </select>
-                    <input class="input" id="tkUnitLain" value="${isCustom ? esc(unitClean) : ''}" placeholder="Tuliskan nama unit / organisasi lainnya..." style="margin-top:8px;${isCustom ? '' : 'display:none;'}" ${isCustom ? 'required' : ''} />
-                  `;
-                })()}
+                ` : `
+                  <input class="input" id="tkUnit" value="${esc(unitClean)}" required autocomplete="off" placeholder="Ketik untuk mencari (mis: PAI, HMPS, DEMA, atau unit lain)..." oninput="Views.filterUnitSuggest(this)" onblur="setTimeout(function(){Views.hideUnitSuggest();}, 160)" />
+                  <div id="tkUnitSuggest" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-sm);box-shadow:var(--shadow-lg);max-height:210px;overflow-y:auto;z-index:60;"></div>
+                `}
               </div>
               <div class="form-group">
                 <label class="form-label">No. WhatsApp Aktif *</label>
@@ -780,8 +759,7 @@ window.Views = window.Views || {};
     const urgensi = document.getElementById('tkUrgensi').value;
     const pemohon = (Store.user && Store.user.nama) ? Store.user.nama : document.getElementById('tkPemohon').value.trim();
     const nimNip = (Store.user && Store.user.nim_nip) ? Store.user.nim_nip : (document.getElementById('tkNimNip')?.value.trim() || '');
-    const unitVal = document.getElementById('tkUnit').value.trim();
-    const rawUnit = unitVal === '__LAIN__' ? (document.getElementById('tkUnitLain')?.value.trim() || '') : unitVal;
+    const rawUnit = document.getElementById('tkUnit').value.trim();
     const hp = document.getElementById('tkHp').value.trim();
     const email = Store.user ? Store.user.email : (document.getElementById('tkEmailPub')?.value.trim() || '');
     const judul = document.getElementById('tkJudul').value.trim();
@@ -925,18 +903,45 @@ window.Views = window.Views || {};
     `);
   };
 
-  window.Views.onUnitSelectChange = function (sel) {
-    const inp = document.getElementById('tkUnitLain');
-    if (!inp) return;
-    if (sel.value === '__LAIN__') {
-      inp.style.display = '';
-      inp.required = true;
-      inp.focus();
-    } else {
-      inp.style.display = 'none';
-      inp.required = false;
-      inp.value = '';
-    }
+  const UNIT_SUGGEST_LIST = [
+    { label: 'Pendidikan Agama Islam', keys: 'pendidikan agama islam pai' },
+    { label: 'Manajemen Pendidikan Islam', keys: 'manajemen pendidikan islam mpi' },
+    { label: 'Pendidikan Guru Madrasah Ibtidaiyah', keys: 'pendidikan guru madrasah ibtidaiyah pgmi' },
+    { label: 'Ekonomi Syariah', keys: 'ekonomi syariah es eksyar' },
+    { label: 'Pascasarjana', keys: 'pascasarjana s2 pasca' },
+    { label: 'HMPS PAI', keys: 'hmps pai himpunan' },
+    { label: 'HMPS MPI', keys: 'hmps mpi himpunan' },
+    { label: 'HMPS PGMI', keys: 'hmps pgmi himpunan' },
+    { label: 'HMPS ES', keys: 'hmps es ekonomi syariah himpunan' },
+    { label: 'DEMA', keys: 'dema dewan eksekutif mahasiswa' },
+    { label: 'SEMA', keys: 'sema senat mahasiswa' },
+    { label: 'FMBK', keys: 'fmbk forum' }
+  ];
+
+  window.Views.filterUnitSuggest = function (inp) {
+    const box = document.getElementById('tkUnitSuggest');
+    if (!box) return;
+    const q = String(inp.value || '').trim().toLowerCase();
+    if (!q) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    const hits = UNIT_SUGGEST_LIST.filter(x => x.keys.includes(q));
+    if (!hits.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    box.innerHTML = hits.map(h => `
+      <div onmousedown="Views.pickUnitSuggest('${esc(h.label)}')" style="padding:10px 14px;cursor:pointer;font-size:13.5px;border-bottom:1px solid var(--border-light);transition:background 100ms;" onmouseover="this.style.background='var(--bg-subtle)'" onmouseout="this.style.background=''">
+        ${esc(h.label)}
+      </div>
+    `).join('');
+    box.style.display = 'block';
+  };
+
+  window.Views.pickUnitSuggest = function (val) {
+    const inp = document.getElementById('tkUnit');
+    if (inp) inp.value = val;
+    Views.hideUnitSuggest();
+  };
+
+  window.Views.hideUnitSuggest = function () {
+    const box = document.getElementById('tkUnitSuggest');
+    if (box) box.style.display = 'none';
   };
 
   // ==========================================================================
