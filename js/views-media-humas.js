@@ -2721,7 +2721,7 @@
       type: document.getElementById('mcType').value,
       pillar: document.getElementById('mcPillar').value,
       status: document.getElementById('mcStatus').value,
-      date: (prev && prev.date) || deadline || '',
+      date: deadline || (prev && prev.date) || '',
       time: (prev && prev.time) || '',
       deadline: deadline,
       pic: picVal,
