@@ -160,7 +160,6 @@ window.Views = window.Views || {};
           <div style="display:flex;gap:12px;flex-wrap:wrap;">
             <a href="${u ? '#/ajukan' : '#/login'}" class="btn btn-gold">${icon('file-plus')} ${u ? 'Ajukan Layanan Sekarang' : 'Masuk / Daftar Akun'}</a>
             <a href="#/lacak-tiket" class="btn btn-white">${icon('ticket')} Lacak Status Tiket ${u && !isInternal ? '(' + Store.getMyTickets().length + ')' : ''}</a>
-            <a href="#/booking" class="btn btn-outline" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.3);">${icon('calendar-check')} Cek Jadwal &amp; Booking</a>
             ${isInternal ? `<a href="#/${Store.getHomeRoute()}" class="btn btn-gold">${icon('shield-check')} Kembali ke Dashboard ${esc(u.role)}</a>` : ''}
           </div>
         </div>
@@ -198,7 +197,7 @@ window.Views = window.Views || {};
         <div class="grid grid-3 mb-24">
           <div class="card" style="display:flex;gap:14px;align-items:flex-start;">
             <span class="drop-ico bg-gold-soft"><strong>01</strong></span>
-            <div><strong style="display:block;margin-bottom:4px;">Isi Form &amp; Cek Jadwal</strong><small style="color:var(--text-secondary);">Pilih layanan lalu isi rincian kebutuhan. Ketersediaan ruang dicek otomatis.</small></div>
+            <div><strong style="display:block;margin-bottom:4px;">Isi Form Pengajuan</strong><small style="color:var(--text-secondary);">Pilih layanan lalu isi rincian kebutuhan. Ketersediaan akan diverifikasi oleh Staf Sarpras / Admin.</small></div>
           </div>
           <div class="card" style="display:flex;gap:14px;align-items:flex-start;">
             <span class="drop-ico bg-blue-soft"><strong>02</strong></span>
@@ -737,16 +736,10 @@ window.Views = window.Views || {};
     const jmSelesai = document.getElementById('tkJamSelesai')?.value || '';
     const slot = (jmMulai && jmSelesai) ? (jmMulai + ' - ' + jmSelesai) : (document.getElementById('tkSlotJam')?.value || '');
     if (!box) return;
-    if (!ruang) {
-      box.innerHTML = '<span style="color:var(--text-muted);">ℹ️ Pilih ruangan di atas jika permohonan Anda memerlukan pemakaian ruang kampus.</span>';
-      return;
-    }
-    const conflict = Store.checkRoomConflict(ruang, tgl, slot);
-    if (conflict) {
-      box.innerHTML = `<div style="background:var(--err-bg);color:var(--err-text);padding:8px 12px;border-radius:8px;">⚠️ <strong>JADWAL TERISI:</strong> ${esc(ruang)} pada ${esc(tgl)} (${esc(slot)}) sudah tercatat untuk <em>"${esc(conflict.keperluan)}" (${esc(conflict.status)})</em>. Silakan pilih slot jam atau ruangan lain agar langsung disetujui!</div>`;
-    } else {
-      box.innerHTML = `<div style="background:var(--ok-bg);color:var(--ok-text);padding:8px 12px;border-radius:8px;">✅ <strong>TERSEDIA:</strong> ${esc(ruang)} kosong pada ${esc(tgl)} pukul ${esc(slot)} WIB dan siap dipesan.</div>`;
-    }
+    box.innerHTML = ruang
+      ? '<div style="background:var(--bg-subtle);color:var(--text-secondary);padding:8px 12px;border-radius:8px;border:1px solid var(--border-light);">ℹ️ Ketersediaan <strong>' + esc(ruang) + '</strong> pada ' + esc(tgl) + ' (' + esc(slot) + ' WIB) akan diverifikasi langsung oleh Staf Sarpras / Admin setelah pengajuan dikirim.</div>'
+      : '';
+    return;
   };
 
   window.Views.submitTiket = async function (e) {
@@ -779,10 +772,7 @@ window.Views = window.Views || {};
     if (suratFile) extras.push('Surat Peminjaman: ' + suratFile.name);
     const deskripsi = (nimNip && nimNip !== '-' ? '[NIM/NIP: ' + nimNip + '] ' : '') + (extras.length ? '[' + extras.join(' | ') + ']\n' : '') + deskripsiRaw;
 
-    if (ruang && Store.checkRoomConflict(ruang, tgl, slot)) {
-      App.toast('Ruangan yang dipilih sedang terisi pada jam tersebut. Silakan pilih jam/ruangan lain.', 'err');
-      return;
-    }
+    // Pengajuan ruang langsung masuk ke antrean verifikasi Staf Sarpras / Admin
 
     const seq = String(Store.data.tiket.length + 142).padStart(4, '0');
     const noTiket = 'SH-2026-' + seq;

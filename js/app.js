@@ -152,7 +152,6 @@
           <a href="#/servicedesk" class="nav-item" data-nav="servicedesk">${icon('headset')} SIM-HUMAS Servicedesk</a>
           <a href="#/ajukan" class="nav-item" data-nav="ajukan">${icon('file-plus')} Ajukan Layanan</a>
           <a href="#/lacak-tiket" class="nav-item" data-nav="lacak-tiket">${icon('ticket')} Pelacakan Tiket ${myCount ? `<span class="pill pill-warn" style="padding:1px 7px;font-size:11px;">${myCount}</span>` : ''}</a>
-          <a href="#/booking" class="nav-item" data-nav="booking">${icon('calendar-check')} Jadwal &amp; Booking</a>
         `;
       } else {
         const allowed = Store.getAllowedAdminModules();
@@ -260,7 +259,7 @@
             </div>
             <div class="sb-bottom-pinned">
               <a href="#/servicedesk" class="sb-link" data-nav="servicedesk">
-                <span class="sb-link-left">${icon('eye')} <span>Lihat Web Publik (4 Menu)</span></span>
+                <span class="sb-link-left">${icon('eye')} <span>Lihat Web Publik</span></span>
               </a>
             </div>
           `;
@@ -282,7 +281,6 @@
           ['servicedesk', 'SIM-HUMAS Servicedesk', 'headset'],
           ['ajukan', 'Ajukan Layanan (3-in-1)', 'file-plus'],
           ['lacak-tiket', 'Pelacakan Tiket', 'ticket'],
-          ['booking', 'Jadwal & Booking Fasilitas', 'calendar-check'],
           ...(!u ? [['login', 'Masuk Akun Kampus', 'log-in']] : [])
         ];
         drawer.innerHTML = `
@@ -306,8 +304,7 @@
           <a href="#/servicedesk" class="mb-item" data-nav="servicedesk">${icon('headset')}<span>Servicedesk</span></a>
           <a href="#/ajukan" class="mb-item" data-nav="ajukan">${icon('file-plus')}<span>Ajukan</span></a>
           <a href="#/lacak-tiket" class="mb-item" data-nav="lacak-tiket">${icon('ticket')}<span>Lacak Tiket</span></a>
-          <a href="#/booking" class="mb-item" data-nav="booking">${icon('calendar-check')}<span>Booking</span></a>
-          <a href="#/${u ? 'lacak-tiket' : 'login'}" class="mb-item" data-nav="${u ? 'lacak-tiket' : 'login'}">${icon('user')}<span>${u ? 'Akun' : 'Masuk'}</span></a>
+          <a href="#/${u ? 'profil' : 'login'}" class="mb-item" data-nav="${u ? 'profil' : 'login'}">${icon('user')}<span>${u ? 'Akun' : 'Masuk'}</span></a>
         `;
       } else if (u && (u.role === 'Koordinator Media' || u.role === 'Staf Media')) {
         bottomNav.innerHTML = `
@@ -583,8 +580,7 @@
         const publicMenus = [
           ['servicedesk', 'SIM-HUMAS Servicedesk & FAQ', 'Menu Utama'],
           ['ajukan', 'Ajukan Layanan (Mahasiswa / Dosen / Eksternal)', 'Formulir'],
-          ['lacak-tiket', 'Pelacakan Status Tiket & Unduh Surat', 'Pelacakan'],
-          ['booking', 'Jadwal & Booking Ruangan Kampus', 'Fasilitas']
+          ['lacak-tiket', 'Pelacakan Status Tiket & Unduh Surat', 'Pelacakan']
         ];
         publicMenus.forEach(m => { if (!s || m[1].toLowerCase().includes(s)) hits.push({ label: m[1], sub: m[2], route: m[0] }); });
         Store.getMyTickets().forEach(t => {
