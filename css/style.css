@@ -1020,6 +1020,11 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   border-radius: var(--radius-md);
   margin-bottom: 10px;
   overflow: hidden;
+  transition: border-color 0.22s ease, box-shadow 0.22s ease;
+}
+.faq-item.open {
+  border-color: var(--border);
+  box-shadow: 0 6px 18px rgba(11, 41, 69, 0.05);
 }
 .faq-q {
   width: 100%;
@@ -1033,13 +1038,32 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   font-weight: 700;
   color: var(--text-primary);
   text-align: left;
+  cursor: pointer;
 }
+.faq-q > svg {
+  flex-shrink: 0;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.faq-item.open .faq-q > svg { transform: rotate(180deg); }
 .faq-a {
-  display: none;
-  padding: 0 18px 16px 54px;
-  color: var(--text-secondary);
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
 }
-.faq-item.open .faq-a { display: block; }
+.faq-a-inner {
+  overflow: hidden;
+  padding: 0 18px 0 54px;
+  color: var(--text-secondary);
+  transition: padding-bottom 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.faq-item.open .faq-a {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.faq-item.open .faq-a-inner {
+  padding-bottom: 16px;
+}
 
 /* --- DECISION WORKSPACE --- */
 .decision-row {

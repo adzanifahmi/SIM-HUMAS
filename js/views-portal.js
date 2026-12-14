@@ -279,22 +279,35 @@ window.Views = window.Views || {};
         })()}
 
         <div class="sec-head"><h2 class="sec-title">Pertanyaan Umum (FAQ)</h2></div>
-        <div>
+        <div id="faqList">
           ${faqs.map((f, i) => `
             <div class="faq-item ${i === 0 ? 'open' : ''}">
-              <button type="button" class="faq-q" onclick="this.parentElement.classList.toggle('open')">
+              <button type="button" class="faq-q" onclick="Views.toggleFaq(this)">
                 <span style="display:flex;align-items:center;gap:12px;">
                   <span class="drop-ico bg-blue-soft" style="width:30px;height:30px;">${icon('headset')}</span>
                   <span>${f.q}</span>
                 </span>
                 ${icon('chevron-down')}
               </button>
-              <div class="faq-a">${f.a}</div>
+              <div class="faq-a"><div class="faq-a-inner">${f.a}</div></div>
             </div>
           `).join('')}
         </div>
       </div>
     `;
+  };
+
+  window.Views.toggleFaq = function (btn) {
+    const item = btn && btn.closest('.faq-item');
+    if (!item) return;
+    const list = item.parentElement;
+    const wasOpen = item.classList.contains('open');
+    if (list) {
+      list.querySelectorAll('.faq-item.open').forEach(function (el) {
+        el.classList.remove('open');
+      });
+    }
+    if (!wasOpen) item.classList.add('open');
   };
 
   window.Views.beranda = window.Views.servicedesk;
