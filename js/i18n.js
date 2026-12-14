@@ -1,12 +1,29 @@
 /**
  * ============================================================================
- * SIM-HUMAS — Site-Wide Bilingual Engine (ID <-> EN)
+ * SIM-HUMAS — Full Site-Wide Bilingual Engine (ID <-> EN)
  * ============================================================================
- * Translates all UI text nodes, placeholders, and titles across every page,
- * sidebar, navbar, modal, E-SimHumas card, and footer when EN mode is active,
- * while preserving original Indonesian text for instant lossless switch back.
+ * Layer 1: Instant curated dictionary for all UI chrome (0ms).
+ * Layer 2: Automatic cached live translation (Google Translate GTX + localStorage)
+ *          for any remaining Indonesian sentences, news titles/summaries, agendas,
+ *          and dynamic content so ZERO mixed-language text remains in EN mode.
  */
 (function () {
+  const CACHE_KEY = 'simhumas:tr_en_v1';
+  let _trCache = {};
+  try { _trCache = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {}; } catch (e) { _trCache = {}; }
+
+  function saveCache() {
+    try {
+      const keys = Object.keys(_trCache);
+      if (keys.length > 800) {
+        const trimmed = {};
+        keys.slice(-600).forEach(function (k) { trimmed[k] = _trCache[k]; });
+        _trCache = trimmed;
+      }
+      localStorage.setItem(CACHE_KEY, JSON.stringify(_trCache));
+    } catch (e) {}
+  }
+
   const EXACT_MAP = {
     // Top Strip & Connection
     'Portal Resmi Layanan Media, Humas & Sarana Prasarana Kampus': 'Official Campus Media, PR & Facilities Service Portal',
@@ -26,7 +43,10 @@
     'Masuk / Daftar Akun': 'Sign In / Register',
     'Masuk Akun Kampus': 'Campus Account Sign In',
     'Ajukan Layanan': 'Request Service',
+    'Ajukan Layanan Sekarang': 'Request Service Now',
     'Ajukan Layanan (3-in-1)': 'Request Service (3-in-1)',
+    'Lacak Status Tiket': 'Track Ticket Status',
+    'Cek Jadwal & Booking': 'Check Schedule & Booking',
     'Pelacakan Tiket': 'Track Ticket',
     'Jadwal & Booking': 'Schedule & Booking',
     'Jadwal & Booking Fasilitas': 'Facility Schedule & Booking',
@@ -42,6 +62,49 @@
     'Perbaikan': 'Maintenance',
     'Fasilitas': 'Facilities',
     'Inventaris': 'Inventory',
+
+    // Hero & Servicedesk
+    'PORTAL LAYANAN SATU PINTU': 'ONE-STOP SERVICE PORTAL',
+    '• PORTAL LAYANAN SATU PINTU': '• ONE-STOP SERVICE PORTAL',
+    'Selamat Datang di SIM-HUMAS Servicedesk': 'Welcome to SIM-HUMAS Servicedesk',
+    'LAYANAN TERSEDIA': 'AVAILABLE SERVICES',
+    'Layanan Tersedia': 'Available Services',
+    'Pilih layanan yang Anda butuhkan untuk membuka formulir pengajuan.': 'Select the service you need to open the request form.',
+    'Peminjaman Ruangan': 'Room Booking',
+    'Reservasi aula utama, ruang sidang, ruang rapat & laboratorium.': 'Reserve the main auditorium, seminar rooms, meeting rooms & laboratories.',
+    'Peminjaman Barang': 'Equipment Loan',
+    'Proyektor, mikrofon nirkabel, kamera, sound system & perlengkapan acara.': 'Projectors, wireless microphones, cameras, sound systems & event equipment.',
+    'Laporan Kerusakan': 'Damage Report',
+    'Lapor kendala AC, proyektor, listrik, jaringan WiFi & sanitasi.': 'Report issues with AC, projectors, electricity, WiFi networks & sanitation.',
+    'Publikasi Berita': 'News Publication',
+    'Rilis berita ke portal kampus, press release & media sosial resmi.': 'Publish news to the campus portal, press releases & official social media.',
+    'Dokumentasi/Kerjasama Kegiatan': 'Event Documentation & Partnership',
+    'Liputan foto/video acara, kerja sama kegiatan, kunjungan & kemitraan.': 'Photo/video event coverage, event collaborations, visits & partnerships.',
+    'Permintaan Desain': 'Design Request',
+    'Buka Formulir': 'Open Form',
+    'Isi Form & Cek Jadwal': 'Fill Form & Check Schedule',
+    'Pilih layanan lalu isi rincian kebutuhan. Ketersediaan ruang dicek otomatis.': 'Choose a service and fill in your request details. Room availability is checked automatically.',
+    'Simpan Bukti Tiket QR': 'Save QR Ticket Receipt',
+    'Dapatkan nomor tiket unik (mis. SH-2026-0136) sesaat setelah pengajuan dikirim.': 'Receive a unique ticket number (e.g. SH-2026-0136) right after submitting your request.',
+    'Pantau & Unduh Surat': 'Track & Download Letter',
+    'Cek progres di menu Pelacakan Tiket dan unduh surat persetujuan ber-QR.': 'Track progress in Ticket Tracking and download your QR-verified approval letter.',
+    'Berita & Press Release Terbaru': 'Latest News & Press Releases',
+    'Baca Berita Selengkapnya ↗': 'Read Full Article ↗',
+    'Agenda & Event Kehumasan': 'PR Agenda & Events',
+    'Informasi jadwal kegiatan dan agenda kehumasan kampus terkini (FYI).': 'Latest campus public relations schedule and events (FYI).',
+    'Belum ada agenda atau event kehumasan terjadwal saat ini.': 'No PR agenda or events scheduled at this time.',
+    'Liputan': 'Coverage',
+    'Konferensi Pers': 'Press Conference',
+    'Kerja Sama': 'Partnership',
+    'Seremonial': 'Ceremonial',
+    'Publikasi': 'Publication',
+    'Berita Kampus': 'Campus News',
+    'Pengumuman': 'Announcement',
+    'Pertanyaan Umum (FAQ)': 'Frequently Asked Questions (FAQ)',
+    'Siapa saja yang dapat menggunakan portal SIM-HUMAS ini?': 'Who can use this SIM-HUMAS portal?',
+    'Apa yang harus dilakukan setelah membuat akun?': 'What should I do after creating an account?',
+    'Bagaimana cara mengunduh surat izin atau bukti persetujuan?': 'How do I download an approval letter or permit?',
+    'Bagaimana agar pengajuan ruangan tidak ditolak karena jadwal bentrok?': 'How do I avoid room booking rejections due to schedule conflicts?',
 
     // Sidebar Groups & Modules
     'PUSAT PANTAU': 'CONTROL CENTER',
@@ -73,27 +136,6 @@
     'Pemohon Terdaftar': 'Registered Applicant',
     'Profil & E-Card': 'Profile & E-Card',
     'Profil Saya': 'My Profile',
-
-    // Public Portal & Servicedesk
-    'LAYANAN TERSEDIA': 'AVAILABLE SERVICES',
-    'Pilih layanan yang Anda butuhkan untuk membuka formulir pengajuan.': 'Select the service you need to open the request form.',
-    'Peminjaman Ruangan': 'Room Booking',
-    'Peminjaman Barang': 'Equipment Loan',
-    'Laporan Kerusakan': 'Damage Report',
-    'Publikasi Berita': 'News Publication',
-    'Dokumentasi/Kerjasama Kegiatan': 'Event Documentation & Partnership',
-    'Permintaan Desain': 'Design Request',
-    'Buka Formulir': 'Open Form',
-    'Berita & Press Release Terbaru': 'Latest News & Press Releases',
-    'Baca Berita Selengkapnya ↗': 'Read Full Article ↗',
-    'Agenda & Event Kehumasan': 'PR Agenda & Events',
-    'Informasi jadwal kegiatan dan agenda kehumasan kampus terkini (FYI).': 'Latest campus public relations schedule and events (FYI).',
-    'Belum ada agenda atau event kehumasan terjadwal saat ini.': 'No PR agenda or events scheduled at this time.',
-    'Pertanyaan Umum (FAQ)': 'Frequently Asked Questions (FAQ)',
-    'Siapa saja yang dapat menggunakan portal SIM-HUMAS ini?': 'Who can use this SIM-HUMAS portal?',
-    'Apa yang harus dilakukan setelah membuat akun?': 'What should I do after creating an account?',
-    'Bagaimana cara mengunduh surat izin atau bukti persetujuan?': 'How do I download an approval letter or permit?',
-    'Bagaimana agar pengajuan ruangan tidak ditolak karena jadwal bentrok?': 'How do I avoid room booking rejections due to schedule conflicts?',
 
     // Profile & E-SimHumas Card
     'PROFIL STAF & KARTU DIGITAL': 'STAFF PROFILE & DIGITAL CARD',
@@ -140,53 +182,7 @@
     '5. Tanggal': '5. Day',
     'Pilih Provinsi → Kab/Kota → Tahun → Bulan → Tanggal.': 'Select Province → City/Regency → Year → Month → Day.',
 
-    // Forms (Ajukan Layanan)
-    'FORMULIR LAYANAN': 'SERVICE REQUEST FORM',
-    'Ajukan Layanan Resmi SIM-HUMAS': 'Submit Official SIM-HUMAS Service Request',
-    'Lengkapi rincian kebutuhan Anda dan dapatkan bukti tiket ber-QR secara instan.': 'Complete your request details and receive an instant QR ticket receipt.',
-    'Jenis Layanan *': 'Service Type *',
-    'Tingkat Urgensi': 'Urgency Level',
-    'Rendah': 'Low',
-    'Sedang': 'Medium',
-    'Tinggi': 'High',
-    'Darurat': 'Urgent',
-    'Nama Lengkap Pemohon': 'Applicant Full Name',
-    'Unit / Prodi / Organisasi *': 'Unit / Program / Organization *',
-    'Judul / Perihal Permohonan *': 'Request Title / Subject *',
-    'Pilih Ruangan *': 'Select Room *',
-    'Estimasi Jumlah Peserta *': 'Estimated Participants *',
-    'Tanggal Pemakaian *': 'Usage Date *',
-    'Jam Mulai *': 'Start Time *',
-    'Jam Selesai *': 'End Time *',
-    'Upload Surat Peminjaman (PDF / Gambar / Doc)': 'Upload Loan Request Letter (PDF / Image / Doc)',
-    'Susunan Acara Singkat *': 'Brief Event Rundown *',
-    'Kategori Fasilitas Rusak *': 'Damaged Facility Category *',
-    'Lokasi / Gedung / Ruang *': 'Location / Building / Room *',
-    'Kirim Pengajuan Layanan': 'Submit Service Request',
-    'Ubah Identitas': 'Edit Identity',
-
-    // Verification Page
-    'Verifikasi Dokumen Resmi': 'Official Document Verification',
-    'DOKUMEN ASLI & TERVERIFIKASI': 'AUTHENTIC & VERIFIED DOCUMENT',
-    'Bukti Persetujuan Layanan Resmi': 'Official Service Approval Letter',
-    'KARTU IDENTITAS ASLI & TERVERIFIKASI': 'AUTHENTIC & VERIFIED ID CARD',
-    'Kartu Identitas Staf Resmi': 'Official Staff Identity Card',
-    'TIDAK TERVERIFIKASI': 'UNVERIFIED',
-    'Dokumen / Kartu Tidak Ditemukan': 'Document / Card Not Found',
-    'VALIDASI DOKUMEN & IDENTITAS': 'DOCUMENT & IDENTITY VALIDATION',
-    'Verifikasi QR SIM-HUMAS': 'SIM-HUMAS QR Verification',
-    'Verifikasi': 'Verify',
-    'Cek': 'Check',
-
-    // Media Center & Humas Center
-    'RINGKASAN MEDIA CENTER': 'MEDIA CENTER OVERVIEW',
-    'Buka Kalender': 'Open Calendar',
-    'Tambah Idea': 'Add Idea',
-    'Tulis Konten': 'Create Content',
-    'Buat Baru': 'Create New',
-    'Konten bulan ini': 'Content this month',
-    'semua status • klik lihat': 'all statuses • click to view',
-    'belum dimulai • klik lihat': 'not started • click to view',
+    // Statuses & Common Buttons
     'Terjadwal': 'Scheduled',
     'Berlangsung': 'Ongoing',
     'Revisi': 'Revision',
@@ -199,54 +195,6 @@
     'Persiapan': 'Preparation',
     'Terbit': 'Published',
     'Sudah Terbit': 'Published',
-    'MANAJEMEN KAMPANYE': 'CAMPAIGN MANAGEMENT',
-    'Unduh Daftar': 'Download List',
-    'Tambah Campaign': 'Add Campaign',
-    'Semua status': 'All statuses',
-    'Semua platform': 'All platforms',
-    'Galeri': 'Gallery',
-    'Daftar': 'List',
-    'Periode': 'Period',
-    'Penanggung jawab': 'Person in charge',
-    'Konten dibuat': 'Content created',
-    'Progress tayang': 'Publish progress',
-    'Lihat performa': 'View performance',
-    'Belum ada campaign.': 'No campaigns yet.',
-    'KHUSUS TIM HUMAS & KEPALA UNIT': 'PR TEAM & UNIT HEAD ONLY',
-    'Humas Center Dashboard': 'PR Center Dashboard',
-    'Buat Press Release': 'Create Press Release',
-    'Jadwalkan Konferensi Pers': 'Schedule Press Conference',
-    'Monitoring Pemberitaan': 'News Monitoring',
-    'Press Release Terbit': 'Published Press Releases',
-    'Permintaan Publikasi': 'Publication Requests',
-    'Dokumentasi & Mitra': 'Documentation & Partners',
-    'TREN EKSPOSUR & SENTIMEN MEDIA': 'MEDIA EXPOSURE & SENTIMENT TREND',
-    'INDEKS RESPONS HUMAS': 'PR RESPONSE INDEX',
-    'Belum Ada Data': 'No Data Yet',
-    'Status Portal Humas': 'PR Portal Status',
-    'Berita & Press Release': 'News & Press Releases',
-    'Database Kontak Media & Mitra': 'Media & Partner Contacts',
-    'Daftar Kontak Media, Jurnalis & Mitra': 'Media, Journalist & Partner Directory',
-    'Tambah Database': 'Add Contact',
-    'Tambah Agenda': 'Add Event',
-    'Belum ada data kontak media & mitra.': 'No media & partner contacts yet.',
-    'Belum ada agenda atau event kehumasan.': 'No PR agenda or events yet.',
-    'NAMA': 'NAME',
-    'INSTANSI': 'ORGANIZATION',
-    'KATEGORI': 'CATEGORY',
-    'JABATAN': 'POSITION',
-    'KONTAK': 'CONTACT',
-    'AKSI': 'ACTIONS',
-
-    // Reports & Common Buttons
-    'LAPORAN OPERASIONAL & ARSIP': 'OPERATIONAL REPORTS & ARCHIVE',
-    'Ringkasan Layanan & Fasilitas': 'Services & Facilities Summary',
-    'Ekspor Excel': 'Export Excel',
-    'Ekspor PDF': 'Export PDF',
-    'Surat Masuk (Unik)': 'Incoming Requests (Unique)',
-    'Surat Keluar': 'Outgoing Letters',
-    'Tindak Lanjut Tertunda': 'Pending Follow-ups',
-    'Reservasi Fasilitas': 'Facility Reservations',
     'Batal': 'Cancel',
     'Simpan': 'Save',
     'Simpan Perubahan': 'Save Changes',
@@ -258,11 +206,19 @@
     'Tutup': 'Close',
     'Kelola': 'Manage',
     'Cetak': 'Print',
+    'Staf Media': 'Media Staff',
+    'Koordinator Media': 'Media Coordinator',
+    'Staf Sarpras': 'Facilities Staff',
+    'Kepala Unit': 'Unit Head',
+    'Mahasiswa': 'Student',
+    'Dosen & Tendik': 'Lecturer & Staff',
+    'Eksternal': 'External',
     'Layanan Administrasi & Sarana Prasarana Terpadu': 'Integrated Administration & Campus Facilities Services'
   };
 
   const PHRASE_RULES = [
     [/^Workspace Internal:\s*/i, 'Internal Workspace: '],
+    [/^Kembali ke Dashboard\s+/i, 'Back to Dashboard — '],
     [/^Selamat pagi,/i, 'Good morning,'],
     [/^Selamat siang,/i, 'Good afternoon,'],
     [/^Selamat sore,/i, 'Good afternoon,'],
@@ -272,7 +228,8 @@
     [/^(\d+)\s+campaign$/i, '$1 campaigns'],
     [/^Aktif\s*•\s*/i, 'Active • '],
     [/^© 2026 SIM-HUMAS\. Hak Cipta Dilindungi Undang-Undang\.$/i, '© 2026 SIM-HUMAS. All Rights Reserved.'],
-    [/^Diurutkan dari berita terbaru\./i, 'Sorted from latest news.'],
+    [/Diurutkan dari berita terbaru\.\s*Geser ke kiri untuk melihat hingga 7 berita terakhir\./i, 'Sorted from latest news. Swipe left to view up to the last 7 articles.'],
+    [/Diurutkan dari berita terbaru\.\s*Klik berita untuk membaca selengkapnya\./i, 'Sorted from latest news. Click an article to read more.'],
     [/^Terverifikasi resmi oleh\s*/i, 'Officially verified by '],
     [/^Nomor Registrasi:/i, 'Registration No.:'],
     [/^Pemohon:/i, 'Applicant:'],
@@ -281,12 +238,12 @@
     [/^Lokasi \/ Jadwal:/i, 'Location / Schedule:'],
     [/^Tanda Tangan Digital:/i, 'Digital Signature:'],
     [/^Status Terdaftar:/i, 'Registered Status:'],
-    [/^Keamanan:/i, 'Security:'],
-    [/^Unit:\s*/i, 'Unit: ']
+    [/^Keamanan:/i, 'Security:']
   ];
 
   const PLACEHOLDER_MAP = {
     'Cari nama campaign, brand, klien...': 'Search campaign name, brand, client...',
+    'Cari judul, isi catatan, tags...': 'Search title, notes, tags...',
     'Filter laporan...': 'Filter reports...',
     'Contoh: 081234567890': 'e.g. 081234567890',
     'Contoh: 2077011628': 'e.g. 2077011628',
@@ -300,21 +257,98 @@
   let _lang = localStorage.getItem('simhumas:lang') || 'id';
   let _observer = null;
   let _rafId = null;
+  let _pendingNodes = [];
+  let _batchTimer = null;
 
-  function translateText(raw) {
-    if (!raw || typeof raw !== 'string') return raw;
+  function looksTranslatableText(str) {
+    const s = str.trim();
+    if (s.length < 3) return false;
+    if (/^[0-9\s\-\/\.\:\,\•\%\+\(\)\|\!\?]+$/.test(s)) return false;
+    if (/^(https?:\/\/|#|SH-|AG-|KTK-|EVT-|BRT-|INV-|PR-|MNT-|DAM-|HMAC-)/i.test(s)) return false;
+    if (/@/.test(s) && s.indexOf(' ') === -1) return false;
+    if (/^(SIM-HUMAS|E-SIMHUMAS|VERIFIED QR|ID|EN|INTERNAL|FAQ|SLA|KPI|DAM|AI|PDF|CSV|PNG|GAS)$/i.test(s)) return false;
+    return /[a-zA-Z]{2,}/.test(s);
+  }
+
+  function translateSync(raw) {
+    if (!raw || typeof raw !== 'string') return { text: raw, done: true };
     const trimmed = raw.trim();
-    if (!trimmed) return raw;
+    if (!trimmed) return { text: raw, done: true };
     if (EXACT_MAP[trimmed]) {
-      return raw.replace(trimmed, EXACT_MAP[trimmed]);
+      return { text: raw.replace(trimmed, EXACT_MAP[trimmed]), done: true };
+    }
+    if (_trCache[trimmed]) {
+      return { text: raw.replace(trimmed, _trCache[trimmed]), done: true };
     }
     for (let i = 0; i < PHRASE_RULES.length; i++) {
       if (PHRASE_RULES[i][0].test(trimmed)) {
         const replaced = trimmed.replace(PHRASE_RULES[i][0], PHRASE_RULES[i][1]);
-        return raw.replace(trimmed, replaced);
+        return { text: raw.replace(trimmed, replaced), done: true };
       }
     }
-    return raw;
+    return { text: raw, done: false };
+  }
+
+  async function flushLiveTranslations() {
+    if (_lang !== 'en' || !_pendingNodes.length) { _pendingNodes = []; return; }
+    const batch = _pendingNodes.splice(0, 24);
+    const uniqueMap = {};
+    batch.forEach(function (item) {
+      if (!uniqueMap[item.key]) uniqueMap[item.key] = [];
+      uniqueMap[item.key].push(item);
+    });
+    const keys = Object.keys(uniqueMap).filter(function (k) { return !_trCache[k]; });
+    if (!keys.length) {
+      batch.forEach(function (item) {
+        if (_lang === 'en' && _trCache[item.key] && item.node && item.node.parentElement) {
+          item.node.nodeValue = item.orig.replace(item.key, _trCache[item.key]);
+        }
+      });
+      if (_pendingNodes.length) _batchTimer = setTimeout(flushLiveTranslations, 80);
+      return;
+    }
+
+    const sep = '\n|||\n';
+    const joined = keys.join(sep);
+    try {
+      const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=id&tl=en&dt=t&q=' + encodeURIComponent(joined);
+      const resp = await fetch(url);
+      if (resp.ok) {
+        const data = await resp.json();
+        const translatedFull = Array.isArray(data && data[0])
+          ? data[0].map(function (seg) { return seg && seg[0] ? seg[0] : ''; }).join('')
+          : '';
+        const parts = translatedFull.split(/\s*\|\|\|\s*/);
+        if (parts.length === keys.length) {
+          keys.forEach(function (k, idx) {
+            const val = String(parts[idx] || '').trim();
+            if (val) _trCache[k] = val;
+          });
+        } else {
+          // Fallback: translate individually in parallel if separator split shifted
+          await Promise.all(keys.slice(0, 10).map(async function (k) {
+            try {
+              const r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=id&tl=en&dt=t&q=' + encodeURIComponent(k));
+              if (!r.ok) return;
+              const d = await r.json();
+              const t = Array.isArray(d && d[0]) ? d[0].map(s => s && s[0] ? s[0] : '').join('').trim() : '';
+              if (t) _trCache[k] = t;
+            } catch (e) {}
+          }));
+        }
+        saveCache();
+        if (_lang === 'en') {
+          batch.forEach(function (item) {
+            if (_trCache[item.key] && item.node && item.node.parentElement) {
+              item.node.nodeValue = item.orig.replace(item.key, _trCache[item.key]);
+            }
+          });
+        }
+      }
+    } catch (e) {}
+    if (_pendingNodes.length && _lang === 'en') {
+      _batchTimer = setTimeout(flushLiveTranslations, 120);
+    }
   }
 
   function walkAndApply(root, lang) {
@@ -325,6 +359,7 @@
         if (!p) return NodeFilter.FILTER_REJECT;
         const tag = p.tagName;
         if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'CODE' || tag === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
+        if (p.closest && p.closest('.ecard-name, .user-avatar, .lang-toggle')) return NodeFilter.FILTER_REJECT;
         if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
         return NodeFilter.FILTER_ACCEPT;
       }
@@ -334,8 +369,12 @@
     while ((n = walker.nextNode())) {
       if (lang === 'en') {
         if (n.__simOrigId === undefined) n.__simOrigId = n.nodeValue;
-        const tr = translateText(n.__simOrigId);
-        if (tr !== n.nodeValue) n.nodeValue = tr;
+        const res = translateSync(n.__simOrigId);
+        if (res.text !== n.nodeValue) n.nodeValue = res.text;
+        if (!res.done && looksTranslatableText(n.__simOrigId)) {
+          const key = n.__simOrigId.trim();
+          _pendingNodes.push({ node: n, orig: n.__simOrigId, key: key });
+        }
       } else if (n.__simOrigId !== undefined && n.nodeValue !== n.__simOrigId) {
         n.nodeValue = n.__simOrigId;
       }
@@ -345,12 +384,18 @@
       root.querySelectorAll('input[placeholder], textarea[placeholder]').forEach(function (el) {
         if (lang === 'en') {
           if (el.dataset.simOrigPh === undefined) el.dataset.simOrigPh = el.placeholder;
-          const mapped = PLACEHOLDER_MAP[el.dataset.simOrigPh];
+          const orig = el.dataset.simOrigPh;
+          const mapped = PLACEHOLDER_MAP[orig] || _trCache[orig];
           if (mapped && el.placeholder !== mapped) el.placeholder = mapped;
         } else if (el.dataset.simOrigPh !== undefined && el.placeholder !== el.dataset.simOrigPh) {
           el.placeholder = el.dataset.simOrigPh;
         }
       });
+    }
+
+    if (lang === 'en' && _pendingNodes.length) {
+      if (_batchTimer) clearTimeout(_batchTimer);
+      _batchTimer = setTimeout(flushLiveTranslations, 50);
     }
   }
 
@@ -375,6 +420,8 @@
     getLang: function () { return _lang; },
     apply: function (lang) {
       _lang = (lang === 'en') ? 'en' : 'id';
+      _pendingNodes = [];
+      if (_batchTimer) { clearTimeout(_batchTimer); _batchTimer = null; }
       document.documentElement.lang = _lang;
       localStorage.setItem('simhumas:lang', _lang);
       ensureObserver();
