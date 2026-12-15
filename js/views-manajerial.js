@@ -375,7 +375,7 @@ window.Views = window.Views || {};
     const finalNote = [sol, note].filter(Boolean).join(' — ');
     Store.mutate(function (s) {
       const t = s.tiket.find(x => x.no_tiket === noTiket);
-      if (t) { t.status = status; t.catatan_keputusan = finalNote; if (status === 'Disetujui') t.konflik_info = ''; }
+      if (t) { t.status = status; t.catatan_keputusan = finalNote; if (status === 'Disetujui') { t.konflik_info = ''; if (Store.user) t.disetujui_oleh = (Store.user.nama || Store.role) + ' (' + Store.role + ')'; } }
       s.logs.unshift({
         timestamp: new Date().toLocaleTimeString('id-ID'),
         email: (Store.user && Store.user.email) || 'kepala.unit@kampus.ac.id',

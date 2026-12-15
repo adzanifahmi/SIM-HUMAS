@@ -681,8 +681,8 @@ window.Views = window.Views || {};
             <!-- Field Dinamis Khusus Sesuai Jenis Layanan -->
             <div id="tkDynamicFields" style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;margin-bottom:14px;border:1px solid var(--border-light);"></div>
 
-            <!-- Nomor Surat & Upload Surat (Semua Layanan kecuali Publikasi Berita) -->
-            <div id="tkSuratSection" style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;margin-bottom:14px;border:1px solid var(--border-light);${selectedJenis === 'Publikasi Berita' ? 'display:none;' : ''}">
+            <!-- Nomor Surat & Upload Surat (Semua Layanan kecuali Publikasi Berita & Laporan Kerusakan) -->
+            <div id="tkSuratSection" style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;margin-bottom:14px;border:1px solid var(--border-light);${(selectedJenis === 'Publikasi Berita' || selectedJenis === 'Laporan Kerusakan') ? 'display:none;' : ''}">
               <div class="grid grid-2">
                 <div class="form-group" style="margin-bottom:6px;">
                   <label class="form-label">Nomor Surat (Opsional)</label>
@@ -761,7 +761,7 @@ window.Views = window.Views || {};
     }
     if (grpDesk) grpDesk.style.display = jenis === 'Laporan Kerusakan' ? 'none' : '';
     const secSurat = document.getElementById('tkSuratSection');
-    if (secSurat) secSurat.style.display = jenis === 'Publikasi Berita' ? 'none' : '';
+    if (secSurat) secSurat.style.display = (jenis === 'Publikasi Berita' || jenis === 'Laporan Kerusakan') ? 'none' : '';
 
     const besok = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
     const lusa = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
@@ -2982,7 +2982,10 @@ window.Views = window.Views || {};
             ${esc(t.target_selesai)}
             ${sla ? `<span class="pill pill-err" style="display:inline-flex;margin-top:3px;font-size:10.5px;">⏰ SLA</span>` : ''}
           </td>
-          <td style="white-space:nowrap;">${statusPill(t.status)}</td>
+          <td style="white-space:nowrap;">
+            ${statusPill(t.status)}
+            ${(Store.role === 'Super Admin' || Store.role === 'Kepala Unit') && t.status === 'Disetujui' && t.disetujui_oleh ? `<small style="display:block;color:var(--text-muted);font-size:10.5px;margin-top:4px;white-space:normal;max-width:150px;">Oleh: <strong>${esc(t.disetujui_oleh)}</strong></small>` : ''}
+          </td>
           <td>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               ${canAct ? `
@@ -3019,6 +3022,9 @@ window.Views = window.Views || {};
       if (tk) {
         tk.status = newStatus;
         if (catatan) tk.catatan_keputusan = catatan;
+        if (newStatus === 'Disetujui' && Store.user) {
+          tk.disetujui_oleh = (Store.user.nama || Store.role) + ' (' + Store.role + ')';
+        }
       }
     });
     Views.renderTiketRows();
@@ -3052,6 +3058,7 @@ window.Views = window.Views || {};
         <div><small style="color:var(--text-muted);display:block;">Lokasi / Jadwal</small><strong>${esc(t.lokasi)}</strong></div>
         <div><small style="color:var(--text-muted);display:block;">PIC Penangan</small><strong>${esc(t.pic)}</strong></div>
         <div><small style="color:var(--text-muted);display:block;">Urgensi / Target</small><strong>${esc(t.urgensi)} • ${esc(t.target_selesai)}</strong></div>
+        ${(Store.role === 'Super Admin' || Store.role === 'Kepala Unit') && t.status === 'Disetujui' && t.disetujui_oleh ? `<div style="grid-column:1/-1;"><small style="color:var(--text-muted);display:block;">Disetujui Oleh</small><strong>${esc(t.disetujui_oleh)}</strong></div>` : ''}
       </div>
       ${UIHelpers.renderTiketMetaBox ? UIHelpers.renderTiketMetaBox(t, false) : `<p style="color:var(--text-secondary);margin:0 0 16px;">${esc(t.deskripsi)}</p>`}
       ${t.status === 'Revisi' ? `
@@ -3110,7 +3117,7 @@ window.Views = window.Views || {};
     const catatan = document.getElementById('mdTiketNote').value.trim();
     Store.mutate(function (s) {
       const t = s.tiket.find(x => x.no_tiket === noTiket);
-      if (t) { t.status = status; if (pic) t.pic = pic; t.catatan_keputusan = catatan; }
+      if (t) { t.status = status; if (pic) t.pic = pic; t.catatan_keputusan = catatan; if (status === 'Disetujui' && Store.user) t.disetujui_oleh = (Store.user.nama || Store.role) + ' (' + Store.role + ')'; }
     });
     App.closeModal();
     App.rerenderActive();
