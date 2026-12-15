@@ -44,12 +44,20 @@ window.Views = window.Views || {};
   // 1. INVENTARIS & MANAJEMEN ASET (Sesuai Stitch #13)
   // --------------------------------------------------------------------------
   window.Views.inventaris = function () {
-    const list = Store.data.inventaris;
-    const total = 244 + list.length;
-    const baik = 197 + list.filter(a => a.kondisi === 'Baik').length;
-    const ringan = 24 + list.filter(a => a.kondisi === 'Rusak Ringan').length;
-    const sedang = 14 + list.filter(a => a.kondisi === 'Rusak Sedang').length;
-    const berat = 9 + list.filter(a => a.kondisi === 'Rusak Berat').length;
+    const list = Store.data.inventaris || [];
+    const total = list.length;
+    const totalNilai = list.reduce(function (sum, a) { return sum + Number(a.harga || 0); }, 0);
+    const baik = list.filter(a => a.kondisi === 'Baik').length;
+    const ringan = list.filter(a => a.kondisi === 'Rusak Ringan').length;
+    const sedang = list.filter(a => a.kondisi === 'Rusak Sedang').length;
+    const berat = list.filter(a => a.kondisi === 'Rusak Berat').length;
+    const pct = function (n) { return total ? Math.round((n / total) * 100) : 0; };
+    const pBaik = pct(baik), pRingan = pct(ringan), pSedang = pct(sedang), pBerat = pct(berat);
+    const circ = 289;
+    const dBaik = total ? (baik / total) * circ : 0;
+    const dRingan = total ? (ringan / total) * circ : 0;
+    const dSedang = total ? (sedang / total) * circ : 0;
+    const dBerat = total ? (berat / total) * circ : 0;
 
     return `
       <div class="container">
@@ -70,12 +78,12 @@ window.Views = window.Views || {};
           <div class="card card-navy stat-card">
             <span class="stat-label" style="color:rgba(255,255,255,0.75);">Total Aset</span>
             <div class="stat-val tabular">${total} <small style="font-size:14px;">Unit</small></div>
-            <small style="color:var(--gold);">Total Nilai: Rp 3.450.000.000</small>
+            <small style="color:var(--gold);">Total Nilai: ${rp(totalNilai)}</small>
           </div>
-          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Baik</span><span class="pill pill-ok">80%</span></div><div class="stat-val tabular">${baik}</div><div class="prog-track"><div class="prog-fill" style="width:80%;background:#15803D;"></div></div></div>
-          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Rusak Ringan</span><span class="pill pill-warn">10%</span></div><div class="stat-val tabular">${ringan}</div><div class="prog-track"><div class="prog-fill" style="width:10%;background:#D97706;"></div></div></div>
-          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Rusak Sedang</span><span class="pill pill-warn">6%</span></div><div class="stat-val tabular">${sedang}</div><div class="prog-track"><div class="prog-fill" style="width:6%;background:#EA580C;"></div></div></div>
-          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Rusak Berat</span><span class="pill pill-err">4%</span></div><div class="stat-val tabular">${berat}</div><div class="prog-track"><div class="prog-fill" style="width:4%;background:#B42318;"></div></div></div>
+          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Baik</span><span class="pill pill-ok">${pBaik}%</span></div><div class="stat-val tabular">${baik}</div><div class="prog-track"><div class="prog-fill" style="width:${pBaik}%;background:#15803D;"></div></div></div>
+          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Rusak Ringan</span><span class="pill pill-warn">${pRingan}%</span></div><div class="stat-val tabular">${ringan}</div><div class="prog-track"><div class="prog-fill" style="width:${pRingan}%;background:#D97706;"></div></div></div>
+          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Rusak Sedang</span><span class="pill pill-warn">${pSedang}%</span></div><div class="stat-val tabular">${sedang}</div><div class="prog-track"><div class="prog-fill" style="width:${pSedang}%;background:#EA580C;"></div></div></div>
+          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Rusak Berat</span><span class="pill pill-err">${pBerat}%</span></div><div class="stat-val tabular">${berat}</div><div class="prog-track"><div class="prog-fill" style="width:${pBerat}%;background:#B42318;"></div></div></div>
         </div>
 
         <div class="grid grid-3-2 mb-24">
@@ -83,18 +91,21 @@ window.Views = window.Views || {};
             <div class="sec-head"><h2 class="sec-title">Distribusi Kondisi Aset</h2><small style="color:var(--text-muted);">Pembaruan terakhir: Hari ini</small></div>
             <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
               <svg width="140" height="140" viewBox="0 0 120 120">
-                <circle cx="60" cy="60" r="46" fill="none" stroke="#166534" stroke-width="16" stroke-dasharray="231 289" transform="rotate(-90 60 60)"/>
-                <circle cx="60" cy="60" r="46" fill="none" stroke="#CA8A04" stroke-width="16" stroke-dasharray="29 289" stroke-dashoffset="-231" transform="rotate(-90 60 60)"/>
-                <circle cx="60" cy="60" r="46" fill="none" stroke="#C2410C" stroke-width="16" stroke-dasharray="17 289" stroke-dashoffset="-260" transform="rotate(-90 60 60)"/>
-                <circle cx="60" cy="60" r="46" fill="none" stroke="#B42318" stroke-width="16" stroke-dasharray="12 289" stroke-dashoffset="-277" transform="rotate(-90 60 60)"/>
+                <circle cx="60" cy="60" r="46" fill="none" stroke="var(--border)" stroke-width="16"/>
+                ${total ? `
+                  <circle cx="60" cy="60" r="46" fill="none" stroke="#166534" stroke-width="16" stroke-dasharray="${dBaik} ${circ}" transform="rotate(-90 60 60)"/>
+                  <circle cx="60" cy="60" r="46" fill="none" stroke="#CA8A04" stroke-width="16" stroke-dasharray="${dRingan} ${circ}" stroke-dashoffset="${-dBaik}" transform="rotate(-90 60 60)"/>
+                  <circle cx="60" cy="60" r="46" fill="none" stroke="#C2410C" stroke-width="16" stroke-dasharray="${dSedang} ${circ}" stroke-dashoffset="${-(dBaik + dRingan)}" transform="rotate(-90 60 60)"/>
+                  <circle cx="60" cy="60" r="46" fill="none" stroke="#B42318" stroke-width="16" stroke-dasharray="${dBerat} ${circ}" stroke-dashoffset="${-(dBaik + dRingan + dSedang)}" transform="rotate(-90 60 60)"/>
+                ` : ''}
                 <text x="60" y="58" text-anchor="middle" font-size="20" font-weight="800" fill="currentColor">${total}</text>
                 <text x="60" y="73" text-anchor="middle" font-size="10" fill="var(--text-muted)">Total Unit</text>
               </svg>
               <div style="flex:1;display:flex;flex-direction:column;gap:8px;min-width:210px;">
-                <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Baik</span><strong>${baik} Unit (80%)</strong></div>
-                <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Rusak Ringan</span><strong>${ringan} Unit (10%)</strong></div>
-                <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Rusak Sedang</span><strong>${sedang} Unit (6%)</strong></div>
-                <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Rusak Berat</span><strong>${berat} Unit (4%)</strong></div>
+                <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Baik</span><strong>${baik} Unit (${pBaik}%)</strong></div>
+                <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Rusak Ringan</span><strong>${ringan} Unit (${pRingan}%)</strong></div>
+                <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Rusak Sedang</span><strong>${sedang} Unit (${pSedang}%)</strong></div>
+                <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Rusak Berat</span><strong>${berat} Unit (${pBerat}%)</strong></div>
               </div>
             </div>
           </div>
@@ -106,7 +117,7 @@ window.Views = window.Views || {};
                   <h3 style="margin:0 0 4px;">Pindai &amp; Cetak Label QR Aset</h3>
                   <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">Verifikasi kondisi fisik dan lokasi penempatan aset secara instan.</p>
                 </div>
-                <button type="button" class="btn btn-navy btn-sm" onclick="Views.openAsetQR(Store.data.inventaris[0].kode_aset)">${icon('qr')} Lihat QR</button>
+                <button type="button" class="btn btn-navy btn-sm" onclick="Store.data.inventaris[0] ? Views.openAsetQR(Store.data.inventaris[0].kode_aset) : App.toast('Belum ada aset untuk dicetak QR-nya.','warn')">${icon('qr')} Lihat QR</button>
               </div>
             </div>
             <div class="card">
