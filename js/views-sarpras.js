@@ -69,7 +69,8 @@ window.Views = window.Views || {};
           </div>
           <div class="page-actions">
             <button type="button" class="btn btn-outline btn-sm" onclick="App.exportCSV('inventaris-aset.csv', Store.data.inventaris)">${icon('download')} Ekspor Excel / CSV</button>
-            <button type="button" class="btn btn-navy btn-sm" onclick="App.toast('Mode Stock Opname aktif! Gunakan tombol QR pada tiap baris.','ok')">${icon('check-square')} Mulai Stock Opname</button>
+            <button type="button" class="btn btn-navy btn-sm" onclick="Views.openStockOpnameModal()">${icon('check-square')} Mulai Stock Opname</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="Views.openCameraAddAsetModal()">${icon('camera')} Input via Kamera</button>
             <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddAsetModal()">${icon('plus')} Tambah Aset Baru</button>
           </div>
         </div>
@@ -117,7 +118,10 @@ window.Views = window.Views || {};
                   <h3 style="margin:0 0 4px;">Pindai &amp; Cetak Label QR Aset</h3>
                   <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">Verifikasi kondisi fisik dan lokasi penempatan aset secara instan.</p>
                 </div>
-                <button type="button" class="btn btn-navy btn-sm" onclick="Store.data.inventaris[0] ? Views.openAsetQR(Store.data.inventaris[0].kode_aset) : App.toast('Belum ada aset untuk dicetak QR-nya.','warn')">${icon('qr')} Lihat QR</button>
+                <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-gold btn-sm" onclick="Views.openQrScannerModal()">${icon('camera')} Pindai QR</button>
+                  <button type="button" class="btn btn-navy btn-sm" onclick="Store.data.inventaris[0] ? Views.openAsetQR(Store.data.inventaris[0].kode_aset) : App.toast('Belum ada aset untuk dicetak QR-nya.','warn')">${icon('qr')} Lihat QR</button>
+                </div>
               </div>
             </div>
             <div class="card">
@@ -126,7 +130,7 @@ window.Views = window.Views || {};
                   <h3 style="margin:0 0 4px;">Usulan Penghapusan Barang</h3>
                   <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">Ajukan berita acara penghapusan untuk aset rusak berat melewati masa manfaat.</p>
                 </div>
-                <button type="button" class="btn btn-danger btn-sm" onclick="App.toast('Draft Berita Acara Penghapusan disiapkan','ok')">Buat Usulan</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="Views.openPenghapusanModal()">Buat Usulan</button>
               </div>
             </div>
           </div>
@@ -214,42 +218,344 @@ window.Views = window.Views || {};
     `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button><button class="btn btn-gold btn-sm" onclick="window.print()">${icon('printer')} Cetak Label QR</button>`);
   };
 
-  window.Views.openAddAsetModal = function () {
-    App.openModal('Tambah Aset Inventaris Baru', `
+  let _camStream = null;
+  let _capturedAsetPhoto = '';
+
+  function stopSarprasCamera() {
+    if (_camStream) {
+      try { _camStream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
+      _camStream = null;
+    }
+  }
+
+  window.Views.openQrScannerModal = function () {
+    stopSarprasCamera();
+    App.openModal('Pindai QR Code Aset (Kamera)', `
+      <div style="text-align:center;">
+        <div style="position:relative;border-radius:12px;overflow:hidden;background:#091E32;margin-bottom:12px;aspect-ratio:4/3;max-height:280px;display:flex;align-items:center;justify-content:center;">
+          <video id="qrScanVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>
+          <div style="position:absolute;inset:18%;border:2px dashed rgba(245,196,67,0.85);border-radius:12px;pointer-events:none;"></div>
+        </div>
+        <div id="qrScanStatus" style="font-size:12.5px;color:var(--text-secondary);margin-bottom:12px;">Mengaktifkan kamera belakang...</div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input class="input" id="qrManualCode" placeholder="Atau ketik kode aset (mis. INV-2026-001)" style="flex:1;" />
+          <button type="button" class="btn btn-gold btn-sm" onclick="Views.handleScannedAsetCode(document.getElementById('qrManualCode').value)">Cek Kode</button>
+        </div>
+      </div>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="Views.closeSarprasCamModal()">Tutup</button>`);
+
+    (async function () {
+      const vid = document.getElementById('qrScanVideo');
+      const stEl = document.getElementById('qrScanStatus');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (stEl) stEl.textContent = 'Kamera tidak tersedia di perangkat/browser ini. Masukkan kode aset di bawah.';
+        return;
+      }
+      try {
+        _camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        if (!document.getElementById('qrScanVideo')) { stopSarprasCamera(); return; }
+        vid.srcObject = _camStream;
+        if ('BarcodeDetector' in window) {
+          if (stEl) stEl.textContent = 'Arahkan kamera ke label QR Code aset...';
+          const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+          const tick = async function () {
+            if (!_camStream || !document.getElementById('qrScanVideo')) return;
+            try {
+              const codes = await detector.detect(vid);
+              if (codes && codes.length && codes[0].rawValue) {
+                Views.handleScannedAsetCode(codes[0].rawValue);
+                return;
+              }
+            } catch (e) {}
+            setTimeout(tick, 320);
+          };
+          setTimeout(tick, 400);
+        } else if (stEl) {
+          stEl.textContent = 'Kamera aktif. Browser ini belum mendukung deteksi QR otomatis — ketik kode aset yang terlihat di bawah.';
+        }
+      } catch (err) {
+        if (stEl) stEl.textContent = 'Izin kamera ditolak atau kamera sedang dipakai aplikasi lain. Gunakan input kode manual.';
+      }
+    })();
+  };
+
+  window.Views.closeSarprasCamModal = function () {
+    stopSarprasCamera();
+    App.closeModal();
+  };
+
+  window.Views.handleScannedAsetCode = function (raw) {
+    const code = String(raw || '').trim().toUpperCase();
+    if (!code) return App.toast('Masukkan atau pindai kode aset terlebih dahulu.', 'warn');
+    const found = (Store.data.inventaris || []).find(function (a) {
+      return String(a.kode_aset || '').toUpperCase() === code;
+    });
+    stopSarprasCamera();
+    if (!found) {
+      return App.toast('Aset dengan kode "' + code + '" tidak ditemukan.', 'err');
+    }
+    App.toast('Aset ditemukan: ' + found.nama, 'ok');
+    Views.openAsetQR(found.kode_aset);
+  };
+
+  window.Views.openCameraAddAsetModal = function () {
+    stopSarprasCamera();
+    _capturedAsetPhoto = '';
+    App.openModal('Tahap 1/2 — Foto Barang via Kamera', `
+      <div style="text-align:center;">
+        <div style="position:relative;border-radius:12px;overflow:hidden;background:#091E32;margin-bottom:12px;aspect-ratio:4/3;max-height:280px;display:flex;align-items:center;justify-content:center;">
+          <video id="asetCamVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>
+          <img id="asetCamPreview" style="display:none;width:100%;height:100%;object-fit:cover;" alt="Hasil Foto"/>
+        </div>
+        <div id="asetCamMsg" style="font-size:12.5px;color:var(--text-secondary);margin-bottom:12px;">Arahkan kamera ke barang yang akan diinventarisasi.</div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+          <button type="button" class="btn btn-gold btn-sm" id="btnSnapAset" onclick="Views.snapAsetPhoto()">${icon('camera')} Ambil Foto Barang</button>
+          <label class="btn btn-outline btn-sm" style="cursor:pointer;margin:0;">
+            ${icon('upload')} Pilih / Kamera HP
+            <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="Views.onFallbackAsetPhoto(this)" />
+          </label>
+        </div>
+      </div>
+    `, `
+      <button type="button" class="btn btn-outline btn-sm" onclick="Views.closeSarprasCamModal()">Batal</button>
+      <button type="button" class="btn btn-navy btn-sm" id="btnNextAsetForm" disabled onclick="Views.proceedToAsetForm()">Lanjut Isi Profil Barang →</button>
+    `);
+
+    (async function () {
+      const vid = document.getElementById('asetCamVideo');
+      const msg = document.getElementById('asetCamMsg');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (msg) msg.textContent = 'Kamera langsung tidak tersedia. Gunakan tombol "Pilih / Kamera HP" di bawah.';
+        return;
+      }
+      try {
+        _camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        if (!document.getElementById('asetCamVideo')) { stopSarprasCamera(); return; }
+        vid.srcObject = _camStream;
+      } catch (err) {
+        if (msg) msg.textContent = 'Izin kamera tidak tersedia. Gunakan tombol "Pilih / Kamera HP" di bawah.';
+      }
+    })();
+  };
+
+  window.Views.snapAsetPhoto = function () {
+    const vid = document.getElementById('asetCamVideo');
+    const prev = document.getElementById('asetCamPreview');
+    const btnNext = document.getElementById('btnNextAsetForm');
+    if (!vid || !vid.videoWidth) return App.toast('Kamera belum siap. Gunakan Pilih / Kamera HP.', 'warn');
+    const c = document.createElement('canvas');
+    const w = Math.min(800, vid.videoWidth);
+    const h = Math.round((vid.videoHeight / vid.videoWidth) * w);
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(vid, 0, 0, w, h);
+    _capturedAsetPhoto = c.toDataURL('image/jpeg', 0.82);
+    stopSarprasCamera();
+    vid.style.display = 'none';
+    if (prev) { prev.src = _capturedAsetPhoto; prev.style.display = 'block'; }
+    if (btnNext) btnNext.disabled = false;
+  };
+
+  window.Views.onFallbackAsetPhoto = function (inp) {
+    const f = inp && inp.files && inp.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = function () {
+      _capturedAsetPhoto = String(r.result || '');
+      stopSarprasCamera();
+      const vid = document.getElementById('asetCamVideo');
+      const prev = document.getElementById('asetCamPreview');
+      const btnNext = document.getElementById('btnNextAsetForm');
+      if (vid) vid.style.display = 'none';
+      if (prev) { prev.src = _capturedAsetPhoto; prev.style.display = 'block'; }
+      if (btnNext) btnNext.disabled = false;
+    };
+    r.readAsDataURL(f);
+  };
+
+  window.Views.proceedToAsetForm = function () {
+    stopSarprasCamera();
+    Views.openAddAsetModal(_capturedAsetPhoto);
+  };
+
+  window.Views.openStockOpnameModal = function () {
+    const list = Store.data.inventaris || [];
+    if (!list.length) return App.toast('Belum ada data aset untuk dilakukan Stock Opname.', 'warn');
+    App.openModal('Stock Opname & Verifikasi Fisik Aset (' + list.length + ' Unit)', `
+      <p style="margin:0 0 12px;font-size:13px;color:var(--text-secondary);">Cocokkan kondisi fisik tiap barang dengan catatan sistem, lalu simpan untuk memperbarui status inventaris.</p>
+      <div style="max-height:55vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
+        ${list.map(a => `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-light);flex-wrap:wrap;">
+            <div style="min-width:180px;flex:1;">
+              <strong style="font-size:13.5px;">${esc(a.kode_aset)} — ${esc(a.nama)}</strong>
+              <small style="display:block;color:var(--text-muted);">${esc(a.lokasi)} • PJ: ${esc(a.penanggung_jawab)}</small>
+            </div>
+            <select class="select so-kondisi-sel" data-kode="${esc(a.kode_aset)}" style="width:165px;height:34px;font-size:12.5px;">
+              ${['Baik', 'Rusak Ringan', 'Rusak Sedang', 'Rusak Berat'].map(k => `<option ${k === a.kondisi ? 'selected' : ''}>${k}</option>`).join('')}
+            </select>
+          </div>
+        `).join('')}
+      </div>
+    `, `
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="Views.saveStockOpname()">${icon('check')} Simpan Hasil Stock Opname</button>
+    `);
+  };
+
+  window.Views.saveStockOpname = function () {
+    const sels = document.querySelectorAll('.so-kondisi-sel');
+    let changed = 0;
+    sels.forEach(function (sel) {
+      const kode = sel.getAttribute('data-kode');
+      const newK = sel.value;
+      const item = (Store.data.inventaris || []).find(function (x) { return x.kode_aset === kode; });
+      if (item && item.kondisi !== newK) {
+        changed++;
+        Store.mutate(function (s) {
+          const t = (s.inventaris || []).find(function (x) { return x.kode_aset === kode; });
+          if (t) t.kondisi = newK;
+        });
+        if (API.isLive) {
+          API.call('aset.update', { kode_aset: kode, kondisi: newK, lokasi: item.lokasi, penanggung_jawab: item.penanggung_jawab }).catch(function () {});
+        }
+      }
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Stock Opname selesai! ' + changed + ' aset diperbarui kondisinya.', 'ok');
+  };
+
+  window.Views.openPenghapusanModal = function () {
+    const list = Store.data.inventaris || [];
+    if (!list.length) return App.toast('Belum ada data aset yang dapat diusulkan penghapusannya.', 'warn');
+    const sorted = list.slice().sort(function (a, b) {
+      const w = function (k) { return k === 'Rusak Berat' ? 0 : (k === 'Rusak Sedang' ? 1 : 2); };
+      return w(a.kondisi) - w(b.kondisi);
+    });
+    App.openModal('Usulan Penghapusan Barang (Berita Acara)', `
+      <form id="frmHapusAset" onsubmit="Views.generateBeritaAcaraHapus(event)">
+        <div class="form-group">
+          <label class="form-label">Pilih Aset yang Diusulkan Dihapus *</label>
+          <select class="select" id="hpKode" required>
+            ${sorted.map(a => `<option value="${esc(a.kode_aset)}">${esc(a.kode_aset)} — ${esc(a.nama)} (${esc(a.kondisi)})</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Alasan Penghapusan *</label>
+          <select class="select" id="hpAlasan" required>
+            <option value="Rusak Berat &amp; Tidak Ekonomis Diperbaiki">Rusak Berat &amp; Tidak Ekonomis Diperbaiki</option>
+            <option value="Melewati Masa Manfaat / Usang">Melewati Masa Manfaat / Usang</option>
+            <option value="Hilang / Terkena Bencana">Hilang / Terkena Bencana</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Kronologi / Catatan Pemeriksaan *</label>
+          <textarea class="textarea" id="hpCatatan" required placeholder="Jelaskan hasil pengecekan fisik atau alasan penghapusan aset..."></textarea>
+        </div>
+      </form>
+    `, `
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
+      <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('frmHapusAset').requestSubmit()">${icon('printer')} Terbitkan Berita Acara</button>
+    `);
+  };
+
+  window.Views.generateBeritaAcaraHapus = function (e) {
+    e.preventDefault();
+    const kode = document.getElementById('hpKode').value;
+    const alasan = document.getElementById('hpAlasan').value;
+    const cat = document.getElementById('hpCatatan').value.trim();
+    const a = (Store.data.inventaris || []).find(function (x) { return x.kode_aset === kode; });
+    if (!a) return;
+    const tgl = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+    const pj = (Store.user && Store.user.nama) || 'Staf Sarpras';
+    App.openModal('Berita Acara Usulan Penghapusan Barang', `
+      <div style="background:#fff;color:#0F2334;padding:20px;border:1px solid #CBD5E1;border-radius:10px;font-size:13px;line-height:1.6;">
+        <div style="text-align:center;border-bottom:2px solid #0B2945;padding-bottom:10px;margin-bottom:14px;">
+          <strong style="font-size:14px;display:block;">INSTITUT AGAMA ISLAM KH. AHMAD HASYIM MUZADI</strong>
+          <small style="color:#475569;">UNIT SARANA &amp; PRASARANA • BERITA ACARA USULAN PENGHAPUSAN ASET</small>
+        </div>
+        <p style="margin:0 0 10px;">Pada tanggal <strong>${esc(tgl)}</strong>, telah dilakukan pemeriksaan fisik terhadap aset inventaris berikut:</p>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:12px;">
+          <tr><td style="padding:4px 0;width:150px;">Kode Inventaris</td><td>: <strong>${esc(a.kode_aset)}</strong></td></tr>
+          <tr><td style="padding:4px 0;">Nama Barang</td><td>: <strong>${esc(a.nama)}</strong></td></tr>
+          <tr><td style="padding:4px 0;">Lokasi / Tahun</td><td>: ${esc(a.lokasi)} (${esc(a.tahun)})</td></tr>
+          <tr><td style="padding:4px 0;">Kondisi Terakhir</td><td>: <strong>${esc(a.kondisi)}</strong></td></tr>
+          <tr><td style="padding:4px 0;">Alasan Penghapusan</td><td>: ${esc(alasan)}</td></tr>
+          <tr><td style="padding:4px 0;">Catatan Pemeriksaan</td><td>: ${esc(cat)}</td></tr>
+        </table>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:24px;text-align:center;">
+          <div><small>Pengusul (Staf Sarpras)</small><div style="height:46px;"></div><strong>${esc(pj)}</strong></div>
+          <div><small>Mengetahui, Kepala Unit</small><div style="height:46px;"></div><strong>______________________</strong></div>
+        </div>
+      </div>
+    `, `
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="window.print()">${icon('printer')} Cetak / Simpan PDF</button>
+    `);
+  };
+
+  window.Views.openAddAsetModal = function (photoDataUrl) {
+    const imgData = photoDataUrl || '';
+    App.openModal(imgData ? 'Tahap 2/2 — Profil Barang Inventaris' : 'Tambah Aset Inventaris Baru', `
       <form id="frmAset" onsubmit="Views.saveNewAset(event)">
-        <div class="form-group"><label class="form-label">Nama Barang *</label><input class="input" id="asNama" required placeholder="Contoh: Monitor LG 27 Inch 4K"/></div>
+        <input type="hidden" id="asFotoData" value="${esc(imgData)}" />
+        ${imgData ? `
+          <div style="display:flex;align-items:center;gap:12px;padding:10px;background:var(--bg-subtle);border-radius:10px;margin-bottom:12px;">
+            <img src="${esc(imgData)}" alt="Foto Barang" style="width:68px;height:68px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" />
+            <div><strong style="font-size:13px;display:block;">Foto Barang Terlampir</strong><small style="color:var(--text-muted);">Foto otomatis tersimpan bersama data aset.</small></div>
+          </div>
+        ` : ''}
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Kategori</label><select class="select" id="asKat"><option>Elektronik &amp; IT</option><option>Audio Visual</option><option>Pendingin Ruangan</option><option>Furnitur Kantor</option></select></div>
-          <div class="form-group"><label class="form-label">Kondisi</label><select class="select" id="asKond"><option>Baik</option><option>Rusak Ringan</option><option>Rusak Sedang</option><option>Rusak Berat</option></select></div>
+          <div class="form-group"><label class="form-label">Nama Barang *</label><input class="input" id="asNama" required placeholder="Contoh: Kamera Sony A6000"/></div>
+          <div class="form-group"><label class="form-label">Merk / Tipe / No. Seri *</label><input class="input" id="asSeri" required placeholder="Contoh: Sony ILCE-6000 / SN-8821"/></div>
         </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Lokasi Penempatan *</label><input class="input" id="asLok" required placeholder="Gedung Rektorat Lt. 2"/></div>
-          <div class="form-group"><label class="form-label">Harga Perolehan (Rp)</label><input type="number" class="input" id="asHarga" value="5000000"/></div>
+          <div class="form-group"><label class="form-label">Kategori *</label><select class="select" id="asKat"><option>Elektronik &amp; IT</option><option>Audio Visual</option><option>Pendingin Ruangan</option><option>Furnitur Kantor</option><option>Kendaraan &amp; Operasional</option></select></div>
+          <div class="form-group"><label class="form-label">Kondisi Fisik *</label><select class="select" id="asKond"><option>Baik</option><option>Rusak Ringan</option><option>Rusak Sedang</option><option>Rusak Berat</option></select></div>
         </div>
-        <div class="form-group"><label class="form-label">Penanggung Jawab</label><input class="input" id="asPj" value="${esc((Store.user && Store.user.nama) || 'Staf Sarpras')}"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Lokasi Penempatan *</label><input class="input" id="asLok" required placeholder="Contoh: Ruang Media Lt. 1"/></div>
+          <div class="form-group"><label class="form-label">Tahun Perolehan *</label><input type="number" class="input" id="asTahun" required value="${new Date().getFullYear()}" min="2000" max="2035"/></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Harga Perolehan (Rp)</label><input type="number" class="input" id="asHarga" value="0" min="0"/></div>
+          <div class="form-group"><label class="form-label">Sumber Perolehan</label><select class="select" id="asSumber"><option>Anggaran Kampus</option><option>Yayasan</option><option>Hibah / Bantuan</option><option>Swadaya Unit</option></select></div>
+        </div>
+        <div class="form-group"><label class="form-label">Penanggung Jawab *</label><input class="input" id="asPj" required value="${esc((Store.user && Store.user.nama) || 'Staf Sarpras')}"/></div>
       </form>
     `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmAset').requestSubmit()">Simpan &amp; Buat QR</button>`);
   };
 
   window.Views.saveNewAset = function (e) {
     e.preventDefault();
-    const kode = 'INV-2026-' + String(Store.data.inventaris.length + 1).padStart(3, '0');
+    const yr = Number(document.getElementById('asTahun')?.value || new Date().getFullYear());
+    const kode = 'INV-' + yr + '-' + String(Store.data.inventaris.length + 1).padStart(3, '0');
+    const seri = document.getElementById('asSeri')?.value.trim() || '';
+    const sumber = document.getElementById('asSumber')?.value || '';
+    const fotoData = document.getElementById('asFotoData')?.value || '';
     const item = {
       kode_aset: kode,
       nama: document.getElementById('asNama').value.trim(),
       kategori: document.getElementById('asKat').value,
       kondisi: document.getElementById('asKond').value,
       lokasi: document.getElementById('asLok').value.trim(),
-      tahun: 2026,
+      tahun: yr,
       harga: Number(document.getElementById('asHarga').value || 0),
       penanggung_jawab: document.getElementById('asPj').value.trim(),
+      foto_url: fotoData,
+      catatan: [seri ? 'Seri: ' + seri : '', sumber ? 'Sumber: ' + sumber : ''].filter(Boolean).join(' | '),
       qr_aktif: true
     };
     Store.mutate(function (s) { s.inventaris.unshift(item); });
     App.closeModal();
     App.rerenderActive();
-    App.toast('Aset ' + kode + ' berhasil ditambahkan!', 'ok');
-    API.call('aset.create', item).catch(function () {});
+    App.toast('Aset ' + kode + ' berhasil dicatat!', 'ok');
+    if (API.isLive) {
+      API.call('aset.create', Object.assign({}, item, {
+        fileBase64: fotoData && fotoData.indexOf('data:image') === 0 ? fotoData : '',
+        fileName: fotoData ? (kode + '.jpg') : '',
+        fileMime: 'image/jpeg'
+      })).catch(function () {});
+    }
   };
 
   // --------------------------------------------------------------------------
