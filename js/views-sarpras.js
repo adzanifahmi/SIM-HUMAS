@@ -165,10 +165,28 @@ window.Views = window.Views || {};
         <td>${pill(a.kondisi)}</td>
         <td>${esc(a.penanggung_jawab)}</td>
         <td>
-          <button type="button" class="btn btn-outline btn-xs" onclick="Views.openAsetQR('${esc(a.kode_aset)}')">${icon('qr')} QR</button>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-xs" onclick="Views.openAsetQR('${esc(a.kode_aset)}')">${icon('qr')} QR</button>
+            ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:4px 9px;font-size:11.5px;border-radius:7px;" onclick="Views.deleteAset('${esc(a.kode_aset)}')" title="Hapus aset permanen">${icon('trash')} Hapus</button>` : ''}
+          </div>
         </td>
       </tr>
     `).join('') || '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted);">Tidak ada data aset.</td></tr>';
+  };
+
+  window.Views.deleteAset = async function (kode) {
+    if (!Store.canDelete()) return App.toast('Anda tidak memiliki izin menghapus aset.', 'err');
+    if (!confirm('Hapus permanen aset ' + kode + ' dari inventaris?')) return;
+    Store.mutate(function (s) {
+      s.inventaris = (s.inventaris || []).filter(function (x) { return x.kode_aset !== kode; });
+    });
+    Views.renderAsetRows();
+    App.toast('Aset ' + kode + ' dihapus.', 'ok');
+    if (API.isLive) {
+      API.call('aset.delete', { kode_aset: kode }).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
   };
 
   window.Views.openAsetQR = function (kode) {
