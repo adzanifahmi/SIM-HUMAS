@@ -408,7 +408,19 @@ window.Views = window.Views || {};
         } else if (res.data && res.data.text) {
           const cleaned = String(res.data.text).replace(/```json|```/gi, '').trim();
           const m = cleaned.match(/\{[\s\S]*\}/);
-          if (m) aiDraft = JSON.parse(m[0]);
+          if (m) {
+            aiDraft = JSON.parse(m[0]);
+            if (aiDraft) {
+              aiDraft.harga = Number(String(aiDraft.harga || '0').replace(/[^\d]/g, '')) || 0;
+              const kRaw = String(aiDraft.kategori || '').toLowerCase();
+              if (/audio|visual|kamera|lensa|mic|speaker|proyektor|video|foto/.test(kRaw)) aiDraft.kategori = 'Audio Visual';
+              else if (/ac|pendingin|kipas|kulkas/.test(kRaw)) aiDraft.kategori = 'Pendingin Ruangan';
+              else if (/meja|kursi|lemari|rak|furnitur|sofa|papan/.test(kRaw)) aiDraft.kategori = 'Furnitur Kantor';
+              else if (/mobil|motor|kendaraan|sepeda|operasional/.test(kRaw)) aiDraft.kategori = 'Kendaraan & Operasional';
+              else if (/elektronik|it|laptop|komputer|pc|monitor|printer|router|hp|tablet/.test(kRaw)) aiDraft.kategori = 'Elektronik & IT';
+              else if (!['Elektronik & IT', 'Audio Visual', 'Pendingin Ruangan', 'Furnitur Kantor', 'Kendaraan & Operasional'].includes(aiDraft.kategori)) aiDraft.kategori = 'Peralatan Lainnya';
+            }
+          }
         }
       } catch (err) {
         App.toast('Analisis AI gagal: ' + (err && err.message ? err.message : 'isi manual'), 'warn');
@@ -539,7 +551,7 @@ window.Views = window.Views || {};
   window.Views.openAddAsetModal = function (photoDataUrl, aiDraft) {
     const imgData = photoDataUrl || '';
     const ai = aiDraft || {};
-    const katOpts = ['Elektronik & IT', 'Audio Visual', 'Pendingin Ruangan', 'Furnitur Kantor', 'Kendaraan & Operasional'];
+    const katOpts = ['Elektronik & IT', 'Audio Visual', 'Pendingin Ruangan', 'Furnitur Kantor', 'Kendaraan & Operasional', 'Peralatan Lainnya'];
     App.openModal(imgData ? 'Tahap 2/2 — Profil Barang Inventaris' : 'Tambah Aset Inventaris Baru', `
       <form id="frmAset" onsubmit="Views.saveNewAset(event)">
         <input type="hidden" id="asFotoData" value="${esc(imgData)}" />
