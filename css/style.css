@@ -1870,3 +1870,31 @@ html[data-theme="dark"] .brand-logo-img {
 .pv-chat-msg { padding: 8px 12px; border-radius: 10px; font-size: 13px; max-width: 88%; white-space: pre-wrap; }
 .pv-chat-msg.user { align-self: flex-end; background: var(--navy); color: #fff; }
 .pv-chat-msg.ai { align-self: flex-start; background: var(--bg-surface); border: 1px solid var(--border-light); color: var(--text-primary); }
+
+/* 3 Langkah Panduan — Warna Kontras Terbalik (Terang -> Gelap, Gelap -> Terang) */
+.step-card-contrast {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  background: linear-gradient(135deg, #091E32 0%, #102B46 100%);
+  border: 1px solid rgba(245, 196, 67, 0.30);
+  color: #FFFFFF;
+  box-shadow: 0 10px 24px -10px rgba(9, 30, 50, 0.35);
+}
+.step-card-contrast .step-card-title { display: block; margin-bottom: 4px; color: #FFFFFF; font-size: 14.5px; }
+.step-card-contrast .step-card-desc { color: rgba(226, 232, 240, 0.86); line-height: 1.5; }
+.step-card-contrast .step-ico-1 { background: rgba(245, 196, 67, 0.18); color: #F5C443; }
+.step-card-contrast .step-ico-2 { background: rgba(96, 165, 250, 0.18); color: #60A5FA; }
+.step-card-contrast .step-ico-3 { background: rgba(52, 211, 153, 0.18); color: #34D399; }
+
+[data-theme="dark"] .step-card-contrast {
+  background: linear-gradient(135deg, #FFFFFF 0%, #F1F5FA 100%);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #0B243B;
+  box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.45);
+}
+[data-theme="dark"] .step-card-contrast .step-card-title { color: #0B243B; }
+[data-theme="dark"] .step-card-contrast .step-card-desc { color: #475569; }
+[data-theme="dark"] .step-card-contrast .step-ico-1 { background: #FEF3C7; color: #92400E; }
+[data-theme="dark"] .step-card-contrast .step-ico-2 { background: #DBEAFE; color: #1E40AF; }
+[data-theme="dark"] .step-card-contrast .step-ico-3 { background: #D1FAE5; color: #065F46; }

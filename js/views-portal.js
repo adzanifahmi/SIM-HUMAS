@@ -195,17 +195,17 @@ window.Views = window.Views || {};
 
         <!-- Panduan Alur 3 Langkah + FAQ -->
         <div class="grid grid-3 mb-24">
-          <div class="card" style="display:flex;gap:14px;align-items:flex-start;">
-            <span class="drop-ico bg-gold-soft"><strong>01</strong></span>
-            <div><strong style="display:block;margin-bottom:4px;">Isi Form Pengajuan</strong><small style="color:var(--text-secondary);">Pilih layanan lalu isi rincian kebutuhan. Ketersediaan akan diverifikasi oleh Staf Sarpras / Admin.</small></div>
+          <div class="card step-card-contrast">
+            <span class="drop-ico step-ico-1"><strong>01</strong></span>
+            <div><strong class="step-card-title">Isi Form Pengajuan</strong><small class="step-card-desc">Pilih layanan lalu isi rincian kebutuhan. Ketersediaan akan diverifikasi oleh Staf Sarpras / Admin.</small></div>
           </div>
-          <div class="card" style="display:flex;gap:14px;align-items:flex-start;">
-            <span class="drop-ico bg-blue-soft"><strong>02</strong></span>
-            <div><strong style="display:block;margin-bottom:4px;">Simpan Bukti Tiket QR</strong><small style="color:var(--text-secondary);">Dapatkan nomor tiket unik (mis. SH-2026-0136) sesaat setelah pengajuan dikirim.</small></div>
+          <div class="card step-card-contrast">
+            <span class="drop-ico step-ico-2"><strong>02</strong></span>
+            <div><strong class="step-card-title">Simpan Bukti Tiket QR</strong><small class="step-card-desc">Dapatkan nomor tiket unik (mis. SH-2026-0136) sesaat setelah pengajuan dikirim.</small></div>
           </div>
-          <div class="card" style="display:flex;gap:14px;align-items:flex-start;">
-            <span class="drop-ico bg-green-soft"><strong>03</strong></span>
-            <div><strong style="display:block;margin-bottom:4px;">Pantau &amp; Unduh Surat</strong><small style="color:var(--text-secondary);">Cek progres di menu Pelacakan Tiket dan unduh surat persetujuan ber-QR.</small></div>
+          <div class="card step-card-contrast">
+            <span class="drop-ico step-ico-3"><strong>03</strong></span>
+            <div><strong class="step-card-title">Pantau &amp; Unduh Surat</strong><small class="step-card-desc">Cek progres di menu Pelacakan Tiket dan unduh surat persetujuan ber-QR.</small></div>
           </div>
         </div>
 
