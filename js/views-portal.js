@@ -1621,6 +1621,10 @@ window.Views = window.Views || {};
                 ${icon('lock')} Login dengan PIN 6-Digit
               </button>
 
+              <div style="text-align:center;margin-top:10px;">
+                <button type="button" onclick="Views.openForgotModal()" style="background:none;border:none;color:var(--navy);font-weight:700;font-size:12.5px;cursor:pointer;text-decoration:underline;padding:4px 8px;">Lupa Password / PIN 6-Digit?</button>
+              </div>
+
               <div style="margin-top:10px;">
                 <button type="button" class="btn btn-outline btn-block btn-sm" style="border-color:rgba(217,165,32,0.6);background:rgba(245,196,67,0.1);" onclick="Views.loginWithBiometric()">
                   ${icon('fingerprint')} Masuk dengan Face ID / Sidik Jari
@@ -1644,11 +1648,11 @@ window.Views = window.Views || {};
               <h2 style="margin:0 0 4px;">Daftar Akun Baru</h2>
               <p style="margin:0 0 16px;color:var(--text-secondary);font-size:13px;">Buat akun terlebih dahulu, lalu lengkapi identitas Anda pada langkah berikutnya.</p>
               <form onsubmit="Views.doRegister(event)">
-                <div class="form-group"><label class="form-label">Nama Lengkap</label><input class="input" id="regNama" required placeholder="Nama lengkap Anda"/></div>
-                <div class="form-group"><label class="form-label">Email Aktif</label><input type="email" class="input" id="regEmail" required placeholder="nama@kampus.ac.id / email pribadi"/></div>
+                <div class="form-group"><label class="form-label">Nama Lengkap *</label><input class="input" id="regNama" required placeholder="Nama lengkap Anda"/></div>
+                <div class="form-group"><label class="form-label">Email Aktif * <small style="font-weight:500;color:var(--text-muted);">(Wajib untuk reset password/PIN)</small></label><input type="email" class="input" id="regEmail" required placeholder="nama@kampus.ac.id / email pribadi"/></div>
                 <div class="grid grid-2">
-                  <div class="form-group"><label class="form-label">Password</label><input type="password" class="input" id="regPass" required minlength="6" placeholder="Minimal 6 karakter"/></div>
-                  <div class="form-group"><label class="form-label">Buat PIN 6-Digit</label><input type="password" inputmode="numeric" maxlength="6" pattern="\\d{6}" class="input" id="regPin" required placeholder="6 angka"/></div>
+                  <div class="form-group"><label class="form-label">Password *</label><input type="password" class="input" id="regPass" required minlength="6" placeholder="Minimal 6 karakter"/></div>
+                  <div class="form-group"><label class="form-label">Buat PIN 6-Digit *</label><input type="password" inputmode="numeric" maxlength="6" pattern="\\d{6}" class="input" id="regPin" required placeholder="6 angka"/></div>
                 </div>
                 <button type="submit" class="btn btn-gold btn-block">${icon('check-circle')} Daftar &amp; Lengkapi Identitas</button>
               </form>
@@ -1889,14 +1893,98 @@ window.Views = window.Views || {};
     }
   };
 
+  window.Views.openForgotModal = function () {
+    App.openModal('Lupa Password / PIN 6-Digit', `
+      <div id="forgotStep1">
+        <p style="margin:0 0 12px;color:var(--text-secondary);font-size:13px;">Masukkan <strong>Email aktif</strong> yang terdaftar di akun Anda. Kode verifikasi 6 digit akan dikirim ke Email (dan WhatsApp jika nomor sudah tersimpan).</p>
+        <form onsubmit="Views.sendForgotOtp(event)">
+          <div class="form-group">
+            <label class="form-label">Email Terdaftar *</label>
+            <input type="email" class="input" id="fgEmail" required placeholder="nama@kampus.ac.id / email pribadi" />
+          </div>
+          <button type="submit" id="btnSendOtp" class="btn btn-gold btn-block">${icon('mail')} Kirim Kode Verifikasi</button>
+        </form>
+      </div>
+      <div id="forgotStep2" style="display:none;">
+        <div style="background:rgba(16,185,129,0.10);border:1px solid rgba(16,185,129,0.35);padding:10px 12px;border-radius:8px;font-size:12.5px;margin-bottom:12px;" id="fgSentInfo">Kode verifikasi dikirim ke email Anda.</div>
+        <form onsubmit="Views.confirmForgotReset(event)">
+          <div class="form-group">
+            <label class="form-label">Kode Verifikasi 6-Digit *</label>
+            <input type="tel" inputmode="numeric" maxlength="6" pattern="\\d{6}" class="input" id="fgOtp" required placeholder="Masukkan 6 digit kode" />
+          </div>
+          <div class="grid grid-2">
+            <div class="form-group">
+              <label class="form-label">Password Baru *</label>
+              <input type="password" class="input" id="fgNewPass" required minlength="6" placeholder="Min. 6 karakter" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">PIN 6-Digit Baru *</label>
+              <input type="password" inputmode="numeric" maxlength="6" pattern="\\d{6}" class="input" id="fgNewPin" required placeholder="6 angka" />
+            </div>
+          </div>
+          <button type="submit" id="btnConfirmReset" class="btn btn-gold btn-block">${icon('check-circle')} Simpan Password &amp; PIN Baru</button>
+        </form>
+      </div>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`);
+  };
+
+  window.Views.sendForgotOtp = async function (e) {
+    e.preventDefault();
+    const email = document.getElementById('fgEmail').value.trim();
+    const btn = document.getElementById('btnSendOtp');
+    if (btn) { btn.disabled = true; btn.textContent = 'Mengirim kode...'; }
+    try {
+      const res = await API.call('auth.requestReset', { email: email });
+      if (!res || !res.success) throw new Error((res && res.message) || 'Gagal mengirim kode.');
+      document.getElementById('forgotStep1').style.display = 'none';
+      document.getElementById('forgotStep2').style.display = 'block';
+      const info = document.getElementById('fgSentInfo');
+      if (info && res.message) info.textContent = res.message;
+      App.toast(res.message || 'Kode reset terkirim!', 'ok');
+    } catch (err) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Kirim Kode Verifikasi'; }
+      App.toast(err.message || 'Gagal mengirim kode.', 'err');
+    }
+  };
+
+  window.Views.confirmForgotReset = async function (e) {
+    e.preventDefault();
+    const email = document.getElementById('fgEmail').value.trim();
+    const otp = document.getElementById('fgOtp').value.trim();
+    const newPass = document.getElementById('fgNewPass').value;
+    const newPin = document.getElementById('fgNewPin').value.trim();
+    if (!newPass || newPass.length < 6) return App.toast('Password baru minimal 6 karakter.', 'err');
+    if (!/^\d{6}$/.test(newPin)) return App.toast('PIN baru wajib 6 angka.', 'err');
+    const btn = document.getElementById('btnConfirmReset');
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
+    try {
+      const res = await API.call('auth.confirmReset', { email: email, otp: otp, password: newPass, pin: newPin });
+      if (!res || !res.success) throw new Error((res && res.message) || 'Gagal mereset password/PIN.');
+      App.closeModal();
+      App.toast(res.message || 'Password & PIN berhasil diperbarui! Silakan masuk.', 'ok');
+    } catch (err) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Simpan Password & PIN Baru'; }
+      App.toast(err.message || 'Gagal mereset password/PIN.', 'err');
+    }
+  };
+
   window.Views.doRegister = async function (e) {
     e.preventDefault();
+    const nama = document.getElementById('regNama').value.trim();
+    const email = document.getElementById('regEmail').value.trim();
+    const password = document.getElementById('regPass')?.value || '';
+    const pin = document.getElementById('regPin').value.trim();
+    if (!nama || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return App.toast('Nama lengkap dan email aktif yang valid wajib diisi.', 'err');
+    }
+    if (password.length < 6) return App.toast('Password minimal 6 karakter.', 'err');
+    if (!/^\d{6}$/.test(pin)) return App.toast('PIN wajib terdiri dari 6 angka.', 'err');
     try {
       const res = await API.call('auth.register', {
-        nama: document.getElementById('regNama').value.trim(),
-        pin: document.getElementById('regPin').value.trim(),
-        password: document.getElementById('regPass')?.value || '',
-        email: document.getElementById('regEmail').value.trim(),
+        nama: nama,
+        pin: pin,
+        password: password,
+        email: email,
         unit: '',
         nim_nip: ''
       });
@@ -2128,16 +2216,25 @@ window.Views = window.Views || {};
             ` : ''}
 
             ${(() => {
-              const isIdentityLocked = !Store.isInternal() && !Store.isProfileIncomplete() && !!(u.nama && curUnit && u.hp);
-              const lockAttr = isIdentityLocked ? 'disabled' : '';
-              const roAttr = isIdentityLocked ? 'readonly style="background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;"' : '';
+              const isInt = Store.isInternal();
+              const lockStatus = !isInt && !Store.isProfileIncomplete() && !!(u.nama && curUnit && u.hp);
+              const lockNim = !isInt && !!String(u.nim_nip || '').trim();
+              const lockNama = !isInt && !!String(u.nama || '').trim();
+              const lockHp = !isInt && !!String(u.hp || '').trim();
+              const lockUnit = !isInt && !!String(curUnit || '').trim();
+              const lockJabatan = !isInt && !!String(curJabatan || '').trim();
+              const lockTtl = !isInt && !!String(curTtl || '').trim();
+              const lockAlamat = !isInt && !!String(curAlamat || '').trim();
+              const roStyle = 'readonly style="background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;"';
+              const disStyle = 'background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;';
+              const hasAnyLock = lockStatus || lockNim || lockNama || lockHp || lockUnit || lockJabatan || lockTtl || lockAlamat;
               return `
-                ${isIdentityLocked ? `
+                ${hasAnyLock ? `
                   <div style="background:rgba(11,41,69,0.06);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:12.5px;display:flex;align-items:center;gap:10px;">
                     <span style="color:var(--navy);flex-shrink:0;">${icon('lock')}</span>
                     <div>
-                      <strong>Data Identitas Sudah Terkunci Permanen</strong>
-                      <div style="color:var(--text-secondary);margin-top:2px;">Data awal yang sudah diisi tidak dapat diubah sendiri. Hubungi <strong>Admin Darurat</strong> jika ada perubahan data.</div>
+                      <strong>Kolom yang Sudah Terisi Otomatis Dikunci</strong>
+                      <div style="color:var(--text-secondary);margin-top:2px;">Kolom yang masih kosong tetap dapat Anda lengkapi. Perubahan data yang sudah terkunci hanya melalui <strong>Admin Darurat</strong>.</div>
                     </div>
                   </div>
                 ` : ''}
@@ -2145,7 +2242,7 @@ window.Views = window.Views || {};
                 <form onsubmit="Views.saveProfil(event)">
                   <div class="prof-sec-title">1. Status Pemohon &amp; Akun</div>
 
-                  ${Store.isInternal() ? `
+                  ${isInt ? `
                     <div class="grid grid-2" style="align-items:end;">
                       <div class="form-group">
                         <label class="form-label">Email Akun ${icon('lock')}</label>
@@ -2158,7 +2255,7 @@ window.Views = window.Views || {};
                     </div>
                   ` : `
                     <div class="form-group">
-                      <label class="form-label">Pilih Status Pemohon ${isIdentityLocked ? icon('lock') : '*'}</label>
+                      <label class="form-label">Pilih Status Pemohon ${lockStatus ? icon('lock') : '*'}</label>
                       <input type="hidden" id="profStatus" value="${esc(curRole)}" />
                       <div class="seg-role-grid">
                         ${[
@@ -2166,7 +2263,7 @@ window.Views = window.Views || {};
                           { val: 'Dosen & Tendik', ico: '👨‍🏫', tag: 'Verifikasi Admin', tagCls: 'warn' },
                           { val: 'Eksternal', ico: '🌐', tag: 'Langsung Aktif', tagCls: 'ok' }
                         ].map(opt => `
-                          <button type="button" ${lockAttr} class="seg-role-card ${curRole === opt.val ? 'active' : ''}" data-role-val="${esc(opt.val)}" onclick="Views.pickProfStatus('${esc(opt.val)}')" style="${isIdentityLocked ? 'opacity:0.72;cursor:not-allowed;' : ''}">
+                          <button type="button" ${lockStatus ? 'disabled' : ''} class="seg-role-card ${curRole === opt.val ? 'active' : ''}" data-role-val="${esc(opt.val)}" onclick="Views.pickProfStatus('${esc(opt.val)}')" style="${lockStatus ? 'opacity:0.72;cursor:not-allowed;' : ''}">
                             <span class="seg-role-ico">${opt.ico}</span>
                             <span class="seg-role-name">${esc(opt.val)}</span>
                             <span class="seg-role-tag ${opt.tagCls}">${opt.tag}</span>
@@ -2184,8 +2281,8 @@ window.Views = window.Views || {};
                         <input class="input" value="${esc(u.email || '')}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);" />
                       </div>
                       <div class="form-group">
-                        <label class="form-label">NIM / NIP <small style="font-weight:500;color:var(--text-muted);">(Untuk Login)</small> ${isIdentityLocked ? icon('lock') : ''}</label>
-                        <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profNim" value="${esc(u.nim_nip || '')}" ${roAttr} placeholder="Opsional bagi Eksternal (mis. 2077011628)"/>
+                        <label class="form-label">NIM / NIP <small style="font-weight:500;color:var(--text-muted);">(Untuk Login)</small> ${lockNim ? icon('lock') : ''}</label>
+                        <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profNim" value="${esc(u.nim_nip || '')}" ${lockNim ? roStyle : ''} placeholder="Opsional bagi Eksternal (mis. 2077011628)"/>
                       </div>
                     </div>
                   `}
@@ -2194,25 +2291,25 @@ window.Views = window.Views || {};
 
                   <div class="grid grid-2" style="align-items:end;">
                     <div class="form-group">
-                      <label class="form-label">Nama Lengkap ${isIdentityLocked ? icon('lock') : '*'}</label>
-                      <input class="input" id="profNama" required value="${esc(u.nama || '')}" ${roAttr}/>
+                      <label class="form-label">Nama Lengkap ${lockNama ? icon('lock') : '*'}</label>
+                      <input class="input" id="profNama" required value="${esc(u.nama || '')}" ${lockNama ? roStyle : ''}/>
                     </div>
-                    ${Store.isInternal() ? `
+                    ${isInt ? `
                       <div class="form-group">
                         <label class="form-label">NIM / NIP <small style="font-weight:500;color:var(--text-muted);">(Untuk Login)</small></label>
                         <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profNim" value="${esc(u.nim_nip || '')}" placeholder="Contoh: 2077011628"/>
                       </div>
                     ` : `
                       <div class="form-group">
-                        <label class="form-label">No. WhatsApp Aktif ${isIdentityLocked ? icon('lock') : '*'}</label>
-                        <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profHp" required value="${esc(u.hp || '')}" ${roAttr} placeholder="081234567890"/>
+                        <label class="form-label">No. WhatsApp Aktif ${lockHp ? icon('lock') : '*'}</label>
+                        <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profHp" required value="${esc(u.hp || '')}" ${lockHp ? roStyle : ''} placeholder="081234567890"/>
                       </div>
                     `}
                   </div>
 
                   <div class="grid grid-2" style="align-items:end;">
                     <div class="form-group">
-                      <label class="form-label">Program Studi / Unit ${isIdentityLocked ? icon('lock') : '*'}</label>
+                      <label class="form-label">Program Studi / Unit ${lockUnit ? icon('lock') : '*'}</label>
                       ${(() => {
                         const PRODI_LIST = [
                           'Pendidikan Agama Islam',
@@ -2226,29 +2323,29 @@ window.Views = window.Views || {};
                         const isProdi = PRODI_LIST.includes(normUnit);
                         const selVal = isProdi ? normUnit : (normUnit ? '__OTHER__' : PRODI_LIST[0]);
                         return `
-                          <select class="select" id="profUnitSelect" onchange="Views.onProfUnitChange()" required ${lockAttr} style="${isIdentityLocked ? 'background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;' : ''}">
+                          <select class="select" id="profUnitSelect" onchange="Views.onProfUnitChange()" required ${lockUnit ? 'disabled' : ''} style="${lockUnit ? disStyle : ''}">
                             ${PRODI_LIST.map(p => `<option value="${esc(p)}" ${selVal === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
                             <option value="__OTHER__" ${selVal === '__OTHER__' ? 'selected' : ''}>Lainnya / Unit Kerja (Isi Manual)</option>
                           </select>
-                          <input class="input" id="profUnitCustom" value="${esc(!isProdi ? curUnit : '')}" ${roAttr} placeholder="Tulis nama unit / program studi..." style="margin-top:8px;display:${selVal === '__OTHER__' ? 'block' : 'none'};" ${selVal === '__OTHER__' ? 'required' : ''}/>
+                          <input class="input" id="profUnitCustom" value="${esc(!isProdi ? curUnit : '')}" ${lockUnit ? roStyle : ''} placeholder="Tulis nama unit / program studi..." style="margin-top:8px;display:${selVal === '__OTHER__' ? 'block' : 'none'};" ${selVal === '__OTHER__' ? 'required' : ''}/>
                         `;
                       })()}
                     </div>
-                    ${Store.isInternal() ? `
+                    ${isInt ? `
                       <div class="form-group">
                         <label class="form-label">No. WhatsApp Aktif *</label>
                         <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profHp" required value="${esc(u.hp || '')}" placeholder="081234567890"/>
                       </div>
                     ` : `
                       <div class="form-group">
-                        <label class="form-label">Jabatan / Organisasi <small style="font-weight:500;color:var(--text-muted);">(Opsional)</small> ${isIdentityLocked ? icon('lock') : ''}</label>
-                        <input class="input" id="profJabatan" value="${esc(curJabatan)}" ${roAttr} placeholder="Contoh: Ketua HMPS / Dosen Tetap"/>
+                        <label class="form-label">Jabatan / Organisasi <small style="font-weight:500;color:var(--text-muted);">(Opsional)</small> ${lockJabatan ? icon('lock') : ''}</label>
+                        <input class="input" id="profJabatan" value="${esc(curJabatan)}" ${lockJabatan ? roStyle : ''} placeholder="Contoh: Ketua HMPS / Dosen Tetap"/>
                       </div>
                     `}
                   </div>
 
               <div class="form-group">
-                <label class="form-label">Tempat / Tanggal Lahir</label>
+                <label class="form-label">Tempat / Tanggal Lahir ${lockTtl ? icon('lock') : ''}</label>
                 <input type="hidden" id="profTtl" value="${esc(curTtl)}"/>
                 ${(() => {
                   const WILAYAH = {
@@ -2281,25 +2378,25 @@ window.Views = window.Views || {};
                   const kotaOpts = initProv ? WILAYAH[initProv] : [];
                   return `
                     <div class="grid grid-2" style="gap:8px;margin-bottom:8px;">
-                      <select class="select" id="profTtlProv" onchange="Views.onTtlProvChange()" ${lockAttr} style="${isIdentityLocked ? 'background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;' : ''}">
+                      <select class="select" id="profTtlProv" onchange="Views.onTtlProvChange()" ${lockTtl ? 'disabled' : ''} style="${lockTtl ? disStyle : ''}">
                         <option value="">1. Pilih Provinsi...</option>
                         ${Object.keys(WILAYAH).map(p => `<option value="${esc(p)}" ${initProv === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
                       </select>
-                      <select class="select" id="profTtlKota" onchange="Views.onTtlStepChange('kota')" ${lockAttr} style="display:${initProv ? 'block' : 'none'};${isIdentityLocked ? 'background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;' : ''}">
+                      <select class="select" id="profTtlKota" onchange="Views.onTtlStepChange('kota')" ${lockTtl ? 'disabled' : ''} style="display:${initProv ? 'block' : 'none'};${lockTtl ? disStyle : ''}">
                         <option value="">2. Pilih Kab / Kota...</option>
                         ${kotaOpts.map(k => `<option value="${esc(k)}" ${initKota === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}
                       </select>
                     </div>
                     <div class="grid grid-3" style="gap:8px;">
-                      <select class="select" id="profTtlThn" onchange="Views.onTtlStepChange('thn')" ${lockAttr} style="display:${initKota ? 'block' : 'none'};${isIdentityLocked ? 'background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;' : ''}">
+                      <select class="select" id="profTtlThn" onchange="Views.onTtlStepChange('thn')" ${lockTtl ? 'disabled' : ''} style="display:${initKota ? 'block' : 'none'};${lockTtl ? disStyle : ''}">
                         <option value="">3. Tahun</option>
                         ${YEARS.map(y => `<option value="${y}" ${initThn === y ? 'selected' : ''}>${y}</option>`).join('')}
                       </select>
-                      <select class="select" id="profTtlBln" onchange="Views.onTtlStepChange('bln')" ${lockAttr} style="display:${initThn ? 'block' : 'none'};${isIdentityLocked ? 'background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;' : ''}">
+                      <select class="select" id="profTtlBln" onchange="Views.onTtlStepChange('bln')" ${lockTtl ? 'disabled' : ''} style="display:${initThn ? 'block' : 'none'};${lockTtl ? disStyle : ''}">
                         <option value="">4. Bulan</option>
                         ${MONTHS.map(m => `<option value="${m[0]}" ${initBln === m[0] ? 'selected' : ''}>${m[1]}</option>`).join('')}
                       </select>
-                      <select class="select" id="profTtlTgl" onchange="Views.onTtlStepChange('tgl')" ${lockAttr} style="display:${initBln ? 'block' : 'none'};${isIdentityLocked ? 'background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;' : ''}">
+                      <select class="select" id="profTtlTgl" onchange="Views.onTtlStepChange('tgl')" ${lockTtl ? 'disabled' : ''} style="display:${initBln ? 'block' : 'none'};${lockTtl ? disStyle : ''}">
                         <option value="">5. Tanggal</option>
                         ${DAYS.map(d => `<option value="${d}" ${initTgl === d ? 'selected' : ''}>${d}</option>`).join('')}
                       </select>
@@ -2323,8 +2420,8 @@ window.Views = window.Views || {};
                   </div>
                 ` : `
                   <div class="form-group">
-                    <label class="form-label">Domisili ${isIdentityLocked ? icon('lock') : ''}</label>
-                    <input class="input" id="profAlamat" value="${esc(curAlamat)}" ${roAttr} placeholder="Contoh: Kota Malang, Jawa Timur"/>
+                    <label class="form-label">Domisili ${lockAlamat ? icon('lock') : ''}</label>
+                    <input class="input" id="profAlamat" value="${esc(curAlamat)}" ${lockAlamat ? roStyle : ''} placeholder="Contoh: Kota Malang, Jawa Timur"/>
                   </div>
                 `}
               </div>
@@ -2332,8 +2429,8 @@ window.Views = window.Views || {};
               <div class="grid grid-2" style="align-items:end;">
                 ${Store.isInternal() ? `
                   <div class="form-group">
-                    <label class="form-label">Domisili ${isIdentityLocked ? icon('lock') : ''}</label>
-                    <input class="input" id="profAlamat" value="${esc(curAlamat)}" ${roAttr} placeholder="Contoh: Kota Malang, Jawa Timur"/>
+                    <label class="form-label">Domisili ${lockAlamat ? icon('lock') : ''}</label>
+                    <input class="input" id="profAlamat" value="${esc(curAlamat)}" ${lockAlamat ? roStyle : ''} placeholder="Contoh: Kota Malang, Jawa Timur"/>
                   </div>
                 ` : ''}
                 <div class="form-group" style="${Store.isInternal() ? '' : 'grid-column:1/-1;'}">
@@ -2342,7 +2439,7 @@ window.Views = window.Views || {};
                 </div>
               </div>
 
-              <button type="submit" class="btn btn-gold btn-block">${icon('check-circle')} ${isIdentityLocked ? 'Perbarui PIN Login' : 'Simpan Profil &amp; Kunci Data Identitas'}</button>
+              <button type="submit" class="btn btn-gold btn-block">${icon('check-circle')} Simpan &amp; Kunci Data Terisi</button>
             </form>
               `;
             })()}
