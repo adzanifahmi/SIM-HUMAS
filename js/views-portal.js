@@ -285,15 +285,15 @@ window.Views = window.Views || {};
                 const st = String(k.status || 'Terjadwal');
                 const pillCls = st === 'Selesai' ? 'pill-ok' : (st === 'Berlangsung' ? 'pill-warn' : 'pill-info');
                 return `
-                  <div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                  <div class="card card-hover agenda-card-contrast">
                     <div>
                       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                         <span class="pill ${pillCls}">${esc(st)}</span>
-                        <small style="color:var(--text-muted);font-weight:600;">${esc(k.kategori || 'Agenda')}</small>
+                        <small class="agenda-card-cat">${esc(k.kategori || 'Agenda')}</small>
                       </div>
-                      <h3 style="margin:0 0 8px;font-size:15px;line-height:1.35;">${esc(k.nama)}</h3>
+                      <h3 class="agenda-card-title">${esc(k.nama)}</h3>
                     </div>
-                    <div style="display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--text-secondary);">
+                    <div class="agenda-card-meta">
                       <span>${icon('map-pin')} ${esc(k.lokasi || '-')}</span>
                       <span>${icon('calendar')} ${esc(k.tanggal || '-')}</span>
                     </div>
