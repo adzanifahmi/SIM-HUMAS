@@ -100,6 +100,71 @@
   // ==========================================================================
   let _dashTrendMetric = 'reach';
 
+  window.Views.openStaffDetailModal = function (picName, emailHint) {
+    if (Store.role !== 'Super Admin' && Store.role !== 'Kepala Unit') return;
+    const users = Store.data.users || [];
+    const usr = users.find(u =>
+      (emailHint && String(u.email || '').toLowerCase() === String(emailHint).toLowerCase()) ||
+      String(u.nama || '').trim().toLowerCase() === String(picName || '').trim().toLowerCase()
+    );
+    const em = String((usr && usr.email) || emailHint || '').toLowerCase();
+    const md = getMediaData();
+    const myContents = (md.contents || []).filter(c => String(c.pic || '').trim().toLowerCase() === String(picName || '').trim().toLowerCase());
+    const today = new Date().toISOString().slice(0, 10);
+    const doneCnt = myContents.filter(c => ['content_done', 'scheduled', 'published'].includes(c.status)).length;
+    const revCnt = myContents.filter(c => c.status === 'revision').length;
+    const lateCnt = myContents.filter(c => c.deadline && c.deadline < today && !['content_done', 'scheduled', 'published'].includes(c.status)).length;
+
+    const logs = (Store.data.logs || []).filter(l => em && String(l.email || '').toLowerCase() === em);
+    const loginCount = logs.filter(l => /LOGIN/i.test(String(l.aksi || ''))).length;
+    const ideaLogs = logs.filter(l => /IDEA/i.test(String(l.aksi || '') + ' ' + String(l.modul || ''))).length;
+    const ideaItems = (md.ideas || []).filter(i => String(i.source || i.pic || '').toLowerCase().includes(String(picName || '').toLowerCase())).length;
+    const totalIdeas = Math.max(ideaLogs, ideaItems);
+    const newsCnt = (Store.data.berita || []).filter(b => String(b.penulis || '').toLowerCase().includes(String(picName || '').toLowerCase())).length;
+    const lastLogin = (usr && usr.last_login) ? String(usr.last_login).slice(0, 16).replace('T', ' ') : (logs[0] ? logs[0].timestamp : 'Belum tercatat');
+
+    const score = (loginCount * 2) + (totalIdeas * 5) + (doneCnt * 6) + (newsCnt * 4) - (lateCnt * 3);
+    const statusLabel = score >= 25 ? ['Sangat Aktif & Serius', 'pill-ok'] : score >= 10 ? ['Aktif', 'pill-info'] : score > 0 ? ['Perlu Dorongan', 'pill-warn'] : ['Belum Aktif', 'pill-err'];
+
+    App.openModal('Pantau Perkembangan Anggota — ' + picName, `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--bg-subtle);margin-bottom:14px;flex-wrap:wrap;">
+        <div>
+          <strong style="font-size:15.5px;">${esc(picName)}</strong>
+          <small style="display:block;color:var(--text-muted);">${esc((usr && usr.peran) || 'Tim Media')} ${em ? '• ' + esc(em) : ''}</small>
+        </div>
+        <span class="pill ${statusLabel[1]}">${statusLabel[0]}</span>
+      </div>
+
+      <div class="grid grid-3" style="gap:10px;margin-bottom:14px;">
+        <div class="card" style="padding:12px;text-align:center;">
+          <small style="color:var(--text-muted);display:block;">Masuk Web (Login)</small>
+          <strong class="tabular" style="font-size:20px;">${loginCount}x</strong>
+          <small style="display:block;color:var(--text-muted);font-size:11px;">Terakhir: ${esc(lastLogin)}</small>
+        </div>
+        <div class="card" style="padding:12px;text-align:center;">
+          <small style="color:var(--text-muted);display:block;">Sumbang Ide (Bank Ideas)</small>
+          <strong class="tabular" style="font-size:20px;">${totalIdeas}</strong>
+          <small style="display:block;color:var(--text-muted);font-size:11px;">Rilis Berita: ${newsCnt}</small>
+        </div>
+        <div class="card" style="padding:12px;text-align:center;">
+          <small style="color:var(--text-muted);display:block;">Konten Selesai</small>
+          <strong class="tabular" style="font-size:20px;color:var(--ok-text);">${doneCnt}/${myContents.length}</strong>
+          <small style="display:block;color:${lateCnt ? 'var(--err-text)' : 'var(--text-muted)'};font-size:11px;">Revisi: ${revCnt} • Telat: ${lateCnt}</small>
+        </div>
+      </div>
+
+      <div style="background:var(--bg-subtle);padding:12px 14px;border-radius:10px;">
+        <strong style="font-size:12.5px;display:block;margin-bottom:8px;">Aktivitas Terakhir di Sistem (${logs.length} log)</strong>
+        ${logs.length ? logs.slice(0, 5).map(l => `
+          <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:4px 0;border-bottom:1px solid var(--border-light);">
+            <span><span class="pill pill-info" style="font-size:10px;padding:1px 6px;">${esc(l.aksi)}</span> ${esc(l.modul || '')}</span>
+            <small class="tabular" style="color:var(--text-muted);">${esc(l.timestamp || '')}</small>
+          </div>
+        `).join('') : '<small style="color:var(--text-muted);">Belum ada riwayat aktivitas terekam.</small>'}
+      </div>
+    `, `<button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button>`);
+  };
+
   window.Views.media = function () {
     const d = md();
     const u = Store.user || { nama: 'Tim Media' };
@@ -161,14 +226,24 @@
       .sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)));
     const todayMs = new Date(today + 'T00:00:00').getTime();
 
-    // Rekap Progres Staf (khusus Super Admin, Koordinator Media, Kepala Unit)
+    // Rekap Progres & Perkembangan Anggota Media (Staf Media + Koordinator Media)
     const isMediaLead = ['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role);
+    const canSeeStaffDetail = (Store.role === 'Super Admin' || Store.role === 'Kepala Unit');
     const staffProgress = [];
     if (isMediaLead) {
       const byPic = {};
+      (Store.data.users || []).forEach(usr => {
+        if (usr.peran === 'Staf Media' || usr.peran === 'Koordinator Media') {
+          const pic = (usr.nama || usr.email || 'Staf').trim();
+          byPic[pic] = { pic, role: usr.peran, email: usr.email || '', total: 0, prog: 0, done: 0, rev: 0, nearest: '' };
+        }
+      });
       contents.forEach(c => {
         const pic = (c.pic || 'Belum Ditugaskan').trim();
-        if (!byPic[pic]) byPic[pic] = { pic, total: 0, prog: 0, done: 0, rev: 0, nearest: '' };
+        if (!byPic[pic]) {
+          const usrMatch = (Store.data.users || []).find(x => String(x.nama || '').trim().toLowerCase() === pic.toLowerCase());
+          byPic[pic] = { pic, role: usrMatch ? usrMatch.peran : '', email: usrMatch ? usrMatch.email : '', total: 0, prog: 0, done: 0, rev: 0, nearest: '' };
+        }
         byPic[pic].total++;
         if (c.status === 'in_progress') byPic[pic].prog++;
         if (c.status === 'content_done' || c.status === 'scheduled' || c.status === 'published') byPic[pic].done++;
@@ -249,18 +324,21 @@
           <div class="card mb-20">
             <div class="sec-head">
               <div>
-                <h2 class="sec-title">Progres Konten Staf Media (${staffProgress.length} Staf)</h2>
-                <small style="color:var(--text-muted);">Pantau progres pengerjaan dan deadline terdekat setiap staf.</small>
+                <h2 class="sec-title">Progres &amp; Perkembangan Anggota Media (${staffProgress.length} Orang)</h2>
+                <small style="color:var(--text-muted);">${canSeeStaffDetail ? 'Pantau progres Staf &amp; Koordinator Media. Klik nama anggota untuk melihat rincian keaktifan.' : 'Pantau progres pengerjaan dan deadline terdekat setiap staf &amp; koordinator.'}</small>
               </div>
             </div>
             ${staffProgress.length ? `
               <div class="table-wrap">
                 <table class="data-table">
-                  <thead><tr><th>Nama Staf (PIC)</th><th>Total Konten</th><th>Dikerjakan</th><th>Selesai / Terjadwal</th><th>Revisi</th><th>Deadline Terdekat</th></tr></thead>
+                  <thead><tr><th>Nama Anggota (PIC)</th><th>Total Konten</th><th>Dikerjakan</th><th>Selesai / Terjadwal</th><th>Revisi</th><th>Deadline Terdekat</th></tr></thead>
                   <tbody>
                     ${staffProgress.map(sp => `
-                      <tr>
-                        <td><strong>${esc(sp.pic)}</strong></td>
+                      <tr ${canSeeStaffDetail ? `onclick="Views.openStaffDetailModal('${esc(sp.pic)}','${esc(sp.email || '')}')" style="cursor:pointer;" title="Klik untuk lihat rincian keaktifan &amp; keseriusan anggota"` : ''}>
+                        <td>
+                          <strong>${esc(sp.pic)}</strong>
+                          ${sp.role ? `<span class="pill ${sp.role === 'Koordinator Media' ? 'pill-gold' : 'pill-muted'}" style="margin-left:6px;font-size:10.5px;">${esc(sp.role)}</span>` : ''}
+                        </td>
                         <td class="tabular">${sp.total}</td>
                         <td class="tabular"><span class="pill pill-info">${sp.prog}</span></td>
                         <td class="tabular"><span class="pill pill-ok">${sp.done}</span></td>
