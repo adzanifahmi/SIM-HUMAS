@@ -360,7 +360,7 @@ window.Views = window.Views || {};
             ${u
               ? `<button type="button" class="btn btn-gold" onclick="Views.scrollToServices()">${icon('chevron-down')} Pilih Layanan</button>`
               : `<a href="#/login" class="btn btn-gold">${icon('log-in')} Masuk / Daftar Akun</a>`}
-            <a href="#/lacak-tiket" class="btn btn-white">${icon('ticket')} Lacak Status Tiket ${u && !isInternal ? '(' + Store.getMyTickets().length + ')' : ''}</a>
+            <a href="#/lacak-tiket" class="btn btn-white">${icon('ticket')} Lacak Status Tiket ${(() => { const actCnt = u && !isInternal ? Store.getMyTickets().filter(t => ['Disetujui', 'Selesai', 'Dibatalkan', 'Ditolak'].indexOf(t.status) === -1).length : 0; return actCnt ? '(' + actCnt + ')' : ''; })()}</a>
             ${isInternal ? `<a href="#/${Store.getHomeRoute()}" class="btn btn-gold">${icon('shield-check')} Kembali ke Dashboard ${esc(u.role)}</a>` : ''}
           </div>
         </div>
@@ -1262,7 +1262,7 @@ window.Views = window.Views || {};
             <h1 class="page-title">Pelacakan Status Tiket &amp; Unduh Surat</h1>
             <p class="page-sub">Lacak progres permohonan menggunakan Nomor Tiket (untuk Umum/Eksternal) atau pantau seluruh tiket akun Anda.</p>
           </div>
-          <a href="#/ajukan" class="btn btn-gold btn-sm">${icon('file-plus')} Ajukan Layanan Baru</a>
+          <a href="#/servicedesk?scroll=layanan" class="btn btn-gold btn-sm">${icon('file-plus')} Ajukan Layanan Baru</a>
         </div>
 
         <!-- Kotak Lacak Nomor Tiket 2 Langkah: 1) Masukkan Kode Tiket -> 2) Verifikasi 4 Digit Terakhir -->
@@ -2016,7 +2016,7 @@ window.Views = window.Views || {};
             <h1 class="page-title">${isStaff ? 'Profil Saya &amp; E-SimHumas Card' : 'Profil Saya'}</h1>
             <p class="page-sub">${isStaff ? 'Kelola identitas resmi, foto profil yang dapat disesuaikan, dan kartu identitas staf ber-QR verifikasi.' : 'Kelola identitas resmi dan foto profil Anda untuk kemudahan pengajuan layanan.'}</p>
           </div>
-          ${!Store.isProfileIncomplete() ? `<a href="#/ajukan" class="btn btn-outline btn-sm" data-nav="ajukan">${icon('file-plus')} Kembali ke Ajukan Layanan</a>` : ''}
+          ${!Store.isProfileIncomplete() ? `<a href="#/servicedesk?scroll=layanan" class="btn btn-outline btn-sm">${icon('file-plus')} Kembali ke Ajukan Layanan</a>` : ''}
         </div>
 
         ${Store.isProfileIncomplete() ? `
@@ -2127,110 +2127,125 @@ window.Views = window.Views || {};
               </div>
             ` : ''}
 
-            <form onsubmit="Views.saveProfil(event)">
-              <div class="prof-sec-title">1. Status Pemohon &amp; Akun</div>
+            ${(() => {
+              const isIdentityLocked = !Store.isInternal() && !Store.isProfileIncomplete() && !!(u.nama && curUnit && u.hp);
+              const lockAttr = isIdentityLocked ? 'disabled' : '';
+              const roAttr = isIdentityLocked ? 'readonly style="background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;"' : '';
+              return `
+                ${isIdentityLocked ? `
+                  <div style="background:rgba(11,41,69,0.06);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:12.5px;display:flex;align-items:center;gap:10px;">
+                    <span style="color:var(--navy);flex-shrink:0;">${icon('lock')}</span>
+                    <div>
+                      <strong>Data Identitas Sudah Terkunci Permanen</strong>
+                      <div style="color:var(--text-secondary);margin-top:2px;">Data awal yang sudah diisi tidak dapat diubah sendiri. Hubungi <strong>Admin Darurat</strong> jika ada perubahan data.</div>
+                    </div>
+                  </div>
+                ` : ''}
 
-              ${Store.isInternal() ? `
-                <div class="grid grid-2" style="align-items:end;">
-                  <div class="form-group">
-                    <label class="form-label">Email Akun ${icon('lock')}</label>
-                    <input class="input" value="${esc(u.email || '')}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);" />
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label">Status / Peran Internal ${icon('lock')}</label>
-                    <input class="input" id="profStatus" value="${esc(u.role)}" readonly style="background:var(--bg-subtle);font-weight:700;" />
-                  </div>
-                </div>
-              ` : `
-                <div class="form-group">
-                  <label class="form-label">Pilih Status Pemohon *</label>
-                  <input type="hidden" id="profStatus" value="${esc(curRole)}" />
-                  <div class="seg-role-grid">
-                    ${[
-                      { val: 'Mahasiswa', ico: '🎓', tag: 'Langsung Aktif', tagCls: 'ok' },
-                      { val: 'Dosen & Tendik', ico: '👨‍🏫', tag: 'Verifikasi Admin', tagCls: 'warn' },
-                      { val: 'Eksternal', ico: '🌐', tag: 'Langsung Aktif', tagCls: 'ok' }
-                    ].map(opt => `
-                      <button type="button" class="seg-role-card ${curRole === opt.val ? 'active' : ''}" data-role-val="${esc(opt.val)}" onclick="Views.pickProfStatus('${esc(opt.val)}')">
-                        <span class="seg-role-ico">${opt.ico}</span>
-                        <span class="seg-role-name">${esc(opt.val)}</span>
-                        <span class="seg-role-tag ${opt.tagCls}">${opt.tag}</span>
-                      </button>
-                    `).join('')}
-                  </div>
-                  <small id="profStatusHint" style="display:block;color:var(--text-muted);margin-top:6px;font-size:12px;">
-                    ${curRole === 'Dosen & Tendik' ? '⚠️ Pilihan Dosen & Tendik memerlukan verifikasi Admin Darurat terlebih dahulu sebelum dapat mengajukan layanan.' : '✓ Akun Mahasiswa & Eksternal langsung aktif tanpa menunggu verifikasi.'}
-                  </small>
-                </div>
+                <form onsubmit="Views.saveProfil(event)">
+                  <div class="prof-sec-title">1. Status Pemohon &amp; Akun</div>
 
-                <div class="grid grid-2" style="align-items:end;">
-                  <div class="form-group">
-                    <label class="form-label">Email Akun ${icon('lock')}</label>
-                    <input class="input" value="${esc(u.email || '')}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);" />
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label">NIM / NIP <small style="font-weight:500;color:var(--text-muted);">(Untuk Login)</small></label>
-                    <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profNim" value="${esc(u.nim_nip || '')}" placeholder="Opsional bagi Eksternal (mis. 2077011628)"/>
-                  </div>
-                </div>
-              `}
+                  ${Store.isInternal() ? `
+                    <div class="grid grid-2" style="align-items:end;">
+                      <div class="form-group">
+                        <label class="form-label">Email Akun ${icon('lock')}</label>
+                        <input class="input" value="${esc(u.email || '')}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);" />
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label">Status / Peran Internal ${icon('lock')}</label>
+                        <input class="input" id="profStatus" value="${esc(u.role)}" readonly style="background:var(--bg-subtle);font-weight:700;" />
+                      </div>
+                    </div>
+                  ` : `
+                    <div class="form-group">
+                      <label class="form-label">Pilih Status Pemohon ${isIdentityLocked ? icon('lock') : '*'}</label>
+                      <input type="hidden" id="profStatus" value="${esc(curRole)}" />
+                      <div class="seg-role-grid">
+                        ${[
+                          { val: 'Mahasiswa', ico: '🎓', tag: 'Langsung Aktif', tagCls: 'ok' },
+                          { val: 'Dosen & Tendik', ico: '👨‍🏫', tag: 'Verifikasi Admin', tagCls: 'warn' },
+                          { val: 'Eksternal', ico: '🌐', tag: 'Langsung Aktif', tagCls: 'ok' }
+                        ].map(opt => `
+                          <button type="button" ${lockAttr} class="seg-role-card ${curRole === opt.val ? 'active' : ''}" data-role-val="${esc(opt.val)}" onclick="Views.pickProfStatus('${esc(opt.val)}')" style="${isIdentityLocked ? 'opacity:0.72;cursor:not-allowed;' : ''}">
+                            <span class="seg-role-ico">${opt.ico}</span>
+                            <span class="seg-role-name">${esc(opt.val)}</span>
+                            <span class="seg-role-tag ${opt.tagCls}">${opt.tag}</span>
+                          </button>
+                        `).join('')}
+                      </div>
+                      <small id="profStatusHint" style="display:block;color:var(--text-muted);margin-top:6px;font-size:12px;">
+                        ${curRole === 'Dosen & Tendik' ? '⚠️ Pilihan Dosen & Tendik memerlukan verifikasi Admin Darurat terlebih dahulu sebelum dapat mengajukan layanan.' : '✓ Akun Mahasiswa & Eksternal langsung aktif tanpa menunggu verifikasi.'}
+                      </small>
+                    </div>
 
-              <div class="prof-sec-title">2. Data Diri &amp; Kontak</div>
+                    <div class="grid grid-2" style="align-items:end;">
+                      <div class="form-group">
+                        <label class="form-label">Email Akun ${icon('lock')}</label>
+                        <input class="input" value="${esc(u.email || '')}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);" />
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label">NIM / NIP <small style="font-weight:500;color:var(--text-muted);">(Untuk Login)</small> ${isIdentityLocked ? icon('lock') : ''}</label>
+                        <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profNim" value="${esc(u.nim_nip || '')}" ${roAttr} placeholder="Opsional bagi Eksternal (mis. 2077011628)"/>
+                      </div>
+                    </div>
+                  `}
 
-              <div class="grid grid-2" style="align-items:end;">
-                <div class="form-group">
-                  <label class="form-label">Nama Lengkap *</label>
-                  <input class="input" id="profNama" required value="${esc(u.nama || '')}"/>
-                </div>
-                ${Store.isInternal() ? `
-                  <div class="form-group">
-                    <label class="form-label">NIM / NIP <small style="font-weight:500;color:var(--text-muted);">(Untuk Login)</small></label>
-                    <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profNim" value="${esc(u.nim_nip || '')}" placeholder="Contoh: 2077011628"/>
-                  </div>
-                ` : `
-                  <div class="form-group">
-                    <label class="form-label">No. WhatsApp Aktif *</label>
-                    <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profHp" required value="${esc(u.hp || '')}" placeholder="081234567890"/>
-                  </div>
-                `}
-              </div>
+                  <div class="prof-sec-title">2. Data Diri &amp; Kontak</div>
 
-              <div class="grid grid-2" style="align-items:end;">
-                <div class="form-group">
-                  <label class="form-label">Program Studi / Unit *</label>
-                  ${(() => {
-                    const PRODI_LIST = [
-                      'Pendidikan Agama Islam',
-                      'Manajemen Pendidikan Islam',
-                      'Pendidikan Guru Madrasah Ibtidaiyah',
-                      'Ekonomi Syariah',
-                      'S2 Pendidikan Agama Islam'
-                    ];
-                    const alias = { 'PAI': 'Pendidikan Agama Islam', 'MPI': 'Manajemen Pendidikan Islam', 'PGMI': 'Pendidikan Guru Madrasah Ibtidaiyah', 'ES': 'Ekonomi Syariah', 'S2 PAI': 'S2 Pendidikan Agama Islam' };
-                    const normUnit = alias[(curUnit || '').trim().toUpperCase()] || curUnit;
-                    const isProdi = PRODI_LIST.includes(normUnit);
-                    const selVal = isProdi ? normUnit : (normUnit ? '__OTHER__' : PRODI_LIST[0]);
-                    return `
-                      <select class="select" id="profUnitSelect" onchange="Views.onProfUnitChange()" required>
-                        ${PRODI_LIST.map(p => `<option value="${esc(p)}" ${selVal === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
-                        <option value="__OTHER__" ${selVal === '__OTHER__' ? 'selected' : ''}>Lainnya / Unit Kerja (Isi Manual)</option>
-                      </select>
-                      <input class="input" id="profUnitCustom" value="${esc(!isProdi ? curUnit : '')}" placeholder="Tulis nama unit / program studi..." style="margin-top:8px;display:${selVal === '__OTHER__' ? 'block' : 'none'};" ${selVal === '__OTHER__' ? 'required' : ''}/>
-                    `;
-                  })()}
-                </div>
-                ${Store.isInternal() ? `
-                  <div class="form-group">
-                    <label class="form-label">No. WhatsApp Aktif *</label>
-                    <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profHp" required value="${esc(u.hp || '')}" placeholder="081234567890"/>
+                  <div class="grid grid-2" style="align-items:end;">
+                    <div class="form-group">
+                      <label class="form-label">Nama Lengkap ${isIdentityLocked ? icon('lock') : '*'}</label>
+                      <input class="input" id="profNama" required value="${esc(u.nama || '')}" ${roAttr}/>
+                    </div>
+                    ${Store.isInternal() ? `
+                      <div class="form-group">
+                        <label class="form-label">NIM / NIP <small style="font-weight:500;color:var(--text-muted);">(Untuk Login)</small></label>
+                        <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profNim" value="${esc(u.nim_nip || '')}" placeholder="Contoh: 2077011628"/>
+                      </div>
+                    ` : `
+                      <div class="form-group">
+                        <label class="form-label">No. WhatsApp Aktif ${isIdentityLocked ? icon('lock') : '*'}</label>
+                        <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profHp" required value="${esc(u.hp || '')}" ${roAttr} placeholder="081234567890"/>
+                      </div>
+                    `}
                   </div>
-                ` : `
-                  <div class="form-group">
-                    <label class="form-label">Jabatan / Organisasi <small style="font-weight:500;color:var(--text-muted);">(Opsional)</small></label>
-                    <input class="input" id="profJabatan" value="${esc(curJabatan)}" placeholder="Contoh: Ketua HMPS / Dosen Tetap"/>
+
+                  <div class="grid grid-2" style="align-items:end;">
+                    <div class="form-group">
+                      <label class="form-label">Program Studi / Unit ${isIdentityLocked ? icon('lock') : '*'}</label>
+                      ${(() => {
+                        const PRODI_LIST = [
+                          'Pendidikan Agama Islam',
+                          'Manajemen Pendidikan Islam',
+                          'Pendidikan Guru Madrasah Ibtidaiyah',
+                          'Ekonomi Syariah',
+                          'S2 Pendidikan Agama Islam'
+                        ];
+                        const alias = { 'PAI': 'Pendidikan Agama Islam', 'MPI': 'Manajemen Pendidikan Islam', 'PGMI': 'Pendidikan Guru Madrasah Ibtidaiyah', 'ES': 'Ekonomi Syariah', 'S2 PAI': 'S2 Pendidikan Agama Islam' };
+                        const normUnit = alias[(curUnit || '').trim().toUpperCase()] || curUnit;
+                        const isProdi = PRODI_LIST.includes(normUnit);
+                        const selVal = isProdi ? normUnit : (normUnit ? '__OTHER__' : PRODI_LIST[0]);
+                        return `
+                          <select class="select" id="profUnitSelect" onchange="Views.onProfUnitChange()" required ${lockAttr} style="${isIdentityLocked ? 'background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;' : ''}">
+                            ${PRODI_LIST.map(p => `<option value="${esc(p)}" ${selVal === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+                            <option value="__OTHER__" ${selVal === '__OTHER__' ? 'selected' : ''}>Lainnya / Unit Kerja (Isi Manual)</option>
+                          </select>
+                          <input class="input" id="profUnitCustom" value="${esc(!isProdi ? curUnit : '')}" ${roAttr} placeholder="Tulis nama unit / program studi..." style="margin-top:8px;display:${selVal === '__OTHER__' ? 'block' : 'none'};" ${selVal === '__OTHER__' ? 'required' : ''}/>
+                        `;
+                      })()}
+                    </div>
+                    ${Store.isInternal() ? `
+                      <div class="form-group">
+                        <label class="form-label">No. WhatsApp Aktif *</label>
+                        <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profHp" required value="${esc(u.hp || '')}" placeholder="081234567890"/>
+                      </div>
+                    ` : `
+                      <div class="form-group">
+                        <label class="form-label">Jabatan / Organisasi <small style="font-weight:500;color:var(--text-muted);">(Opsional)</small> ${isIdentityLocked ? icon('lock') : ''}</label>
+                        <input class="input" id="profJabatan" value="${esc(curJabatan)}" ${roAttr} placeholder="Contoh: Ketua HMPS / Dosen Tetap"/>
+                      </div>
+                    `}
                   </div>
-                `}
-              </div>
 
               <div class="form-group">
                 <label class="form-label">Tempat / Tanggal Lahir</label>
@@ -2266,25 +2281,25 @@ window.Views = window.Views || {};
                   const kotaOpts = initProv ? WILAYAH[initProv] : [];
                   return `
                     <div class="grid grid-2" style="gap:8px;margin-bottom:8px;">
-                      <select class="select" id="profTtlProv" onchange="Views.onTtlProvChange()">
+                      <select class="select" id="profTtlProv" onchange="Views.onTtlProvChange()" ${lockAttr} style="${isIdentityLocked ? 'background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;' : ''}">
                         <option value="">1. Pilih Provinsi...</option>
                         ${Object.keys(WILAYAH).map(p => `<option value="${esc(p)}" ${initProv === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
                       </select>
-                      <select class="select" id="profTtlKota" onchange="Views.onTtlStepChange('kota')" style="display:${initProv ? 'block' : 'none'};">
+                      <select class="select" id="profTtlKota" onchange="Views.onTtlStepChange('kota')" ${lockAttr} style="display:${initProv ? 'block' : 'none'};${isIdentityLocked ? 'background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;' : ''}">
                         <option value="">2. Pilih Kab / Kota...</option>
                         ${kotaOpts.map(k => `<option value="${esc(k)}" ${initKota === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}
                       </select>
                     </div>
                     <div class="grid grid-3" style="gap:8px;">
-                      <select class="select" id="profTtlThn" onchange="Views.onTtlStepChange('thn')" style="display:${initKota ? 'block' : 'none'};">
+                      <select class="select" id="profTtlThn" onchange="Views.onTtlStepChange('thn')" ${lockAttr} style="display:${initKota ? 'block' : 'none'};${isIdentityLocked ? 'background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;' : ''}">
                         <option value="">3. Tahun</option>
                         ${YEARS.map(y => `<option value="${y}" ${initThn === y ? 'selected' : ''}>${y}</option>`).join('')}
                       </select>
-                      <select class="select" id="profTtlBln" onchange="Views.onTtlStepChange('bln')" style="display:${initThn ? 'block' : 'none'};">
+                      <select class="select" id="profTtlBln" onchange="Views.onTtlStepChange('bln')" ${lockAttr} style="display:${initThn ? 'block' : 'none'};${isIdentityLocked ? 'background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;' : ''}">
                         <option value="">4. Bulan</option>
                         ${MONTHS.map(m => `<option value="${m[0]}" ${initBln === m[0] ? 'selected' : ''}>${m[1]}</option>`).join('')}
                       </select>
-                      <select class="select" id="profTtlTgl" onchange="Views.onTtlStepChange('tgl')" style="display:${initBln ? 'block' : 'none'};">
+                      <select class="select" id="profTtlTgl" onchange="Views.onTtlStepChange('tgl')" ${lockAttr} style="display:${initBln ? 'block' : 'none'};${isIdentityLocked ? 'background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;' : ''}">
                         <option value="">5. Tanggal</option>
                         ${DAYS.map(d => `<option value="${d}" ${initTgl === d ? 'selected' : ''}>${d}</option>`).join('')}
                       </select>
@@ -2308,8 +2323,8 @@ window.Views = window.Views || {};
                   </div>
                 ` : `
                   <div class="form-group">
-                    <label class="form-label">Domisili</label>
-                    <input class="input" id="profAlamat" value="${esc(curAlamat)}" placeholder="Contoh: Kota Malang, Jawa Timur"/>
+                    <label class="form-label">Domisili ${isIdentityLocked ? icon('lock') : ''}</label>
+                    <input class="input" id="profAlamat" value="${esc(curAlamat)}" ${roAttr} placeholder="Contoh: Kota Malang, Jawa Timur"/>
                   </div>
                 `}
               </div>
@@ -2317,8 +2332,8 @@ window.Views = window.Views || {};
               <div class="grid grid-2" style="align-items:end;">
                 ${Store.isInternal() ? `
                   <div class="form-group">
-                    <label class="form-label">Domisili</label>
-                    <input class="input" id="profAlamat" value="${esc(curAlamat)}" placeholder="Contoh: Kota Malang, Jawa Timur"/>
+                    <label class="form-label">Domisili ${isIdentityLocked ? icon('lock') : ''}</label>
+                    <input class="input" id="profAlamat" value="${esc(curAlamat)}" ${roAttr} placeholder="Contoh: Kota Malang, Jawa Timur"/>
                   </div>
                 ` : ''}
                 <div class="form-group" style="${Store.isInternal() ? '' : 'grid-column:1/-1;'}">
@@ -2327,8 +2342,10 @@ window.Views = window.Views || {};
                 </div>
               </div>
 
-              <button type="submit" class="btn btn-gold btn-block">${icon('check-circle')} Simpan Profil &amp; Perbarui E-Card</button>
+              <button type="submit" class="btn btn-gold btn-block">${icon('check-circle')} ${isIdentityLocked ? 'Perbarui PIN Login' : 'Simpan Profil &amp; Kunci Data Identitas'}</button>
             </form>
+              `;
+            })()}
           </div>
         </div>
       </div>

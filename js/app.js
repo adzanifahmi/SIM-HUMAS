@@ -126,6 +126,9 @@
 
   function postRenderHook(route) {
     if ((route === 'servicedesk' || route === 'beranda') && Views.initNewsAutoSlide) Views.initNewsAutoSlide();
+    if ((route === 'servicedesk' || route === 'beranda') && _activeParams && _activeParams.scroll === 'layanan' && Views.scrollToServices) {
+      setTimeout(function () { Views.scrollToServices(); }, 120);
+    }
     if ((route === 'servicedesk' || route === 'beranda' || route === 'humas') && Views.autoSyncBeritaDatesIfNeeded) Views.autoSyncBeritaDatesIfNeeded();
     if (route === 'login' && Views.initGoogleSignIn) Views.initGoogleSignIn();
     if (route === 'ajukan' && Views.onFormJenisChange) Views.onFormJenisChange();
@@ -167,7 +170,9 @@
     // 1. DESKTOP NAVBAR
     if (desktopNav) {
       if (!isInternal) {
-        const myCount = u ? Store.getMyTickets().length : 0;
+        const myCount = u ? Store.getMyTickets().filter(function (t) {
+          return ['Disetujui', 'Selesai', 'Dibatalkan', 'Ditolak'].indexOf(t.status) === -1;
+        }).length : 0;
         const svcItems = Store.getServices();
         const svcIcons = {
           'Peminjaman Ruangan': 'building',
