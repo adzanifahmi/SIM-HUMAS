@@ -1114,6 +1114,7 @@ window.Views = window.Views || {};
                       : t.perlu_konfirmasi_user || t.status === 'Ditolak'
                         ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openUserActionModal('${esc(t.no_tiket)}')">Tindak Lanjut</button>`
                         : `<button type="button" class="btn btn-outline btn-sm" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')">Detail</button>`}
+                    ${Store.role === 'Super Admin' ? `<button type="button" class="btn btn-outline btn-sm" style="color:var(--err-text);border-color:var(--err-border);" onclick="Views.deleteTiketFromTrack('${esc(t.no_tiket)}')">${icon('trash')} Hapus</button>` : ''}
                   </div>
                 </div>
               `).join('') || '<div style="text-align:center;padding:28px;color:var(--text-muted);">Belum ada tiket pada status ini.</div>'}
@@ -1133,6 +1134,19 @@ window.Views = window.Views || {};
   };
 
   window.Views['pengajuan-saya'] = window.Views['lacak-tiket'];
+
+  window.Views.deleteTiketFromTrack = async function (noTiket) {
+    if (!confirm('Hapus permanen tiket ' + noTiket + ' dari sistem?')) return;
+    Store.mutate(function (s) {
+      s.tiket = (s.tiket || []).filter(function (x) { return x.no_tiket !== noTiket; });
+    });
+    if (_trackedResult && _trackedResult.no_tiket === noTiket) _trackedResult = null;
+    App.toast('Tiket ' + noTiket + ' dihapus.', 'ok');
+    App.rerenderActive();
+    if (API.isLive) {
+      API.call('tiket.delete', { no_tiket: noTiket }).catch(function () {});
+    }
+  };
   window.Views.setMyStatusFilter = function (st) { _myStatusFilter = st; App.rerenderActive(); };
 
   window.Views.resetTrackStep = function () {
