@@ -398,8 +398,9 @@ window.Views = window.Views || {};
         const mimeMatch = String(_capturedAsetPhoto).match(/^data:([^;]+);base64,/);
         const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
         const res = await API.call('media.aiGenerate', {
-          system: 'Kamu adalah asisten inventaris sarana prasarana kampus Indonesia. Analisis foto barang dan balas HANYA JSON valid tanpa markdown.',
-          prompt: 'Identifikasi barang pada foto ini. Balas HANYA JSON dengan format: {"nama":"nama barang singkat dan jelas","merk_seri":"merk dan tipe/model jika terlihat, atau kosong","kategori":"pilih tepat satu: Elektronik & IT | Audio Visual | Pendingin Ruangan | Furnitur Kantor | Kendaraan & Operasional","harga":angka_estimasi_harga_pasaran_rupiah_tanpa_titik}',
+          useSearch: true,
+          system: 'Kamu adalah auditor & penilai aset sarana prasarana kampus Indonesia yang sangat akurat. Identifikasi merek, tipe/seri, dan cek harga pasar resmi Indonesia (Rupiah/IDR) terbaru. Balas HANYA JSON valid tanpa markdown.',
+          prompt: 'Analisis foto barang ini dengan teliti (baca tulisan merek, tipe, atau stiker spesifikasi jika terlihat). Gunakan pencarian harga pasar Indonesia (Tokopedia/Blibli/official store IDR) agar harga akurat minimal 95%. Balas HANYA JSON: {"nama":"nama barang lengkap dengan merek/tipe","merk_seri":"merek, tipe/model, dan no seri jika terlihat","kategori":"pilih tepat satu: Elektronik & IT | Audio Visual | Pendingin Ruangan | Furnitur Kantor | Kendaraan & Operasional","harga":angka_harga_rupiah_indonesia_bulat_tanpa_titik}',
           images: [{ mimeType: mime, data: b64 }]
         });
         if (!res || !res.success) {
