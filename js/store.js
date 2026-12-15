@@ -407,7 +407,12 @@
 
     getServices: function () {
       const desainOn = !(_state.settings && String(_state.settings.LAYANAN_DESAIN_AKTIF) === 'false');
-      return SERVICES_ALL.filter(s => desainOn || s !== 'Permintaan Desain');
+      const isEksternal = !!(this.user && this.user.role === 'Eksternal');
+      return SERVICES_ALL.filter(s => {
+        if (!desainOn && s === 'Permintaan Desain') return false;
+        if (isEksternal && (s === 'Laporan Kerusakan' || s === 'Publikasi Berita')) return false;
+        return true;
+      });
     },
 
     APPLICANT_STATUSES: APPLICANT_STATUSES,

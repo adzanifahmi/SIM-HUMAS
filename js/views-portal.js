@@ -581,6 +581,19 @@ window.Views = window.Views || {};
       `;
     }
 
+    if (u.status_aktif === false || String(u.keanggotaan || '').includes('Menunggu Verifikasi')) {
+      return `
+        <div class="container" style="max-width:640px;">
+          <div class="card" style="text-align:center;padding:36px 28px;">
+            <span class="drop-ico bg-gold-soft" style="margin:0 auto 14px;">${icon('shield-check')}</span>
+            <h2 style="margin:0 0 8px;">Akun Menunggu Verifikasi Admin Darurat</h2>
+            <p style="margin:0 0 18px;color:var(--text-secondary);">Pengajuan status <strong>Dosen &amp; Tendik</strong> Anda sedang dalam antrean verifikasi Admin Darurat. Setelah disetujui, Anda dapat langsung mengajukan layanan.</p>
+            <a href="#/profil" class="btn btn-outline">${icon('user')} Lihat Profil Saya</a>
+          </div>
+        </div>
+      `;
+    }
+
     const options = Store.getServices();
     const reqJenis = params && params.jenis;
     const selectedJenis = (reqJenis && options.indexOf(reqJenis) > -1) ? reqJenis : options[0];
@@ -2090,36 +2103,93 @@ window.Views = window.Views || {};
           </div>
 
           <!-- KOLOM KANAN: FORM KELENGKAPAN PROFIL -->
-          <div class="card" style="padding:24px;">
-            <strong style="font-size:16px;display:block;margin-bottom:4px;">Kelengkapan Data Identitas</strong>
-            <small style="color:var(--text-muted);display:block;margin-bottom:16px;">Data Nama &amp; NIM/NIP akan terkunci otomatis saat Anda mengajukan layanan.</small>
+          <div class="card" style="padding:26px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
+              <div>
+                <strong style="font-size:17px;display:block;margin-bottom:4px;">Kelengkapan Data Identitas</strong>
+                <small style="color:var(--text-muted);display:block;">Data Nama &amp; NIM/NIP akan terkunci otomatis saat Anda mengajukan layanan.</small>
+              </div>
+              ${(u.status_aktif === false || String(u.keanggotaan || '').includes('Menunggu Verifikasi'))
+                ? `<span class="pill pill-warn">⏳ Menunggu Verifikasi Admin Darurat</span>`
+                : `<span class="pill pill-ok">✓ Akun Terverifikasi</span>`}
+            </div>
+
+            ${(u.status_aktif === false || String(u.keanggotaan || '').includes('Menunggu Verifikasi')) ? `
+              <div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.4);border-radius:10px;padding:12px 14px;margin-bottom:18px;font-size:13px;">
+                <strong>Akun Dosen &amp; Tendik sedang menunggu verifikasi Admin Darurat.</strong>
+                <div style="color:var(--text-secondary);margin-top:2px;">Setelah diverifikasi oleh Admin Darurat, Anda dapat langsung mengakses dan mengajukan seluruh layanan SIM-HUMAS.</div>
+              </div>
+            ` : ''}
 
             <form onsubmit="Views.saveProfil(event)">
-              <div class="grid grid-2">
-                <div class="form-group">
-                  <label class="form-label">Email Akun ${icon('lock')}</label>
-                  <input class="input" value="${esc(u.email || '')}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);" />
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Status Pemohon *</label>
-                  ${Store.isInternal()
-                    ? `<input class="input" id="profStatus" value="${esc(u.role)}" readonly style="background:var(--bg-subtle);" />`
-                    : `<select class="select" id="profStatus" required>${Store.APPLICANT_STATUSES.map(st => `<option value="${esc(st)}" ${curRole === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}</select>`}
-                </div>
-              </div>
+              <div class="prof-sec-title">1. Status Pemohon &amp; Akun</div>
 
-              <div class="grid grid-2">
+              ${Store.isInternal() ? `
+                <div class="grid grid-2" style="align-items:end;">
+                  <div class="form-group">
+                    <label class="form-label">Email Akun ${icon('lock')}</label>
+                    <input class="input" value="${esc(u.email || '')}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Status / Peran Internal ${icon('lock')}</label>
+                    <input class="input" id="profStatus" value="${esc(u.role)}" readonly style="background:var(--bg-subtle);font-weight:700;" />
+                  </div>
+                </div>
+              ` : `
+                <div class="form-group">
+                  <label class="form-label">Pilih Status Pemohon *</label>
+                  <input type="hidden" id="profStatus" value="${esc(curRole)}" />
+                  <div class="seg-role-grid">
+                    ${[
+                      { val: 'Mahasiswa', ico: '🎓', tag: 'Langsung Aktif', tagCls: 'ok' },
+                      { val: 'Dosen & Tendik', ico: '👨‍🏫', tag: 'Verifikasi Admin', tagCls: 'warn' },
+                      { val: 'Eksternal', ico: '🌐', tag: 'Langsung Aktif', tagCls: 'ok' }
+                    ].map(opt => `
+                      <button type="button" class="seg-role-card ${curRole === opt.val ? 'active' : ''}" data-role-val="${esc(opt.val)}" onclick="Views.pickProfStatus('${esc(opt.val)}')">
+                        <span class="seg-role-ico">${opt.ico}</span>
+                        <span class="seg-role-name">${esc(opt.val)}</span>
+                        <span class="seg-role-tag ${opt.tagCls}">${opt.tag}</span>
+                      </button>
+                    `).join('')}
+                  </div>
+                  <small id="profStatusHint" style="display:block;color:var(--text-muted);margin-top:6px;font-size:12px;">
+                    ${curRole === 'Dosen & Tendik' ? '⚠️ Pilihan Dosen & Tendik memerlukan verifikasi Admin Darurat terlebih dahulu sebelum dapat mengajukan layanan.' : '✓ Akun Mahasiswa & Eksternal langsung aktif tanpa menunggu verifikasi.'}
+                  </small>
+                </div>
+
+                <div class="grid grid-2" style="align-items:end;">
+                  <div class="form-group">
+                    <label class="form-label">Email Akun ${icon('lock')}</label>
+                    <input class="input" value="${esc(u.email || '')}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">NIM / NIP <small style="font-weight:500;color:var(--text-muted);">(Untuk Login)</small></label>
+                    <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profNim" value="${esc(u.nim_nip || '')}" placeholder="Opsional bagi Eksternal (mis. 2077011628)"/>
+                  </div>
+                </div>
+              `}
+
+              <div class="prof-sec-title">2. Data Diri &amp; Kontak</div>
+
+              <div class="grid grid-2" style="align-items:end;">
                 <div class="form-group">
                   <label class="form-label">Nama Lengkap *</label>
                   <input class="input" id="profNama" required value="${esc(u.nama || '')}"/>
                 </div>
-                <div class="form-group">
-                  <label class="form-label">NIM / NIP (Untuk Login — Opsional bagi Eksternal)</label>
-                  <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profNim" value="${esc(u.nim_nip || '')}" placeholder="Contoh: 2077011628"/>
-                </div>
+                ${Store.isInternal() ? `
+                  <div class="form-group">
+                    <label class="form-label">NIM / NIP <small style="font-weight:500;color:var(--text-muted);">(Untuk Login)</small></label>
+                    <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profNim" value="${esc(u.nim_nip || '')}" placeholder="Contoh: 2077011628"/>
+                  </div>
+                ` : `
+                  <div class="form-group">
+                    <label class="form-label">No. WhatsApp Aktif *</label>
+                    <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profHp" required value="${esc(u.hp || '')}" placeholder="081234567890"/>
+                  </div>
+                `}
               </div>
 
-              <div class="grid grid-2">
+              <div class="grid grid-2" style="align-items:end;">
                 <div class="form-group">
                   <label class="form-label">Program Studi / Unit *</label>
                   ${(() => {
@@ -2143,10 +2213,17 @@ window.Views = window.Views || {};
                     `;
                   })()}
                 </div>
-                <div class="form-group">
-                  <label class="form-label">No. WhatsApp Aktif *</label>
-                  <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profHp" required value="${esc(u.hp || '')}" placeholder="081234567890"/>
-                </div>
+                ${Store.isInternal() ? `
+                  <div class="form-group">
+                    <label class="form-label">No. WhatsApp Aktif *</label>
+                    <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profHp" required value="${esc(u.hp || '')}" placeholder="081234567890"/>
+                  </div>
+                ` : `
+                  <div class="form-group">
+                    <label class="form-label">Jabatan / Organisasi <small style="font-weight:500;color:var(--text-muted);">(Opsional)</small></label>
+                    <input class="input" id="profJabatan" value="${esc(curJabatan)}" placeholder="Contoh: Ketua HMPS / Dosen Tetap"/>
+                  </div>
+                `}
               </div>
 
               <div class="form-group">
@@ -2211,24 +2288,35 @@ window.Views = window.Views || {};
                 })()}
               </div>
 
-              <div class="grid grid-2">
+              <div class="prof-sec-title">3. Keanggotaan &amp; Keamanan Akun</div>
+
+              <div class="grid grid-2" style="align-items:end;">
                 <div class="form-group">
                   <label class="form-label">Keanggotaan ${icon('lock')}</label>
                   <input class="input" id="profKeanggotaan" value="${esc(curKeanggotaan)}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);" />
                 </div>
-                <div class="form-group">
-                  <label class="form-label">Jabatan / Organisasi (Opsional)</label>
-                  <input class="input" id="profJabatan" value="${esc(curJabatan)}" placeholder="Contoh: Staf Humas / Ketua UKM"/>
-                </div>
+                ${Store.isInternal() ? `
+                  <div class="form-group">
+                    <label class="form-label">Jabatan / Organisasi <small style="font-weight:500;color:var(--text-muted);">(Opsional)</small></label>
+                    <input class="input" id="profJabatan" value="${esc(curJabatan)}" placeholder="Contoh: Staf Humas / Ketua UKM"/>
+                  </div>
+                ` : `
+                  <div class="form-group">
+                    <label class="form-label">Domisili</label>
+                    <input class="input" id="profAlamat" value="${esc(curAlamat)}" placeholder="Contoh: Kota Malang, Jawa Timur"/>
+                  </div>
+                `}
               </div>
 
-              <div class="grid grid-2">
-                <div class="form-group">
-                  <label class="form-label">Domisili</label>
-                  <input class="input" id="profAlamat" value="${esc(curAlamat)}" placeholder="Contoh: Kota Malang, Jawa Timur"/>
-                </div>
-                <div class="form-group">
-                  <label class="form-label">PIN 6-Digit (Untuk Login Cepat)</label>
+              <div class="grid grid-2" style="align-items:end;">
+                ${Store.isInternal() ? `
+                  <div class="form-group">
+                    <label class="form-label">Domisili</label>
+                    <input class="input" id="profAlamat" value="${esc(curAlamat)}" placeholder="Contoh: Kota Malang, Jawa Timur"/>
+                  </div>
+                ` : ''}
+                <div class="form-group" style="${Store.isInternal() ? '' : 'grid-column:1/-1;'}">
+                  <label class="form-label">PIN 6-Digit <small style="font-weight:500;color:var(--text-muted);">(Untuk Login Cepat)</small></label>
                   <input type="password" inputmode="numeric" maxlength="6" pattern="\\d{6}" class="input" id="profPin" placeholder="Isi 6 angka PIN untuk login"/>
                 </div>
               </div>
@@ -2590,6 +2678,20 @@ window.Views = window.Views || {};
     App.toast('E-SimHumas Card berhasil diunduh!', 'ok');
   };
 
+  window.Views.pickProfStatus = function (val) {
+    const hid = document.getElementById('profStatus');
+    if (hid) hid.value = val;
+    document.querySelectorAll('.seg-role-card').forEach(function (el) {
+      el.classList.toggle('active', el.getAttribute('data-role-val') === val);
+    });
+    const hint = document.getElementById('profStatusHint');
+    if (hint) {
+      hint.textContent = val === 'Dosen & Tendik'
+        ? '⚠️ Pilihan Dosen & Tendik memerlukan verifikasi Admin Darurat terlebih dahulu sebelum dapat mengajukan layanan.'
+        : '✓ Akun Mahasiswa & Eksternal langsung aktif tanpa menunggu verifikasi.';
+    }
+  };
+
   window.Views.saveProfil = async function (e) {
     e.preventDefault();
     const role = document.getElementById('profStatus').value;
@@ -2627,8 +2729,8 @@ window.Views = window.Views || {};
           });
         }
       }
-      Store.updateProfileLocal({ role, nama, nim_nip, unit, hp, jabatan, alamat, ttl, keanggotaan, foto_profil: avatarUrl, profil_lengkap: true });
-      App.toast('Profil & E-SimHumas Card berhasil diperbarui!', 'ok');
+      Store.updateProfileLocal({ role, nama, nim_nip, unit, hp, jabatan, alamat, ttl, keanggotaan: (res && res.data && res.data.user && res.data.user.keanggotaan) || keanggotaan, status_aktif: (res && res.data && res.data.user) ? res.data.user.status_aktif : true, foto_profil: avatarUrl, profil_lengkap: true });
+      App.toast((res && res.message) || 'Profil & E-SimHumas Card berhasil diperbarui!', (res && res.data && res.data.menunggu_verifikasi) ? 'warn' : 'ok');
       App.rerenderActive();
     } catch (err) {
       App.toast(err.message, 'err');

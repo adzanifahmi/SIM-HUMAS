@@ -821,7 +821,7 @@ window.Views = window.Views || {};
                         <small style="display:block;color:var(--text-muted);margin-top:2px;">${esc(u.email)}</small>
                       </td>
                       <td class="tabular">${esc(u.hp || '-')}</td>
-                      <td><span class="pill ${isAktif ? 'pill-green' : 'pill-rose'}">${isAktif ? 'Aktif' : 'Nonaktif'}</span></td>
+                      <td><span class="pill ${isAktif ? 'pill-green' : 'pill-warn'}">${isAktif ? 'Aktif' : (u.peran === 'Dosen & Tendik' ? 'Menunggu Verifikasi' : 'Nonaktif')}</span></td>
                       <td>${esc(u.peran)}</td>
                       <td>${esc(u.unit || '-')}</td>
                       <td>
@@ -830,6 +830,7 @@ window.Views = window.Views || {};
                       </td>
                       <td>
                         <div class="adm-act-col">
+                          ${!isAktif ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.verifyUserAccount('${esc(u.id)}')">✓ Verifikasi</button>` : ''}
                           <button type="button" class="btn btn-outline btn-xs" onclick="Views.openEditUserModal('${esc(u.id)}')">Detail / Edit</button>
                           <button type="button" class="adm-btn-danger" onclick="Views.deleteUser('${esc(u.id)}')">${icon('trash')} Hapus</button>
                         </div>
@@ -948,6 +949,23 @@ window.Views = window.Views || {};
         `}
       </div>
     `;
+  };
+
+  window.Views.verifyUserAccount = async function (uid) {
+    const u = (Store.data.users || []).find(function (x) { return x.id === uid; });
+    if (!u) return;
+    if (!confirm('Verifikasi dan aktifkan akun ' + u.nama + ' (' + u.peran + ')?')) return;
+    Store.mutate(function (s) {
+      const target = (s.users || []).find(function (x) { return x.id === uid; });
+      if (target) { target.status_aktif = true; target.keanggotaan = 'Civitas Aktif'; }
+    });
+    App.rerenderActive();
+    App.toast('Akun ' + u.nama + ' berhasil diverifikasi dan diaktifkan!', 'ok');
+    if (API.isLive) {
+      API.call('admin.upsertUser', Object.assign({}, u, { status_aktif: true, keanggotaan: 'Civitas Aktif' })).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
   };
 
   window.Views.setAdminTab = function (t) {
