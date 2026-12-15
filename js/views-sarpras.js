@@ -157,8 +157,103 @@ window.Views = window.Views || {};
             <tbody id="asetTableBody"></tbody>
           </table>
         </div>
+
+        <!-- Daftar Ruangan & Barang yang Ditempatkan (Acuan Lokasi Inventaris) -->
+        <div class="card mt-24" style="margin-top:24px;">
+          <div class="sec-head">
+            <div>
+              <h2 class="sec-title">Daftar Ruangan &amp; Inventaris Terpasang (${ruangList.length} Ruangan)</h2>
+              <small style="color:var(--text-muted);">Ruangan ini menjadi acuan pilihan lokasi saat menambah aset inventaris, lengkap dengan kondisi barang di dalamnya.</small>
+            </div>
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddFasilitasModal('Ruangan')">${icon('plus')} Tambah Ruangan</button>
+          </div>
+          ${ruangList.length ? `
+            <div class="grid grid-2" style="gap:14px;">
+              ${ruangList.map(r => {
+                const itemsInRoom = (d.inventaris || []).filter(a => String(a.lokasi || '').trim().toLowerCase() === String(r.nama || '').trim().toLowerCase());
+                return `
+                  <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px;">
+                      <div>
+                        <strong style="font-size:15px;">${esc(r.nama)}</strong>
+                        <small style="display:block;color:var(--text-muted);">${esc(r.lokasi || '-')} • Kapasitas: ${esc(r.kapasitas || '-')} org</small>
+                      </div>
+                      <div style="display:flex;gap:6px;align-items:center;">
+                        ${pill(r.status || 'Tersedia')}
+                        ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="Views.deleteFasilitas('${esc(r.id)}')" title="Hapus ruangan">${icon('trash')}</button>` : ''}
+                      </div>
+                    </div>
+                    <div style="border-top:1px solid var(--border-light);padding-top:8px;margin-top:8px;">
+                      <small style="font-weight:700;color:var(--text-secondary);display:block;margin-bottom:6px;">Barang di Ruangan Ini (${itemsInRoom.length}):</small>
+                      ${itemsInRoom.length ? itemsInRoom.map(a => `
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;padding:4px 0;">
+                          <span>• <strong>${esc(a.nama)}</strong> <small style="color:var(--text-muted);">(${esc(a.kode_aset)})</small></span>
+                          ${pill(a.kondisi)}
+                        </div>
+                      `).join('') : '<small style="color:var(--text-muted);">Belum ada barang inventaris ditempatkan di ruangan ini.</small>'}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : '<div style="text-align:center;padding:28px;color:var(--text-muted);font-size:13px;">Belum ada ruangan terdaftar. Klik <strong>Tambah Ruangan</strong> untuk mulai membuat data ruangan.</div>'}
+        </div>
       </div>
     `;
+  };
+
+  window.Views.openAddFasilitasModal = function (defaultJenis) {
+    const j = defaultJenis || 'Ruangan';
+    App.openModal('Tambah Ruangan / Fasilitas Baru', `
+      <form id="frmFas" onsubmit="Views.saveNewFasilitas(event)">
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="fasJenis" required><option value="Ruangan" ${j === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${j === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
+          <div class="form-group"><label class="form-label">Status *</label><select class="select" id="fasStatus"><option value="Tersedia">Tersedia</option><option value="Pemeliharaan">Pemeliharaan</option></select></div>
+        </div>
+        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas *</label><input class="input" id="fasNama" required placeholder="Contoh: Ruang Studio Media / Aula Utama"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Lokasi / Gedung *</label><input class="input" id="fasLok" required placeholder="Contoh: Gedung Rektorat Lt. 2"/></div>
+          <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit *</label><input type="number" class="input" id="fasKap" required value="30" min="1"/></div>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmFas').requestSubmit()">Simpan</button>`);
+  };
+
+  window.Views.saveNewFasilitas = function (e) {
+    e.preventDefault();
+    const item = {
+      id: 'FAS-' + Date.now().toString().slice(-5),
+      nama: document.getElementById('fasNama').value.trim(),
+      jenis: document.getElementById('fasJenis').value,
+      lokasi: document.getElementById('fasLok').value.trim(),
+      kapasitas: Number(document.getElementById('fasKap').value || 1),
+      jumlah_unit: Number(document.getElementById('fasKap').value || 1),
+      layak_pakai: Number(document.getElementById('fasKap').value || 1),
+      status: document.getElementById('fasStatus').value,
+      jeda_menit: 30
+    };
+    Store.mutate(function (s) { s.fasilitas.push(item); });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Berhasil menambahkan "' + item.nama + '".', 'ok');
+    if (API.isLive) {
+      API.call('fasilitas.create', item).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
+  };
+
+  window.Views.deleteFasilitas = function (id) {
+    if (!Store.canDelete()) return App.toast('Anda tidak memiliki izin menghapus fasilitas.', 'err');
+    if (!confirm('Hapus ruangan / fasilitas ini secara permanen?')) return;
+    Store.mutate(function (s) {
+      s.fasilitas = (s.fasilitas || []).filter(function (x) { return x.id !== id; });
+    });
+    App.rerenderActive();
+    App.toast('Ruangan / fasilitas dihapus.', 'ok');
+    if (API.isLive) {
+      API.call('fasilitas.delete', { id: id }).catch(function () {});
+    }
   };
 
   window.Views.renderAsetRows = function () {
@@ -570,7 +665,23 @@ window.Views = window.Views || {};
           <div class="form-group"><label class="form-label">Kondisi Fisik *</label><select class="select" id="asKond"><option>Baik</option><option>Rusak Ringan</option><option>Rusak Sedang</option><option>Rusak Berat</option></select></div>
         </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Lokasi Penempatan *</label><input class="input" id="asLok" required placeholder="Contoh: Ruang Media Lt. 1"/></div>
+          <div class="form-group">
+            <label class="form-label">Lokasi Penempatan (Ruangan) *</label>
+            ${(() => {
+              const ruangOpts = (Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan');
+              if (!ruangOpts.length) {
+                return `<input class="input" id="asLok" required placeholder="Belum ada ruangan — ketik lokasi atau buat di Kelola Fasilitas"/>`;
+              }
+              return `
+                <select class="select" id="asLok" required onchange="var c=document.getElementById('asLokCustom');if(c){c.style.display=this.value==='__LAIN__'?'block':'none';c.required=this.value==='__LAIN__';}">
+                  <option value="">-- Pilih Ruangan --</option>
+                  ${ruangOpts.map(r => `<option value="${esc(r.nama)}">${esc(r.nama)}${r.lokasi ? ' (' + esc(r.lokasi) + ')' : ''}</option>`).join('')}
+                  <option value="__LAIN__">Lokasi Lain (Isi Manual)...</option>
+                </select>
+                <input class="input" id="asLokCustom" placeholder="Tuliskan lokasi penempatan lainnya..." style="display:none;margin-top:8px;" />
+              `;
+            })()}
+          </div>
           <div class="form-group"><label class="form-label">Tahun Perolehan *</label><input type="number" class="input" id="asTahun" required value="${new Date().getFullYear()}" min="2000" max="2035"/></div>
         </div>
         <div class="grid grid-2">
@@ -589,12 +700,14 @@ window.Views = window.Views || {};
     const seri = document.getElementById('asSeri')?.value.trim() || '';
     const sumber = document.getElementById('asSumber')?.value || '';
     const fotoData = document.getElementById('asFotoData')?.value || '';
+    const rawLok = document.getElementById('asLok').value.trim();
+    const finalLok = rawLok === '__LAIN__' ? (document.getElementById('asLokCustom')?.value.trim() || '-') : rawLok;
     const item = {
       kode_aset: kode,
       nama: document.getElementById('asNama').value.trim(),
       kategori: document.getElementById('asKat').value,
       kondisi: document.getElementById('asKond').value,
-      lokasi: document.getElementById('asLok').value.trim(),
+      lokasi: finalLok,
       tahun: yr,
       harga: Number(document.getElementById('asHarga').value || 0),
       penanggung_jawab: document.getElementById('asPj').value.trim(),
@@ -700,8 +813,103 @@ window.Views = window.Views || {};
           </div>
           </div>
         </div>
+
+        <!-- Daftar Ruangan & Barang yang Ditempatkan (Acuan Lokasi Inventaris) -->
+        <div class="card mt-24" style="margin-top:24px;">
+          <div class="sec-head">
+            <div>
+              <h2 class="sec-title">Daftar Ruangan &amp; Inventaris Terpasang (${ruangList.length} Ruangan)</h2>
+              <small style="color:var(--text-muted);">Ruangan ini menjadi acuan pilihan lokasi saat menambah aset inventaris, lengkap dengan kondisi barang di dalamnya.</small>
+            </div>
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddFasilitasModal('Ruangan')">${icon('plus')} Tambah Ruangan</button>
+          </div>
+          ${ruangList.length ? `
+            <div class="grid grid-2" style="gap:14px;">
+              ${ruangList.map(r => {
+                const itemsInRoom = (d.inventaris || []).filter(a => String(a.lokasi || '').trim().toLowerCase() === String(r.nama || '').trim().toLowerCase());
+                return `
+                  <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px;">
+                      <div>
+                        <strong style="font-size:15px;">${esc(r.nama)}</strong>
+                        <small style="display:block;color:var(--text-muted);">${esc(r.lokasi || '-')} • Kapasitas: ${esc(r.kapasitas || '-')} org</small>
+                      </div>
+                      <div style="display:flex;gap:6px;align-items:center;">
+                        ${pill(r.status || 'Tersedia')}
+                        ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="Views.deleteFasilitas('${esc(r.id)}')" title="Hapus ruangan">${icon('trash')}</button>` : ''}
+                      </div>
+                    </div>
+                    <div style="border-top:1px solid var(--border-light);padding-top:8px;margin-top:8px;">
+                      <small style="font-weight:700;color:var(--text-secondary);display:block;margin-bottom:6px;">Barang di Ruangan Ini (${itemsInRoom.length}):</small>
+                      ${itemsInRoom.length ? itemsInRoom.map(a => `
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;padding:4px 0;">
+                          <span>• <strong>${esc(a.nama)}</strong> <small style="color:var(--text-muted);">(${esc(a.kode_aset)})</small></span>
+                          ${pill(a.kondisi)}
+                        </div>
+                      `).join('') : '<small style="color:var(--text-muted);">Belum ada barang inventaris ditempatkan di ruangan ini.</small>'}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : '<div style="text-align:center;padding:28px;color:var(--text-muted);font-size:13px;">Belum ada ruangan terdaftar. Klik <strong>Tambah Ruangan</strong> untuk mulai membuat data ruangan.</div>'}
+        </div>
       </div>
     `;
+  };
+
+  window.Views.openAddFasilitasModal = function (defaultJenis) {
+    const j = defaultJenis || 'Ruangan';
+    App.openModal('Tambah Ruangan / Fasilitas Baru', `
+      <form id="frmFas" onsubmit="Views.saveNewFasilitas(event)">
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="fasJenis" required><option value="Ruangan" ${j === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${j === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
+          <div class="form-group"><label class="form-label">Status *</label><select class="select" id="fasStatus"><option value="Tersedia">Tersedia</option><option value="Pemeliharaan">Pemeliharaan</option></select></div>
+        </div>
+        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas *</label><input class="input" id="fasNama" required placeholder="Contoh: Ruang Studio Media / Aula Utama"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Lokasi / Gedung *</label><input class="input" id="fasLok" required placeholder="Contoh: Gedung Rektorat Lt. 2"/></div>
+          <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit *</label><input type="number" class="input" id="fasKap" required value="30" min="1"/></div>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmFas').requestSubmit()">Simpan</button>`);
+  };
+
+  window.Views.saveNewFasilitas = function (e) {
+    e.preventDefault();
+    const item = {
+      id: 'FAS-' + Date.now().toString().slice(-5),
+      nama: document.getElementById('fasNama').value.trim(),
+      jenis: document.getElementById('fasJenis').value,
+      lokasi: document.getElementById('fasLok').value.trim(),
+      kapasitas: Number(document.getElementById('fasKap').value || 1),
+      jumlah_unit: Number(document.getElementById('fasKap').value || 1),
+      layak_pakai: Number(document.getElementById('fasKap').value || 1),
+      status: document.getElementById('fasStatus').value,
+      jeda_menit: 30
+    };
+    Store.mutate(function (s) { s.fasilitas.push(item); });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Berhasil menambahkan "' + item.nama + '".', 'ok');
+    if (API.isLive) {
+      API.call('fasilitas.create', item).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
+  };
+
+  window.Views.deleteFasilitas = function (id) {
+    if (!Store.canDelete()) return App.toast('Anda tidak memiliki izin menghapus fasilitas.', 'err');
+    if (!confirm('Hapus ruangan / fasilitas ini secara permanen?')) return;
+    Store.mutate(function (s) {
+      s.fasilitas = (s.fasilitas || []).filter(function (x) { return x.id !== id; });
+    });
+    App.rerenderActive();
+    App.toast('Ruangan / fasilitas dihapus.', 'ok');
+    if (API.isLive) {
+      API.call('fasilitas.delete', { id: id }).catch(function () {});
+    }
   };
 
   window.Views.assignTeknisi = function (id) {
@@ -808,8 +1016,103 @@ window.Views = window.Views || {};
           </div>
           </div>
         </div>
+
+        <!-- Daftar Ruangan & Barang yang Ditempatkan (Acuan Lokasi Inventaris) -->
+        <div class="card mt-24" style="margin-top:24px;">
+          <div class="sec-head">
+            <div>
+              <h2 class="sec-title">Daftar Ruangan &amp; Inventaris Terpasang (${ruangList.length} Ruangan)</h2>
+              <small style="color:var(--text-muted);">Ruangan ini menjadi acuan pilihan lokasi saat menambah aset inventaris, lengkap dengan kondisi barang di dalamnya.</small>
+            </div>
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddFasilitasModal('Ruangan')">${icon('plus')} Tambah Ruangan</button>
+          </div>
+          ${ruangList.length ? `
+            <div class="grid grid-2" style="gap:14px;">
+              ${ruangList.map(r => {
+                const itemsInRoom = (d.inventaris || []).filter(a => String(a.lokasi || '').trim().toLowerCase() === String(r.nama || '').trim().toLowerCase());
+                return `
+                  <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px;">
+                      <div>
+                        <strong style="font-size:15px;">${esc(r.nama)}</strong>
+                        <small style="display:block;color:var(--text-muted);">${esc(r.lokasi || '-')} • Kapasitas: ${esc(r.kapasitas || '-')} org</small>
+                      </div>
+                      <div style="display:flex;gap:6px;align-items:center;">
+                        ${pill(r.status || 'Tersedia')}
+                        ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="Views.deleteFasilitas('${esc(r.id)}')" title="Hapus ruangan">${icon('trash')}</button>` : ''}
+                      </div>
+                    </div>
+                    <div style="border-top:1px solid var(--border-light);padding-top:8px;margin-top:8px;">
+                      <small style="font-weight:700;color:var(--text-secondary);display:block;margin-bottom:6px;">Barang di Ruangan Ini (${itemsInRoom.length}):</small>
+                      ${itemsInRoom.length ? itemsInRoom.map(a => `
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;padding:4px 0;">
+                          <span>• <strong>${esc(a.nama)}</strong> <small style="color:var(--text-muted);">(${esc(a.kode_aset)})</small></span>
+                          ${pill(a.kondisi)}
+                        </div>
+                      `).join('') : '<small style="color:var(--text-muted);">Belum ada barang inventaris ditempatkan di ruangan ini.</small>'}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : '<div style="text-align:center;padding:28px;color:var(--text-muted);font-size:13px;">Belum ada ruangan terdaftar. Klik <strong>Tambah Ruangan</strong> untuk mulai membuat data ruangan.</div>'}
+        </div>
       </div>
     `;
+  };
+
+  window.Views.openAddFasilitasModal = function (defaultJenis) {
+    const j = defaultJenis || 'Ruangan';
+    App.openModal('Tambah Ruangan / Fasilitas Baru', `
+      <form id="frmFas" onsubmit="Views.saveNewFasilitas(event)">
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="fasJenis" required><option value="Ruangan" ${j === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${j === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
+          <div class="form-group"><label class="form-label">Status *</label><select class="select" id="fasStatus"><option value="Tersedia">Tersedia</option><option value="Pemeliharaan">Pemeliharaan</option></select></div>
+        </div>
+        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas *</label><input class="input" id="fasNama" required placeholder="Contoh: Ruang Studio Media / Aula Utama"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Lokasi / Gedung *</label><input class="input" id="fasLok" required placeholder="Contoh: Gedung Rektorat Lt. 2"/></div>
+          <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit *</label><input type="number" class="input" id="fasKap" required value="30" min="1"/></div>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmFas').requestSubmit()">Simpan</button>`);
+  };
+
+  window.Views.saveNewFasilitas = function (e) {
+    e.preventDefault();
+    const item = {
+      id: 'FAS-' + Date.now().toString().slice(-5),
+      nama: document.getElementById('fasNama').value.trim(),
+      jenis: document.getElementById('fasJenis').value,
+      lokasi: document.getElementById('fasLok').value.trim(),
+      kapasitas: Number(document.getElementById('fasKap').value || 1),
+      jumlah_unit: Number(document.getElementById('fasKap').value || 1),
+      layak_pakai: Number(document.getElementById('fasKap').value || 1),
+      status: document.getElementById('fasStatus').value,
+      jeda_menit: 30
+    };
+    Store.mutate(function (s) { s.fasilitas.push(item); });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Berhasil menambahkan "' + item.nama + '".', 'ok');
+    if (API.isLive) {
+      API.call('fasilitas.create', item).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
+  };
+
+  window.Views.deleteFasilitas = function (id) {
+    if (!Store.canDelete()) return App.toast('Anda tidak memiliki izin menghapus fasilitas.', 'err');
+    if (!confirm('Hapus ruangan / fasilitas ini secara permanen?')) return;
+    Store.mutate(function (s) {
+      s.fasilitas = (s.fasilitas || []).filter(function (x) { return x.id !== id; });
+    });
+    App.rerenderActive();
+    App.toast('Ruangan / fasilitas dihapus.', 'ok');
+    if (API.isLive) {
+      API.call('fasilitas.delete', { id: id }).catch(function () {});
+    }
   };
 
   window.Views.setBookingRuang = function (r) { _selectedRuang = r; App.rerenderActive(); };
@@ -915,13 +1218,13 @@ window.Views = window.Views || {};
             <p class="page-sub">Atur blokir jadwal pemeliharaan ruangan, reservasi kegiatan internal pimpinan, dan stok unit peralatan layak pakai.</p>
           </div>
           <div class="page-actions">
-            <span class="pill pill-navy">${icon('shield-check')} Mode Staf Berwenang (${esc(Store.role)})</span>
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddFasilitasModal()">${icon('plus')} Tambah Ruangan / Fasilitas</button>
             <a href="#/booking" class="btn btn-outline btn-sm">${icon('eye')} Lihat Tampilan Pemohon</a>
           </div>
         </div>
 
         <div class="grid grid-4 mb-24">
-          <div class="card stat-card"><span class="stat-label">Total Ruangan</span><div class="stat-bot"><span class="stat-val tabular">${14 + ruangList.length}</span><span class="pill pill-ok">Aktif</span></div></div>
+          <div class="card stat-card"><span class="stat-label">Total Ruangan</span><div class="stat-bot"><span class="stat-val tabular">${ruangList.length}</span><span class="pill pill-ok">Aktif</span></div></div>
           <div class="card stat-card"><span class="stat-label">Unit Alat Layak Pakai</span><div class="stat-bot"><span class="stat-val tabular">${totalLayak}</span><small style="color:var(--text-muted);">/ ${totalKapasitasAlat} unit</small></div></div>
           <div class="card stat-card"><span class="stat-label">Blokir Pemeliharaan</span><div class="stat-bot"><span class="stat-val tabular" style="color:var(--err-text);">${blokirCount}</span><span class="pill pill-err">Bulan Ini</span></div></div>
           <div class="card stat-card"><span class="stat-label">Pemesanan Internal</span><div class="stat-bot"><span class="stat-val tabular" style="color:var(--info-text);">${internalCount}</span><span class="pill pill-info">Terjadwal</span></div></div>
@@ -952,10 +1255,11 @@ window.Views = window.Views || {};
                         <small style="font-size:10.5px;color:var(--text-muted);">unit</small>
                       </div>
                       <button type="button" class="icon-btn" onclick="Views.adjustAlatStok('${esc(a.id)}', 1)">+</button>
+                      ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:4px 8px;font-size:11px;border-radius:7px;" onclick="Views.deleteFasilitas('${esc(a.id)}')" title="Hapus fasilitas">${icon('trash')}</button>` : ''}
                     </div>
                   </div>
                 `;
-              }).join('')}
+              }).join('') || '<div style="text-align:center;padding:24px;color:var(--text-muted);font-size:13px;">Belum ada stok peralatan. Klik <strong>Tambah Ruangan / Fasilitas</strong> untuk menambahkan.</div>'}
             </div>
           </div>
 
@@ -999,8 +1303,103 @@ window.Views = window.Views || {};
             </div>
           </div>
         </div>
+
+        <!-- Daftar Ruangan & Barang yang Ditempatkan (Acuan Lokasi Inventaris) -->
+        <div class="card mt-24" style="margin-top:24px;">
+          <div class="sec-head">
+            <div>
+              <h2 class="sec-title">Daftar Ruangan &amp; Inventaris Terpasang (${ruangList.length} Ruangan)</h2>
+              <small style="color:var(--text-muted);">Ruangan ini menjadi acuan pilihan lokasi saat menambah aset inventaris, lengkap dengan kondisi barang di dalamnya.</small>
+            </div>
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddFasilitasModal('Ruangan')">${icon('plus')} Tambah Ruangan</button>
+          </div>
+          ${ruangList.length ? `
+            <div class="grid grid-2" style="gap:14px;">
+              ${ruangList.map(r => {
+                const itemsInRoom = (d.inventaris || []).filter(a => String(a.lokasi || '').trim().toLowerCase() === String(r.nama || '').trim().toLowerCase());
+                return `
+                  <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px;">
+                      <div>
+                        <strong style="font-size:15px;">${esc(r.nama)}</strong>
+                        <small style="display:block;color:var(--text-muted);">${esc(r.lokasi || '-')} • Kapasitas: ${esc(r.kapasitas || '-')} org</small>
+                      </div>
+                      <div style="display:flex;gap:6px;align-items:center;">
+                        ${pill(r.status || 'Tersedia')}
+                        ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="Views.deleteFasilitas('${esc(r.id)}')" title="Hapus ruangan">${icon('trash')}</button>` : ''}
+                      </div>
+                    </div>
+                    <div style="border-top:1px solid var(--border-light);padding-top:8px;margin-top:8px;">
+                      <small style="font-weight:700;color:var(--text-secondary);display:block;margin-bottom:6px;">Barang di Ruangan Ini (${itemsInRoom.length}):</small>
+                      ${itemsInRoom.length ? itemsInRoom.map(a => `
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;padding:4px 0;">
+                          <span>• <strong>${esc(a.nama)}</strong> <small style="color:var(--text-muted);">(${esc(a.kode_aset)})</small></span>
+                          ${pill(a.kondisi)}
+                        </div>
+                      `).join('') : '<small style="color:var(--text-muted);">Belum ada barang inventaris ditempatkan di ruangan ini.</small>'}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : '<div style="text-align:center;padding:28px;color:var(--text-muted);font-size:13px;">Belum ada ruangan terdaftar. Klik <strong>Tambah Ruangan</strong> untuk mulai membuat data ruangan.</div>'}
+        </div>
       </div>
     `;
+  };
+
+  window.Views.openAddFasilitasModal = function (defaultJenis) {
+    const j = defaultJenis || 'Ruangan';
+    App.openModal('Tambah Ruangan / Fasilitas Baru', `
+      <form id="frmFas" onsubmit="Views.saveNewFasilitas(event)">
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="fasJenis" required><option value="Ruangan" ${j === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${j === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
+          <div class="form-group"><label class="form-label">Status *</label><select class="select" id="fasStatus"><option value="Tersedia">Tersedia</option><option value="Pemeliharaan">Pemeliharaan</option></select></div>
+        </div>
+        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas *</label><input class="input" id="fasNama" required placeholder="Contoh: Ruang Studio Media / Aula Utama"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Lokasi / Gedung *</label><input class="input" id="fasLok" required placeholder="Contoh: Gedung Rektorat Lt. 2"/></div>
+          <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit *</label><input type="number" class="input" id="fasKap" required value="30" min="1"/></div>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmFas').requestSubmit()">Simpan</button>`);
+  };
+
+  window.Views.saveNewFasilitas = function (e) {
+    e.preventDefault();
+    const item = {
+      id: 'FAS-' + Date.now().toString().slice(-5),
+      nama: document.getElementById('fasNama').value.trim(),
+      jenis: document.getElementById('fasJenis').value,
+      lokasi: document.getElementById('fasLok').value.trim(),
+      kapasitas: Number(document.getElementById('fasKap').value || 1),
+      jumlah_unit: Number(document.getElementById('fasKap').value || 1),
+      layak_pakai: Number(document.getElementById('fasKap').value || 1),
+      status: document.getElementById('fasStatus').value,
+      jeda_menit: 30
+    };
+    Store.mutate(function (s) { s.fasilitas.push(item); });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Berhasil menambahkan "' + item.nama + '".', 'ok');
+    if (API.isLive) {
+      API.call('fasilitas.create', item).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
+  };
+
+  window.Views.deleteFasilitas = function (id) {
+    if (!Store.canDelete()) return App.toast('Anda tidak memiliki izin menghapus fasilitas.', 'err');
+    if (!confirm('Hapus ruangan / fasilitas ini secara permanen?')) return;
+    Store.mutate(function (s) {
+      s.fasilitas = (s.fasilitas || []).filter(function (x) { return x.id !== id; });
+    });
+    App.rerenderActive();
+    App.toast('Ruangan / fasilitas dihapus.', 'ok');
+    if (API.isLive) {
+      API.call('fasilitas.delete', { id: id }).catch(function () {});
+    }
   };
 
   window.Views.setStaffBlockMode = function (m) { _staffBlockMode = m; App.rerenderActive(); };
@@ -1120,8 +1519,103 @@ window.Views = window.Views || {};
             </div>
           `).join('')}
         </div>
+
+        <!-- Daftar Ruangan & Barang yang Ditempatkan (Acuan Lokasi Inventaris) -->
+        <div class="card mt-24" style="margin-top:24px;">
+          <div class="sec-head">
+            <div>
+              <h2 class="sec-title">Daftar Ruangan &amp; Inventaris Terpasang (${ruangList.length} Ruangan)</h2>
+              <small style="color:var(--text-muted);">Ruangan ini menjadi acuan pilihan lokasi saat menambah aset inventaris, lengkap dengan kondisi barang di dalamnya.</small>
+            </div>
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddFasilitasModal('Ruangan')">${icon('plus')} Tambah Ruangan</button>
+          </div>
+          ${ruangList.length ? `
+            <div class="grid grid-2" style="gap:14px;">
+              ${ruangList.map(r => {
+                const itemsInRoom = (d.inventaris || []).filter(a => String(a.lokasi || '').trim().toLowerCase() === String(r.nama || '').trim().toLowerCase());
+                return `
+                  <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px;">
+                      <div>
+                        <strong style="font-size:15px;">${esc(r.nama)}</strong>
+                        <small style="display:block;color:var(--text-muted);">${esc(r.lokasi || '-')} • Kapasitas: ${esc(r.kapasitas || '-')} org</small>
+                      </div>
+                      <div style="display:flex;gap:6px;align-items:center;">
+                        ${pill(r.status || 'Tersedia')}
+                        ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="Views.deleteFasilitas('${esc(r.id)}')" title="Hapus ruangan">${icon('trash')}</button>` : ''}
+                      </div>
+                    </div>
+                    <div style="border-top:1px solid var(--border-light);padding-top:8px;margin-top:8px;">
+                      <small style="font-weight:700;color:var(--text-secondary);display:block;margin-bottom:6px;">Barang di Ruangan Ini (${itemsInRoom.length}):</small>
+                      ${itemsInRoom.length ? itemsInRoom.map(a => `
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;padding:4px 0;">
+                          <span>• <strong>${esc(a.nama)}</strong> <small style="color:var(--text-muted);">(${esc(a.kode_aset)})</small></span>
+                          ${pill(a.kondisi)}
+                        </div>
+                      `).join('') : '<small style="color:var(--text-muted);">Belum ada barang inventaris ditempatkan di ruangan ini.</small>'}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : '<div style="text-align:center;padding:28px;color:var(--text-muted);font-size:13px;">Belum ada ruangan terdaftar. Klik <strong>Tambah Ruangan</strong> untuk mulai membuat data ruangan.</div>'}
+        </div>
       </div>
     `;
+  };
+
+  window.Views.openAddFasilitasModal = function (defaultJenis) {
+    const j = defaultJenis || 'Ruangan';
+    App.openModal('Tambah Ruangan / Fasilitas Baru', `
+      <form id="frmFas" onsubmit="Views.saveNewFasilitas(event)">
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="fasJenis" required><option value="Ruangan" ${j === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${j === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
+          <div class="form-group"><label class="form-label">Status *</label><select class="select" id="fasStatus"><option value="Tersedia">Tersedia</option><option value="Pemeliharaan">Pemeliharaan</option></select></div>
+        </div>
+        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas *</label><input class="input" id="fasNama" required placeholder="Contoh: Ruang Studio Media / Aula Utama"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Lokasi / Gedung *</label><input class="input" id="fasLok" required placeholder="Contoh: Gedung Rektorat Lt. 2"/></div>
+          <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit *</label><input type="number" class="input" id="fasKap" required value="30" min="1"/></div>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmFas').requestSubmit()">Simpan</button>`);
+  };
+
+  window.Views.saveNewFasilitas = function (e) {
+    e.preventDefault();
+    const item = {
+      id: 'FAS-' + Date.now().toString().slice(-5),
+      nama: document.getElementById('fasNama').value.trim(),
+      jenis: document.getElementById('fasJenis').value,
+      lokasi: document.getElementById('fasLok').value.trim(),
+      kapasitas: Number(document.getElementById('fasKap').value || 1),
+      jumlah_unit: Number(document.getElementById('fasKap').value || 1),
+      layak_pakai: Number(document.getElementById('fasKap').value || 1),
+      status: document.getElementById('fasStatus').value,
+      jeda_menit: 30
+    };
+    Store.mutate(function (s) { s.fasilitas.push(item); });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Berhasil menambahkan "' + item.nama + '".', 'ok');
+    if (API.isLive) {
+      API.call('fasilitas.create', item).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
+  };
+
+  window.Views.deleteFasilitas = function (id) {
+    if (!Store.canDelete()) return App.toast('Anda tidak memiliki izin menghapus fasilitas.', 'err');
+    if (!confirm('Hapus ruangan / fasilitas ini secara permanen?')) return;
+    Store.mutate(function (s) {
+      s.fasilitas = (s.fasilitas || []).filter(function (x) { return x.id !== id; });
+    });
+    App.rerenderActive();
+    App.toast('Ruangan / fasilitas dihapus.', 'ok');
+    if (API.isLive) {
+      API.call('fasilitas.delete', { id: id }).catch(function () {});
+    }
   };
 
   window.Views.advanceProc = function (id) {

@@ -167,15 +167,7 @@
           status: 'Disetujui', konflik_info: '', catatan_keputusan: 'Surat resmi telah diterbitkan (No: 042/UN.12/KM/2026). Silakan unduh bukti persetujuan ber-QR.', created_at: '2026-12-01T03:00:00Z'
         }
       ],
-      fasilitas: [
-        { id: 'FAS-01', nama: 'Aula Utama', jenis: 'Ruangan', kapasitas: 500, jumlah_unit: 1, layak_pakai: 1, lokasi: 'Gedung Utama Lt. 1', status: 'Tersedia', jeda_menit: 30 },
-        { id: 'FAS-02', nama: 'Ruang Sidang B-101', jenis: 'Ruangan', kapasitas: 60, jumlah_unit: 1, layak_pakai: 1, lokasi: 'Gedung B Lt. 1', status: 'Tersedia', jeda_menit: 30 },
-        { id: 'FAS-03', nama: 'Ruang Rapat Senat', jenis: 'Ruangan', kapasitas: 40, jumlah_unit: 1, layak_pakai: 1, lokasi: 'Gedung Rektorat Lt. 2', status: 'Tersedia', jeda_menit: 30 },
-        { id: 'FAS-04', nama: 'Lab Komputer Terpadu', jenis: 'Ruangan', kapasitas: 80, jumlah_unit: 1, layak_pakai: 1, lokasi: 'Gedung C Lt. 2', status: 'Tersedia', jeda_menit: 30 },
-        { id: 'FAS-05', nama: 'Mikrofon Nirkabel', jenis: 'Peralatan', kapasitas: 4, jumlah_unit: 4, layak_pakai: 3, lokasi: 'Auditorium Utama', status: 'Aktif', jeda_menit: 15 },
-        { id: 'FAS-06', nama: 'Proyektor Laser HD', jenis: 'Peralatan', kapasitas: 6, jumlah_unit: 6, layak_pakai: 5, lokasi: 'Ruang Seminar A', status: 'Aktif', jeda_menit: 15 },
-        { id: 'FAS-07', nama: 'Kursi Lipat Tambahan', jenis: 'Peralatan', kapasitas: 120, jumlah_unit: 120, layak_pakai: 115, lokasi: 'Gudang Sarpras', status: 'Aktif', jeda_menit: 15 }
-      ],
+      fasilitas: [],
       booking: [
         { id: 'BKG-001', no_agenda: 'AG-0101', fasilitas: 'Aula Utama', peralatan: 'Sound System', hari: 'Senin', tanggal: '2026-12-07', slot_jam: '08:00 - 10:00', pemohon: 'Fakultas Teknik', unit: 'Fakultas Teknik', keperluan: 'Kuliah Umum Fakultas Teknik', status: 'Disetujui' },
         { id: 'BKG-002', no_agenda: 'AG-0104', fasilitas: 'Aula Utama', peralatan: 'Mikrofon Nirkabel', hari: 'Rabu', tanggal: '2026-12-09', slot_jam: '08:00 - 10:00', pemohon: 'Rektorat', unit: 'Rektorat', keperluan: 'Kegiatan Internal Pimpinan', status: 'Kegiatan Internal' },
