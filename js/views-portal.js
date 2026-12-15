@@ -187,18 +187,28 @@ window.Views = window.Views || {};
     }
 
     if (m.lampiranUrl || m.lampiranNama) {
+      const safeUrl = m.lampiranUrl;
+      const safeName = m.lampiranNama || 'Dokumen Surat Pengajuan';
+      const driveIdMatch = safeUrl.match(/(?:\/d\/|[?&]id=)([A-Za-z0-9_-]{15,})/);
+      const driveThumb = driveIdMatch ? ('https://drive.google.com/thumbnail?id=' + driveIdMatch[1] + '&sz=w400') : '';
       html += `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);margin-bottom:12px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
-            <span class="drop-ico bg-gold-soft" style="flex-shrink:0;">${icon('file-text')}</span>
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;${safeUrl ? 'cursor:pointer;' : ''}" ${safeUrl ? `onclick="Views.openSuratPreview('${esc(safeUrl)}','${esc(safeName)}')"` : ''}>
+            ${driveThumb
+              ? `<img src="${esc(driveThumb)}" alt="Preview Surat" onerror="this.style.display='none'" style="width:44px;height:54px;object-fit:cover;border-radius:6px;border:1px solid var(--border);flex-shrink:0;background:#fff;" />`
+              : `<span class="drop-ico bg-gold-soft" style="flex-shrink:0;">${icon('file-text')}</span>`}
             <div style="min-width:0;">
               <small style="display:block;color:var(--text-muted);font-size:11px;font-weight:700;letter-spacing:0.03em;">LAMPIRAN SURAT</small>
-              <strong style="display:block;font-size:13.5px;word-break:break-word;">${esc(m.lampiranNama || 'Dokumen Surat Pengajuan')}</strong>
+              <strong style="display:block;font-size:13.5px;word-break:break-word;">${esc(safeName)}</strong>
+              ${safeUrl ? `<small style="color:var(--navy);font-weight:600;font-size:11.5px;">Klik untuk lihat pratinjau surat</small>` : ''}
             </div>
           </div>
-          ${m.lampiranUrl
-            ? `<a href="${esc(m.lampiranUrl)}" target="_blank" rel="noopener" class="btn btn-gold btn-sm" style="flex-shrink:0;">${icon('external-link')} Lihat / Unduh Surat</a>`
-            : `<span class="pill pill-muted" style="flex-shrink:0;">File nama tercatat</span>`}
+          ${safeUrl
+            ? `<div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;">
+                 <button type="button" class="btn btn-gold btn-sm" onclick="Views.openSuratPreview('${esc(safeUrl)}','${esc(safeName)}')">${icon('eye')} Preview Surat</button>
+                 <a href="${esc(safeUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" title="Buka di tab baru">${icon('external-link')}</a>
+               </div>`
+            : `<span class="pill pill-muted" style="flex-shrink:0;" title="Diajukan sebelum fitur upload Drive aktif">File nama tercatat</span>`}
         </div>
       `;
     }
@@ -228,6 +238,21 @@ window.Views = window.Views || {};
   }
 
   window.UIHelpers = { esc: esc, statusPill: statusPill, originPill: originPill, makeTicketQrSvg: makeTicketQrSvg, makeBarcodeSvg: makeBarcodeSvg, qrSvg: qrSvg, qrMatrix: qrMatrix, parseTiketMeta: parseTiketMeta, renderTiketMetaBox: renderTiketMetaBox };
+
+  window.Views.openSuratPreview = function (url, nama) {
+    if (!url) return;
+    const driveIdMatch = String(url).match(/(?:\/d\/|[?&]id=)([A-Za-z0-9_-]{15,})/);
+    const isImg = /\.(jpg|jpeg|png|gif|webp)(\?|$)/i.test(url) || (String(url).indexOf('thumbnail?id=') > -1 && !/\.pdf$/i.test(nama || ''));
+    const previewHtml = isImg
+      ? `<div style="text-align:center;background:var(--bg-subtle);padding:12px;border-radius:10px;"><img src="${esc(url)}" alt="${esc(nama || 'Surat')}" style="max-width:100%;max-height:70vh;border-radius:8px;box-shadow:var(--shadow-sm);" /></div>`
+      : driveIdMatch
+        ? `<iframe src="https://drive.google.com/file/d/${esc(driveIdMatch[1])}/preview" style="width:100%;height:70vh;border:1px solid var(--border);border-radius:10px;background:#fff;" allow="autoplay"></iframe>`
+        : `<iframe src="${esc(url)}" style="width:100%;height:70vh;border:1px solid var(--border);border-radius:10px;background:#fff;"></iframe>`;
+    App.openModal('Preview Lampiran Surat — ' + (nama || 'Dokumen'), previewHtml, `
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
+      <a href="${esc(url)}" target="_blank" rel="noopener" class="btn btn-gold btn-sm">${icon('external-link')} Buka / Unduh di Tab Baru</a>
+    `);
+  };
 
   const SERVICE_META = {
     'Peminjaman Ruangan':             { ico: 'building', bg: 'bg-green-soft', desc: 'Reservasi aula utama, ruang sidang, ruang rapat & laboratorium.' },
