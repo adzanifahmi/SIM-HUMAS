@@ -122,7 +122,112 @@ window.Views = window.Views || {};
     return `<svg viewBox="0 0 ${totalW} ${h + 18}" width="100%" height="${h + 18}" style="max-width:${totalW}px;background:#fff;border-radius:6px;display:block;">${bars}<text x="${(totalW / 2).toFixed(1)}" y="${h + 14}" text-anchor="middle" font-family="monospace" font-size="10" font-weight="700" fill="#0B2945" letter-spacing="1.5">${esc(label)}</text></svg>`;
   }
 
-  window.UIHelpers = { esc: esc, statusPill: statusPill, originPill: originPill, makeTicketQrSvg: makeTicketQrSvg, makeBarcodeSvg: makeBarcodeSvg, qrSvg: qrSvg, qrMatrix: qrMatrix };
+  function parseTiketMeta(t) {
+    let raw = String((t && t.deskripsi) || '');
+    let nimNip = '';
+    let noSurat = '';
+    let lampiranNama = '';
+    let wa = String((t && t.hp_pemohon) || '').trim();
+    const details = [];
+
+    const nimMatch = raw.match(/\[NIM\/NIP:\s*([^\]]+)\]\s*/i);
+    if (nimMatch) {
+      nimNip = nimMatch[1].trim();
+      raw = raw.replace(nimMatch[0], '');
+    }
+
+    const bracketMatch = raw.match(/^\[([^\]]+)\]\s*/);
+    if (bracketMatch) {
+      bracketMatch[1].split('|').forEach(function (part) {
+        const idx = part.indexOf(':');
+        if (idx === -1) return;
+        const k = part.slice(0, idx).trim();
+        const v = part.slice(idx + 1).trim();
+        if (!k || !v) return;
+        if (/^no\.?\s*surat$/i.test(k)) noSurat = v;
+        else if (/^(lampiran\s*surat|surat\s*peminjaman)$/i.test(k)) lampiranNama = v;
+        else details.push({ label: k, value: v });
+      });
+      raw = raw.replace(bracketMatch[0], '');
+    }
+
+    const waMatch = raw.match(/\s*\(WA:\s*([^)]+)\)\s*$/i);
+    if (waMatch) {
+      if (!wa) wa = waMatch[1].trim();
+      raw = raw.replace(waMatch[0], '');
+    }
+
+    return {
+      nimNip: nimNip,
+      noSurat: noSurat,
+      lampiranNama: lampiranNama,
+      lampiranUrl: String((t && t.lampiran_url) || '').trim(),
+      wa: wa,
+      details: details,
+      cleanDesc: raw.trim()
+    };
+  }
+
+  function renderTiketMetaBox(t, hideNoSurat) {
+    const m = parseTiketMeta(t);
+    let html = '';
+
+    if (m.noSurat && !hideNoSurat) {
+      html += `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);margin-bottom:10px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="color:var(--navy);">${icon('file-text')}</span>
+            <div>
+              <small style="display:block;color:var(--text-muted);font-size:11px;">Nomor Surat</small>
+              <strong style="font-size:13.5px;">${esc(m.noSurat)}</strong>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (m.lampiranUrl || m.lampiranNama) {
+      html += `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);margin-bottom:12px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+            <span class="drop-ico bg-gold-soft" style="flex-shrink:0;">${icon('file-text')}</span>
+            <div style="min-width:0;">
+              <small style="display:block;color:var(--text-muted);font-size:11px;font-weight:700;letter-spacing:0.03em;">LAMPIRAN SURAT</small>
+              <strong style="display:block;font-size:13.5px;word-break:break-word;">${esc(m.lampiranNama || 'Dokumen Surat Pengajuan')}</strong>
+            </div>
+          </div>
+          ${m.lampiranUrl
+            ? `<a href="${esc(m.lampiranUrl)}" target="_blank" rel="noopener" class="btn btn-gold btn-sm" style="flex-shrink:0;">${icon('external-link')} Lihat / Unduh Surat</a>`
+            : `<span class="pill pill-muted" style="flex-shrink:0;">File nama tercatat</span>`}
+        </div>
+      `;
+    }
+
+    if (m.details.length) {
+      html += `
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+          ${m.details.map(d => `
+            <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:8px;padding:6px 11px;font-size:12.5px;">
+              <span style="color:var(--text-muted);">${esc(d.label)}:</span>
+              <strong style="margin-left:4px;">${esc(d.value)}</strong>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    if (m.cleanDesc) {
+      html += `
+        <div style="background:var(--bg-subtle);border-radius:10px;padding:12px 14px;margin-bottom:12px;">
+          <small style="display:block;color:var(--text-muted);font-size:11px;font-weight:700;letter-spacing:0.03em;margin-bottom:4px;">RINCIAN / KETERANGAN</small>
+          <p style="margin:0;color:var(--text-secondary);font-size:13.5px;line-height:1.55;white-space:pre-wrap;">${esc(m.cleanDesc)}</p>
+        </div>
+      `;
+    }
+    return html;
+  }
+
+  window.UIHelpers = { esc: esc, statusPill: statusPill, originPill: originPill, makeTicketQrSvg: makeTicketQrSvg, makeBarcodeSvg: makeBarcodeSvg, qrSvg: qrSvg, qrMatrix: qrMatrix, parseTiketMeta: parseTiketMeta, renderTiketMetaBox: renderTiketMetaBox };
 
   const SERVICE_META = {
     'Peminjaman Ruangan':             { ico: 'building', bg: 'bg-green-soft', desc: 'Reservasi aula utama, ruang sidang, ruang rapat & laboratorium.' },
@@ -843,6 +948,30 @@ window.Views = window.Views || {};
     const origBtnHtml = btnSubmit ? btnSubmit.innerHTML : '';
     if (btnSubmit) { btnSubmit.disabled = true; btnSubmit.innerHTML = 'Mengirim ke server...'; }
 
+    // Baca file surat (jika ada) ke base64 agar tersimpan ke Google Drive dan bisa dibuka petugas
+    let fileBase64 = '', fileName = '', fileMime = '';
+    if (suratFile) {
+      if (suratFile.size > 10 * 1024 * 1024) {
+        if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
+        return App.toast('Ukuran file surat maksimal 10 MB.', 'err');
+      }
+      if (btnSubmit) btnSubmit.innerHTML = 'Mengunggah surat...';
+      try {
+        fileBase64 = await new Promise(function (resolve, reject) {
+          const reader = new FileReader();
+          reader.onload = function () { resolve(String(reader.result || '')); };
+          reader.onerror = function () { reject(new Error('Gagal membaca file surat.')); };
+          reader.readAsDataURL(suratFile);
+        });
+        fileName = suratFile.name;
+        fileMime = suratFile.type || 'application/octet-stream';
+      } catch (err) {
+        if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
+        return App.toast('Gagal membaca file lampiran surat.', 'err');
+      }
+      if (btnSubmit) btnSubmit.innerHTML = 'Mengirim ke server...';
+    }
+
     // Kirim ke server GAS terlebih dahulu agar tersimpan pasti & WA otomatis langsung terkirim
     const apiAction = Store.token ? 'tiket.create' : 'public.createTiket';
     try {
@@ -859,7 +988,10 @@ window.Views = window.Views || {};
           judul: judul,
           lokasi: lokasiFormatted,
           target_selesai: tgl,
-          deskripsi: newTiket.deskripsi
+          deskripsi: newTiket.deskripsi,
+          fileBase64: fileBase64,
+          fileName: fileName,
+          fileMime: fileMime
         });
         if (!res || !res.success) {
           if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
@@ -868,6 +1000,7 @@ window.Views = window.Views || {};
         if (res.data && res.data.no_tiket) {
           newTiket.no_tiket = res.data.no_tiket;
           newTiket.no_agenda = res.data.no_agenda || newTiket.no_agenda;
+          if (res.data.lampiran_url) newTiket.lampiran_url = res.data.lampiran_url;
         }
       }
     } catch (err) {
@@ -2564,13 +2697,13 @@ window.Views = window.Views || {};
         ${statusPill(t.status)}
       </div>
       <h3 style="margin:0 0 8px;">${esc(t.judul)}</h3>
-      <p style="color:var(--text-secondary);margin:0 0 16px;">${esc(t.deskripsi)}</p>
       <div class="grid grid-2 mb-16" style="background:var(--bg-subtle);padding:12px;border-radius:10px;font-size:13px;">
         <div><small style="color:var(--text-muted);display:block;">Pemohon</small><strong>${esc(t.pemohon)} (${esc(t.unit)})</strong></div>
         <div><small style="color:var(--text-muted);display:block;">Lokasi / Jadwal</small><strong>${esc(t.lokasi)}</strong></div>
         <div><small style="color:var(--text-muted);display:block;">PIC Penangan</small><strong>${esc(t.pic)}</strong></div>
         <div><small style="color:var(--text-muted);display:block;">Urgensi / Target</small><strong>${esc(t.urgensi)} • ${esc(t.target_selesai)}</strong></div>
       </div>
+      ${UIHelpers.renderTiketMetaBox ? UIHelpers.renderTiketMetaBox(t, false) : `<p style="color:var(--text-secondary);margin:0 0 16px;">${esc(t.deskripsi)}</p>`}
       ${canDecide ? `
         <div class="grid grid-2">
           <div class="form-group">

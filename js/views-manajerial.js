@@ -314,12 +314,20 @@ window.Views = window.Views || {};
 
             <div class="grid grid-3-2">
               <div>
-                <div class="grid grid-2 mb-16" style="background:var(--bg-subtle);padding:16px;border-radius:12px;">
-                  <div><small style="color:var(--text-muted);display:block;">Perihal Pengajuan</small><strong style="font-size:16px;">${esc(active.judul)}</strong></div>
-                  <div><small style="color:var(--text-muted);display:block;">Organisasi Pemohon</small><strong>${esc(active.unit)}</strong></div>
-                  <div><small style="color:var(--text-muted);display:block;">Lokasi &amp; Jadwal</small><strong>${esc(active.lokasi)}</strong></div>
-                  <div><small style="color:var(--text-muted);display:block;">Penangan Saat Ini</small><strong>${esc(active.pic)}</strong></div>
-                </div>
+                ${(() => {
+                  const meta = UIHelpers.parseTiketMeta ? UIHelpers.parseTiketMeta(active) : { noSurat: '', lampiranNama: '', lampiranUrl: active.lampiran_url || '', wa: active.hp_pemohon || '', nimNip: '', details: [], cleanDesc: active.deskripsi };
+                  return `
+                    <div class="grid grid-2 mb-16" style="background:var(--bg-subtle);padding:16px;border-radius:12px;gap:12px 16px;">
+                      <div><small style="color:var(--text-muted);display:block;">Perihal Pengajuan</small><strong style="font-size:15.5px;">${esc(active.judul)}</strong></div>
+                      <div><small style="color:var(--text-muted);display:block;">Pemohon &amp; Organisasi</small><strong>${esc(active.pemohon || '-')}</strong><small style="display:block;color:var(--text-muted);">${esc(active.unit)}${meta.nimNip ? ' • ' + esc(meta.nimNip) : ''}</small></div>
+                      <div><small style="color:var(--text-muted);display:block;">Lokasi &amp; Jadwal</small><strong>${esc(active.lokasi)}</strong></div>
+                      <div><small style="color:var(--text-muted);display:block;">Nomor Surat</small><strong>${meta.noSurat ? esc(meta.noSurat) : '<span style="color:var(--text-muted);font-weight:500;">Tidak dicantumkan</span>'}</strong></div>
+                      <div><small style="color:var(--text-muted);display:block;">Penangan Saat Ini</small><strong>${esc(active.pic)}</strong></div>
+                      <div><small style="color:var(--text-muted);display:block;">No. WhatsApp Pemohon</small><strong class="tabular">${esc(meta.wa || '-')}</strong></div>
+                    </div>
+                    ${UIHelpers.renderTiketMetaBox ? UIHelpers.renderTiketMetaBox(active, true) : ''}
+                  `;
+                })()}
 
                 ${active.konflik_info ? `
                   <div style="background:var(--err-bg);color:var(--err-text);padding:14px;border-radius:10px;margin-bottom:14px;">
@@ -338,7 +346,7 @@ window.Views = window.Views || {};
                       <small style="display:block;color:var(--text-muted);margin-top:4px;">Pemohon diberitahu jumlah perangkat yang tersedia.</small>
                     </label>
                   </div>
-                ` : `<p style="color:var(--text-secondary);margin:0;">${esc(active.deskripsi)}</p>`}
+                ` : ''}
               </div>
 
               <div style="display:flex;flex-direction:column;justify-content:space-between;gap:14px;background:var(--bg-subtle);padding:16px;border-radius:12px;">
