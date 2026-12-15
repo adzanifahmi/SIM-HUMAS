@@ -138,6 +138,16 @@ window.Views = window.Views || {};
   // ==========================================================================
   let _srvTab = '';
 
+  window.Views.scrollToServices = function () {
+    const el = document.getElementById('layananTersediaSec');
+    if (!el) return;
+    if (window.__lenis && typeof window.__lenis.scrollTo === 'function') {
+      window.__lenis.scrollTo(el, { offset: -84, duration: 0.9 });
+    } else {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   window.Views.servicedesk = function () {
     const u = Store.user;
     const isInternal = Store.isInternal();
@@ -158,14 +168,16 @@ window.Views = window.Views || {};
           <h1>Selamat Datang di SIM-HUMAS Servicedesk</h1>
           <p>Pusat layanan resmi Media, Humas, dan Sarana Prasarana untuk seluruh sivitas akademika dan mitra kampus. Jam operasional: ${esc(Store.data.settings.JAM_LAYANAN)}.</p>
           <div style="display:flex;gap:12px;flex-wrap:wrap;">
-            <a href="${u ? '#/ajukan' : '#/login'}" class="btn btn-gold">${icon('file-plus')} ${u ? 'Ajukan Layanan Sekarang' : 'Masuk / Daftar Akun'}</a>
+            ${u
+              ? `<button type="button" class="btn btn-gold" onclick="Views.scrollToServices()">${icon('chevron-down')} Pilih Layanan</button>`
+              : `<a href="#/login" class="btn btn-gold">${icon('log-in')} Masuk / Daftar Akun</a>`}
             <a href="#/lacak-tiket" class="btn btn-white">${icon('ticket')} Lacak Status Tiket ${u && !isInternal ? '(' + Store.getMyTickets().length + ')' : ''}</a>
             ${isInternal ? `<a href="#/${Store.getHomeRoute()}" class="btn btn-gold">${icon('shield-check')} Kembali ke Dashboard ${esc(u.role)}</a>` : ''}
           </div>
         </div>
 
         <!-- Katalog Layanan (sama untuk semua pengguna) -->
-        <div class="sec-head">
+        <div class="sec-head" id="layananTersediaSec" style="scroll-margin-top:84px;">
           <div>
             <h2 class="sec-title">Layanan Tersedia</h2>
             <p class="page-sub" style="margin-top:4px;">Pilih layanan yang Anda butuhkan untuk membuka formulir pengajuan.</p>

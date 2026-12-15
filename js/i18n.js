@@ -44,6 +44,7 @@
     'Masuk Akun Kampus': 'Campus Account Sign In',
     'Ajukan Layanan': 'Request Service',
     'Ajukan Layanan Sekarang': 'Request Service Now',
+    'Pilih Layanan': 'Choose Service',
     'Ajukan Layanan (3-in-1)': 'Request Service (3-in-1)',
     'Lacak Status Tiket': 'Track Ticket Status',
     'Cek Jadwal & Booking': 'Check Schedule & Booking',
