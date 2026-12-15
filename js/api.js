@@ -317,6 +317,18 @@
         if (epochAtStart !== _writeEpoch || (window.__pendingWrites || 0) > 0) return;
         if (res && res.success && res.data) {
           if (res.data.ver) this._lastVer = String(res.data.ver);
+          if (res.data.refreshedSession && res.data.refreshedSession.token && res.data.refreshedSession.user) {
+            const oldRole = Store.role;
+            Store.setSession(res.data.refreshedSession);
+            Store.mergeBootstrap(res.data);
+            if (window.App && res.data.refreshedSession.user.role !== oldRole) {
+              App.toast('Peran akun diperbarui menjadi ' + res.data.refreshedSession.user.role + '.', 'ok');
+              App.go(Store.getHomeRoute());
+            } else if (window.App) {
+              App.rerenderActive();
+            }
+            return;
+          }
           Store.mergeBootstrap(res.data);
         }
       } catch (e) {

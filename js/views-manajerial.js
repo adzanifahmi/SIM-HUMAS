@@ -962,7 +962,7 @@ window.Views = window.Views || {};
     App.rerenderActive();
     App.toast('Akun ' + u.nama + ' berhasil diverifikasi dan diaktifkan!', 'ok');
     if (API.isLive) {
-      API.call('admin.upsertUser', Object.assign({}, u, { status_aktif: true, keanggotaan: 'Civitas Aktif' })).catch(function (err) {
+      API.call('admin.saveUser', Object.assign({}, u, { status_aktif: true, keanggotaan: 'Civitas Aktif' })).catch(function (err) {
         if (err && err.message) App.toast(err.message, 'err');
       });
     }
