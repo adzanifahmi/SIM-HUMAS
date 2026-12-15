@@ -908,6 +908,11 @@ window.Views = window.Views || {};
   // Modal Kartu Bukti Pengajuan Ber-QR (Masukan #1)
   window.Views.openReceiptModal = function (t) {
     const last4 = String(t.hp_pemohon || t.email_pemohon || '').replace(/\D/g, '').slice(-4) || String(t.email_pemohon || '').slice(0, 4);
+    const baseHref = (window.location.origin + window.location.pathname).replace(/\/$/, '');
+    const verifyUrl = baseHref + '/#/verifikasi?kode=' + encodeURIComponent(t.no_tiket);
+    const qrHtml = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function')
+      ? UIHelpers.qrSvg(verifyUrl, 96, '#0B2945')
+      : makeTicketQrSvg(t.no_tiket, 4);
     App.openModal('Bukti Pengajuan Tiket Berhasil Diterbitkan', `
       <div style="border:2px dashed #0B2945;border-radius:14px;padding:20px;background:#FFFFFF;color:#0F2334;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:1px solid #E2E8F0;padding-bottom:14px;margin-bottom:14px;">
@@ -916,7 +921,10 @@ window.Views = window.Views || {};
             <div class="tabular" style="font-size:24px;font-weight:800;color:#0B2945;">${esc(t.no_tiket)}</div>
             <small style="color:#4B5D6B;">Agenda: ${esc(t.no_agenda)} • Kategori: ${esc(Store.getTicketOrigin(t))}</small>
           </div>
-          ${makeTicketQrSvg(t.no_tiket, 4)}
+          <a href="#/verifikasi?kode=${encodeURIComponent(t.no_tiket)}" onclick="App.closeModal()" title="Scan atau klik untuk validasi e-tiket" style="display:inline-flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;">
+            ${qrHtml}
+            <small style="font-size:9.5px;font-weight:800;color:#0B2945;letter-spacing:0.05em;">SCAN VALIDASI</small>
+          </a>
         </div>
         <div style="font-size:13px;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
           <div><small style="color:#6C7D8B;display:block;">Pemohon</small><strong>${esc(t.pemohon)}</strong></div>

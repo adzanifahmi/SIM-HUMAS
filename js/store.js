@@ -529,9 +529,12 @@
     getMyTickets: function () {
       const u = this.user;
       if (!u) return [];
-      const em = String(u.email || '').toLowerCase();
+      const em = String(u.email || '').trim().toLowerCase();
+      const nm = String(u.nama || '').trim().toLowerCase();
       return _state.tiket.filter(function (t) {
-        return String(t.email_pemohon || '').toLowerCase() === em;
+        const te = String(t.email_pemohon || '').trim().toLowerCase();
+        const tn = String(t.pemohon || '').trim().toLowerCase();
+        return (em && te === em) || (nm && tn === nm);
       });
     },
 
