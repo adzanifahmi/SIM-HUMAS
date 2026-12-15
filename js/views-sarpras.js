@@ -372,9 +372,32 @@ window.Views = window.Views || {};
     r.readAsDataURL(f);
   };
 
-  window.Views.proceedToAsetForm = function () {
+  window.Views.proceedToAsetForm = async function () {
     stopSarprasCamera();
-    Views.openAddAsetModal(_capturedAsetPhoto);
+    const btn = document.getElementById('btnNextAsetForm');
+    if (btn) { btn.disabled = true; btn.textContent = 'Menganalisis gambar dengan AI...'; }
+    let aiDraft = null;
+    if (_capturedAsetPhoto && API.isLive) {
+      try {
+        const b64 = String(_capturedAsetPhoto).replace(/^data:[^;]+;base64,/, '');
+        const mimeMatch = String(_capturedAsetPhoto).match(/^data:([^;]+);base64,/);
+        const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+        const res = await API.call('media.aiGenerate', {
+          system: 'Kamu adalah asisten inventaris sarana prasarana kampus Indonesia. Analisis foto barang dan balas HANYA JSON valid tanpa markdown.',
+          prompt: 'Identifikasi barang pada foto ini. Balas HANYA JSON dengan format: {"nama":"nama barang singkat dan jelas","merk_seri":"merk dan tipe/model jika terlihat, atau kosong","kategori":"pilih tepat satu: Elektronik & IT | Audio Visual | Pendingin Ruangan | Furnitur Kantor | Kendaraan & Operasional","harga":angka_estimasi_harga_pasaran_rupiah_tanpa_titik}',
+          images: [{ mimeType: mime, data: b64 }]
+        });
+        if (res && res.success && res.data && res.data.text) {
+          const cleaned = String(res.data.text).replace(/```json|```/gi, '').trim();
+          const m = cleaned.match(/\{[\s\S]*\}/);
+          if (m) aiDraft = JSON.parse(m[0]);
+        }
+      } catch (err) {}
+    }
+    Views.openAddAsetModal(_capturedAsetPhoto, aiDraft);
+    if (aiDraft && aiDraft.nama) {
+      App.toast('AI berhasil mengenali: ' + aiDraft.nama + ' (silakan cek & lengkapi sisanya).', 'ok');
+    }
   };
 
   window.Views.openStockOpnameModal = function () {
@@ -493,23 +516,25 @@ window.Views = window.Views || {};
     `);
   };
 
-  window.Views.openAddAsetModal = function (photoDataUrl) {
+  window.Views.openAddAsetModal = function (photoDataUrl, aiDraft) {
     const imgData = photoDataUrl || '';
+    const ai = aiDraft || {};
+    const katOpts = ['Elektronik & IT', 'Audio Visual', 'Pendingin Ruangan', 'Furnitur Kantor', 'Kendaraan & Operasional'];
     App.openModal(imgData ? 'Tahap 2/2 — Profil Barang Inventaris' : 'Tambah Aset Inventaris Baru', `
       <form id="frmAset" onsubmit="Views.saveNewAset(event)">
         <input type="hidden" id="asFotoData" value="${esc(imgData)}" />
         ${imgData ? `
           <div style="display:flex;align-items:center;gap:12px;padding:10px;background:var(--bg-subtle);border-radius:10px;margin-bottom:12px;">
             <img src="${esc(imgData)}" alt="Foto Barang" style="width:68px;height:68px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" />
-            <div><strong style="font-size:13px;display:block;">Foto Barang Terlampir</strong><small style="color:var(--text-muted);">Foto otomatis tersimpan bersama data aset.</small></div>
+            <div><strong style="font-size:13px;display:block;">Foto Barang Terlampir ${ai.nama ? '<span class="pill pill-ok" style="margin-left:4px;font-size:10px;">✨ Dianalisis AI</span>' : ''}</strong><small style="color:var(--text-muted);">${ai.nama ? 'Nama &amp; estimasi harga diisi AI. Silakan cek &amp; lengkapi data lainnya.' : 'Foto otomatis tersimpan bersama data aset.'}</small></div>
           </div>
         ` : ''}
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Nama Barang *</label><input class="input" id="asNama" required placeholder="Contoh: Kamera Sony A6000"/></div>
-          <div class="form-group"><label class="form-label">Merk / Tipe / No. Seri *</label><input class="input" id="asSeri" required placeholder="Contoh: Sony ILCE-6000 / SN-8821"/></div>
+          <div class="form-group"><label class="form-label">Nama Barang *</label><input class="input" id="asNama" required value="${esc(ai.nama || '')}" placeholder="Contoh: Kamera Sony A6000"/></div>
+          <div class="form-group"><label class="form-label">Merk / Tipe / No. Seri *</label><input class="input" id="asSeri" required value="${esc(ai.merk_seri || '')}" placeholder="Contoh: Sony ILCE-6000 / SN-8821"/></div>
         </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Kategori *</label><select class="select" id="asKat"><option>Elektronik &amp; IT</option><option>Audio Visual</option><option>Pendingin Ruangan</option><option>Furnitur Kantor</option><option>Kendaraan &amp; Operasional</option></select></div>
+          <div class="form-group"><label class="form-label">Kategori *</label><select class="select" id="asKat">${katOpts.map(k => `<option ${ai.kategori === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
           <div class="form-group"><label class="form-label">Kondisi Fisik *</label><select class="select" id="asKond"><option>Baik</option><option>Rusak Ringan</option><option>Rusak Sedang</option><option>Rusak Berat</option></select></div>
         </div>
         <div class="grid grid-2">
@@ -517,7 +542,7 @@ window.Views = window.Views || {};
           <div class="form-group"><label class="form-label">Tahun Perolehan *</label><input type="number" class="input" id="asTahun" required value="${new Date().getFullYear()}" min="2000" max="2035"/></div>
         </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Harga Perolehan (Rp)</label><input type="number" class="input" id="asHarga" value="0" min="0"/></div>
+          <div class="form-group"><label class="form-label">Harga Perolehan (Rp)</label><input type="number" class="input" id="asHarga" value="${Number(ai.harga || 0)}" min="0"/></div>
           <div class="form-group"><label class="form-label">Sumber Perolehan</label><select class="select" id="asSumber"><option>Anggaran Kampus</option><option>Yayasan</option><option>Hibah / Bantuan</option><option>Swadaya Unit</option></select></div>
         </div>
         <div class="form-group"><label class="form-label">Penanggung Jawab *</label><input class="input" id="asPj" required value="${esc((Store.user && Store.user.nama) || 'Staf Sarpras')}"/></div>
