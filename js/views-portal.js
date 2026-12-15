@@ -21,8 +21,8 @@ window.Views = window.Views || {};
   function statusPill(st) {
     const s = String(st || '');
     if (/disetujui|selesai|terbit|diterima|baik|siap publikasi|viral|unggulan/i.test(s)) return '<span class="pill pill-ok">' + esc(s) + '</span>';
-    if (/menunggu|proses|berjalan|ringan|hari ini|dalam pengerjaan|antrean/i.test(s)) return '<span class="pill pill-warn">' + esc(s) + '</span>';
-    if (/ditolak|urgent|berat|sedang|prioritas|pemeliharaan/i.test(s)) return '<span class="pill pill-err">' + esc(s) + '</span>';
+    if (/revisi|menunggu|ringan|hari ini|dalam pengerjaan|antrean/i.test(s)) return '<span class="pill pill-warn">' + esc(s) + '</span>';
+    if (/dibatalkan|ditolak|urgent|berat|sedang|prioritas|pemeliharaan/i.test(s)) return '<span class="pill pill-err">' + esc(s) + '</span>';
     return '<span class="pill pill-info">' + esc(s) + '</span>';
   }
 
@@ -208,7 +208,10 @@ window.Views = window.Views || {};
                  <button type="button" class="btn btn-gold btn-sm" onclick="Views.openSuratPreview('${esc(safeUrl)}','${esc(safeName)}')">${icon('eye')} Preview Surat</button>
                  <a href="${esc(safeUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" title="Buka di tab baru">${icon('external-link')}</a>
                </div>`
-            : `<span class="pill pill-muted" style="flex-shrink:0;" title="Diajukan sebelum fitur upload Drive aktif">File nama tercatat</span>`}
+            : `<div style="display:flex;gap:8px;align-items:center;flex-shrink:0;flex-wrap:wrap;">
+                 <span class="pill pill-muted" title="File fisik belum tersimpan di Drive">Belum ada file Drive</span>
+                 ${Store.isInternal() && t && t.no_tiket ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.uploadLampiranTiket('${esc(t.no_tiket)}')">${icon('upload')} Unggah PDF</button>` : ''}
+               </div>`}
         </div>
       `;
     }
@@ -252,6 +255,43 @@ window.Views = window.Views || {};
       inp.value = '';
       App.toast('Ukuran file PDF maksimal 10 MB.', 'err');
     }
+  };
+
+  window.Views.uploadLampiranTiket = function (noTiket) {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.pdf,application/pdf';
+    inp.onchange = async function () {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      if (!/\.pdf$/i.test(f.name || '') && f.type !== 'application/pdf') {
+        return App.toast('Format wajib PDF (.pdf).', 'err');
+      }
+      if (f.size > 10 * 1024 * 1024) return App.toast('Ukuran PDF maksimal 10 MB.', 'err');
+      App.toast('Mengunggah PDF ke Google Drive...', 'info');
+      try {
+        const b64 = await new Promise(function (resolve, reject) {
+          const r = new FileReader();
+          r.onload = function () { resolve(String(r.result || '')); };
+          r.onerror = function () { reject(new Error('Gagal membaca PDF.')); };
+          r.readAsDataURL(f);
+        });
+        const res = await API.call('tiket.uploadLampiran', { no_tiket: noTiket, fileName: f.name, fileBase64: b64 });
+        if (res && res.success && res.data && res.data.lampiran_url) {
+          Store.mutate(function (s) {
+            const tk = (s.tiket || []).find(function (x) { return x.no_tiket === noTiket; });
+            if (tk) tk.lampiran_url = res.data.lampiran_url;
+          });
+          App.toast('PDF berhasil diunggah! Sekarang bisa langsung dipreview.', 'ok');
+          App.rerenderActive();
+        } else {
+          App.toast((res && res.message) || 'Gagal mengunggah PDF.', 'err');
+        }
+      } catch (err) {
+        App.toast('Gagal unggah PDF: ' + (err && err.message ? err.message : 'Coba lagi'), 'err');
+      }
+    };
+    inp.click();
   };
 
   window.Views.openSuratPreview = function (url, nama) {
@@ -978,7 +1018,7 @@ window.Views = window.Views || {};
       urgensi: urgensi,
       target_selesai: tgl,
       pic: 'Menunggu Penugasan',
-      status: 'Menunggu',
+      status: 'Diproses',
       konflik_info: '',
       catatan_keputusan: '',
       created_at: new Date().toISOString()
@@ -1280,7 +1320,7 @@ window.Views = window.Views || {};
             <div class="sec-head">
               <h2 class="sec-title">Riwayat Tiket Akun Saya — ${esc(u.nama)} (${myTickets.length})</h2>
               <div class="tab-bar">
-                ${['Semua', 'Menunggu', 'Ditinjau', 'Diproses', 'Disetujui', 'Ditolak'].map(st => `
+                ${['Semua', 'Diproses', 'Disetujui', 'Revisi', 'Dibatalkan'].map(st => `
                   <button type="button" class="tab-btn ${_myStatusFilter === st ? 'active' : ''}" onclick="Views.setMyStatusFilter('${st}')">${st}</button>
                 `).join('')}
               </div>
@@ -2642,11 +2682,10 @@ window.Views = window.Views || {};
           <input type="search" class="input" id="tkSearch" placeholder="Cari nomor tiket, judul, instansi, atau pemohon..." oninput="Views.renderTiketRows()" />
           <select class="select" id="tkFilterStatus" onchange="Views.renderTiketRows()">
             <option value="">Semua Status</option>
-            <option value="Menunggu">Menunggu</option>
-            <option value="Ditinjau">Ditinjau</option>
             <option value="Diproses">Diproses</option>
             <option value="Disetujui">Disetujui</option>
-            <option value="Ditolak">Ditolak</option>
+            <option value="Revisi">Revisi</option>
+            <option value="Dibatalkan">Dibatalkan</option>
           </select>
           <select class="select" id="tkFilterKat" onchange="Views.renderTiketRows()">
             <option value="">Semua Bidang</option>
@@ -2701,32 +2740,72 @@ window.Views = window.Views || {};
 
     tbody.innerHTML = rows.map(t => {
       const sla = Store.isSlaAlert(t);
+      const canAct = Store.isInternal() && Store.role !== 'Pimpinan Kampus';
+      const isOk = t.status === 'Disetujui';
+      const isRev = t.status === 'Revisi';
+      const isCancel = t.status === 'Dibatalkan' || t.status === 'Ditolak';
       return `
         <tr>
-          <td class="tabular">
+          <td class="tabular" style="white-space:nowrap;">
             <strong style="color:var(--navy);">${esc(t.no_tiket)}</strong>
             <small style="display:block;color:var(--text-muted);">${esc(t.no_agenda || '')}</small>
           </td>
-          <td>${originPill(t)}</td>
-          <td>
+          <td style="white-space:nowrap;">${originPill(t)}</td>
+          <td style="min-width:200px;">
             <strong>${esc(t.judul)}</strong>
             <small style="display:block;color:var(--text-muted);">${esc(t.jenis_layanan)} • PIC: ${esc(t.pic)}</small>
           </td>
           <td>${esc(t.pemohon)}<small style="display:block;color:var(--text-muted);">${esc(t.unit)}</small></td>
-          <td class="tabular">
+          <td class="tabular" style="white-space:nowrap;">
             ${esc(t.target_selesai)}
-            ${sla ? `<span class="pill pill-err" style="display:inline-flex;margin-top:3px;font-size:10.5px;">⏰ Prioritas SLA</span>` : ''}
+            ${sla ? `<span class="pill pill-err" style="display:inline-flex;margin-top:3px;font-size:10.5px;">⏰ SLA</span>` : ''}
           </td>
-          <td>${statusPill(t.status)}</td>
+          <td style="white-space:nowrap;">${statusPill(t.status)}</td>
           <td>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-              <button type="button" class="btn btn-navy btn-xs" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')">${icon('eye')} Kelola</button>
-              ${Store.isInternal() && Store.role !== 'Pimpinan Kampus' ? `<button type="button" class="adm-btn-danger" style="padding:4px 9px;font-size:11.5px;" onclick="Views.deleteTicket('${esc(t.no_tiket)}')" title="Hapus tiket permanen">${icon('trash')} Hapus</button>` : ''}
+              ${canAct ? `
+                <button type="button" class="btn btn-xs" style="background:${isOk ? '#065F46' : '#0B3B2E'};color:#fff;border:1px solid #065F46;font-weight:700;padding:5px 11px;border-radius:8px;" onclick="Views.quickStatusTiket('${esc(t.no_tiket)}','Disetujui')">Disetujui</button>
+                <button type="button" class="btn btn-outline btn-xs" style="${isRev ? 'border-color:#D97706;color:#B45309;background:rgba(245,158,11,0.10);' : ''}padding:5px 10px;border-radius:8px;" onclick="Views.quickStatusTiket('${esc(t.no_tiket)}','Revisi')">Revisi</button>
+                <button type="button" class="btn btn-outline btn-xs" style="${isCancel ? 'border-color:#DC2626;color:#DC2626;background:rgba(220,38,38,0.08);' : ''}padding:5px 10px;border-radius:8px;" onclick="Views.quickStatusTiket('${esc(t.no_tiket)}','Dibatalkan')">Dibatalkan</button>
+              ` : ''}
+              ${isOk ? `<button type="button" class="btn btn-gold btn-xs" style="padding:5px 10px;border-radius:8px;" onclick="Views.openApprovalLetter('${esc(t.no_tiket)}')" title="Lihat / Unduh QR Tiket">${icon('qr')} QR Tiket</button>` : ''}
+              <button type="button" class="btn btn-outline btn-xs" style="padding:5px 9px;border-radius:8px;" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')" title="Lihat detail & lampiran surat">${icon('eye')}</button>
+              ${canAct ? `<button type="button" class="adm-btn-danger" style="padding:5px 10px;font-size:11.5px;border-radius:8px;" onclick="Views.deleteTicket('${esc(t.no_tiket)}')" title="Hapus tiket permanen">${icon('trash')} Hapus</button>` : ''}
             </div>
           </td>
         </tr>
       `;
     }).join('');
+  };
+
+  window.Views.quickStatusTiket = async function (noTiket, newStatus) {
+    let catatan = '';
+    if (newStatus === 'Revisi' || newStatus === 'Dibatalkan') {
+      const promptMsg = newStatus === 'Revisi'
+        ? 'Catatan revisi untuk pemohon (opsional, langsung dikirim via WA):'
+        : 'Alasan pembatalan untuk pemohon (opsional, langsung dikirim via WA):';
+      const ans = prompt(promptMsg, '');
+      if (ans === null) return;
+      catatan = ans.trim();
+    }
+    Store.mutate(function (s) {
+      const tk = (s.tiket || []).find(function (x) { return x.no_tiket === noTiket; });
+      if (tk) {
+        tk.status = newStatus;
+        if (catatan) tk.catatan_keputusan = catatan;
+      }
+    });
+    Views.renderTiketRows();
+    App.toast('Status tiket ' + noTiket + ' → ' + newStatus + ' (WA otomatis dikirim).', 'ok');
+    if (API.isLive) {
+      API.call('tiket.updateStatus', {
+        no_tiket: noTiket,
+        status: newStatus,
+        catatan_keputusan: catatan || undefined
+      }).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
   };
 
   window.Views.openTiketDetail = function (noTiket) {
@@ -2754,7 +2833,7 @@ window.Views = window.Views || {};
           <div class="form-group">
             <label class="form-label">Keputusan Status</label>
             <select class="select" id="mdTiketStatus">
-              ${['Menunggu','Ditinjau','Diproses','Disetujui','Ditolak'].map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}
+              ${['Diproses','Disetujui','Revisi','Dibatalkan'].map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}
             </select>
           </div>
           <div class="form-group">

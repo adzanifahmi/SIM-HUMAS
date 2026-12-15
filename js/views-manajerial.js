@@ -213,7 +213,7 @@ window.Views = window.Views || {};
   let _selectedDecId = null;
 
   window.Views.dasbor = function () {
-    const pendingAll = Store.data.tiket.filter(t => t.status === 'Menunggu' || t.status === 'Ditinjau');
+    const pendingAll = Store.data.tiket.filter(t => t.status === 'Diproses' || t.status === 'Revisi' || t.status === 'Menunggu' || t.status === 'Ditinjau');
     const filtered = pendingAll.filter(t => {
       if (_decFilter === 'Konflik') return !!t.konflik_info;
       if (_decFilter === 'SLA') return Store.isSlaAlert(t);
@@ -356,8 +356,8 @@ window.Views = window.Views || {};
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
                   <button type="button" class="btn btn-gold" style="flex:1;" onclick="Views.executeDecision('${esc(active.no_tiket)}','Disetujui')">${icon('check-circle')} Setujui &amp; Teruskan</button>
-                  <button type="button" class="btn btn-navy" onclick="Views.executeDecision('${esc(active.no_tiket)}','Ditinjau')">Minta Revisi</button>
-                  <button type="button" class="btn btn-danger" onclick="Views.executeDecision('${esc(active.no_tiket)}','Ditolak')">Tolak</button>
+                  <button type="button" class="btn btn-navy" onclick="Views.executeDecision('${esc(active.no_tiket)}','Revisi')">Revisi</button>
+                  <button type="button" class="btn btn-danger" onclick="Views.executeDecision('${esc(active.no_tiket)}','Dibatalkan')">Batalkan</button>
                 </div>
               </div>
             </div>
