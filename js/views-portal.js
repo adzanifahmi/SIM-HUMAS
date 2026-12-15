@@ -239,6 +239,21 @@ window.Views = window.Views || {};
 
   window.UIHelpers = { esc: esc, statusPill: statusPill, originPill: originPill, makeTicketQrSvg: makeTicketQrSvg, makeBarcodeSvg: makeBarcodeSvg, qrSvg: qrSvg, qrMatrix: qrMatrix, parseTiketMeta: parseTiketMeta, renderTiketMetaBox: renderTiketMetaBox };
 
+  window.Views.validateSuratPdf = function (inp) {
+    const f = inp && inp.files && inp.files[0];
+    if (!f) return;
+    const isPdf = /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf';
+    if (!isPdf) {
+      inp.value = '';
+      App.toast('Format surat wajib PDF (.pdf). Selain file PDF tidak dapat diunggah.', 'err');
+      return;
+    }
+    if (f.size > 10 * 1024 * 1024) {
+      inp.value = '';
+      App.toast('Ukuran file PDF maksimal 10 MB.', 'err');
+    }
+  };
+
   window.Views.openSuratPreview = function (url, nama) {
     if (!url) return;
     const driveIdMatch = String(url).match(/(?:\/d\/|[?&]id=)([A-Za-z0-9_-]{15,})/);
@@ -617,11 +632,11 @@ window.Views = window.Views || {};
                   <input class="input" id="tkNoSurat" placeholder="Contoh: 012/HMPS-PAI/IAIHM/XII/2026" />
                 </div>
                 <div class="form-group" style="margin-bottom:6px;">
-                  <label class="form-label">Upload Surat (Opsional — Disarankan Langsung Upload)</label>
-                  <input type="file" class="input" id="tkSuratFile" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" style="padding:7px 10px;" />
+                  <label class="form-label">Upload Surat — Wajib PDF (Opsional)</label>
+                  <input type="file" class="input" id="tkSuratFile" accept=".pdf,application/pdf" onchange="Views.validateSuratPdf(this)" style="padding:7px 10px;" />
                 </div>
               </div>
-              <small style="display:block;color:var(--text-muted);font-size:12px;">💡 Upload surat bersifat opsional (bisa menyusul jika diminta), namun lebih baik langsung diunggah agar pengajuan lebih cepat diproses.</small>
+              <small style="display:block;color:var(--text-muted);font-size:12px;">💡 Hanya menerima file <strong>PDF (.pdf)</strong> maks. 10 MB. Upload bersifat opsional, namun lebih baik langsung diunggah agar pengajuan lebih cepat diproses.</small>
             </div>
 
             <div class="form-group" id="tkDeskGroup">
@@ -973,9 +988,14 @@ window.Views = window.Views || {};
     const origBtnHtml = btnSubmit ? btnSubmit.innerHTML : '';
     if (btnSubmit) { btnSubmit.disabled = true; btnSubmit.innerHTML = 'Mengirim ke server...'; }
 
-    // Baca file surat (jika ada) ke base64 agar tersimpan ke Google Drive dan bisa dibuka petugas
+    // Baca file surat (jika ada — wajib PDF) ke base64 agar tersimpan ke Google Drive dan bisa dibuka petugas
     let fileBase64 = '', fileName = '', fileMime = '';
     if (suratFile) {
+      const isPdf = /\.pdf$/i.test(suratFile.name || '') || suratFile.type === 'application/pdf';
+      if (!isPdf) {
+        if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
+        return App.toast('Format file surat wajib PDF (.pdf). Selain PDF tidak diterima.', 'err');
+      }
       if (suratFile.size > 10 * 1024 * 1024) {
         if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
         return App.toast('Ukuran file surat maksimal 10 MB.', 'err');
