@@ -307,7 +307,7 @@ window.Views = window.Views || {};
           <video id="asetCamVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>
           <img id="asetCamPreview" style="display:none;width:100%;height:100%;object-fit:cover;" alt="Hasil Foto"/>
         </div>
-        <div id="asetCamMsg" style="font-size:12.5px;color:var(--text-secondary);margin-bottom:12px;">Arahkan kamera ke barang yang akan diinventarisasi.</div>
+        <div id="asetCamMsg" style="font-size:12.5px;color:var(--text-secondary);margin-bottom:12px;">Klik Ambil Foto Barang — AI otomatis menganalisis nama, kategori &amp; estimasi harga.</div>
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
           <button type="button" class="btn btn-gold btn-sm" id="btnSnapAset" onclick="Views.snapAsetPhoto()">${icon('camera')} Ambil Foto Barang</button>
           <label class="btn btn-outline btn-sm" style="cursor:pointer;margin:0;">
@@ -318,7 +318,6 @@ window.Views = window.Views || {};
       </div>
     `, `
       <button type="button" class="btn btn-outline btn-sm" onclick="Views.closeSarprasCamModal()">Batal</button>
-      <button type="button" class="btn btn-navy btn-sm" id="btnNextAsetForm" disabled onclick="Views.proceedToAsetForm()">Lanjut Isi Profil Barang →</button>
     `);
 
     (async function () {
@@ -341,41 +340,57 @@ window.Views = window.Views || {};
   window.Views.snapAsetPhoto = function () {
     const vid = document.getElementById('asetCamVideo');
     const prev = document.getElementById('asetCamPreview');
-    const btnNext = document.getElementById('btnNextAsetForm');
+    const msg = document.getElementById('asetCamMsg');
+    const btnSnap = document.getElementById('btnSnapAset');
     if (!vid || !vid.videoWidth) return App.toast('Kamera belum siap. Gunakan Pilih / Kamera HP.', 'warn');
     const c = document.createElement('canvas');
-    const w = Math.min(800, vid.videoWidth);
+    const w = Math.min(640, vid.videoWidth);
     const h = Math.round((vid.videoHeight / vid.videoWidth) * w);
     c.width = w; c.height = h;
     c.getContext('2d').drawImage(vid, 0, 0, w, h);
-    _capturedAsetPhoto = c.toDataURL('image/jpeg', 0.82);
+    _capturedAsetPhoto = c.toDataURL('image/jpeg', 0.78);
     stopSarprasCamera();
     vid.style.display = 'none';
     if (prev) { prev.src = _capturedAsetPhoto; prev.style.display = 'block'; }
-    if (btnNext) btnNext.disabled = false;
+    if (btnSnap) btnSnap.disabled = true;
+    if (msg) msg.innerHTML = '<strong>✨ Menganalisis foto dengan AI...</strong> (otomatis mengisi nama &amp; harga)';
+    Views.proceedToAsetForm();
   };
 
   window.Views.onFallbackAsetPhoto = function (inp) {
     const f = inp && inp.files && inp.files[0];
     if (!f) return;
+    const msg = document.getElementById('asetCamMsg');
     const r = new FileReader();
     r.onload = function () {
-      _capturedAsetPhoto = String(r.result || '');
-      stopSarprasCamera();
-      const vid = document.getElementById('asetCamVideo');
-      const prev = document.getElementById('asetCamPreview');
-      const btnNext = document.getElementById('btnNextAsetForm');
-      if (vid) vid.style.display = 'none';
-      if (prev) { prev.src = _capturedAsetPhoto; prev.style.display = 'block'; }
-      if (btnNext) btnNext.disabled = false;
+      const img = new Image();
+      img.onload = function () {
+        const c = document.createElement('canvas');
+        const w = Math.min(640, img.width || 640);
+        const h = Math.round(((img.height || 480) / (img.width || 640)) * w);
+        c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        _capturedAsetPhoto = c.toDataURL('image/jpeg', 0.78);
+        stopSarprasCamera();
+        const vid = document.getElementById('asetCamVideo');
+        const prev = document.getElementById('asetCamPreview');
+        if (vid) vid.style.display = 'none';
+        if (prev) { prev.src = _capturedAsetPhoto; prev.style.display = 'block'; }
+        if (msg) msg.innerHTML = '<strong>✨ Menganalisis foto dengan AI...</strong> (otomatis mengisi nama &amp; harga)';
+        Views.proceedToAsetForm();
+      };
+      img.onerror = function () {
+        _capturedAsetPhoto = String(r.result || '');
+        stopSarprasCamera();
+        Views.proceedToAsetForm();
+      };
+      img.src = String(r.result || '');
     };
     r.readAsDataURL(f);
   };
 
   window.Views.proceedToAsetForm = async function () {
     stopSarprasCamera();
-    const btn = document.getElementById('btnNextAsetForm');
-    if (btn) { btn.disabled = true; btn.textContent = 'Menganalisis gambar dengan AI...'; }
     let aiDraft = null;
     if (_capturedAsetPhoto && API.isLive) {
       try {
@@ -387,16 +402,20 @@ window.Views = window.Views || {};
           prompt: 'Identifikasi barang pada foto ini. Balas HANYA JSON dengan format: {"nama":"nama barang singkat dan jelas","merk_seri":"merk dan tipe/model jika terlihat, atau kosong","kategori":"pilih tepat satu: Elektronik & IT | Audio Visual | Pendingin Ruangan | Furnitur Kantor | Kendaraan & Operasional","harga":angka_estimasi_harga_pasaran_rupiah_tanpa_titik}',
           images: [{ mimeType: mime, data: b64 }]
         });
-        if (res && res.success && res.data && res.data.text) {
+        if (!res || !res.success) {
+          App.toast((res && res.message) || 'AI belum merespons, silakan isi manual.', 'warn');
+        } else if (res.data && res.data.text) {
           const cleaned = String(res.data.text).replace(/```json|```/gi, '').trim();
           const m = cleaned.match(/\{[\s\S]*\}/);
           if (m) aiDraft = JSON.parse(m[0]);
         }
-      } catch (err) {}
+      } catch (err) {
+        App.toast('Analisis AI gagal: ' + (err && err.message ? err.message : 'isi manual'), 'warn');
+      }
     }
     Views.openAddAsetModal(_capturedAsetPhoto, aiDraft);
     if (aiDraft && aiDraft.nama) {
-      App.toast('AI berhasil mengenali: ' + aiDraft.nama + ' (silakan cek & lengkapi sisanya).', 'ok');
+      App.toast('AI berhasil mengenali: ' + aiDraft.nama + ' (cek & lengkapi sisanya).', 'ok');
     }
   };
 
