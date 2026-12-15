@@ -180,6 +180,7 @@ window.Views = window.Views || {};
                       </div>
                       <div style="display:flex;gap:6px;align-items:center;">
                         ${pill(r.status || 'Tersedia')}
+                        <button type="button" class="btn btn-outline btn-xs" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="Views.openEditFasilitasModal('${esc(r.id)}')" title="Edit ruangan">${icon('edit')} Edit</button>
                         ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="Views.deleteFasilitas('${esc(r.id)}')" title="Hapus ruangan">${icon('trash')}</button>` : ''}
                       </div>
                     </div>
@@ -238,6 +239,59 @@ window.Views = window.Views || {};
     App.toast('Berhasil menambahkan "' + item.nama + '".', 'ok');
     if (API.isLive) {
       API.call('fasilitas.create', item).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
+  };
+
+  window.Views.openEditFasilitasModal = function (id) {
+    const f = (Store.data.fasilitas || []).find(function (x) { return x.id === id; });
+    if (!f) return;
+    App.openModal('Edit Ruangan / Fasilitas — ' + f.nama, `
+      <form id="frmEditFas" onsubmit="Views.saveEditedFasilitas(event, '${esc(f.id)}')">
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="edFasJenis" required><option value="Ruangan" ${f.jenis === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${f.jenis === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
+          <div class="form-group"><label class="form-label">Status *</label><select class="select" id="edFasStatus"><option value="Tersedia" ${f.status === 'Tersedia' || f.status === 'Aktif' ? 'selected' : ''}>Tersedia</option><option value="Pemeliharaan" ${f.status === 'Pemeliharaan' ? 'selected' : ''}>Pemeliharaan</option></select></div>
+        </div>
+        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas *</label><input class="input" id="edFasNama" required value="${esc(f.nama)}"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Lokasi / Gedung *</label><input class="input" id="edFasLok" required value="${esc(f.lokasi || '')}"/></div>
+          <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit *</label><input type="number" class="input" id="edFasKap" required value="${Number(f.kapasitas || f.jumlah_unit || 1)}" min="1"/></div>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmEditFas').requestSubmit()">Simpan Perubahan</button>`);
+  };
+
+  window.Views.saveEditedFasilitas = function (e, id) {
+    e.preventDefault();
+    const oldItem = (Store.data.fasilitas || []).find(function (x) { return x.id === id; });
+    const oldNama = oldItem ? oldItem.nama : '';
+    const kap = Number(document.getElementById('edFasKap').value || 1);
+    const patch = {
+      id: id,
+      nama: document.getElementById('edFasNama').value.trim(),
+      jenis: document.getElementById('edFasJenis').value,
+      lokasi: document.getElementById('edFasLok').value.trim(),
+      kapasitas: kap,
+      jumlah_unit: kap,
+      status: document.getElementById('edFasStatus').value
+    };
+    Store.mutate(function (s) {
+      const f = (s.fasilitas || []).find(function (x) { return x.id === id; });
+      if (f) Object.assign(f, patch);
+      if (oldNama && patch.nama && oldNama !== patch.nama) {
+        (s.inventaris || []).forEach(function (a) {
+          if (String(a.lokasi || '').trim().toLowerCase() === oldNama.trim().toLowerCase()) {
+            a.lokasi = patch.nama;
+          }
+        });
+      }
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Perubahan "' + patch.nama + '" disimpan.', 'ok');
+    if (API.isLive) {
+      API.call('fasilitas.update', patch).catch(function (err) {
         if (err && err.message) App.toast(err.message, 'err');
       });
     }
@@ -836,6 +890,7 @@ window.Views = window.Views || {};
                       </div>
                       <div style="display:flex;gap:6px;align-items:center;">
                         ${pill(r.status || 'Tersedia')}
+                        <button type="button" class="btn btn-outline btn-xs" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="Views.openEditFasilitasModal('${esc(r.id)}')" title="Edit ruangan">${icon('edit')} Edit</button>
                         ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="Views.deleteFasilitas('${esc(r.id)}')" title="Hapus ruangan">${icon('trash')}</button>` : ''}
                       </div>
                     </div>
@@ -894,6 +949,59 @@ window.Views = window.Views || {};
     App.toast('Berhasil menambahkan "' + item.nama + '".', 'ok');
     if (API.isLive) {
       API.call('fasilitas.create', item).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
+  };
+
+  window.Views.openEditFasilitasModal = function (id) {
+    const f = (Store.data.fasilitas || []).find(function (x) { return x.id === id; });
+    if (!f) return;
+    App.openModal('Edit Ruangan / Fasilitas — ' + f.nama, `
+      <form id="frmEditFas" onsubmit="Views.saveEditedFasilitas(event, '${esc(f.id)}')">
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="edFasJenis" required><option value="Ruangan" ${f.jenis === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${f.jenis === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
+          <div class="form-group"><label class="form-label">Status *</label><select class="select" id="edFasStatus"><option value="Tersedia" ${f.status === 'Tersedia' || f.status === 'Aktif' ? 'selected' : ''}>Tersedia</option><option value="Pemeliharaan" ${f.status === 'Pemeliharaan' ? 'selected' : ''}>Pemeliharaan</option></select></div>
+        </div>
+        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas *</label><input class="input" id="edFasNama" required value="${esc(f.nama)}"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Lokasi / Gedung *</label><input class="input" id="edFasLok" required value="${esc(f.lokasi || '')}"/></div>
+          <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit *</label><input type="number" class="input" id="edFasKap" required value="${Number(f.kapasitas || f.jumlah_unit || 1)}" min="1"/></div>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmEditFas').requestSubmit()">Simpan Perubahan</button>`);
+  };
+
+  window.Views.saveEditedFasilitas = function (e, id) {
+    e.preventDefault();
+    const oldItem = (Store.data.fasilitas || []).find(function (x) { return x.id === id; });
+    const oldNama = oldItem ? oldItem.nama : '';
+    const kap = Number(document.getElementById('edFasKap').value || 1);
+    const patch = {
+      id: id,
+      nama: document.getElementById('edFasNama').value.trim(),
+      jenis: document.getElementById('edFasJenis').value,
+      lokasi: document.getElementById('edFasLok').value.trim(),
+      kapasitas: kap,
+      jumlah_unit: kap,
+      status: document.getElementById('edFasStatus').value
+    };
+    Store.mutate(function (s) {
+      const f = (s.fasilitas || []).find(function (x) { return x.id === id; });
+      if (f) Object.assign(f, patch);
+      if (oldNama && patch.nama && oldNama !== patch.nama) {
+        (s.inventaris || []).forEach(function (a) {
+          if (String(a.lokasi || '').trim().toLowerCase() === oldNama.trim().toLowerCase()) {
+            a.lokasi = patch.nama;
+          }
+        });
+      }
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Perubahan "' + patch.nama + '" disimpan.', 'ok');
+    if (API.isLive) {
+      API.call('fasilitas.update', patch).catch(function (err) {
         if (err && err.message) App.toast(err.message, 'err');
       });
     }
@@ -1039,6 +1147,7 @@ window.Views = window.Views || {};
                       </div>
                       <div style="display:flex;gap:6px;align-items:center;">
                         ${pill(r.status || 'Tersedia')}
+                        <button type="button" class="btn btn-outline btn-xs" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="Views.openEditFasilitasModal('${esc(r.id)}')" title="Edit ruangan">${icon('edit')} Edit</button>
                         ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="Views.deleteFasilitas('${esc(r.id)}')" title="Hapus ruangan">${icon('trash')}</button>` : ''}
                       </div>
                     </div>
@@ -1097,6 +1206,59 @@ window.Views = window.Views || {};
     App.toast('Berhasil menambahkan "' + item.nama + '".', 'ok');
     if (API.isLive) {
       API.call('fasilitas.create', item).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
+  };
+
+  window.Views.openEditFasilitasModal = function (id) {
+    const f = (Store.data.fasilitas || []).find(function (x) { return x.id === id; });
+    if (!f) return;
+    App.openModal('Edit Ruangan / Fasilitas — ' + f.nama, `
+      <form id="frmEditFas" onsubmit="Views.saveEditedFasilitas(event, '${esc(f.id)}')">
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="edFasJenis" required><option value="Ruangan" ${f.jenis === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${f.jenis === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
+          <div class="form-group"><label class="form-label">Status *</label><select class="select" id="edFasStatus"><option value="Tersedia" ${f.status === 'Tersedia' || f.status === 'Aktif' ? 'selected' : ''}>Tersedia</option><option value="Pemeliharaan" ${f.status === 'Pemeliharaan' ? 'selected' : ''}>Pemeliharaan</option></select></div>
+        </div>
+        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas *</label><input class="input" id="edFasNama" required value="${esc(f.nama)}"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Lokasi / Gedung *</label><input class="input" id="edFasLok" required value="${esc(f.lokasi || '')}"/></div>
+          <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit *</label><input type="number" class="input" id="edFasKap" required value="${Number(f.kapasitas || f.jumlah_unit || 1)}" min="1"/></div>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmEditFas').requestSubmit()">Simpan Perubahan</button>`);
+  };
+
+  window.Views.saveEditedFasilitas = function (e, id) {
+    e.preventDefault();
+    const oldItem = (Store.data.fasilitas || []).find(function (x) { return x.id === id; });
+    const oldNama = oldItem ? oldItem.nama : '';
+    const kap = Number(document.getElementById('edFasKap').value || 1);
+    const patch = {
+      id: id,
+      nama: document.getElementById('edFasNama').value.trim(),
+      jenis: document.getElementById('edFasJenis').value,
+      lokasi: document.getElementById('edFasLok').value.trim(),
+      kapasitas: kap,
+      jumlah_unit: kap,
+      status: document.getElementById('edFasStatus').value
+    };
+    Store.mutate(function (s) {
+      const f = (s.fasilitas || []).find(function (x) { return x.id === id; });
+      if (f) Object.assign(f, patch);
+      if (oldNama && patch.nama && oldNama !== patch.nama) {
+        (s.inventaris || []).forEach(function (a) {
+          if (String(a.lokasi || '').trim().toLowerCase() === oldNama.trim().toLowerCase()) {
+            a.lokasi = patch.nama;
+          }
+        });
+      }
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Perubahan "' + patch.nama + '" disimpan.', 'ok');
+    if (API.isLive) {
+      API.call('fasilitas.update', patch).catch(function (err) {
         if (err && err.message) App.toast(err.message, 'err');
       });
     }
@@ -1326,6 +1488,7 @@ window.Views = window.Views || {};
                       </div>
                       <div style="display:flex;gap:6px;align-items:center;">
                         ${pill(r.status || 'Tersedia')}
+                        <button type="button" class="btn btn-outline btn-xs" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="Views.openEditFasilitasModal('${esc(r.id)}')" title="Edit ruangan">${icon('edit')} Edit</button>
                         ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="Views.deleteFasilitas('${esc(r.id)}')" title="Hapus ruangan">${icon('trash')}</button>` : ''}
                       </div>
                     </div>
@@ -1384,6 +1547,59 @@ window.Views = window.Views || {};
     App.toast('Berhasil menambahkan "' + item.nama + '".', 'ok');
     if (API.isLive) {
       API.call('fasilitas.create', item).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
+  };
+
+  window.Views.openEditFasilitasModal = function (id) {
+    const f = (Store.data.fasilitas || []).find(function (x) { return x.id === id; });
+    if (!f) return;
+    App.openModal('Edit Ruangan / Fasilitas — ' + f.nama, `
+      <form id="frmEditFas" onsubmit="Views.saveEditedFasilitas(event, '${esc(f.id)}')">
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="edFasJenis" required><option value="Ruangan" ${f.jenis === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${f.jenis === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
+          <div class="form-group"><label class="form-label">Status *</label><select class="select" id="edFasStatus"><option value="Tersedia" ${f.status === 'Tersedia' || f.status === 'Aktif' ? 'selected' : ''}>Tersedia</option><option value="Pemeliharaan" ${f.status === 'Pemeliharaan' ? 'selected' : ''}>Pemeliharaan</option></select></div>
+        </div>
+        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas *</label><input class="input" id="edFasNama" required value="${esc(f.nama)}"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Lokasi / Gedung *</label><input class="input" id="edFasLok" required value="${esc(f.lokasi || '')}"/></div>
+          <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit *</label><input type="number" class="input" id="edFasKap" required value="${Number(f.kapasitas || f.jumlah_unit || 1)}" min="1"/></div>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmEditFas').requestSubmit()">Simpan Perubahan</button>`);
+  };
+
+  window.Views.saveEditedFasilitas = function (e, id) {
+    e.preventDefault();
+    const oldItem = (Store.data.fasilitas || []).find(function (x) { return x.id === id; });
+    const oldNama = oldItem ? oldItem.nama : '';
+    const kap = Number(document.getElementById('edFasKap').value || 1);
+    const patch = {
+      id: id,
+      nama: document.getElementById('edFasNama').value.trim(),
+      jenis: document.getElementById('edFasJenis').value,
+      lokasi: document.getElementById('edFasLok').value.trim(),
+      kapasitas: kap,
+      jumlah_unit: kap,
+      status: document.getElementById('edFasStatus').value
+    };
+    Store.mutate(function (s) {
+      const f = (s.fasilitas || []).find(function (x) { return x.id === id; });
+      if (f) Object.assign(f, patch);
+      if (oldNama && patch.nama && oldNama !== patch.nama) {
+        (s.inventaris || []).forEach(function (a) {
+          if (String(a.lokasi || '').trim().toLowerCase() === oldNama.trim().toLowerCase()) {
+            a.lokasi = patch.nama;
+          }
+        });
+      }
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Perubahan "' + patch.nama + '" disimpan.', 'ok');
+    if (API.isLive) {
+      API.call('fasilitas.update', patch).catch(function (err) {
         if (err && err.message) App.toast(err.message, 'err');
       });
     }
@@ -1542,6 +1758,7 @@ window.Views = window.Views || {};
                       </div>
                       <div style="display:flex;gap:6px;align-items:center;">
                         ${pill(r.status || 'Tersedia')}
+                        <button type="button" class="btn btn-outline btn-xs" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="Views.openEditFasilitasModal('${esc(r.id)}')" title="Edit ruangan">${icon('edit')} Edit</button>
                         ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="Views.deleteFasilitas('${esc(r.id)}')" title="Hapus ruangan">${icon('trash')}</button>` : ''}
                       </div>
                     </div>
@@ -1600,6 +1817,59 @@ window.Views = window.Views || {};
     App.toast('Berhasil menambahkan "' + item.nama + '".', 'ok');
     if (API.isLive) {
       API.call('fasilitas.create', item).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
+  };
+
+  window.Views.openEditFasilitasModal = function (id) {
+    const f = (Store.data.fasilitas || []).find(function (x) { return x.id === id; });
+    if (!f) return;
+    App.openModal('Edit Ruangan / Fasilitas — ' + f.nama, `
+      <form id="frmEditFas" onsubmit="Views.saveEditedFasilitas(event, '${esc(f.id)}')">
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="edFasJenis" required><option value="Ruangan" ${f.jenis === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${f.jenis === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
+          <div class="form-group"><label class="form-label">Status *</label><select class="select" id="edFasStatus"><option value="Tersedia" ${f.status === 'Tersedia' || f.status === 'Aktif' ? 'selected' : ''}>Tersedia</option><option value="Pemeliharaan" ${f.status === 'Pemeliharaan' ? 'selected' : ''}>Pemeliharaan</option></select></div>
+        </div>
+        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas *</label><input class="input" id="edFasNama" required value="${esc(f.nama)}"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Lokasi / Gedung *</label><input class="input" id="edFasLok" required value="${esc(f.lokasi || '')}"/></div>
+          <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit *</label><input type="number" class="input" id="edFasKap" required value="${Number(f.kapasitas || f.jumlah_unit || 1)}" min="1"/></div>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmEditFas').requestSubmit()">Simpan Perubahan</button>`);
+  };
+
+  window.Views.saveEditedFasilitas = function (e, id) {
+    e.preventDefault();
+    const oldItem = (Store.data.fasilitas || []).find(function (x) { return x.id === id; });
+    const oldNama = oldItem ? oldItem.nama : '';
+    const kap = Number(document.getElementById('edFasKap').value || 1);
+    const patch = {
+      id: id,
+      nama: document.getElementById('edFasNama').value.trim(),
+      jenis: document.getElementById('edFasJenis').value,
+      lokasi: document.getElementById('edFasLok').value.trim(),
+      kapasitas: kap,
+      jumlah_unit: kap,
+      status: document.getElementById('edFasStatus').value
+    };
+    Store.mutate(function (s) {
+      const f = (s.fasilitas || []).find(function (x) { return x.id === id; });
+      if (f) Object.assign(f, patch);
+      if (oldNama && patch.nama && oldNama !== patch.nama) {
+        (s.inventaris || []).forEach(function (a) {
+          if (String(a.lokasi || '').trim().toLowerCase() === oldNama.trim().toLowerCase()) {
+            a.lokasi = patch.nama;
+          }
+        });
+      }
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Perubahan "' + patch.nama + '" disimpan.', 'ok');
+    if (API.isLive) {
+      API.call('fasilitas.update', patch).catch(function (err) {
         if (err && err.message) App.toast(err.message, 'err');
       });
     }
