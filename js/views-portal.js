@@ -2805,7 +2805,7 @@ window.Views = window.Views || {};
             <div style="width:54px;height:54px;border-radius:14px;background:var(--bg-subtle);color:var(--navy);display:inline-flex;align-items:center;justify-content:center;margin-bottom:14px;">${icon('lock')}</div>
             <h2 style="margin:0 0 8px;">Masuk Terlebih Dahulu</h2>
             <p style="color:var(--text-secondary);margin:0 0 20px;font-size:14px;">Fitur <strong>Masukan Layanan</strong> hanya dapat diisi oleh pengguna yang sudah memiliki akun SIM-HUMAS agar identitas pengirim terverifikasi.</p>
-            <a href="#/login" class="btn btn-gold">${icon('login')} Masuk / Daftar Akun</a>
+            <a href="#/login" class="btn btn-gold">${icon('log-in')} Masuk / Daftar Akun</a>
           </div>
         </div>
       `;

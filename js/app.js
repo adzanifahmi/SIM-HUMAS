@@ -57,7 +57,28 @@
           duration: 1.05,
           easing: function (t) { return Math.min(1, 1.001 - Math.pow(2, -10 * t)); },
           smoothWheel: true,
-          wheelMultiplier: 0.95
+          wheelMultiplier: 0.95,
+          prevent: function (node) {
+            let el = node;
+            while (el && el !== document.body && el !== document.documentElement) {
+              if (el.hasAttribute && el.hasAttribute('data-lenis-prevent')) return true;
+              if (el.classList && (
+                el.classList.contains('dropdown-menu') ||
+                el.classList.contains('modal-backdrop') ||
+                el.classList.contains('modal-card') ||
+                el.classList.contains('modal-body') ||
+                el.classList.contains('sb-nav-scroll') ||
+                el.classList.contains('mobile-drawer') ||
+                el.classList.contains('pv-chat-box')
+              )) return true;
+              try {
+                const oy = window.getComputedStyle(el).overflowY;
+                if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 1) return true;
+              } catch (e) {}
+              el = el.parentElement;
+            }
+            return false;
+          }
         });
         window.__lenis = lenis;
         if (typeof ScrollTrigger !== 'undefined') {
@@ -162,7 +183,7 @@
             <button type="button" class="nav-item nav-drop-btn" data-nav="ajukan" onclick="this.parentElement.classList.toggle('open')">
               ${icon('file-plus')} Ajukan Layanan ${icon('chevron-down')}
             </button>
-            <div class="dropdown-menu">
+            <div class="dropdown-menu" data-lenis-prevent>
               ${svcItems.map(sv => `
                 <a href="#/ajukan?jenis=${encodeURIComponent(sv)}" class="drop-item" data-nav="ajukan">
                   <span class="drop-ico bg-navy-soft">${icon(svcIcons[sv] || 'file-plus')}</span>
@@ -192,7 +213,7 @@
               <span>Semua Modul</span>
               <span class="chev">${icon('chevron-down')}</span>
             </button>
-            <div class="dropdown-menu dropdown-mega">
+            <div class="dropdown-menu dropdown-mega" data-lenis-prevent>
               ${Object.keys(groups).map(gName => `
                 <div class="mega-col">
                   <div class="mega-title">${UIHelpers.esc(gName)}</div>
@@ -562,12 +583,14 @@
       const bd = document.getElementById('modalBackdrop');
       bd.classList.add('open');
       bd.setAttribute('aria-hidden', 'false');
+      if (window.__lenis) { try { window.__lenis.stop(); } catch (e) {} }
     },
 
     closeModal: function () {
       const bd = document.getElementById('modalBackdrop');
       bd.classList.remove('open');
       bd.setAttribute('aria-hidden', 'true');
+      if (window.__lenis) { try { window.__lenis.start(); } catch (e) {} }
     },
 
     toast: function (msg, type) {
@@ -603,7 +626,8 @@
         const publicMenus = [
           ['servicedesk', 'SIM-HUMAS Servicedesk & FAQ', 'Menu Utama'],
           ['ajukan', 'Ajukan Layanan (Mahasiswa / Dosen / Eksternal)', 'Formulir'],
-          ['lacak-tiket', 'Pelacakan Status Tiket & Unduh Surat', 'Pelacakan']
+          ['lacak-tiket', 'Pelacakan Status Tiket & Unduh Surat', 'Pelacakan'],
+          ['masukan', 'Masukan & Saran Layanan', 'Evaluasi']
         ];
         publicMenus.forEach(m => { if (!s || m[1].toLowerCase().includes(s)) hits.push({ label: m[1], sub: m[2], route: m[0] }); });
         Store.getMyTickets().forEach(t => {

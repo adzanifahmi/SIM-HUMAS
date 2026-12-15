@@ -260,6 +260,7 @@ button { cursor: pointer; }
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+  overscroll-behavior: contain;
   transform: translateY(4px);
   transition: opacity 140ms ease 120ms, transform 140ms ease 120ms, visibility 0s linear 260ms;
   z-index: 90;
@@ -1352,6 +1353,8 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   max-height: 76vh;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   padding: 14px;
 }
 .mega-col { min-width: 0; }
