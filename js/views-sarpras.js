@@ -344,11 +344,11 @@ window.Views = window.Views || {};
     const btnSnap = document.getElementById('btnSnapAset');
     if (!vid || !vid.videoWidth) return App.toast('Kamera belum siap. Gunakan Pilih / Kamera HP.', 'warn');
     const c = document.createElement('canvas');
-    const w = Math.min(640, vid.videoWidth);
+    const w = Math.min(1024, vid.videoWidth);
     const h = Math.round((vid.videoHeight / vid.videoWidth) * w);
     c.width = w; c.height = h;
     c.getContext('2d').drawImage(vid, 0, 0, w, h);
-    _capturedAsetPhoto = c.toDataURL('image/jpeg', 0.78);
+    _capturedAsetPhoto = c.toDataURL('image/jpeg', 0.85);
     stopSarprasCamera();
     vid.style.display = 'none';
     if (prev) { prev.src = _capturedAsetPhoto; prev.style.display = 'block'; }
@@ -366,11 +366,11 @@ window.Views = window.Views || {};
       const img = new Image();
       img.onload = function () {
         const c = document.createElement('canvas');
-        const w = Math.min(640, img.width || 640);
-        const h = Math.round(((img.height || 480) / (img.width || 640)) * w);
+        const w = Math.min(1024, img.width || 1024);
+        const h = Math.round(((img.height || 768) / (img.width || 1024)) * w);
         c.width = w; c.height = h;
         c.getContext('2d').drawImage(img, 0, 0, w, h);
-        _capturedAsetPhoto = c.toDataURL('image/jpeg', 0.78);
+        _capturedAsetPhoto = c.toDataURL('image/jpeg', 0.85);
         stopSarprasCamera();
         const vid = document.getElementById('asetCamVideo');
         const prev = document.getElementById('asetCamPreview');
