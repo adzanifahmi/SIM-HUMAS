@@ -14,7 +14,6 @@
   const IS_LIVE_GAS = /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(GAS_URL);
 
   const ROLES_LIST = [
-    'Super Admin',
     'Kepala Unit',
     'Koordinator Media',
     'Staf Media',
@@ -50,10 +49,10 @@
     'Mahasiswa':         PUBLIC_FOUR_ROUTES,
     'Dosen & Tendik':    PUBLIC_FOUR_ROUTES,
     'Super Admin':       ['*'],
-    'Kepala Unit':       PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'dasbor', 'tiket', 'verifikasi', 'media', 'media-kalender', 'media-toolkit', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'humas', 'inventaris', 'kelola-fasilitas', 'maintenance', 'procurement', 'manajemen', 'arsip', 'laporan']),
-    'Koordinator Media': PUBLIC_FOUR_ROUTES.concat(MEDIA_ONLY_ROUTES),
+    'Kepala Unit':       ['*'],
+    'Koordinator Media': PUBLIC_FOUR_ROUTES.concat(MEDIA_ONLY_ROUTES, ['dasbor', 'tiket']),
     'Staf Media':        PUBLIC_FOUR_ROUTES.concat(MEDIA_ONLY_ROUTES),
-    'Staf Sarpras':      PUBLIC_FOUR_ROUTES.concat(['admin-dashboard', 'tiket', 'verifikasi', 'inventaris', 'kelola-fasilitas', 'maintenance', 'procurement'])
+    'Staf Sarpras':      PUBLIC_FOUR_ROUTES.concat(['inventaris', 'kelola-fasilitas', 'maintenance', 'procurement', 'tiket', 'verifikasi'])
   };
 
   // Katalog layanan: SATU daftar yang sama untuk semua pemohon.
@@ -388,11 +387,17 @@
 
     getHomeRoute: function () {
       if (this.isInternal()) {
-        if (this.role === 'Kepala Unit') return 'dasbor';
+        if (this.role === 'Super Admin' || this.role === 'Kepala Unit') return 'admin-dashboard';
         if (this.role === 'Koordinator Media' || this.role === 'Staf Media') return 'media';
+        if (this.role === 'Staf Sarpras') return 'inventaris';
         return 'admin-dashboard';
       }
       return 'servicedesk';
+    },
+
+    canDelete: function () {
+      if (this.role === 'Koordinator Media') return false;
+      return this.role === 'Super Admin' || this.role === 'Kepala Unit' || this.role === 'Staf Sarpras';
     },
 
     canAccess: function (route) {

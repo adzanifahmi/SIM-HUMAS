@@ -2992,7 +2992,7 @@ window.Views = window.Views || {};
               ` : ''}
               ${isOk ? `<button type="button" class="btn btn-gold btn-xs" style="padding:5px 10px;border-radius:8px;" onclick="Views.openApprovalLetter('${esc(t.no_tiket)}')" title="Lihat / Unduh QR Tiket">${icon('qr')} QR Tiket</button>` : ''}
               <button type="button" class="btn btn-outline btn-xs" style="padding:5px 9px;border-radius:8px;" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')" title="Lihat detail & lampiran surat">${icon('eye')}</button>
-              ${canAct ? `<button type="button" class="adm-btn-danger" style="padding:5px 10px;font-size:11.5px;border-radius:8px;" onclick="Views.deleteTicket('${esc(t.no_tiket)}')" title="Hapus tiket permanen">${icon('trash')} Hapus</button>` : ''}
+              ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:5px 10px;font-size:11.5px;border-radius:8px;" onclick="Views.deleteTicket('${esc(t.no_tiket)}')" title="Hapus tiket permanen">${icon('trash')} Hapus</button>` : ''}
             </div>
           </td>
         </tr>
@@ -3080,7 +3080,7 @@ window.Views = window.Views || {};
         </div>
       ` : ''}
     `, canDecide ? `
-      <button type="button" class="adm-btn-danger" onclick="App.closeModal();Views.deleteTicket('${esc(t.no_tiket)}')" style="margin-right:auto;">${icon('trash')} Hapus Tiket</button>
+      ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" onclick="App.closeModal();Views.deleteTicket('${esc(t.no_tiket)}')" style="margin-right:auto;">${icon('trash')} Hapus Tiket</button>` : ''}
       <button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
       ${t.status === 'Disetujui' ? `<button class="btn btn-outline btn-sm" onclick="Views.openApprovalLetter('${esc(t.no_tiket)}')">${icon('printer')} Lihat Surat QR</button>` : ''}
       <button class="btn btn-gold btn-sm" onclick="Views.saveTiketStatus('${esc(t.no_tiket)}')">${icon('check')} Simpan &amp; Terbitkan</button>
@@ -3090,6 +3090,9 @@ window.Views = window.Views || {};
   };
 
   window.Views.deleteTicket = async function (noTiket) {
+    if (Store.role === 'Koordinator Media') {
+      return App.toast('Koordinator Media tidak memiliki izin menghapus tiket.', 'err');
+    }
     if (!confirm('Hapus permanen tiket ' + noTiket + '? Tiket ini juga akan terhapus dari akun/riwayat pemohon.')) return;
     Store.mutate(function (s) {
       s.tiket = (s.tiket || []).filter(x => x.no_tiket !== noTiket);
