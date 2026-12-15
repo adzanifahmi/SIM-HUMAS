@@ -2872,7 +2872,7 @@ window.Views = window.Views || {};
           <td>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               ${canAct ? `
-                <button type="button" class="btn btn-xs" style="background:${isOk ? '#065F46' : '#0B3B2E'};color:#fff;border:1px solid #065F46;font-weight:700;padding:5px 11px;border-radius:8px;" onclick="Views.quickStatusTiket('${esc(t.no_tiket)}','Disetujui')">Disetujui</button>
+                <button type="button" class="btn btn-xs" ${isOk ? 'disabled title="Tiket sudah disetujui"' : ''} style="background:${isOk ? '#94A3B8' : '#0B3B2E'};color:#fff;border:1px solid ${isOk ? '#94A3B8' : '#065F46'};font-weight:700;padding:5px 11px;border-radius:8px;${isOk ? 'opacity:0.6;cursor:not-allowed;' : ''}" ${isOk ? '' : `onclick="Views.quickStatusTiket('${esc(t.no_tiket)}','Disetujui')"`}>${isOk ? '✓ Disetujui' : 'Disetujui'}</button>
                 <button type="button" class="btn btn-outline btn-xs" style="${isRev ? 'border-color:#D97706;color:#B45309;background:rgba(245,158,11,0.10);' : ''}padding:5px 10px;border-radius:8px;" onclick="Views.quickStatusTiket('${esc(t.no_tiket)}','Revisi')">Revisi</button>
                 <button type="button" class="btn btn-outline btn-xs" style="${isCancel ? 'border-color:#DC2626;color:#DC2626;background:rgba(220,38,38,0.08);' : ''}padding:5px 10px;border-radius:8px;" onclick="Views.quickStatusTiket('${esc(t.no_tiket)}','Dibatalkan')">Dibatalkan</button>
               ` : ''}
@@ -2887,6 +2887,10 @@ window.Views = window.Views || {};
   };
 
   window.Views.quickStatusTiket = async function (noTiket, newStatus) {
+    const existing = (Store.data.tiket || []).find(function (x) { return x.no_tiket === noTiket; });
+    if (existing && existing.status === newStatus) {
+      return;
+    }
     let catatan = '';
     if (newStatus === 'Revisi' || newStatus === 'Dibatalkan') {
       const promptMsg = newStatus === 'Revisi'
