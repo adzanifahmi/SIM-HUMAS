@@ -257,7 +257,7 @@ window.Views = window.Views || {};
     }
   };
 
-  window.Views.uploadLampiranTiket = function (noTiket) {
+  window.Views.uploadLampiranTiket = function (noTiket, isRevisi) {
     const inp = document.createElement('input');
     inp.type = 'file';
     inp.accept = '.pdf,application/pdf';
@@ -276,13 +276,17 @@ window.Views = window.Views || {};
           r.onerror = function () { reject(new Error('Gagal membaca PDF.')); };
           r.readAsDataURL(f);
         });
-        const res = await API.call('tiket.uploadLampiran', { no_tiket: noTiket, fileName: f.name, fileBase64: b64 });
+        const res = await API.call('tiket.uploadLampiran', { no_tiket: noTiket, fileName: f.name, fileBase64: b64, is_revisi: !!isRevisi });
         if (res && res.success && res.data && res.data.lampiran_url) {
           Store.mutate(function (s) {
             const tk = (s.tiket || []).find(function (x) { return x.no_tiket === noTiket; });
-            if (tk) tk.lampiran_url = res.data.lampiran_url;
+            if (tk) {
+              tk.lampiran_url = res.data.lampiran_url;
+              if (isRevisi) tk.status = 'Diproses';
+            }
           });
-          App.toast('PDF berhasil diunggah! Sekarang bisa langsung dipreview.', 'ok');
+          App.closeModal();
+          App.toast(isRevisi ? 'Surat revisi berhasil diunggah! Status tiket kembali Diproses.' : 'PDF berhasil diunggah! Sekarang bisa langsung dipreview.', 'ok');
           App.rerenderActive();
         } else {
           App.toast((res && res.message) || 'Gagal mengunggah PDF.', 'err');
@@ -1354,9 +1358,11 @@ window.Views = window.Views || {};
                     ${statusPill(t.status)}
                     ${t.status === 'Disetujui'
                       ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openApprovalLetter('${esc(t.no_tiket)}')">${icon('printer')} Unduh Surat (QR)</button>`
-                      : t.perlu_konfirmasi_user || t.status === 'Ditolak'
-                        ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openUserActionModal('${esc(t.no_tiket)}')">Tindak Lanjut</button>`
-                        : `<button type="button" class="btn btn-outline btn-sm" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')">Detail</button>`}
+                      : t.status === 'Revisi'
+                        ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.uploadLampiranTiket('${esc(t.no_tiket)}', true)">${icon('upload')} Upload Ulang Surat (PDF)</button><button type="button" class="btn btn-outline btn-sm" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')">Detail</button>`
+                        : t.perlu_konfirmasi_user || t.status === 'Ditolak'
+                          ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openUserActionModal('${esc(t.no_tiket)}')">Tindak Lanjut</button>`
+                          : `<button type="button" class="btn btn-outline btn-sm" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')">Detail</button>`}
                     ${Store.role === 'Super Admin' ? `<button type="button" class="btn btn-outline btn-sm" style="color:var(--err-text);border-color:var(--err-border);" onclick="Views.deleteTiketFromTrack('${esc(t.no_tiket)}')">${icon('trash')} Hapus</button>` : ''}
                   </div>
                 </div>
@@ -2930,6 +2936,13 @@ window.Views = window.Views || {};
         <div><small style="color:var(--text-muted);display:block;">Urgensi / Target</small><strong>${esc(t.urgensi)} • ${esc(t.target_selesai)}</strong></div>
       </div>
       ${UIHelpers.renderTiketMetaBox ? UIHelpers.renderTiketMetaBox(t, false) : `<p style="color:var(--text-secondary);margin:0 0 16px;">${esc(t.deskripsi)}</p>`}
+      ${t.status === 'Revisi' ? `
+        <div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.45);border-radius:12px;padding:14px 16px;margin-bottom:14px;">
+          <strong style="display:block;margin-bottom:4px;">⚠️ Perlu Revisi — Unggah Ulang Surat Pengajuan (PDF)</strong>
+          ${t.catatan_keputusan ? `<div style="font-size:13px;color:var(--text-secondary);margin-bottom:10px;">Catatan Petugas: <strong>${esc(t.catatan_keputusan)}</strong></div>` : ''}
+          <button type="button" class="btn btn-gold btn-sm" onclick="Views.uploadLampiranTiket('${esc(t.no_tiket)}', true)">${icon('upload')} Upload Ulang Surat Pengajuan (PDF)</button>
+        </div>
+      ` : ''}
       ${canDecide ? `
         <div class="grid grid-2">
           <div class="form-group">

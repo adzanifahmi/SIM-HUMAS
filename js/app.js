@@ -178,7 +178,7 @@
           'Permintaan Desain': 'palette'
         };
         desktopNav.innerHTML = `
-          <a href="#/servicedesk" class="nav-item" data-nav="servicedesk">${icon('headset')} SIM-HUMAS Servicedesk</a>
+          <a href="#/servicedesk" class="nav-item" data-nav="servicedesk">${icon('headset')} Servicedesk</a>
           <div class="nav-dropdown">
             <button type="button" class="nav-item nav-drop-btn" data-nav="ajukan" onclick="this.parentElement.classList.toggle('open')">
               ${icon('file-plus')} Ajukan Layanan ${icon('chevron-down')}
@@ -193,7 +193,7 @@
             </div>
           </div>
           <a href="#/lacak-tiket" class="nav-item" data-nav="lacak-tiket">${icon('ticket')} Pelacakan Tiket ${myCount ? `<span class="pill pill-warn" style="padding:1px 7px;font-size:11px;">${myCount}</span>` : ''}</a>
-          <a href="#/masukan" class="nav-item" data-nav="masukan">${icon('mail')} Masukan Layanan</a>
+          <a href="#/masukan" class="nav-item" data-nav="masukan">${icon('mail')} Masukan</a>
         `;
       } else {
         const allowed = Store.getAllowedAdminModules();

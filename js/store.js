@@ -76,8 +76,8 @@
   // Katalog modul internal untuk Sidebar Kepala Unit, Staf, & Admin
   const MODULE_CATALOG = [
     { route: 'admin-dashboard', group: 'Pusat Pantau', ico: 'grid', bg: 'bg-navy-soft', title: 'Dashboard Pantau 3-in-1', sub: 'Ringkasan tiket Mahasiswa, Dosen & Eksternal' },
-    { route: 'dasbor', group: 'Pusat Pantau', ico: 'shield-check', bg: 'bg-gold-soft', title: 'Keputusan Kepala Unit', sub: 'Persetujuan & resolusi konflik jadwal', badgeFn: s => s.tiket.filter(t => t.status === 'Menunggu' || t.status === 'Ditinjau').length },
-    { route: 'tiket', group: 'Pusat Pantau', ico: 'ticket', bg: 'bg-blue-soft', title: 'Semua Tiket Masuk', sub: 'Triage 3 pintu, SLA & penugasan PIC', badgeFn: s => s.tiket.filter(t => t.status === 'Menunggu').length },
+    { route: 'dasbor', group: 'Pusat Pantau', ico: 'shield-check', bg: 'bg-gold-soft', title: 'Keputusan Kepala Unit', sub: 'Persetujuan & resolusi konflik jadwal', badgeFn: s => s.tiket.filter(t => ['Menunggu', 'Ditinjau', 'Diproses', 'Revisi'].includes(t.status)).length },
+    { route: 'tiket', group: 'Pusat Pantau', ico: 'ticket', bg: 'bg-blue-soft', title: 'Semua Tiket Masuk', sub: 'Triage 3 pintu, SLA & penugasan PIC', badgeFn: s => s.tiket.filter(t => ['Menunggu', 'Ditinjau', 'Diproses', 'Revisi'].includes(t.status)).length },
     { route: 'verifikasi', group: 'Pusat Pantau', ico: 'qr', bg: 'bg-teal-soft', title: 'Verifikasi Kartu (Scan QR)', sub: 'Validasi E-SimHumas Card pemohon' },
     { route: 'lacak-tiket', group: 'Pusat Pantau', ico: 'ticket', bg: 'bg-blue-soft', title: 'Pelacakan Tiket', sub: 'Pantau status tiket pengajuan saya' },
 
