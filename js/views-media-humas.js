@@ -47,14 +47,22 @@
     return Store.data.mediaData;
   }
 
+  const NEW_DEFAULT_PILLARS = ['Edukasi & Info', 'Prestasi & Karya', 'Kehidupan Kampus', 'Cerita & Inspirasi', 'Interaksi & Promosi'];
+  const LEGACY_PILLARS_RE = /^(inspiration|education|engagement|behind the scenes|storytelling)$/i;
+
   function mSet() {
     const d = md();
     const s = (d.extra && d.extra.settings) || {};
+    const rawPil = Array.isArray(s.pillars) ? s.pillars : [];
+    const isLegacyDefault = !rawPil.length || rawPil.every(function (p) { return LEGACY_PILLARS_RE.test(String(p || '').trim()); });
+    if (isLegacyDefault && d.extra && d.extra.settings) {
+      d.extra.settings.pillars = NEW_DEFAULT_PILLARS.slice();
+    }
     return {
       accounts: s.accounts && s.accounts.length ? s.accounts : ['@kampus.official'],
       platforms: s.platforms && s.platforms.length ? s.platforms : ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Threads'],
       formats: s.formats && s.formats.length ? s.formats : ['Reels', 'Feed', 'Carousel', 'Story', 'Video'],
-      pillars: s.pillars && s.pillars.length ? s.pillars : ['Edukasi & Info', 'Prestasi & Karya', 'Kehidupan Kampus', 'Cerita & Inspirasi', 'Interaksi & Promosi'],
+      pillars: !isLegacyDefault ? rawPil : NEW_DEFAULT_PILLARS.slice(),
       colors: s.colors && s.colors.length ? s.colors : ['#0B2945', '#087E85', '#D97706', '#15803D', '#B42318', '#6D28D9'],
       teams: s.teams && s.teams.length ? s.teams : ['Rina Setiawati', 'Dimas Aditya', 'Bagus Pratama']
     };
