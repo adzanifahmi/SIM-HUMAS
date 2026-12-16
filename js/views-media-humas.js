@@ -36,7 +36,7 @@
               accounts: ['@kampus.official'],
               platforms: ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Threads'],
               formats: ['Reels', 'Feed', 'Carousel', 'Story', 'Video'],
-              pillars: ['Inspiration', 'Education', 'Engagement', 'Community & Social Proof', 'Behind The Scenes', 'Trend & Entertainment', 'Storytelling'],
+              pillars: ['Edukasi & Info', 'Prestasi & Karya', 'Kehidupan Kampus', 'Cerita & Inspirasi', 'Interaksi & Promosi'],
               colors: ['#0B2945', '#087E85', '#D97706', '#15803D', '#B42318', '#6D28D9'],
               teams: ['Staf Media']
             }
@@ -54,7 +54,7 @@
       accounts: s.accounts && s.accounts.length ? s.accounts : ['@kampus.official'],
       platforms: s.platforms && s.platforms.length ? s.platforms : ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Threads'],
       formats: s.formats && s.formats.length ? s.formats : ['Reels', 'Feed', 'Carousel', 'Story', 'Video'],
-      pillars: s.pillars && s.pillars.length ? s.pillars : ['Inspiration', 'Education', 'Engagement', 'Behind The Scenes', 'Storytelling'],
+      pillars: s.pillars && s.pillars.length ? s.pillars : ['Edukasi & Info', 'Prestasi & Karya', 'Kehidupan Kampus', 'Cerita & Inspirasi', 'Interaksi & Promosi'],
       colors: s.colors && s.colors.length ? s.colors : ['#0B2945', '#087E85', '#D97706', '#15803D', '#B42318', '#6D28D9'],
       teams: s.teams && s.teams.length ? s.teams : ['Rina Setiawati', 'Dimas Aditya', 'Bagus Pratama']
     };

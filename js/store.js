@@ -308,7 +308,7 @@
             accounts: ['@kampus.official', '@pmb.kampus', '@bem.kampus'],
             platforms: ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Threads'],
             formats: ['Reels', 'Feed', 'Carousel', 'Story', 'Video'],
-            pillars: ['Inspiration', 'Education', 'Engagement', 'Community & Social Proof', 'Wawasan & Opini Profesional', 'Promotion / Hard Sell', 'Behind The Scenes', 'Trend & Entertainment', 'Product / Service Highlight', 'Storytelling'],
+            pillars: ['Edukasi & Info', 'Prestasi & Karya', 'Kehidupan Kampus', 'Cerita & Inspirasi', 'Interaksi & Promosi'],
             colors: ['#0B2945', '#087E85', '#D97706', '#15803D', '#B42318', '#6D28D9'],
             teams: ['Rina Setiawati', 'Dimas Aditya', 'Bagus Pratama', 'Andi Editor']
           }
