@@ -291,7 +291,7 @@ window.Views = window.Views || {};
               ${Store.data.kegiatan.map(k => `
                 <div style="background:var(--bg-subtle);padding:12px;border-radius:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
                   <div>
-                    <small style="color:var(--text-muted);display:block;">${esc(k.tanggal)}</small>
+                    <small style="color:var(--text-muted);display:block;">${esc(k.tanggal)}${k.jam ? ' • ' + esc(k.jam) : ''}</small>
                     <strong style="font-size:13.5px;display:block;">${esc(k.lokasi)}</strong>
                     <small style="color:var(--text-secondary);">${esc(k.nama)}</small>
                   </div>

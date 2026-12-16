@@ -157,12 +157,30 @@
 
   function getStaffAttendanceStats(picName, email) {
     const sessions = mSet().attendance || [];
+    const nameLow = String(picName || '').trim().toLowerCase();
+    const candidateKeys = [];
     const kEmail = staffPermKey(email, '');
     const kNama = staffPermKey('', picName);
+    if (kEmail) candidateKeys.push(kEmail);
+    if (kNama && !candidateKeys.includes(kNama)) candidateKeys.push(kNama);
+    (Store.data.users || []).forEach(u => {
+      if (nameLow && String(u.nama || '').trim().toLowerCase() === nameLow) {
+        const ue = staffPermKey(u.email, '');
+        if (ue && !candidateKeys.includes(ue)) candidateKeys.push(ue);
+      }
+    });
     let hadir = 0, izin = 0, sakit = 0, alpha = 0, total = 0;
     sessions.forEach(ses => {
       const recs = (ses && ses.records) || {};
-      const val = (kEmail && recs[kEmail]) || (kNama && recs[kNama]) || '';
+      const names = (ses && ses.names) || {};
+      let val = '';
+      for (let i = 0; i < candidateKeys.length; i++) {
+        if (recs[candidateKeys[i]]) { val = recs[candidateKeys[i]]; break; }
+      }
+      if (!val && nameLow) {
+        const matchKey = Object.keys(names).find(k => String(names[k] || '').trim().toLowerCase() === nameLow && recs[k]);
+        if (matchKey) val = recs[matchKey];
+      }
       if (!val) return;
       total++;
       if (val === 'Hadir') hadir++;
@@ -172,6 +190,23 @@
     });
     const pct = total > 0 ? Math.round((hadir / total) * 100) : 0;
     return { hadir, izin, sakit, alpha, total, pct };
+  }
+
+  function getIdeaAuthor(idea) {
+    if (!idea) return { nama: '', email: '' };
+    const authMap = mSet().ideaAuthors || {};
+    const fromMap = authMap[idea.id] || {};
+    let nama = String(idea.created_by || fromMap.nama || '').trim();
+    let email = String(idea.created_by_email || fromMap.email || '').trim();
+    if (!nama && Array.isArray(Store.data.logs)) {
+      const lg = Store.data.logs.find(l => l.target_id === idea.id && /IDEA/i.test(String(l.aksi || '') + ' ' + String(l.modul || '')));
+      if (lg && lg.email) {
+        email = String(lg.email).trim();
+        const u = (Store.data.users || []).find(x => String(x.email || '').toLowerCase() === email.toLowerCase());
+        nama = (u && u.nama) ? String(u.nama).trim() : email;
+      }
+    }
+    return { nama: nama, email: email };
   }
 
   window.Views.openAttendanceModal = function () {
@@ -543,12 +578,15 @@
 
     const logs = (Store.data.logs || []).filter(l => em && String(l.email || '').toLowerCase() === em);
     const loginCount = logs.filter(l => /LOGIN/i.test(String(l.aksi || ''))).length;
-    const ideaLogs = logs.filter(l => /IDEA/i.test(String(l.aksi || '') + ' ' + String(l.modul || ''))).length;
-    const ideaAuthors = mSet().ideaAuthors || {};
+    const uniqueIdeaLogIds = {};
+    logs.filter(l => /IDEA/i.test(String(l.aksi || '') + ' ' + String(l.modul || ''))).forEach(l => {
+      uniqueIdeaLogIds[l.target_id || l.timestamp || Math.random()] = true;
+    });
+    const ideaLogs = Object.keys(uniqueIdeaLogIds).length;
     const myIdeaList = (mdata.ideas || []).filter(i => {
-      const auth = ideaAuthors[i.id] || {};
-      const by = String(i.created_by || auth.nama || i.pic || '').trim().toLowerCase();
-      const byEm = String(i.created_by_email || auth.email || '').trim().toLowerCase();
+      const auth = getIdeaAuthor(i);
+      const by = String(auth.nama || i.pic || '').trim().toLowerCase();
+      const byEm = String(auth.email || '').trim().toLowerCase();
       return (em && byEm === em) || (by && by === String(picName || '').trim().toLowerCase());
     });
     const totalIdeas = Math.max(ideaLogs, myIdeaList.length);
@@ -2112,7 +2150,7 @@
                   </div>
                   <h3 style="margin:0 0 6px;font-size:15.5px;cursor:pointer;" onclick="Views.openIdeaModal('${esc(i.id)}')">${esc(i.title)}</h3>
                   <small style="color:var(--text-muted);display:block;margin-bottom:6px;">${esc(i.brand)} • ${esc(i.platform)} • ${esc(i.format)} • ${esc(i.pillar)}</small>
-                  ${(() => { const au = i.created_by || ((s.ideaAuthors && s.ideaAuthors[i.id] && s.ideaAuthors[i.id].nama) || ''); return au ? `<small style="color:var(--text-secondary);display:block;margin-bottom:6px;">💡 Pengusul: <strong>${esc(au)}</strong></small>` : ''; })()}
+                  ${(() => { const au = getIdeaAuthor(i).nama; return au ? `<small style="color:var(--text-secondary);display:block;margin-bottom:6px;">💡 Pengusul: <strong>${esc(au)}</strong></small>` : ''; })()}
                   <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">${esc(i.notes || i.adaptation || '-')}</p>
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
@@ -3660,23 +3698,42 @@
     const s = mSet();
     const cur = id ? (d.ideas || []).find(x => x.id === id) : null;
     const it = cur || { id: '', title: '', brand: s.accounts[0], pillar: s.pillars[0], platform: s.platforms[0], format: s.formats[0], source: '', notes: '', adaptation: '', status: 'New', favorite: false };
+    const auth = cur ? getIdeaAuthor(cur) : { nama: (Store.user && Store.user.nama) || '', email: (Store.user && Store.user.email) || '' };
+    const u = Store.user || {};
+    const meNama = String(u.nama || '').trim().toLowerCase();
+    const meEmail = String(u.email || '').trim().toLowerCase();
+    const isProposer = !cur || (!auth.nama && !auth.email) ||
+      (auth.email && meEmail && auth.email.toLowerCase() === meEmail) ||
+      (auth.nama && meNama && auth.nama.toLowerCase() === meNama);
+    const isAdmin = (Store.role === 'Super Admin' || Store.role === 'Kepala Unit');
+    const canEditCore = !cur || isProposer || isAdmin;
+
     App.openModal(cur ? 'Edit Idea' : 'Idea Baru', `
       <form id="frmPvIdea" onsubmit="Views.savePvIdea(event, '${esc(it.id)}')">
+        ${cur && !canEditCore ? `
+          <div style="padding:10px 12px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-light);margin-bottom:12px;font-size:12.5px;color:var(--text-secondary);">
+            🔒 Ide ini diusulkan oleh <strong>${esc(auth.nama || auth.email)}</strong>. Judul s/d Catatan hanya dapat diubah oleh pengusul, namun Anda bebas mengisi <strong>Adaptasi Ide, Status &amp; Favorit</strong> di bawah.
+          </div>
+        ` : ''}
+        <fieldset ${!canEditCore ? 'disabled' : ''} style="border:none;padding:0;margin:0;">
+          <div class="grid grid-2">
+            <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Judul Idea *</label><input class="input" id="miTitle" required value="${esc(it.title)}"/></div>
+            <div class="form-group"><label class="form-label">Brand / Akun</label><select class="select" id="miBrand">${s.accounts.map(a => `<option value="${esc(a)}" ${it.brand === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}<option value="General" ${it.brand === 'General' ? 'selected' : ''}>General</option></select></div>
+            <div class="form-group"><label class="form-label">Content Pillar</label><select class="select" id="miPillar">${s.pillars.map(p => `<option value="${esc(p)}" ${it.pillar === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
+            <div class="form-group"><label class="form-label">Platform</label><select class="select" id="miPlat">${s.platforms.map(p => `<option value="${esc(p)}" ${it.platform === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
+            <div class="form-group"><label class="form-label">Format</label><select class="select" id="miFmt">${s.formats.map(f => `<option value="${esc(f)}" ${it.format === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
+            <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Source / Link Referensi</label><input class="input" id="miSource" value="${esc(it.source)}" placeholder="https://..."/></div>
+            <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Catatan</label><textarea class="textarea" id="miNotes" rows="2">${esc(it.notes)}</textarea></div>
+          </div>
+        </fieldset>
         <div class="grid grid-2">
-          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Judul Idea *</label><input class="input" id="miTitle" required value="${esc(it.title)}"/></div>
-          <div class="form-group"><label class="form-label">Brand / Akun</label><select class="select" id="miBrand">${s.accounts.map(a => `<option value="${esc(a)}" ${it.brand === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}<option value="General" ${it.brand === 'General' ? 'selected' : ''}>General</option></select></div>
-          <div class="form-group"><label class="form-label">Content Pillar</label><select class="select" id="miPillar">${s.pillars.map(p => `<option value="${esc(p)}" ${it.pillar === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label">Platform</label><select class="select" id="miPlat">${s.platforms.map(p => `<option value="${esc(p)}" ${it.platform === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label">Format</label><select class="select" id="miFmt">${s.formats.map(f => `<option value="${esc(f)}" ${it.format === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
-          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Source / Link Referensi</label><input class="input" id="miSource" value="${esc(it.source)}" placeholder="https://..."/></div>
-          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Catatan</label><textarea class="textarea" id="miNotes" rows="2">${esc(it.notes)}</textarea></div>
           <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Adaptasi Ide</label><textarea class="textarea" id="miAdapt" rows="2">${esc(it.adaptation)}</textarea></div>
           <div class="form-group"><label class="form-label">Status</label><select class="select" id="miStatus">${['New', 'Selected', 'Converted', 'Archived'].map(st => `<option ${it.status === st ? 'selected' : ''}>${st}</option>`).join('')}</select></div>
           <div class="form-group" style="display:flex;align-items:center;padding-top:24px;"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="miFav" ${it.favorite ? 'checked' : ''}/> <span>Tandai Favorit ★</span></label></div>
         </div>
       </form>
     `, `
-      ${cur ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.deletePvIdea('${esc(cur.id)}')">Hapus</button>` : ''}
+      ${cur && canEditCore ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.deletePvIdea('${esc(cur.id)}')">Hapus</button>` : ''}
       <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
       <button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmPvIdea').requestSubmit()">Simpan Idea</button>
     `);
@@ -3686,14 +3743,29 @@
     e.preventDefault();
     const id = existId || ('I' + Date.now().toString(36).toUpperCase());
     const prev = existId ? (md().ideas || []).find(x => x.id === existId) : null;
+    const prevAuth = prev ? getIdeaAuthor(prev) : { nama: '', email: '' };
+    const u = Store.user || {};
+    const meNama = String(u.nama || '').trim().toLowerCase();
+    const meEmail = String(u.email || '').trim().toLowerCase();
+    const isProposer = !prev || (!prevAuth.nama && !prevAuth.email) ||
+      (prevAuth.email && meEmail && prevAuth.email.toLowerCase() === meEmail) ||
+      (prevAuth.nama && meNama && prevAuth.nama.toLowerCase() === meNama);
+    const canEditCore = !prev || isProposer || (Store.role === 'Super Admin' || Store.role === 'Kepala Unit');
+
     const item = {
-      id: id, title: document.getElementById('miTitle').value.trim(), brand: document.getElementById('miBrand').value,
-      pillar: document.getElementById('miPillar').value, platform: document.getElementById('miPlat').value,
-      format: document.getElementById('miFmt').value, source: document.getElementById('miSource').value.trim(),
-      notes: document.getElementById('miNotes').value.trim(), adaptation: document.getElementById('miAdapt').value.trim(),
-      status: document.getElementById('miStatus').value, favorite: document.getElementById('miFav').checked,
-      created_by: (prev && prev.created_by) || (Store.user && Store.user.nama) || '',
-      created_by_email: (prev && prev.created_by_email) || (Store.user && Store.user.email) || '',
+      id: id,
+      title: canEditCore ? document.getElementById('miTitle').value.trim() : prev.title,
+      brand: canEditCore ? document.getElementById('miBrand').value : prev.brand,
+      pillar: canEditCore ? document.getElementById('miPillar').value : prev.pillar,
+      platform: canEditCore ? document.getElementById('miPlat').value : prev.platform,
+      format: canEditCore ? document.getElementById('miFmt').value : prev.format,
+      source: canEditCore ? document.getElementById('miSource').value.trim() : (prev.source || ''),
+      notes: canEditCore ? document.getElementById('miNotes').value.trim() : (prev.notes || ''),
+      adaptation: document.getElementById('miAdapt').value.trim(),
+      status: document.getElementById('miStatus').value,
+      favorite: document.getElementById('miFav').checked,
+      created_by: prevAuth.nama || (prev && prev.created_by) || (u.nama || ''),
+      created_by_email: prevAuth.email || (prev && prev.created_by_email) || (u.email || ''),
       created_at: (prev && prev.created_at) || new Date().toISOString()
     };
     const curSet = mSet();
@@ -4411,7 +4483,7 @@
                 <div>
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">${pill(window.UIHelpers.resolveAgendaStatus(k))}<small>${esc(k.kategori)}</small></div>
                   <h3 style="margin:0 0 6px;font-size:15px;">${esc(k.nama)}</h3>
-                  <small style="color:var(--text-secondary);display:block;">${icon('map-pin')} ${esc(k.lokasi)} • ${esc(k.tanggal)}</small>
+                  <small style="color:var(--text-secondary);display:block;">${icon('map-pin')} ${esc(k.lokasi)} • ${esc(k.tanggal)}${k.jam ? ' • ' + esc(k.jam) : ''}</small>
                 </div>
                 <div style="display:flex;justify-content:flex-end;gap:6px;padding-top:8px;border-top:1px solid var(--border-light);">
                   <button type="button" class="btn btn-outline btn-xs" onclick="Views.openAddAgendaModal('${esc(k.id)}')">${icon('edit')} Edit</button>
@@ -4611,8 +4683,9 @@
         </div>
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Tanggal *</label><input type="date" class="input" id="agTgl" required value="${esc(initTgl)}" oninput="Views.onAgendaDateChange()" onchange="Views.onAgendaDateChange()"/></div>
-          <div class="form-group"><label class="form-label">Lokasi *</label><input class="input" id="agLokasi" required value="${esc(existing ? existing.lokasi : '')}" placeholder="Contoh: Auditorium IAIHM"/></div>
+          <div class="form-group"><label class="form-label">Jam (Opsional)</label><input type="text" class="input" id="agJam" value="${esc(existing && existing.jam ? existing.jam : '')}" placeholder="Contoh: 09:00 - 12:00 WIB"/></div>
         </div>
+        <div class="form-group"><label class="form-label">Lokasi *</label><input class="input" id="agLokasi" required value="${esc(existing ? existing.lokasi : '')}" placeholder="Contoh: Auditorium IAIHM"/></div>
       </form>
     `, `
       ${existing ? `<button type="button" class="btn btn-danger-outline btn-sm" style="margin-right:auto;" onclick="Views.deleteAgenda('${esc(existing.id)}', true)">Hapus Permanen</button>` : ''}
@@ -4632,6 +4705,7 @@
       kategori: document.getElementById('agKat').value,
       status: window.UIHelpers.resolveAgendaStatus({ tanggal: agTgl }),
       tanggal: agTgl,
+      jam: (document.getElementById('agJam') ? document.getElementById('agJam').value.trim() : ''),
       lokasi: document.getElementById('agLokasi').value.trim()
     };
     Store.mutate(function (s) {

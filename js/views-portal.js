@@ -509,7 +509,7 @@ window.Views = window.Views || {};
                     </div>
                     <div class="agenda-card-meta">
                       <span>${icon('map-pin')} ${esc(k.lokasi || '-')}</span>
-                      <span>${icon('calendar')} ${esc(k.tanggal || '-')}</span>
+                      <span>${icon('calendar')} ${esc(k.tanggal || '-')}${k.jam ? ' • ' + esc(k.jam) : ''}</span>
                     </div>
                   </div>
                 `;
