@@ -67,8 +67,67 @@
       colors: s.colors && s.colors.length ? s.colors : ['#0B2945', '#087E85', '#D97706', '#15803D', '#B42318', '#6D28D9'],
       teams: s.teams && s.teams.length ? s.teams : ['Rina Setiawati', 'Dimas Aditya', 'Bagus Pratama'],
       staffStatusPerms: (s.staffStatusPerms && typeof s.staffStatusPerms === 'object') ? s.staffStatusPerms : {},
-      attendance: Array.isArray(s.attendance) ? s.attendance : []
+      attendance: Array.isArray(s.attendance) ? s.attendance : [],
+      mediaRoster: Array.isArray(s.mediaRoster) ? s.mediaRoster : []
     };
+  }
+
+  let _syncedRosterOnce = false;
+  function getMediaTeamNames(includeKoor) {
+    const seen = {};
+    const out = [];
+    function pushName(nm) {
+      const v = String(nm || '').trim();
+      if (!v) return;
+      const low = v.toLowerCase();
+      if (seen[low]) return;
+      seen[low] = true;
+      out.push(v);
+    }
+    (Store.data.users || []).forEach(u => {
+      const r = u.peran || u.role || '';
+      if (r === 'Staf Media' || (includeKoor && r === 'Koordinator Media')) {
+        pushName(u.nama || u.email);
+      }
+    });
+    if (!out.length) {
+      (mSet().mediaRoster || []).forEach(m => {
+        if (typeof m === 'string') pushName(m);
+        else if (m && (m.role === 'Staf Media' || (includeKoor && m.role === 'Koordinator Media') || !m.role)) pushName(m.nama);
+      });
+    }
+    if (!out.length) {
+      (md().contents || []).forEach(c => {
+        if (c.pic) pushName(c.pic);
+        getContentCollaborators(c).forEach(pushName);
+      });
+    }
+    return out;
+  }
+
+  function syncMediaRosterIfAdmin() {
+    if (_syncedRosterOnce || !API.isLive) return;
+    if (Store.role !== 'Super Admin' && Store.role !== 'Kepala Unit') return;
+    const seen = {};
+    const roster = [];
+    (Store.data.users || []).forEach(u => {
+      if (u.peran === 'Staf Media' || u.peran === 'Koordinator Media') {
+        const nama = String(u.nama || u.email || '').trim();
+        if (!nama || seen[nama.toLowerCase()]) return;
+        seen[nama.toLowerCase()] = true;
+        roster.push({ nama: nama, email: String(u.email || '').trim(), role: u.peran });
+      }
+    });
+    if (!roster.length) return;
+    const curSet = mSet();
+    if (JSON.stringify(curSet.mediaRoster || []) === JSON.stringify(roster)) { _syncedRosterOnce = true; return; }
+    _syncedRosterOnce = true;
+    const val = Object.assign({}, curSet, { mediaRoster: roster });
+    Store.mutate(function (s) {
+      if (!s.mediaData.extra) s.mediaData.extra = {};
+      s.mediaData.extra.settings = val;
+    });
+    API.call('media.saveExtra', { key: 'settings_master', type: 'settings', value: val }, { silent: true }).catch(function () {});
   }
 
   function getContentCollaborators(c) {
@@ -598,6 +657,7 @@
     const todayMs = new Date(today + 'T00:00:00').getTime();
 
     // Rekap Progres & Perkembangan Anggota Media (Staf Media + Koordinator Media)
+    syncMediaRosterIfAdmin();
     const isMediaLead = ['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role);
     const canSeeStaffDetail = (Store.role === 'Super Admin' || Store.role === 'Kepala Unit');
     const staffProgress = [];
@@ -3279,14 +3339,8 @@
     const canEditContent = canEditOthers || !cur || !fixedPic || isUserInContentTeam(c, curUserName);
     const curCollabs = cur ? getContentCollaborators(c) : [];
     const curCollabsLow = curCollabs.map(x => x.toLowerCase());
-    const allMediaTeam = (Store.data.users || [])
-      .filter(u => (u.peran === 'Staf Media' || u.role === 'Staf Media' || u.peran === 'Koordinator Media' || u.role === 'Koordinator Media') && (u.nama || u.email))
-      .map(u => String(u.nama || u.email).trim())
-      .filter((v, i, arr) => v && arr.indexOf(v) === i);
-    const stafMediaUsers = (Store.data.users || [])
-      .filter(u => (u.peran === 'Staf Media' || u.role === 'Staf Media') && (u.nama || u.email))
-      .map(u => String(u.nama || u.email).trim())
-      .filter((v, i, arr) => v && arr.indexOf(v) === i);
+    const allMediaTeam = getMediaTeamNames(true);
+    const stafMediaUsers = getMediaTeamNames(false);
     const picOptions = stafMediaUsers.slice();
     if (fixedPic && !picOptions.includes(fixedPic)) picOptions.unshift(fixedPic);
     const collabCandidates = allMediaTeam.filter(nm => nm.toLowerCase() !== String(fixedPic || '').toLowerCase());
@@ -3374,10 +3428,10 @@
                 </select>`}
           </div>
         </div>
-        ${collabCandidates.length ? `
-          <div class="form-group" style="background:var(--bg-subtle);padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);">
-            <label class="form-label" style="margin-bottom:6px;">🤝 Project Bersama / Kolaborator (Opsional)</label>
-            <small style="color:var(--text-muted);display:block;margin-bottom:8px;">Pilih rekan tim yang ikut mengerjakan (mis. liputan/video bersama) agar sama-sama terekam kontribusinya &amp; bisa ikut update.</small>
+        <div class="form-group" style="background:var(--bg-subtle);padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);">
+          <label class="form-label" style="margin-bottom:6px;">🤝 Project Bersama / Kolaborator (Opsional)</label>
+          <small style="color:var(--text-muted);display:block;margin-bottom:8px;">Pilih rekan tim yang ikut mengerjakan (mis. liputan/video bersama) agar sama-sama terekam kontribusinya &amp; bisa ikut update.</small>
+          ${collabCandidates.length ? `
             <div style="display:flex;flex-wrap:wrap;gap:6px;">
               ${collabCandidates.map(nm => `
                 <label style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--bg-surface);border:1px solid var(--border-light);font-size:12px;cursor:pointer;">
@@ -3386,8 +3440,8 @@
                 </label>
               `).join('')}
             </div>
-          </div>
-        ` : ''}
+          ` : `<small style="color:var(--text-muted);">Daftar rekan tim sedang disinkronkan. Buka sekali dari Admin Darurat atau deploy ulang GAS agar daftar Staf Media muncul di sini.</small>`}
+        </div>
         ${canWriteRevNote ? `
           <div class="form-group" id="mcRevNoteWrap" style="display:${c.status === 'revision' ? 'block' : 'none'};background:var(--warn-soft, rgba(245,158,11,0.1));padding:10px 12px;border-radius:10px;border:1px solid #D97706;">
             <label class="form-label" style="color:var(--warn-text, #B45309);">Catatan Revisi untuk Staf *</label>
