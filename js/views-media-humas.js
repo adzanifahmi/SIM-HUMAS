@@ -3146,12 +3146,18 @@
     API.call('media.saveExtra', { key: 'settings_master', type: 'settings', value: val }).catch(function () {});
   };
 
-  const AI_WELCOME_MSG = {
-    role: 'ai',
-    text: 'Halo! Saya AI Asisten SIM-HUMAS. Tanyakan ide konten, caption, hook Reels, skrip video, atau evaluasi jadwal media Anda.',
-    ts: ''
-  };
   let _aiSending = false;
+  let _aiPendingFiles = [];
+
+  function aiWelcomeMsg() {
+    const u = Store.user || {};
+    const first = String(u.nama || '').trim().split(/\s+/)[0];
+    return {
+      role: 'ai',
+      text: 'Halo' + (first ? ' ' + first : '') + '! Saya AI Asisten SIM-HUMAS. Tanyakan ide konten, caption, hook Reels, skrip video, atau kirim foto/file/paste screenshot untuk dibantu analisis.',
+      ts: ''
+    };
+  }
 
   function aiChatStorageKey() {
     const u = Store.user || {};
@@ -3167,13 +3173,63 @@
         if (Array.isArray(parsed) && parsed.length) return parsed;
       }
     } catch (e) {}
-    return [Object.assign({}, AI_WELCOME_MSG)];
+    return [aiWelcomeMsg()];
   }
 
   function saveAiHistory(list) {
     try {
       localStorage.setItem(aiChatStorageKey(), JSON.stringify(list));
-    } catch (e) {}
+    } catch (e) {
+      // Jika kuota penuh karena lampiran gambar, pangkas thumbnail lama namun pertahankan teks
+      try {
+        const trimmed = list.slice(-30).map(function (m, i, arr) {
+          if (i < arr.length - 6 && Array.isArray(m.attachments)) {
+            return Object.assign({}, m, { attachments: m.attachments.map(a => ({ name: a.name, kind: a.kind })) });
+          }
+          return m;
+        });
+        localStorage.setItem(aiChatStorageKey(), JSON.stringify(trimmed));
+      } catch (e2) {}
+    }
+  }
+
+  function buildAiSystemPrompt() {
+    const u = Store.user || {};
+    const d = md();
+    const myContents = (d.contents || []).filter(c => c.pic === u.nama || c.assign === u.nama).slice(0, 5).map(c => c.title + ' (' + c.platform + ', ' + (STATUS_LABELS[c.status] || c.status) + ')');
+    const recentUserMsgs = loadAiHistory().filter(m => m.role === 'user' && m.text).slice(-5).map(m => '- ' + String(m.text).slice(0, 120));
+    return [
+      'Kamu adalah AI Asisten pribadi di portal internal SIM-HUMAS kampus.',
+      'Profil user yang sedang berbicara denganmu:',
+      '- Nama: ' + (u.nama || 'Staf Media'),
+      '- Peran: ' + (u.role || Store.role || 'Staf Media'),
+      '- Unit/Prodi: ' + (u.unit || '-'),
+      myContents.length ? '- Tugas konten aktif user: ' + myContents.join('; ') : '',
+      recentUserMsgs.length ? 'Pola pikir & gaya komunikasi user dari obrolan sebelumnya:\n' + recentUserMsgs.join('\n') : '',
+      'Sesuaikan gaya bahasa, sudut pandang, dan saran agar relevan dengan karakter, peran, dan cara berpikir user ini. Jawab dalam Bahasa Indonesia yang ringkas, jelas, dan aplikatif.'
+    ].filter(Boolean).join('\n');
+  }
+
+  function buildAiConversationPrompt(userText, attachments, history) {
+    const recentTurns = (history || []).slice(-8).filter(m => m.text).map(function (m) {
+      return (m.role === 'user' ? 'User' : 'AI') + ': ' + String(m.text).slice(0, 500);
+    });
+    const textFiles = (attachments || []).filter(a => a.textContent).map(a => '[Isi File: ' + a.name + ']\n' + a.textContent.slice(0, 6000));
+    const blocks = [];
+    if (recentTurns.length) blocks.push('Konteks percakapan sebelumnya:\n' + recentTurns.join('\n'));
+    if (textFiles.length) blocks.push(textFiles.join('\n\n'));
+    blocks.push('Pesan user saat ini:\n' + (userText || 'Tolong analisis foto/file terlampir.'));
+    return blocks.join('\n\n');
+  }
+
+  function renderAiAttachmentsHtml(attachments) {
+    if (!Array.isArray(attachments) || !attachments.length) return '';
+    return '<div class="ai-msg-atts">' + attachments.map(function (a) {
+      if (a.kind === 'image' && a.previewUrl) {
+        return `<img src="${esc(a.previewUrl)}" alt="${esc(a.name || 'gambar')}" class="ai-msg-img" onclick="window.open('${esc(a.previewUrl)}','_blank')"/>`;
+      }
+      return `<span class="ai-msg-file">${icon('file-text')} ${esc(a.name || 'Lampiran')}</span>`;
+    }).join('') + '</div>';
   }
 
   function renderAiMessagesHtml(list) {
@@ -3185,12 +3241,106 @@
             <span>${isUser ? esc((Store.user && Store.user.nama) || 'Anda') : '✨ AI Asisten'}</span>
             ${idx > 0 || list.length > 1 ? `<button type="button" class="ai-room-del" title="Hapus pesan ini" onclick="Views.deleteAiMessage(${idx})">×</button>` : ''}
           </div>
-          <div class="ai-room-msg-body">${esc(m.text)}</div>
+          ${renderAiAttachmentsHtml(m.attachments)}
+          ${m.text ? `<div class="ai-room-msg-body">${esc(m.text)}</div>` : ''}
           ${m.ts ? `<div class="ai-room-msg-ts">${esc(m.ts)}</div>` : ''}
         </div>
       `;
     }).join('');
   }
+
+  function renderPendingFilesHtml() {
+    if (!_aiPendingFiles.length) return '';
+    return `<div class="ai-pending-bar">${_aiPendingFiles.map(function (f, i) {
+      if (f.kind === 'image' && f.previewUrl) {
+        return `<div class="ai-pending-chip"><img src="${esc(f.previewUrl)}" alt=""/><span>${esc(f.name)}</span><button type="button" onclick="Views.removeAiPendingFile(${i})">×</button></div>`;
+      }
+      return `<div class="ai-pending-chip">${icon('file-text')}<span>${esc(f.name)}</span><button type="button" onclick="Views.removeAiPendingFile(${i})">×</button></div>`;
+    }).join('')}</div>`;
+  }
+
+  function compressImageFile(file) {
+    return new Promise(function (resolve) {
+      const reader = new FileReader();
+      reader.onload = function () {
+        const img = new Image();
+        img.onload = function () {
+          const maxDim = 1280;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          const cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          cv.getContext('2d').drawImage(img, 0, 0, w, h);
+          const dataUrl = cv.toDataURL('image/jpeg', 0.82);
+          resolve({ kind: 'image', name: file.name || 'screenshot.jpg', mimeType: 'image/jpeg', previewUrl: dataUrl, base64: dataUrl.split(',')[1] });
+        };
+        img.onerror = function () {
+          const dataUrl = String(reader.result || '');
+          resolve({ kind: 'image', name: file.name || 'image.png', mimeType: file.type || 'image/png', previewUrl: dataUrl, base64: dataUrl.split(',')[1] || '' });
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function readAttachmentFile(file) {
+    if (!file) return Promise.resolve(null);
+    if (/^image\//i.test(file.type)) return compressImageFile(file);
+    if (/^text\/|\.(txt|csv|md|json|log)$/i.test(file.name) || /^text\//i.test(file.type)) {
+      return new Promise(function (resolve) {
+        const r = new FileReader();
+        r.onload = function () { resolve({ kind: 'file', name: file.name, mimeType: file.type || 'text/plain', textContent: String(r.result || '') }); };
+        r.readAsText(file);
+      });
+    }
+    return new Promise(function (resolve) {
+      const r = new FileReader();
+      r.onload = function () {
+        const dataUrl = String(r.result || '');
+        resolve({ kind: 'file', name: file.name, mimeType: file.type || 'application/pdf', base64: dataUrl.split(',')[1] || '' });
+      };
+      r.readAsDataURL(file);
+    });
+  }
+
+  window.Views.onAiFilesSelected = async function (fileList) {
+    const files = Array.prototype.slice.call(fileList || []);
+    for (let i = 0; i < files.length; i++) {
+      if (_aiPendingFiles.length >= 5) break;
+      const item = await readAttachmentFile(files[i]);
+      if (item) _aiPendingFiles.push(item);
+    }
+    const inp = document.getElementById('aiFileInp');
+    if (inp) inp.value = '';
+    if (document.getElementById('aiRoomLog')) App.rerenderActive();
+  };
+
+  window.Views.onAiPaste = async function (e) {
+    const items = (e && e.clipboardData && e.clipboardData.items) ? Array.prototype.slice.call(e.clipboardData.items) : [];
+    const imgItems = items.filter(it => it.kind === 'file' && /^image\//i.test(it.type));
+    if (!imgItems.length) return;
+    e.preventDefault();
+    for (let i = 0; i < imgItems.length; i++) {
+      if (_aiPendingFiles.length >= 5) break;
+      const f = imgItems[i].getAsFile();
+      if (f) {
+        const item = await compressImageFile(f);
+        item.name = 'screenshot-' + new Date().toTimeString().slice(0, 8).replace(/:/g, '') + '.jpg';
+        _aiPendingFiles.push(item);
+      }
+    }
+    App.toast('Screenshot ditempel! Siap dikirim.', 'ok');
+    if (document.getElementById('aiRoomLog')) App.rerenderActive();
+  };
+
+  window.Views.removeAiPendingFile = function (idx) {
+    _aiPendingFiles.splice(idx, 1);
+    if (document.getElementById('aiRoomLog')) App.rerenderActive();
+  };
 
   window.Views['ai-assistant'] = function () {
     const list = loadAiHistory();
@@ -3207,7 +3357,7 @@
               <div class="ai-room-avatar">${icon('sparkles')}</div>
               <div>
                 <h1 style="margin:0;font-size:18px;font-weight:800;">AI Asisten Media &amp; Konten</h1>
-                <small style="color:var(--text-muted);">Obrolan tersimpan otomatis khusus untuk akun <strong>${esc(u.nama || u.email || 'Anda')}</strong></small>
+                <small style="color:var(--text-muted);">Terhubung sebagai <strong>${esc(u.nama || 'Staf')}</strong> (${esc(u.role || Store.role || 'Staf Media')}) • Bisa kirim foto, file &amp; paste screenshot</small>
               </div>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -3217,7 +3367,12 @@
 
           <div class="ai-room-log" id="aiRoomLog">
             ${renderAiMessagesHtml(list)}
-            ${_aiSending ? `<div class="ai-room-msg ai"><div class="ai-room-msg-head"><span>✨ AI Asisten</span></div><div class="ai-room-msg-body" style="color:var(--text-muted);">Sedang menyusun jawaban...</div></div>` : ''}
+            ${_aiSending ? `
+              <div class="ai-room-msg ai">
+                <div class="ai-room-msg-head"><span>✨ AI Asisten</span></div>
+                <div class="ai-typing-wrap"><span class="ai-typing-dots"><span></span><span></span><span></span></span><span>AI sedang mengetik...</span></div>
+              </div>
+            ` : ''}
           </div>
 
           <div class="ai-room-prompts">
@@ -3226,9 +3381,13 @@
             <button type="button" class="btn btn-outline btn-xs" onclick="Views.sendAiPrompt('Buatkan konsep konten carousel Edukasi & Info untuk PMB kampus')">📚 Ide Carousel Edukasi</button>
           </div>
 
+          ${renderPendingFilesHtml()}
+
           <form class="ai-room-composer" onsubmit="event.preventDefault();Views.sendAiPrompt(document.getElementById('aiRoomInp').value);">
-            <textarea class="textarea ai-room-input" id="aiRoomInp" rows="2" placeholder="Tulis pertanyaan, brief konten, atau minta ide caption / skrip di sini... (Enter untuk kirim, Shift+Enter baris baru)" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();Views.sendAiPrompt(this.value);}"></textarea>
-            <button type="submit" class="btn btn-navy" style="height:46px;padding:0 20px;flex-shrink:0;" ${_aiSending ? 'disabled' : ''}>${_aiSending ? 'Mengirim...' : 'Kirim'}</button>
+            <input type="file" id="aiFileInp" multiple accept="image/*,.pdf,.txt,.csv,.md,.json" style="display:none;" onchange="Views.onAiFilesSelected(this.files)"/>
+            <button type="button" class="btn btn-outline" style="height:46px;padding:0 14px;flex-shrink:0;" title="Lampirkan Foto / File" onclick="document.getElementById('aiFileInp').click()">${icon('upload')}</button>
+            <textarea class="textarea ai-room-input" id="aiRoomInp" rows="2" placeholder="Tulis pesan, brief, atau tekan Ctrl+V untuk paste screenshot... (Enter kirim)" onpaste="Views.onAiPaste(event)" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();Views.sendAiPrompt(this.value);}"></textarea>
+            <button type="submit" class="btn btn-navy" style="height:46px;padding:0 20px;flex-shrink:0;" ${_aiSending ? 'disabled' : ''}>${_aiSending ? '...' : 'Kirim'}</button>
           </form>
         </div>
       </div>
@@ -3239,7 +3398,7 @@
     const list = loadAiHistory();
     if (idx < 0 || idx >= list.length) return;
     list.splice(idx, 1);
-    if (!list.length) list.push(Object.assign({}, AI_WELCOME_MSG));
+    if (!list.length) list.push(aiWelcomeMsg());
     saveAiHistory(list);
     if (document.getElementById('aiRoomLog')) App.rerenderActive();
     if (document.getElementById('pvAiLog')) Views.openAiAssistantModal();
@@ -3247,8 +3406,9 @@
 
   window.Views.clearAiHistory = function () {
     if (!confirm('Hapus semua riwayat obrolan AI Asisten di akun Anda?')) return;
-    const fresh = [Object.assign({}, AI_WELCOME_MSG)];
+    const fresh = [aiWelcomeMsg()];
     saveAiHistory(fresh);
+    _aiPendingFiles = [];
     App.toast('Riwayat obrolan AI berhasil dihapus.', 'ok');
     if (document.getElementById('aiRoomLog')) App.rerenderActive();
     if (document.getElementById('pvAiLog')) Views.openAiAssistantModal();
@@ -3259,6 +3419,7 @@
     App.openModal('✨ Content Assistant (AI)', `
       <div class="pv-chat-log" id="pvAiLog">
         ${list.map((m, idx) => `<div class="pv-chat-msg ${m.role}">${esc(m.text)}${idx > 0 || list.length > 1 ? `<button type="button" onclick="Views.deleteAiMessage(${idx})" title="Hapus" style="margin-left:8px;background:none;border:none;color:inherit;opacity:0.65;cursor:pointer;font-weight:700;">×</button>` : ''}</div>`).join('')}
+        ${_aiSending ? `<div class="pv-chat-msg ai"><span class="ai-typing-dots"><span></span><span></span><span></span></span> Sedang mengetik...</div>` : ''}
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
         <button type="button" class="btn btn-outline btn-xs" onclick="Views.sendAiPrompt('Buatkan 3 ide konten Reels kampus minggu ini beserta hook 3 detik')">💡 3 Ide Reels Minggu Ini</button>
@@ -3266,7 +3427,7 @@
       </div>
       <form onsubmit="event.preventDefault();Views.sendAiPrompt(document.getElementById('pvAiInp').value);" style="display:flex;gap:8px;">
         <input class="input" id="pvAiInp" placeholder="Tulis pertanyaan atau brief singkat..." required />
-        <button type="submit" class="btn btn-navy btn-sm">Kirim</button>
+        <button type="submit" class="btn btn-navy btn-sm" ${_aiSending ? 'disabled' : ''}>Kirim</button>
       </form>
     `, `
       <button type="button" class="btn btn-danger-outline btn-sm" style="margin-right:auto;" onclick="Views.clearAiHistory()">Hapus Chat</button>
@@ -3278,26 +3439,35 @@
 
   window.Views.sendAiPrompt = async function (prompt) {
     const p = String(prompt || '').trim();
-    if (!p || _aiSending) return;
+    const atts = _aiPendingFiles.slice();
+    if ((!p && !atts.length) || _aiSending) return;
     const isRoom = !!document.getElementById('aiRoomLog');
     const isModal = !!document.getElementById('pvAiLog');
     const ts = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-    const list = loadAiHistory();
-    list.push({ role: 'user', text: p, ts: ts });
-    saveAiHistory(list);
+    const prevHistory = loadAiHistory();
+    const savedAtts = atts.map(a => ({ kind: a.kind, name: a.name, mimeType: a.mimeType, previewUrl: a.previewUrl || '' }));
+    const nextList = prevHistory.concat([{ role: 'user', text: p, attachments: savedAtts, ts: ts }]);
+    saveAiHistory(nextList);
+    _aiPendingFiles = [];
     _aiSending = true;
     if (isRoom) App.rerenderActive();
     else if (isModal) Views.openAiAssistantModal();
+
+    const imagesPayload = atts.filter(a => a.base64).slice(0, 5).map(a => ({ mimeType: a.mimeType || 'image/png', data: a.base64 }));
     try {
-      const res = await API.call('media.aiGenerate', { prompt: p });
+      const res = await API.call('media.aiGenerate', {
+        system: buildAiSystemPrompt(),
+        prompt: buildAiConversationPrompt(p, atts, prevHistory),
+        images: imagesPayload
+      }, { silent: true });
       const reply = (res && res.data && res.data.text) || (res && res.message) || 'Tidak ada respons.';
-      const next = loadAiHistory();
-      next.push({ role: 'ai', text: reply, ts: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) });
-      saveAiHistory(next);
+      const after = loadAiHistory();
+      after.push({ role: 'ai', text: reply, ts: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) });
+      saveAiHistory(after);
     } catch (err) {
-      const next = loadAiHistory();
-      next.push({ role: 'ai', text: '⚠️ ' + (err.message || 'Gagal menghubungi AI.'), ts: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) });
-      saveAiHistory(next);
+      const after = loadAiHistory();
+      after.push({ role: 'ai', text: '⚠️ ' + (err.message || 'Gagal menghubungi AI.'), ts: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) });
+      saveAiHistory(after);
     }
     _aiSending = false;
     if (document.getElementById('aiRoomLog')) App.rerenderActive();

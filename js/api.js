@@ -233,8 +233,9 @@
       });
     },
 
-    call: async function (action, data) {
+    call: async function (action, data, opts) {
       const isRead = /^(public\.bootstrap|public\.version|public\.trackTiket|public\.cekTiket|auth\.config|app\.|get|list|read|admin\.secrets|admin\.logs|admin\.verifyKartu|migrasi\.scan)/i.test(action);
+      const silentBg = Boolean((opts && opts.silent) || action === 'media.aiGenerate');
       if (!isLive) return localHandler(action, data || {});
 
       if (!isRead) {
@@ -247,7 +248,7 @@
             data: data || {},
             token: Store.token,
             reqId: makeReqId()
-          }, true);
+          }, true, silentBg);
           if (writeRes && writeRes.success && action !== 'media.aiGenerate') {
             _lastSyncAt = Date.now();
             this._lastWriteAt = Date.now();
@@ -271,7 +272,7 @@
         action: action,
         data: data || {},
         token: Store.token
-      }, false);
+      }, false, silentBg);
       _inflight[key] = p;
       p.then(function () { delete _inflight[key]; }, function () { delete _inflight[key]; });
       return p;
@@ -313,7 +314,7 @@
       const epochAtStart = _writeEpoch;
       try {
         const act = Store.token ? 'app.bootstrap' : 'public.bootstrap';
-        const res = await this.call(act, {});
+        const res = await this.call(act, {}, { silent: true });
         if (epochAtStart !== _writeEpoch || (window.__pendingWrites || 0) > 0) return;
         if (res && res.success && res.data) {
           if (res.data.ver) this._lastVer = String(res.data.ver);

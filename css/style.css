@@ -1923,6 +1923,32 @@ html[data-theme="dark"] .brand-logo-img {
   padding: 12px 20px 16px; background: var(--bg-surface);
 }
 .ai-room-input { flex: 1; min-height: 46px; max-height: 140px; resize: vertical; }
+.ai-typing-wrap { display: inline-flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 13px; }
+.ai-typing-dots { display: inline-flex; align-items: center; gap: 4px; }
+.ai-typing-dots span {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--navy); opacity: 0.35;
+  animation: aiDotPulse 1.2s infinite ease-in-out;
+}
+[data-theme="dark"] .ai-typing-dots span { background: var(--gold); }
+.ai-typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+.ai-typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes aiDotPulse {
+  0%, 80%, 100% { transform: scale(0.75); opacity: 0.35; }
+  40% { transform: scale(1.15); opacity: 1; }
+}
+.ai-pending-bar {
+  display: flex; gap: 8px; flex-wrap: wrap; padding: 8px 20px 0; background: var(--bg-surface);
+}
+.ai-pending-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  border-radius: 999px; background: var(--bg-subtle); border: 1px solid var(--border-light);
+  font-size: 12px; color: var(--text-primary);
+}
+.ai-pending-chip img { width: 22px; height: 22px; object-fit: cover; border-radius: 4px; }
+.ai-pending-chip button { background: none; border: none; color: var(--text-muted); cursor: pointer; font-weight: 700; font-size: 14px; line-height: 1; }
+.ai-msg-atts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.ai-msg-img { max-width: 240px; max-height: 180px; border-radius: 8px; object-fit: cover; cursor: pointer; border: 1px solid rgba(255,255,255,0.2); }
+.ai-msg-file { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; background: rgba(255,255,255,0.14); font-size: 12px; }
 
 /* 3 Langkah Panduan — Warna Kontras Terbalik (Terang -> Gelap, Gelap -> Terang) */
 .step-card-contrast {
