@@ -388,7 +388,7 @@ window.Views = window.Views || {};
     });
     _selectedDecId = null;
     App.rerenderActive();
-    App.toast('Pengajuan ' + noTiket + ' -> ' + status + '!', status === 'Ditolak' ? 'err' : 'ok');
+    App.toast('Pengajuan ' + noTiket + ' → ' + status + ' (WA otomatis dikirim)!', status === 'Dibatalkan' ? 'err' : 'ok');
     API.call('tiket.updateStatus', { no_tiket: noTiket, status: status, catatan_keputusan: finalNote }).catch(function () {});
   };
 
