@@ -118,9 +118,18 @@
     if (!['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role)) {
       return App.toast('Hanya Koordinator Media atau Admin Darurat yang dapat mencatat presensi.', 'err');
     }
-    const members = (Store.data.users || [])
+    const seenMembers = {};
+    const members = [];
+    (Store.data.users || [])
       .filter(u => u.peran === 'Staf Media' || u.peran === 'Koordinator Media')
-      .map(u => ({ nama: String(u.nama || u.email || 'Anggota').trim(), email: String(u.email || '').trim(), role: u.peran }));
+      .forEach(u => {
+        const nama = String(u.nama || u.email || 'Anggota').trim();
+        const email = String(u.email || '').trim();
+        const dedupKey = nama.toLowerCase();
+        if (seenMembers[dedupKey]) return;
+        seenMembers[dedupKey] = true;
+        members.push({ nama: nama, email: email, role: u.peran });
+      });
     const sessions = (mSet().attendance || []).slice().sort((a, b) => String(b.tanggal || '').localeCompare(String(a.tanggal || '')));
     const canDel = (Store.role === 'Super Admin' || Store.role === 'Kepala Unit');
     const todayStr = window.UIHelpers ? window.UIHelpers.getLocalTodayStr() : new Date().toISOString().slice(0, 10);
@@ -155,7 +164,7 @@
                   <strong style="font-size:13px;">${esc(m.nama)}</strong>
                   <small style="color:var(--text-muted);margin-left:6px;">${esc(m.role)}</small>
                 </div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;" data-att-key="${esc(key)}">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;" data-att-key="${esc(key)}" data-att-name="${esc(m.nama)}">
                   ${['Hadir', 'Izin', 'Sakit', 'Alpha'].map(st => `
                     <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:3px 8px;border-radius:999px;background:var(--bg-surface);border:1px solid var(--border-light);cursor:pointer;">
                       <input type="radio" name="att_${idx}" value="${st}" ${st === 'Hadir' ? 'checked' : ''}/> ${st}
@@ -172,23 +181,24 @@
       </form>
 
       <div style="border-top:1px solid var(--border-light);padding-top:12px;">
-        <strong style="font-size:13px;display:block;margin-bottom:8px;">Riwayat Presensi (${sessions.length} Sesi)</strong>
-        <div style="display:flex;flex-direction:column;gap:8px;max-height:190px;overflow-y:auto;">
+        <strong style="font-size:13px;display:block;margin-bottom:8px;">Riwayat Presensi (${sessions.length} Sesi) — Klik untuk lihat rincian</strong>
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:200px;overflow-y:auto;">
           ${sessions.length ? sessions.map(ses => {
             const vals = Object.values(ses.records || {});
             const hCnt = vals.filter(v => v === 'Hadir').length;
             const iCnt = vals.filter(v => v === 'Izin' || v === 'Sakit').length;
             const aCnt = vals.filter(v => v === 'Alpha').length;
             return `
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;background:var(--bg-subtle);border-radius:8px;flex-wrap:wrap;">
+              <div onclick="Views.openAttendanceDetailModal('${esc(ses.id)}')" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-subtle);border-radius:8px;flex-wrap:wrap;cursor:pointer;border:1px solid var(--border-light);">
                 <div>
                   <strong style="font-size:13px;display:block;">${esc(ses.judul)}</strong>
                   <small style="color:var(--text-muted);">${esc(ses.tanggal)} • ${esc(ses.kategori || 'Kegiatan')} • Dicatat: ${esc(ses.created_by || '-')}</small>
                 </div>
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;" onclick="event.stopPropagation()">
                   <span class="pill pill-ok">Hadir: ${hCnt}</span>
                   ${iCnt ? `<span class="pill pill-info">Izin/Sakit: ${iCnt}</span>` : ''}
                   ${aCnt ? `<span class="pill pill-err">Alpha: ${aCnt}</span>` : ''}
+                  <button type="button" class="btn btn-outline btn-xs" onclick="Views.openAttendanceDetailModal('${esc(ses.id)}')">Lihat</button>
                   ${canDel ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteAttendanceSession('${esc(ses.id)}')">Hapus</button>` : ''}
                 </div>
               </div>
@@ -199,6 +209,61 @@
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`);
   };
 
+  window.Views.openAttendanceDetailModal = function (sesId) {
+    const ses = (mSet().attendance || []).find(x => x.id === sesId);
+    if (!ses) return App.toast('Data presensi tidak ditemukan.', 'err');
+    const recs = ses.records || {};
+    const namesMap = ses.names || {};
+    const users = Store.data.users || [];
+    const rows = Object.keys(recs).map(function (k) {
+      let displayName = namesMap[k] || '';
+      let role = '';
+      const matched = users.find(u => staffPermKey(u.email, '') === k || staffPermKey('', u.nama) === k);
+      if (matched) {
+        if (!displayName) displayName = matched.nama || matched.email || k;
+        role = matched.peran || matched.role || '';
+      }
+      if (!displayName) displayName = k;
+      return { nama: displayName, role: role, status: recs[k] };
+    });
+    const order = { Hadir: 1, Izin: 2, Sakit: 3, Alpha: 4 };
+    rows.sort((a, b) => (order[a.status] || 9) - (order[b.status] || 9) || a.nama.localeCompare(b.nama));
+    const hCnt = rows.filter(r => r.status === 'Hadir').length;
+    const iCnt = rows.filter(r => r.status === 'Izin').length;
+    const sCnt = rows.filter(r => r.status === 'Sakit').length;
+    const aCnt = rows.filter(r => r.status === 'Alpha').length;
+
+    App.openModal('Detail Presensi — ' + ses.judul, `
+      <div style="padding:12px 14px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-light);margin-bottom:14px;">
+        <strong style="font-size:15px;display:block;">${esc(ses.judul)}</strong>
+        <small style="color:var(--text-muted);display:block;margin-top:2px;">${esc(ses.tanggal)} • ${esc(ses.kategori || 'Kegiatan')} • Dicatat oleh: <strong>${esc(ses.created_by || '-')}</strong></small>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+          <span class="pill pill-ok">Hadir: ${hCnt}</span>
+          <span class="pill pill-info">Izin: ${iCnt}</span>
+          <span class="pill pill-warn">Sakit: ${sCnt}</span>
+          <span class="pill pill-err">Alpha: ${aCnt}</span>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;max-height:360px;overflow-y:auto;">
+        ${rows.map((r, i) => {
+          const pCls = r.status === 'Hadir' ? 'pill-ok' : r.status === 'Izin' ? 'pill-info' : r.status === 'Sakit' ? 'pill-warn' : 'pill-err';
+          return `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;background:var(--bg-subtle);border-radius:8px;">
+              <div>
+                <strong style="font-size:13.5px;">${i + 1}. ${esc(r.nama)}</strong>
+                ${r.role ? `<small style="color:var(--text-muted);margin-left:6px;">${esc(r.role)}</small>` : ''}
+              </div>
+              <span class="pill ${pCls}">${esc(r.status)}</span>
+            </div>
+          `;
+        }).join('') || '<small style="color:var(--text-muted);">Belum ada daftar peserta tercatat.</small>'}
+      </div>
+    `, `
+      <button type="button" class="btn btn-outline btn-sm" style="margin-right:auto;" onclick="Views.openAttendanceModal()">← Kembali ke Presensi</button>
+      <button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button>
+    `);
+  };
+
   window.Views.saveAttendanceSession = function (e) {
     e.preventDefault();
     const judul = document.getElementById('attJudul').value.trim();
@@ -206,10 +271,15 @@
     const kategori = document.getElementById('attKat').value;
     if (!judul || !tanggal) return;
     const records = {};
+    const names = {};
     document.querySelectorAll('#frmAttendance [data-att-key]').forEach(function (wrap) {
       const k = wrap.getAttribute('data-att-key');
+      const nm = wrap.getAttribute('data-att-name') || '';
       const checked = wrap.querySelector('input[type="radio"]:checked');
-      if (k && checked) records[k] = checked.value;
+      if (k && checked) {
+        records[k] = checked.value;
+        if (nm) names[k] = nm;
+      }
     });
     const ses = {
       id: 'ATT-' + Date.now().toString(36).toUpperCase(),
@@ -217,7 +287,8 @@
       tanggal: tanggal,
       kategori: kategori,
       created_by: (Store.user && Store.user.nama) || Store.role,
-      records: records
+      records: records,
+      names: names
     };
     const curSet = mSet();
     const nextAtt = [ses].concat(curSet.attendance || []);
