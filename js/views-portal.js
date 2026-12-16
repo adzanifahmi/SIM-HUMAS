@@ -210,7 +210,13 @@ window.Views = window.Views || {};
                </div>`
             : `<div style="display:flex;gap:8px;align-items:center;flex-shrink:0;flex-wrap:wrap;">
                  <span class="pill pill-muted" title="File fisik belum tersimpan di Drive">Belum ada file Drive</span>
-                 ${Store.isInternal() && t && t.no_tiket ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.uploadLampiranTiket('${esc(t.no_tiket)}')">${icon('upload')} Unggah PDF</button>` : ''}
+                 ${(() => {
+                   const u = Store.user;
+                   const isOwner = !!(u && t && ((t.email_pemohon && u.email && t.email_pemohon.toLowerCase() === u.email.toLowerCase()) || (t.pemohon && u.nama && t.pemohon.trim().toLowerCase() === u.nama.trim().toLowerCase())));
+                   return (Store.isInternal() || isOwner) && t && t.no_tiket
+                     ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.uploadLampiranTiket('${esc(t.no_tiket)}')">${icon('upload')} Upload Ulang PDF</button>`
+                     : '';
+                 })()}
                </div>`}
         </div>
       `;
