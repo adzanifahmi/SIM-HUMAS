@@ -41,7 +41,7 @@
   // Rute yang diizinkan: publik/mahasiswa/dosen HANYA 4 halaman layanan + login!
   const PUBLIC_FOUR_ROUTES = ['servicedesk', 'ajukan', 'lacak-tiket', 'masukan', 'booking', 'login', 'beranda', 'pengajuan-saya', 'profil', 'verifikasi'];
 
-  const MEDIA_ONLY_ROUTES = ['media', 'media-kalender', 'media-toolkit', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'humas'];
+  const MEDIA_ONLY_ROUTES = ['media', 'media-kalender', 'media-toolkit', 'ai-assistant', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'humas'];
 
   const ROLE_ACCESS = {
     'Eksternal':         PUBLIC_FOUR_ROUTES,
@@ -83,6 +83,7 @@
     { route: 'media', group: 'Media & Humas', ico: 'grid', bg: 'bg-blue-soft', title: 'Dashboard Media', sub: 'Ringkasan, prioritas kerja & performa' },
     { route: 'media-kalender', group: 'Media & Humas', ico: 'calendar-check', bg: 'bg-navy-soft', title: 'Kalender Konten', sub: 'Planner drag & drop, daftar & export', badgeFn: s => (s.mediaData && s.mediaData.contents ? s.mediaData.contents.filter(c => c.status === 'revision' || c.status === 'content_done').length : 0) },
     { route: 'media-toolkit', group: 'Media & Humas', ico: 'palette', bg: 'bg-gold-soft', title: 'Content Toolkit', sub: 'Brand voice, rencana bulanan & AI' },
+    { route: 'ai-assistant', group: 'Media & Humas', ico: 'sparkles', bg: 'bg-navy-soft', title: 'AI Asisten', sub: 'Room chat asisten konten & ide media' },
     { route: 'media-campaign', group: 'Media & Humas', ico: 'flag', bg: 'bg-green-soft', title: 'Campaign', sub: 'Kelola campaign, budget & target' },
     { route: 'media-ideas', group: 'Media & Humas', ico: 'sparkles', bg: 'bg-rose-soft', title: 'Bank Ideas', sub: 'Ide konten, acak ide & konversi' },
     { route: 'dam', group: 'Media & Humas', ico: 'images', bg: 'bg-teal-soft', title: 'Resources & DAM', sub: 'Notes, prompt, template & aset digital' },

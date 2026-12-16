@@ -92,6 +92,7 @@
   }
 
   function mediaSubNav() {
+    if (Store.role === 'Staf Media') return '';
     return `
       <div class="pv-subnav no-print" style="justify-content:flex-end;">
         <div class="pv-actions">
@@ -3145,12 +3146,119 @@
     API.call('media.saveExtra', { key: 'settings_master', type: 'settings', value: val }).catch(function () {});
   };
 
-  let _aiChatHistory = [{ role: 'ai', text: 'Halo! Saya Content Assistant SIM-HUMAS. Tanyakan ide konten, caption, hook, atau evaluasi jadwal media Anda.' }];
+  const AI_WELCOME_MSG = {
+    role: 'ai',
+    text: 'Halo! Saya AI Asisten SIM-HUMAS. Tanyakan ide konten, caption, hook Reels, skrip video, atau evaluasi jadwal media Anda.',
+    ts: ''
+  };
+  let _aiSending = false;
+
+  function aiChatStorageKey() {
+    const u = Store.user || {};
+    const ident = String(u.email || u.id || u.nama || 'guest').trim().toLowerCase().replace(/[^a-z0-9@._-]/g, '_');
+    return 'simhumas:ai_chat:' + ident;
+  }
+
+  function loadAiHistory() {
+    try {
+      const raw = localStorage.getItem(aiChatStorageKey());
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length) return parsed;
+      }
+    } catch (e) {}
+    return [Object.assign({}, AI_WELCOME_MSG)];
+  }
+
+  function saveAiHistory(list) {
+    try {
+      localStorage.setItem(aiChatStorageKey(), JSON.stringify(list));
+    } catch (e) {}
+  }
+
+  function renderAiMessagesHtml(list) {
+    return list.map(function (m, idx) {
+      const isUser = m.role === 'user';
+      return `
+        <div class="ai-room-msg ${isUser ? 'user' : 'ai'}">
+          <div class="ai-room-msg-head">
+            <span>${isUser ? esc((Store.user && Store.user.nama) || 'Anda') : '✨ AI Asisten'}</span>
+            ${idx > 0 || list.length > 1 ? `<button type="button" class="ai-room-del" title="Hapus pesan ini" onclick="Views.deleteAiMessage(${idx})">×</button>` : ''}
+          </div>
+          <div class="ai-room-msg-body">${esc(m.text)}</div>
+          ${m.ts ? `<div class="ai-room-msg-ts">${esc(m.ts)}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  window.Views['ai-assistant'] = function () {
+    const list = loadAiHistory();
+    const u = Store.user || {};
+    setTimeout(function () {
+      const log = document.getElementById('aiRoomLog');
+      if (log) log.scrollTop = log.scrollHeight;
+    }, 30);
+    return `
+      <div class="page-wrap">
+        <div class="ai-room-wrap card">
+          <div class="ai-room-header">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="ai-room-avatar">${icon('sparkles')}</div>
+              <div>
+                <h1 style="margin:0;font-size:18px;font-weight:800;">AI Asisten Media &amp; Konten</h1>
+                <small style="color:var(--text-muted);">Obrolan tersimpan otomatis khusus untuk akun <strong>${esc(u.nama || u.email || 'Anda')}</strong></small>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.clearAiHistory()">${icon('trash')} Hapus Semua Obrolan</button>
+            </div>
+          </div>
+
+          <div class="ai-room-log" id="aiRoomLog">
+            ${renderAiMessagesHtml(list)}
+            ${_aiSending ? `<div class="ai-room-msg ai"><div class="ai-room-msg-head"><span>✨ AI Asisten</span></div><div class="ai-room-msg-body" style="color:var(--text-muted);">Sedang menyusun jawaban...</div></div>` : ''}
+          </div>
+
+          <div class="ai-room-prompts">
+            <button type="button" class="btn btn-outline btn-xs" onclick="Views.sendAiPrompt('Buatkan 3 ide konten Reels kampus minggu ini beserta hook 3 detik')">💡 3 Ide Reels Minggu Ini</button>
+            <button type="button" class="btn btn-outline btn-xs" onclick="Views.sendAiPrompt('Buatkan template caption IG profesional untuk publikasi acara kampus')">✍️ Template Caption Acara</button>
+            <button type="button" class="btn btn-outline btn-xs" onclick="Views.sendAiPrompt('Buatkan konsep konten carousel Edukasi & Info untuk PMB kampus')">📚 Ide Carousel Edukasi</button>
+          </div>
+
+          <form class="ai-room-composer" onsubmit="event.preventDefault();Views.sendAiPrompt(document.getElementById('aiRoomInp').value);">
+            <textarea class="textarea ai-room-input" id="aiRoomInp" rows="2" placeholder="Tulis pertanyaan, brief konten, atau minta ide caption / skrip di sini... (Enter untuk kirim, Shift+Enter baris baru)" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();Views.sendAiPrompt(this.value);}"></textarea>
+            <button type="submit" class="btn btn-navy" style="height:46px;padding:0 20px;flex-shrink:0;" ${_aiSending ? 'disabled' : ''}>${_aiSending ? 'Mengirim...' : 'Kirim'}</button>
+          </form>
+        </div>
+      </div>
+    `;
+  };
+
+  window.Views.deleteAiMessage = function (idx) {
+    const list = loadAiHistory();
+    if (idx < 0 || idx >= list.length) return;
+    list.splice(idx, 1);
+    if (!list.length) list.push(Object.assign({}, AI_WELCOME_MSG));
+    saveAiHistory(list);
+    if (document.getElementById('aiRoomLog')) App.rerenderActive();
+    if (document.getElementById('pvAiLog')) Views.openAiAssistantModal();
+  };
+
+  window.Views.clearAiHistory = function () {
+    if (!confirm('Hapus semua riwayat obrolan AI Asisten di akun Anda?')) return;
+    const fresh = [Object.assign({}, AI_WELCOME_MSG)];
+    saveAiHistory(fresh);
+    App.toast('Riwayat obrolan AI berhasil dihapus.', 'ok');
+    if (document.getElementById('aiRoomLog')) App.rerenderActive();
+    if (document.getElementById('pvAiLog')) Views.openAiAssistantModal();
+  };
 
   window.Views.openAiAssistantModal = function () {
+    const list = loadAiHistory();
     App.openModal('✨ Content Assistant (AI)', `
       <div class="pv-chat-log" id="pvAiLog">
-        ${_aiChatHistory.map(m => `<div class="pv-chat-msg ${m.role}">${esc(m.text)}</div>`).join('')}
+        ${list.map((m, idx) => `<div class="pv-chat-msg ${m.role}">${esc(m.text)}${idx > 0 || list.length > 1 ? `<button type="button" onclick="Views.deleteAiMessage(${idx})" title="Hapus" style="margin-left:8px;background:none;border:none;color:inherit;opacity:0.65;cursor:pointer;font-weight:700;">×</button>` : ''}</div>`).join('')}
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
         <button type="button" class="btn btn-outline btn-xs" onclick="Views.sendAiPrompt('Buatkan 3 ide konten Reels kampus minggu ini beserta hook 3 detik')">💡 3 Ide Reels Minggu Ini</button>
@@ -3160,24 +3268,40 @@
         <input class="input" id="pvAiInp" placeholder="Tulis pertanyaan atau brief singkat..." required />
         <button type="submit" class="btn btn-navy btn-sm">Kirim</button>
       </form>
-    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`);
+    `, `
+      <button type="button" class="btn btn-danger-outline btn-sm" style="margin-right:auto;" onclick="Views.clearAiHistory()">Hapus Chat</button>
+      <button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
+    `);
     const log = document.getElementById('pvAiLog');
     if (log) log.scrollTop = log.scrollHeight;
   };
 
   window.Views.sendAiPrompt = async function (prompt) {
     const p = String(prompt || '').trim();
-    if (!p) return;
-    _aiChatHistory.push({ role: 'user', text: p });
-    Views.openAiAssistantModal();
+    if (!p || _aiSending) return;
+    const isRoom = !!document.getElementById('aiRoomLog');
+    const isModal = !!document.getElementById('pvAiLog');
+    const ts = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    const list = loadAiHistory();
+    list.push({ role: 'user', text: p, ts: ts });
+    saveAiHistory(list);
+    _aiSending = true;
+    if (isRoom) App.rerenderActive();
+    else if (isModal) Views.openAiAssistantModal();
     try {
       const res = await API.call('media.aiGenerate', { prompt: p });
       const reply = (res && res.data && res.data.text) || (res && res.message) || 'Tidak ada respons.';
-      _aiChatHistory.push({ role: 'ai', text: reply });
+      const next = loadAiHistory();
+      next.push({ role: 'ai', text: reply, ts: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) });
+      saveAiHistory(next);
     } catch (err) {
-      _aiChatHistory.push({ role: 'ai', text: '⚠️ ' + (err.message || 'Gagal menghubungi AI.') });
+      const next = loadAiHistory();
+      next.push({ role: 'ai', text: '⚠️ ' + (err.message || 'Gagal menghubungi AI.'), ts: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) });
+      saveAiHistory(next);
     }
-    Views.openAiAssistantModal();
+    _aiSending = false;
+    if (document.getElementById('aiRoomLog')) App.rerenderActive();
+    else if (document.getElementById('pvAiLog')) Views.openAiAssistantModal();
   };
 
   // ==========================================================================
