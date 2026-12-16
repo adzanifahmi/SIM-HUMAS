@@ -683,7 +683,36 @@
     `, `<button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button>`);
   };
 
+  let _normalizedContentTitles = false;
+  function uppercaseExistingContentsIfNeeded() {
+    if (_normalizedContentTitles) return;
+    _normalizedContentTitles = true;
+    const contents = md().contents || [];
+    const changed = [];
+    contents.forEach(function (c) {
+      const up = String(c.title || '').trim().toUpperCase();
+      if (up && c.title !== up) {
+        c.title = up;
+        changed.push(Object.assign({}, c));
+      }
+    });
+    if (changed.length) {
+      Store.mutate(function (s) {
+        (s.mediaData.contents || []).forEach(function (c) {
+          const up = String(c.title || '').trim().toUpperCase();
+          if (up && c.title !== up) c.title = up;
+        });
+      });
+      if (API.isLive && Store.isInternal()) {
+        changed.forEach(function (item) {
+          API.call('media.saveContent', item, { silent: true }).catch(function () {});
+        });
+      }
+    }
+  }
+
   window.Views.media = function () {
+    uppercaseExistingContentsIfNeeded();
     const d = md();
     const u = Store.user || { nama: 'Tim Media' };
     const today = todayIso();
@@ -1092,6 +1121,7 @@
   }
 
   window.Views['media-kalender'] = function () {
+    uppercaseExistingContentsIfNeeded();
     const d = md();
     const s = mSet();
     const visible = calFiltered();
@@ -3491,8 +3521,8 @@
         <fieldset ${!canEditContent ? 'disabled' : ''} style="border:none;padding:0;margin:0;">
         <div class="grid grid-2">
           <div class="form-group" style="grid-column:1/-1;">
-            <label class="form-label">Judul Konten *</label>
-            <input class="input" id="mcTitle" required value="${esc(c.title)}" placeholder="Tulis judul konten lalu tekan Enter..."
+            <label class="form-label">Judul Konten * <small style="color:var(--text-muted);font-weight:400;">(otomatis HURUF BESAR saat disimpan)</small></label>
+            <input class="input" id="mcTitle" required value="${esc(String(c.title || '').toUpperCase())}" placeholder="Tulis judul konten lalu tekan Enter..." style="text-transform:uppercase;"
               ${isNew ? `onkeydown="if(event.key==='Enter'&&this.value.trim()){event.preventDefault();Views.advanceContentField('mcCamp');}" onblur="if(this.value.trim()&&!document.getElementById('mcCamp').value){Views.advanceContentField('mcCamp');}"` : ''}/>
           </div>
           <div class="form-group">
@@ -3672,7 +3702,7 @@
       : (_removedContentImg ? '' : String((prev && prev.thumb_url) || ''));
     const item = {
       id: id,
-      title: document.getElementById('mcTitle').value.trim(),
+      title: document.getElementById('mcTitle').value.trim().toUpperCase(),
       campaignId: rawCamp === '__none__' ? '' : rawCamp,
       account: accVal,
       platform: platVal,
