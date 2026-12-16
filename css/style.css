@@ -1772,8 +1772,9 @@ html[data-theme="dark"] .brand-logo-img {
 .pv-stat-grid {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px;
 }
-@media (max-width: 960px) { .pv-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 480px) { .pv-stat-grid { grid-template-columns: 1fr; } }
+.pv-stat-grid.pv-stat-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 960px) { .pv-stat-grid, .pv-stat-grid.pv-stat-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .pv-stat-grid, .pv-stat-grid.pv-stat-grid-3 { grid-template-columns: 1fr; } }
 
 .pv-stat {
   background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-md);

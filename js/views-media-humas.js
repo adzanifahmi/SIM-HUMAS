@@ -407,17 +407,24 @@
           `;
         })()}
 
-        <!-- 8 Stat Cards (Semua Bisa Diklik untuk Lihat Daftar Konten) -->
-        <div class="pv-stat-grid">
-          <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('month')"><div class="pv-stat-top"><span>Konten bulan ini</span>${icon('file-text')}</div><div class="pv-stat-val tabular">${monthItems.length}</div><div class="pv-stat-sub">semua status • klik lihat</div></div>
-          <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('draft')"><div class="pv-stat-top"><span>Draft</span>${icon('clock')}</div><div class="pv-stat-val tabular">${draftCnt}</div><div class="pv-stat-sub">belum dimulai • klik lihat</div></div>
-          <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('in_progress')"><div class="pv-stat-top"><span>Sedang dikerjakan</span>${icon('activity')}</div><div class="pv-stat-val tabular" style="color:var(--info-text,#1D4ED8);">${progCnt}</div><div class="pv-stat-sub">dalam produksi • klik lihat</div></div>
-          <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('content_done')"><div class="pv-stat-top"><span>Konten selesai</span>${icon('check-circle')}</div><div class="pv-stat-val tabular" style="color:#0F766E;">${doneCnt}</div><div class="pv-stat-sub">siap direview • klik lihat</div></div>
-          <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('revision')"><div class="pv-stat-top"><span>Revisi</span>${icon('alert')}</div><div class="pv-stat-val tabular" style="color:var(--warn-text);">${revCnt}</div><div class="pv-stat-sub">perlu perbaikan • klik lihat</div></div>
-          <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('scheduled')"><div class="pv-stat-top"><span>Terjadwal</span>${icon('calendar-check')}</div><div class="pv-stat-val tabular">${schedCnt}</div><div class="pv-stat-sub">siap tayang • klik lihat</div></div>
-          <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('late_deadline')"><div class="pv-stat-top"><span>Deadline terlewat</span>${icon('alert')}</div><div class="pv-stat-val tabular" style="color:var(--danger);">${lateDeadline.length}</div><div class="pv-stat-sub">belum selesai • klik lihat</div></div>
-          <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('overdue_post')"><div class="pv-stat-top"><span>Lewat jadwal</span>${icon('calendar')}</div><div class="pv-stat-val tabular" style="color:var(--danger);">${overduePost.length}</div><div class="pv-stat-sub">belum tayang • klik lihat</div></div>
-        </div>
+        <!-- 6 Stat Cards (2 baris x 3 kolom — Semua Bisa Diklik untuk Lihat Daftar Konten) -->
+        ${(() => {
+          const workingCnt = draftCnt + progCnt;
+          const pubCnt = contents.filter(c => c.status === 'published').length;
+          const lateMap = {};
+          overduePost.concat(lateDeadline).forEach(c => { lateMap[c.id] = c; });
+          const lateTotal = Object.keys(lateMap).length;
+          return `
+            <div class="pv-stat-grid pv-stat-grid-3">
+              <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('month')"><div class="pv-stat-top"><span>Konten bulan ini</span>${icon('file-text')}</div><div class="pv-stat-val tabular">${monthItems.length}</div><div class="pv-stat-sub">semua status • klik lihat</div></div>
+              <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('working')"><div class="pv-stat-top"><span>Dikerjakan</span>${icon('activity')}</div><div class="pv-stat-val tabular" style="color:var(--info-text,#1D4ED8);">${workingCnt}</div><div class="pv-stat-sub">draft &amp; in progress • klik lihat</div></div>
+              <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('content_done')"><div class="pv-stat-top"><span>Siap Review</span>${icon('check-circle')}</div><div class="pv-stat-val tabular" style="color:#0F766E;">${doneCnt}</div><div class="pv-stat-sub">content done • klik lihat</div></div>
+              <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('revision')"><div class="pv-stat-top"><span>Revisi</span>${icon('alert')}</div><div class="pv-stat-val tabular" style="color:var(--warn-text);">${revCnt}</div><div class="pv-stat-sub">perlu perbaikan • klik lihat</div></div>
+              <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('published')"><div class="pv-stat-top"><span>Terbit (Published)</span>${icon('calendar-check')}</div><div class="pv-stat-val tabular" style="color:#15803D;">${pubCnt}</div><div class="pv-stat-sub">sudah tayang • klik lihat</div></div>
+              <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('late')"><div class="pv-stat-top"><span>Terlambat</span>${icon('clock')}</div><div class="pv-stat-val tabular" style="color:var(--danger);">${lateTotal}</div><div class="pv-stat-sub">lewat deadline / jadwal • klik lihat</div></div>
+            </div>
+          `;
+        })()}
 
         <!-- Total Deadline & Urutan Deadline Terdekat -->
         <div class="card mb-20">
@@ -2704,15 +2711,24 @@
     const contents = md().contents || [];
     const today = todayIso();
     const ym = today.slice(0, 7);
+    const lateUnique = [];
+    const seenLate = {};
+    contents.forEach(c => {
+      const isLate = (c.date && c.date < today && c.status !== 'published') || (c.deadline && c.deadline < today && c.status !== 'published' && c.status !== 'scheduled');
+      if (isLate && !seenLate[c.id]) { seenLate[c.id] = true; lateUnique.push(c); }
+    });
     const map = {
       month: { title: 'Konten Bulan Ini', list: contents.filter(c => (c.date || '').startsWith(ym)) },
+      working: { title: 'Konten Dikerjakan (Draft & In Progress)', list: contents.filter(c => c.status === 'draft' || c.status === 'in_progress') },
       draft: { title: 'Konten Status: Draft', list: contents.filter(c => c.status === 'draft') },
       in_progress: { title: 'Konten Sedang Dikerjakan', list: contents.filter(c => c.status === 'in_progress') },
-      content_done: { title: 'Konten Selesai (Siap Review)', list: contents.filter(c => c.status === 'content_done') },
+      content_done: { title: 'Konten Siap Review (Content Done)', list: contents.filter(c => c.status === 'content_done') },
       revision: { title: 'Konten Perlu Revisi', list: contents.filter(c => c.status === 'revision') },
+      published: { title: 'Konten Terbit (Published)', list: contents.filter(c => c.status === 'published') },
       scheduled: { title: 'Konten Terjadwal', list: contents.filter(c => c.status === 'scheduled') },
-      late_deadline: { title: 'Konten Deadline Terlewat', list: contents.filter(c => c.deadline && c.deadline < today && c.status !== 'published' && c.status !== 'content_done') },
-      overdue_post: { title: 'Konten Lewat Jadwal Tayang', list: contents.filter(c => c.date && c.date < today && c.status !== 'published') }
+      late: { title: 'Konten Terlambat (Lewat Deadline / Jadwal)', list: lateUnique },
+      late_deadline: { title: 'Konten Deadline Terlewat', list: lateUnique },
+      overdue_post: { title: 'Konten Lewat Jadwal Tayang', list: lateUnique }
     };
     const cfg = map[kind] || { title: 'Daftar Konten', list: contents };
     App.openModal(cfg.title + ' (' + cfg.list.length + ')', cfg.list.length ? `
