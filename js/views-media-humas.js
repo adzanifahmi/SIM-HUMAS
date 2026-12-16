@@ -2921,7 +2921,13 @@
 
     const isStafMedia = Store.role === 'Staf Media';
     const isLead = ['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role);
-    const fixedPic = isStafMedia ? ((Store.user && Store.user.nama) || c.pic || '') : c.pic;
+    const fixedPic = isStafMedia ? ((Store.user && Store.user.nama) || c.pic || '') : (cur ? c.pic : (prefill && prefill.pic ? prefill.pic : ''));
+    const stafMediaUsers = (Store.data.users || [])
+      .filter(u => (u.peran === 'Staf Media' || u.role === 'Staf Media') && (u.nama || u.email))
+      .map(u => String(u.nama || u.email).trim())
+      .filter((v, i, arr) => v && arr.indexOf(v) === i);
+    const picOptions = stafMediaUsers.slice();
+    if (fixedPic && !picOptions.includes(fixedPic)) picOptions.unshift(fixedPic);
     const allowedStatuses = getAllowedStatusesForUser(Store.user, Store.role);
     const revNoteInfo = cur && cur.status === 'revision' ? getLatestRevisionNote(cur.id, cur) : null;
     const campVal = cur ? (c.campaignId || '__none__') : (c.campaignId || '');
@@ -2987,11 +2993,16 @@
           </div>
           <div class="form-group">
             <label class="form-label">Deadline *</label>
-            <input type="date" class="input" id="mcDeadline" required value="${esc(c.deadline)}"/>
+            <input type="date" class="input" id="mcDeadline" required value="${esc(c.deadline)}" ${isNew && isLead ? `onchange="if(this.value&&!document.getElementById('mcPic').value)Views.advanceContentField('mcPic')"` : ''}/>
           </div>
           <div class="form-group">
-            <label class="form-label">PIC / Assign Tim ${isStafMedia ? '🔒' : ''}</label>
-            <input class="input" id="mcPic" value="${esc(fixedPic)}" ${isStafMedia ? 'readonly style="background:var(--bg-subtle);color:var(--text-secondary);"' : ''}/>
+            <label class="form-label">PIC / Assign Tim ${isStafMedia ? '🔒' : '*'}</label>
+            ${isStafMedia
+              ? `<input class="input" id="mcPic" value="${esc(fixedPic)}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);"/>`
+              : `<select class="select" id="mcPic" required>
+                  <option value="" disabled ${!fixedPic ? 'selected' : ''}>-- Pilih Staf Media --</option>
+                  ${picOptions.map(nm => `<option value="${esc(nm)}" ${fixedPic === nm ? 'selected' : ''}>${esc(nm)}</option>`).join('')}
+                </select>`}
           </div>
         </div>
         ${isLead ? `
