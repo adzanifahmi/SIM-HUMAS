@@ -66,9 +66,187 @@
       pillars: !isLegacyDefault ? rawPil : NEW_DEFAULT_PILLARS.slice(),
       colors: s.colors && s.colors.length ? s.colors : ['#0B2945', '#087E85', '#D97706', '#15803D', '#B42318', '#6D28D9'],
       teams: s.teams && s.teams.length ? s.teams : ['Rina Setiawati', 'Dimas Aditya', 'Bagus Pratama'],
-      staffStatusPerms: (s.staffStatusPerms && typeof s.staffStatusPerms === 'object') ? s.staffStatusPerms : {}
+      staffStatusPerms: (s.staffStatusPerms && typeof s.staffStatusPerms === 'object') ? s.staffStatusPerms : {},
+      attendance: Array.isArray(s.attendance) ? s.attendance : []
     };
   }
+
+  function getContentCollaborators(c) {
+    if (!c) return [];
+    const picLow = String(c.pic || '').trim().toLowerCase();
+    return String(c.assign || '')
+      .split(',')
+      .map(x => x.trim())
+      .filter((v, i, arr) => v && v.toLowerCase() !== picLow && arr.findIndex(z => z.toLowerCase() === v.toLowerCase()) === i);
+  }
+
+  function getContentTeam(c) {
+    if (!c) return [];
+    const list = [];
+    const pic = String(c.pic || '').trim();
+    if (pic) list.push(pic);
+    getContentCollaborators(c).forEach(nm => list.push(nm));
+    return list;
+  }
+
+  function isUserInContentTeam(c, nama) {
+    const me = String(nama || '').trim().toLowerCase();
+    if (!me) return false;
+    return getContentTeam(c).some(nm => nm.toLowerCase() === me);
+  }
+
+  function getStaffAttendanceStats(picName, email) {
+    const sessions = mSet().attendance || [];
+    const kEmail = staffPermKey(email, '');
+    const kNama = staffPermKey('', picName);
+    let hadir = 0, izin = 0, sakit = 0, alpha = 0, total = 0;
+    sessions.forEach(ses => {
+      const recs = (ses && ses.records) || {};
+      const val = (kEmail && recs[kEmail]) || (kNama && recs[kNama]) || '';
+      if (!val) return;
+      total++;
+      if (val === 'Hadir') hadir++;
+      else if (val === 'Izin') izin++;
+      else if (val === 'Sakit') sakit++;
+      else if (val === 'Alpha') alpha++;
+    });
+    const pct = total > 0 ? Math.round((hadir / total) * 100) : 0;
+    return { hadir, izin, sakit, alpha, total, pct };
+  }
+
+  window.Views.openAttendanceModal = function () {
+    if (!['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role)) {
+      return App.toast('Hanya Koordinator Media atau Admin Darurat yang dapat mencatat presensi.', 'err');
+    }
+    const members = (Store.data.users || [])
+      .filter(u => u.peran === 'Staf Media' || u.peran === 'Koordinator Media')
+      .map(u => ({ nama: String(u.nama || u.email || 'Anggota').trim(), email: String(u.email || '').trim(), role: u.peran }));
+    const sessions = (mSet().attendance || []).slice().sort((a, b) => String(b.tanggal || '').localeCompare(String(a.tanggal || '')));
+    const canDel = (Store.role === 'Super Admin' || Store.role === 'Kepala Unit');
+    const todayStr = window.UIHelpers ? window.UIHelpers.getLocalTodayStr() : new Date().toISOString().slice(0, 10);
+
+    App.openModal('📋 Presensi Kegiatan Bersama Tim Media', `
+      <form id="frmAttendance" onsubmit="Views.saveAttendanceSession(event)" style="margin-bottom:16px;">
+        <div class="grid grid-2" style="margin-bottom:10px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Nama Kegiatan / Rapat *</label>
+            <input class="input" id="attJudul" required placeholder="Contoh: Rapat Mingguan / Liputan Wisuda"/>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Tanggal &amp; Kategori *</label>
+            <div style="display:flex;gap:6px;">
+              <input type="date" class="input" id="attTgl" required value="${todayStr}" style="flex:1;"/>
+              <select class="select" id="attKat" style="width:130px;">
+                <option>Rapat Tim</option>
+                <option>Liputan Bersama</option>
+                <option>Evaluasi</option>
+                <option>Lainnya</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:10px;padding:10px 12px;max-height:240px;overflow-y:auto;">
+          <div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:8px;">Daftar Anggota (${members.length} Orang) — Pilih status kehadiran:</div>
+          ${members.length ? members.map((m, idx) => {
+            const key = staffPermKey(m.email, m.nama);
+            return `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-light);flex-wrap:wrap;">
+                <div style="min-width:140px;flex:1;">
+                  <strong style="font-size:13px;">${esc(m.nama)}</strong>
+                  <small style="color:var(--text-muted);margin-left:6px;">${esc(m.role)}</small>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;" data-att-key="${esc(key)}">
+                  ${['Hadir', 'Izin', 'Sakit', 'Alpha'].map(st => `
+                    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:3px 8px;border-radius:999px;background:var(--bg-surface);border:1px solid var(--border-light);cursor:pointer;">
+                      <input type="radio" name="att_${idx}" value="${st}" ${st === 'Hadir' ? 'checked' : ''}/> ${st}
+                    </label>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          }).join('') : '<small style="color:var(--text-muted);">Belum ada akun Staf Media / Koordinator Media terdaftar.</small>'}
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:10px;">
+          <button type="submit" class="btn btn-gold btn-sm">Simpan Presensi Kegiatan</button>
+        </div>
+      </form>
+
+      <div style="border-top:1px solid var(--border-light);padding-top:12px;">
+        <strong style="font-size:13px;display:block;margin-bottom:8px;">Riwayat Presensi (${sessions.length} Sesi)</strong>
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:190px;overflow-y:auto;">
+          ${sessions.length ? sessions.map(ses => {
+            const vals = Object.values(ses.records || {});
+            const hCnt = vals.filter(v => v === 'Hadir').length;
+            const iCnt = vals.filter(v => v === 'Izin' || v === 'Sakit').length;
+            const aCnt = vals.filter(v => v === 'Alpha').length;
+            return `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;background:var(--bg-subtle);border-radius:8px;flex-wrap:wrap;">
+                <div>
+                  <strong style="font-size:13px;display:block;">${esc(ses.judul)}</strong>
+                  <small style="color:var(--text-muted);">${esc(ses.tanggal)} • ${esc(ses.kategori || 'Kegiatan')} • Dicatat: ${esc(ses.created_by || '-')}</small>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span class="pill pill-ok">Hadir: ${hCnt}</span>
+                  ${iCnt ? `<span class="pill pill-info">Izin/Sakit: ${iCnt}</span>` : ''}
+                  ${aCnt ? `<span class="pill pill-err">Alpha: ${aCnt}</span>` : ''}
+                  ${canDel ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteAttendanceSession('${esc(ses.id)}')">Hapus</button>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('') : '<small style="color:var(--text-muted);">Belum ada sesi presensi tercatat.</small>'}
+        </div>
+      </div>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`);
+  };
+
+  window.Views.saveAttendanceSession = function (e) {
+    e.preventDefault();
+    const judul = document.getElementById('attJudul').value.trim();
+    const tanggal = document.getElementById('attTgl').value;
+    const kategori = document.getElementById('attKat').value;
+    if (!judul || !tanggal) return;
+    const records = {};
+    document.querySelectorAll('#frmAttendance [data-att-key]').forEach(function (wrap) {
+      const k = wrap.getAttribute('data-att-key');
+      const checked = wrap.querySelector('input[type="radio"]:checked');
+      if (k && checked) records[k] = checked.value;
+    });
+    const ses = {
+      id: 'ATT-' + Date.now().toString(36).toUpperCase(),
+      judul: judul,
+      tanggal: tanggal,
+      kategori: kategori,
+      created_by: (Store.user && Store.user.nama) || Store.role,
+      records: records
+    };
+    const curSet = mSet();
+    const nextAtt = [ses].concat(curSet.attendance || []);
+    const val = Object.assign({}, curSet, { attendance: nextAtt });
+    Store.mutate(function (s) {
+      if (!s.mediaData.extra) s.mediaData.extra = {};
+      s.mediaData.extra.settings = val;
+    });
+    App.toast('Presensi "' + judul + '" berhasil disimpan!', 'ok');
+    API.call('media.saveExtra', { key: 'settings_master', type: 'settings', value: val }, { silent: true }).catch(function () {});
+    Views.openAttendanceModal();
+    App.rerenderActive();
+  };
+
+  window.Views.deleteAttendanceSession = function (id) {
+    if (Store.role !== 'Super Admin' && Store.role !== 'Kepala Unit') return;
+    if (!confirm('Hapus riwayat presensi kegiatan ini?')) return;
+    const curSet = mSet();
+    const nextAtt = (curSet.attendance || []).filter(x => x.id !== id);
+    const val = Object.assign({}, curSet, { attendance: nextAtt });
+    Store.mutate(function (s) {
+      if (!s.mediaData.extra) s.mediaData.extra = {};
+      s.mediaData.extra.settings = val;
+    });
+    App.toast('Sesi presensi dihapus.', 'ok');
+    API.call('media.saveExtra', { key: 'settings_master', type: 'settings', value: val }, { silent: true }).catch(function () {});
+    Views.openAttendanceModal();
+    App.rerenderActive();
+  };
 
   function staffPermKey(email, nama) {
     return String(email || nama || '').trim().toLowerCase();
@@ -211,8 +389,9 @@
       String(u.nama || '').trim().toLowerCase() === String(picName || '').trim().toLowerCase()
     );
     const em = String((usr && usr.email) || emailHint || '').toLowerCase();
-    const md = getMediaData();
-    const myContents = (md.contents || []).filter(c => String(c.pic || '').trim().toLowerCase() === String(picName || '').trim().toLowerCase());
+    const mdata = md();
+    const myContents = (mdata.contents || []).filter(c => isUserInContentTeam(c, picName));
+    const collabCnt = myContents.filter(c => String(c.pic || '').trim().toLowerCase() !== String(picName || '').trim().toLowerCase()).length;
     const today = new Date().toISOString().slice(0, 10);
     const doneCnt = myContents.filter(c => ['content_done', 'scheduled', 'published'].includes(c.status)).length;
     const revCnt = myContents.filter(c => c.status === 'revision').length;
@@ -221,12 +400,18 @@
     const logs = (Store.data.logs || []).filter(l => em && String(l.email || '').toLowerCase() === em);
     const loginCount = logs.filter(l => /LOGIN/i.test(String(l.aksi || ''))).length;
     const ideaLogs = logs.filter(l => /IDEA/i.test(String(l.aksi || '') + ' ' + String(l.modul || ''))).length;
-    const ideaItems = (md.ideas || []).filter(i => String(i.source || i.pic || '').toLowerCase().includes(String(picName || '').toLowerCase())).length;
-    const totalIdeas = Math.max(ideaLogs, ideaItems);
+    const myIdeaList = (mdata.ideas || []).filter(i => {
+      const by = String(i.created_by || i.pic || '').trim().toLowerCase();
+      const byEm = String(i.created_by_email || '').trim().toLowerCase();
+      return (em && byEm === em) || (by && by === String(picName || '').trim().toLowerCase());
+    });
+    const totalIdeas = Math.max(ideaLogs, myIdeaList.length);
+    const convertedIdeas = myIdeaList.filter(i => i.status === 'Converted').length;
+    const attStats = getStaffAttendanceStats(picName, em);
     const newsCnt = (Store.data.berita || []).filter(b => String(b.penulis || '').toLowerCase().includes(String(picName || '').toLowerCase())).length;
     const lastLogin = (usr && usr.last_login) ? String(usr.last_login).slice(0, 16).replace('T', ' ') : (logs[0] ? logs[0].timestamp : 'Belum tercatat');
 
-    const score = (loginCount * 2) + (totalIdeas * 5) + (doneCnt * 6) + (newsCnt * 4) - (lateCnt * 3);
+    const score = (loginCount * 2) + (totalIdeas * 4) + (doneCnt * 6) + (attStats.hadir * 5) + (newsCnt * 4) - (lateCnt * 3);
     const statusLabel = score >= 25 ? ['Sangat Aktif & Serius', 'pill-ok'] : score >= 10 ? ['Aktif', 'pill-info'] : score > 0 ? ['Perlu Dorongan', 'pill-warn'] : ['Belum Aktif', 'pill-err'];
 
     App.openModal('Pantau Perkembangan Anggota — ' + picName, `
@@ -238,21 +423,26 @@
         <span class="pill ${statusLabel[1]}">${statusLabel[0]}</span>
       </div>
 
-      <div class="grid grid-3" style="gap:10px;margin-bottom:14px;">
+      <div class="grid grid-2" style="gap:10px;margin-bottom:14px;">
         <div class="card" style="padding:12px;text-align:center;">
-          <small style="color:var(--text-muted);display:block;">Masuk Web (Login)</small>
-          <strong class="tabular" style="font-size:20px;">${loginCount}x</strong>
-          <small style="display:block;color:var(--text-muted);font-size:11px;">Terakhir: ${esc(lastLogin)}</small>
+          <small style="color:var(--text-muted);display:block;">Konten &amp; Project Bersama</small>
+          <strong class="tabular" style="font-size:20px;color:var(--ok-text);">${doneCnt}/${myContents.length}</strong>
+          <small style="display:block;color:${lateCnt ? 'var(--err-text)' : 'var(--text-muted)'};font-size:11px;">Kolaborasi: ${collabCnt} • Revisi: ${revCnt} • Telat: ${lateCnt}</small>
+        </div>
+        <div class="card" style="padding:12px;text-align:center;">
+          <small style="color:var(--text-muted);display:block;">Kehadiran Kegiatan</small>
+          <strong class="tabular" style="font-size:20px;">${attStats.total ? (attStats.hadir + '/' + attStats.total + ' (' + attStats.pct + '%)') : '-'}</strong>
+          <small style="display:block;color:var(--text-muted);font-size:11px;">Izin: ${attStats.izin} • Sakit: ${attStats.sakit} • Alpha: ${attStats.alpha}</small>
         </div>
         <div class="card" style="padding:12px;text-align:center;">
           <small style="color:var(--text-muted);display:block;">Sumbang Ide (Bank Ideas)</small>
           <strong class="tabular" style="font-size:20px;">${totalIdeas}</strong>
-          <small style="display:block;color:var(--text-muted);font-size:11px;">Rilis Berita: ${newsCnt}</small>
+          <small style="display:block;color:var(--text-muted);font-size:11px;">Terpakai: ${convertedIdeas} • Berita: ${newsCnt}</small>
         </div>
         <div class="card" style="padding:12px;text-align:center;">
-          <small style="color:var(--text-muted);display:block;">Konten Selesai</small>
-          <strong class="tabular" style="font-size:20px;color:var(--ok-text);">${doneCnt}/${myContents.length}</strong>
-          <small style="display:block;color:${lateCnt ? 'var(--err-text)' : 'var(--text-muted)'};font-size:11px;">Revisi: ${revCnt} • Telat: ${lateCnt}</small>
+          <small style="color:var(--text-muted);display:block;">Masuk Web (Login)</small>
+          <strong class="tabular" style="font-size:20px;">${loginCount}x</strong>
+          <small style="display:block;color:var(--text-muted);font-size:11px;">Terakhir: ${esc(lastLogin)}</small>
         </div>
       </div>
 
@@ -349,18 +539,22 @@
         }
       });
       contents.forEach(c => {
-        const pic = (c.pic || 'Belum Ditugaskan').trim();
-        if (!byPic[pic]) {
-          const usrMatch = (Store.data.users || []).find(x => String(x.nama || '').trim().toLowerCase() === pic.toLowerCase());
-          byPic[pic] = { pic, role: usrMatch ? usrMatch.peran : '', email: usrMatch ? usrMatch.email : '', total: 0, prog: 0, done: 0, rev: 0, nearest: '' };
-        }
-        byPic[pic].total++;
-        if (c.status === 'in_progress') byPic[pic].prog++;
-        if (c.status === 'content_done' || c.status === 'scheduled' || c.status === 'published') byPic[pic].done++;
-        if (c.status === 'revision') byPic[pic].rev++;
-        if (c.deadline && c.status !== 'published' && (!byPic[pic].nearest || c.deadline < byPic[pic].nearest)) {
-          byPic[pic].nearest = c.deadline;
-        }
+        const teamMembers = getContentTeam(c);
+        const membersToCredit = teamMembers.length ? teamMembers : ['Belum Ditugaskan'];
+        membersToCredit.forEach(memberName => {
+          const matchedKey = Object.keys(byPic).find(k => k.toLowerCase() === memberName.toLowerCase()) || memberName;
+          if (!byPic[matchedKey]) {
+            const usrMatch = (Store.data.users || []).find(x => String(x.nama || '').trim().toLowerCase() === memberName.toLowerCase());
+            byPic[matchedKey] = { pic: memberName, role: usrMatch ? usrMatch.peran : '', email: usrMatch ? usrMatch.email : '', total: 0, prog: 0, done: 0, rev: 0, nearest: '' };
+          }
+          byPic[matchedKey].total++;
+          if (c.status === 'in_progress') byPic[matchedKey].prog++;
+          if (c.status === 'content_done' || c.status === 'scheduled' || c.status === 'published') byPic[matchedKey].done++;
+          if (c.status === 'revision') byPic[matchedKey].rev++;
+          if (c.deadline && c.status !== 'published' && (!byPic[matchedKey].nearest || c.deadline < byPic[matchedKey].nearest)) {
+            byPic[matchedKey].nearest = c.deadline;
+          }
+        });
       });
       Object.keys(byPic).forEach(k => staffProgress.push(byPic[k]));
       staffProgress.sort((a, b) => b.total - a.total);
@@ -384,7 +578,7 @@
         </div>
 
         ${(() => {
-          const myRevItems = contents.filter(c => c.status === 'revision' && (Store.role !== 'Staf Media' || String(c.pic || '').trim().toLowerCase() === String(u.nama || '').trim().toLowerCase()));
+          const myRevItems = contents.filter(c => c.status === 'revision' && (Store.role !== 'Staf Media' || isUserInContentTeam(c, u.nama)));
           if (!myRevItems.length) return '';
           return `
             <div class="card mb-20" style="border-left:4px solid #D97706;background:var(--warn-soft, rgba(245,158,11,0.1));">
@@ -453,7 +647,7 @@
                   <div onclick="Views.openContentModal('${esc(c.id)}')" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-subtle);border-radius:10px;cursor:pointer;flex-wrap:wrap;">
                     <div style="min-width:0;flex:1;">
                       <strong style="display:block;font-size:13.5px;">${esc(c.title)}</strong>
-                      <small style="color:var(--text-muted);">PIC: ${esc(c.pic || '-')} • ${esc(c.platform)} • ${esc(STATUS_LABELS[c.status] || c.status)}</small>
+                      <small style="color:var(--text-muted);">PIC: ${esc(c.pic || '-')}${getContentCollaborators(c).length ? ' (+' + getContentCollaborators(c).length + ' tim)' : ''} • ${esc(c.platform)} • ${esc(STATUS_LABELS[c.status] || c.status)}</small>
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
                       <span class="tabular" style="font-size:12.5px;font-weight:700;">${esc(c.deadline)}</span>
@@ -471,17 +665,19 @@
             <div class="sec-head">
               <div>
                 <h2 class="sec-title">Progres &amp; Perkembangan Anggota Media (${staffProgress.length} Orang)</h2>
-                <small style="color:var(--text-muted);">${canSeeStaffDetail ? 'Pantau progres Staf &amp; Koordinator Media. Klik nama anggota untuk melihat rincian keaktifan.' : 'Pantau progres pengerjaan dan deadline terdekat setiap staf &amp; koordinator.'}</small>
+                <small style="color:var(--text-muted);">${canSeeStaffDetail ? 'Pantau progres Staf &amp; Koordinator Media (termasuk Project Bersama). Klik nama anggota untuk rincian.' : 'Pantau progres pengerjaan, project bersama, dan presensi tim.'}</small>
               </div>
+              <button type="button" class="btn btn-navy btn-xs" onclick="Views.openAttendanceModal()">${icon('check-square')} Presensi Kegiatan</button>
             </div>
             ${staffProgress.length ? `
               <div class="table-wrap">
                 <table class="data-table">
-                  <thead><tr><th>Nama Anggota (PIC)</th><th>Total Konten</th><th>Dikerjakan</th><th>Selesai / Terjadwal</th><th>Revisi</th><th>Deadline Terdekat</th><th>Hak Status</th></tr></thead>
+                  <thead><tr><th>Nama Anggota (PIC)</th><th>Total Konten</th><th>Dikerjakan</th><th>Selesai / Terjadwal</th><th>Revisi</th><th>Kehadiran</th><th>Hak Status</th></tr></thead>
                   <tbody>
                     ${staffProgress.map(sp => {
                       const isStaf = sp.role === 'Staf Media' || !sp.role;
                       const allowedSt = getAllowedStatusesForUser({ email: sp.email, nama: sp.pic }, sp.role || 'Staf Media');
+                      const att = getStaffAttendanceStats(sp.pic, sp.email);
                       return `
                       <tr ${canSeeStaffDetail ? `onclick="Views.openStaffDetailModal('${esc(sp.pic)}','${esc(sp.email || '')}')" style="cursor:pointer;" title="Klik untuk lihat rincian keaktifan &amp; keseriusan anggota"` : ''}>
                         <td>
@@ -492,7 +688,7 @@
                         <td class="tabular"><span class="pill pill-info">${sp.prog}</span></td>
                         <td class="tabular"><span class="pill pill-ok">${sp.done}</span></td>
                         <td class="tabular"><span class="pill ${sp.rev ? 'pill-warn' : 'pill-info'}">${sp.rev}</span></td>
-                        <td class="tabular">${esc(sp.nearest || '-')}</td>
+                        <td class="tabular">${att.total ? `<span class="pill ${att.pct >= 75 ? 'pill-ok' : 'pill-warn'}">${att.hadir}/${att.total} (${att.pct}%)</span>` : '<span style="color:var(--text-muted);">-</span>'}</td>
                         <td onclick="event.stopPropagation()">
                           ${isStaf
                             ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.openStaffStatusPermModal('${esc(sp.pic)}','${esc(sp.email || '')}')">${icon('settings')} ${allowedSt.length} Status</button>`
@@ -1768,7 +1964,8 @@
                     <button type="button" class="btn btn-outline btn-xs" onclick="Views.toggleIdeaFav('${esc(i.id)}')" title="Favorit">${i.favorite ? '★' : '☆'}</button>
                   </div>
                   <h3 style="margin:0 0 6px;font-size:15.5px;cursor:pointer;" onclick="Views.openIdeaModal('${esc(i.id)}')">${esc(i.title)}</h3>
-                  <small style="color:var(--text-muted);display:block;margin-bottom:8px;">${esc(i.brand)} • ${esc(i.platform)} • ${esc(i.format)} • ${esc(i.pillar)}</small>
+                  <small style="color:var(--text-muted);display:block;margin-bottom:6px;">${esc(i.brand)} • ${esc(i.platform)} • ${esc(i.format)} • ${esc(i.pillar)}</small>
+                  ${i.created_by ? `<small style="color:var(--text-secondary);display:block;margin-bottom:6px;">💡 Pengusul: <strong>${esc(i.created_by)}</strong></small>` : ''}
                   <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">${esc(i.notes || i.adaptation || '-')}</p>
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
@@ -3008,13 +3205,20 @@
     const fixedPic = cur
       ? String(c.pic || '').trim()
       : (isStafMedia ? ((Store.user && Store.user.nama) || '') : (prefill && prefill.pic ? prefill.pic : ''));
-    const canEditContent = canEditOthers || !cur || !fixedPic || fixedPic.toLowerCase() === curUserName;
+    const canEditContent = canEditOthers || !cur || !fixedPic || isUserInContentTeam(c, curUserName);
+    const curCollabs = cur ? getContentCollaborators(c) : [];
+    const curCollabsLow = curCollabs.map(x => x.toLowerCase());
+    const allMediaTeam = (Store.data.users || [])
+      .filter(u => (u.peran === 'Staf Media' || u.role === 'Staf Media' || u.peran === 'Koordinator Media' || u.role === 'Koordinator Media') && (u.nama || u.email))
+      .map(u => String(u.nama || u.email).trim())
+      .filter((v, i, arr) => v && arr.indexOf(v) === i);
     const stafMediaUsers = (Store.data.users || [])
       .filter(u => (u.peran === 'Staf Media' || u.role === 'Staf Media') && (u.nama || u.email))
       .map(u => String(u.nama || u.email).trim())
       .filter((v, i, arr) => v && arr.indexOf(v) === i);
     const picOptions = stafMediaUsers.slice();
     if (fixedPic && !picOptions.includes(fixedPic)) picOptions.unshift(fixedPic);
+    const collabCandidates = allMediaTeam.filter(nm => nm.toLowerCase() !== String(fixedPic || '').toLowerCase());
     const allowedStatuses = getAllowedStatusesForUser(Store.user, Store.role);
     const canWriteRevNote = allowedStatuses.includes('revision');
     const revNoteInfo = cur && cur.status === 'revision' ? getLatestRevisionNote(cur.id, cur) : null;
@@ -3099,6 +3303,20 @@
                 </select>`}
           </div>
         </div>
+        ${collabCandidates.length ? `
+          <div class="form-group" style="background:var(--bg-subtle);padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);">
+            <label class="form-label" style="margin-bottom:6px;">🤝 Project Bersama / Kolaborator (Opsional)</label>
+            <small style="color:var(--text-muted);display:block;margin-bottom:8px;">Pilih rekan tim yang ikut mengerjakan (mis. liputan/video bersama) agar sama-sama terekam kontribusinya &amp; bisa ikut update.</small>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              ${collabCandidates.map(nm => `
+                <label style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--bg-surface);border:1px solid var(--border-light);font-size:12px;cursor:pointer;">
+                  <input type="checkbox" name="mcCollab" value="${esc(nm)}" ${curCollabsLow.includes(nm.toLowerCase()) ? 'checked' : ''}/>
+                  <span>${esc(nm)}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
         ${canWriteRevNote ? `
           <div class="form-group" id="mcRevNoteWrap" style="display:${c.status === 'revision' ? 'block' : 'none'};background:var(--warn-soft, rgba(245,158,11,0.1));padding:10px 12px;border-radius:10px;border:1px solid #D97706;">
             <label class="form-label" style="color:var(--warn-text, #B45309);">Catatan Revisi untuk Staf *</label>
@@ -3170,9 +3388,9 @@
     const id = existId || ('K' + Date.now().toString(36).toUpperCase());
     const prev = existId ? (md().contents || []).find(x => x.id === existId) : null;
     if (Store.role === 'Staf Media' && prev && prev.pic && !hasEditorialPerm(Store.user, Store.role)) {
-      const me = String((Store.user && Store.user.nama) || '').trim().toLowerCase();
-      if (String(prev.pic).trim().toLowerCase() !== me) {
-        return App.toast('Hanya PIC yang ditugaskan (' + prev.pic + '), staf dengan akses revisi/jadwal/publish, Koordinator Media, atau Admin yang dapat mengubah konten ini.', 'err');
+      const me = String((Store.user && Store.user.nama) || '').trim();
+      if (!isUserInContentTeam(prev, me)) {
+        return App.toast('Hanya PIC / tim kolaborator yang ditugaskan (' + prev.pic + '), staf dengan akses revisi/jadwal/publish, Koordinator Media, atau Admin yang dapat mengubah konten ini.', 'err');
       }
     }
     const deadline = document.getElementById('mcDeadline').value;
@@ -3194,6 +3412,9 @@
     const picVal = Store.role === 'Staf Media'
       ? ((prev && prev.pic) ? prev.pic : ((Store.user && Store.user.nama) || ''))
       : document.getElementById('mcPic').value.trim();
+    const collabVals = Array.prototype.slice.call(document.querySelectorAll('#frmPvContent input[name="mcCollab"]:checked'))
+      .map(el => el.value.trim())
+      .filter(v => v && v.toLowerCase() !== picVal.toLowerCase());
     const pendingImg = _pendingContentImg;
     const nextThumbUrl = pendingImg
       ? pendingImg.previewUrl
@@ -3211,7 +3432,7 @@
       time: (prev && prev.time) || '',
       deadline: deadline,
       pic: picVal,
-      assign: picVal,
+      assign: collabVals.join(', '),
       brief: document.getElementById('mcBrief').value.trim(),
       hasil: document.getElementById('mcHasil').value.trim(),
       publishedUrl: document.getElementById('mcPubUrl').value.trim(),
@@ -3323,13 +3544,16 @@
   window.Views.savePvIdea = function (e, existId) {
     e.preventDefault();
     const id = existId || ('I' + Date.now().toString(36).toUpperCase());
+    const prev = existId ? (md().ideas || []).find(x => x.id === existId) : null;
     const item = {
       id: id, title: document.getElementById('miTitle').value.trim(), brand: document.getElementById('miBrand').value,
       pillar: document.getElementById('miPillar').value, platform: document.getElementById('miPlat').value,
       format: document.getElementById('miFmt').value, source: document.getElementById('miSource').value.trim(),
       notes: document.getElementById('miNotes').value.trim(), adaptation: document.getElementById('miAdapt').value.trim(),
       status: document.getElementById('miStatus').value, favorite: document.getElementById('miFav').checked,
-      created_at: new Date().toISOString()
+      created_by: (prev && prev.created_by) || (Store.user && Store.user.nama) || '',
+      created_by_email: (prev && prev.created_by_email) || (Store.user && Store.user.email) || '',
+      created_at: (prev && prev.created_at) || new Date().toISOString()
     };
     Store.mutate(function (s) {
       const idx = (s.mediaData.ideas || []).findIndex(x => x.id === id);
