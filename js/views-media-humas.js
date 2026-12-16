@@ -68,7 +68,8 @@
       teams: s.teams && s.teams.length ? s.teams : ['Rina Setiawati', 'Dimas Aditya', 'Bagus Pratama'],
       staffStatusPerms: (s.staffStatusPerms && typeof s.staffStatusPerms === 'object') ? s.staffStatusPerms : {},
       attendance: Array.isArray(s.attendance) ? s.attendance : [],
-      mediaRoster: Array.isArray(s.mediaRoster) ? s.mediaRoster : []
+      mediaRoster: Array.isArray(s.mediaRoster) ? s.mediaRoster : [],
+      ideaAuthors: (s.ideaAuthors && typeof s.ideaAuthors === 'object') ? s.ideaAuthors : {}
     };
   }
 
@@ -511,8 +512,21 @@
   // ==========================================================================
   let _dashTrendMetric = 'reach';
 
-  window.Views.openStaffDetailModal = function (picName, emailHint) {
+  let _staffLogsFetchedAt = 0;
+
+  window.Views.openStaffDetailModal = function (picName, emailHint, _fromLogReload) {
     if (Store.role !== 'Super Admin' && Store.role !== 'Kepala Unit') return;
+    if (API.isLive && !_fromLogReload && (Date.now() - _staffLogsFetchedAt) > 60000) {
+      _staffLogsFetchedAt = Date.now();
+      API.call('admin.logs', {}, { silent: true }).then(function (res) {
+        if (res && res.success && Array.isArray(res.data)) {
+          Store.data.logs = res.data;
+          if (document.getElementById('modalBackdrop') && document.getElementById('modalBackdrop').classList.contains('open')) {
+            Views.openStaffDetailModal(picName, emailHint, true);
+          }
+        }
+      }).catch(function () {});
+    }
     const users = Store.data.users || [];
     const usr = users.find(u =>
       (emailHint && String(u.email || '').toLowerCase() === String(emailHint).toLowerCase()) ||
@@ -530,9 +544,11 @@
     const logs = (Store.data.logs || []).filter(l => em && String(l.email || '').toLowerCase() === em);
     const loginCount = logs.filter(l => /LOGIN/i.test(String(l.aksi || ''))).length;
     const ideaLogs = logs.filter(l => /IDEA/i.test(String(l.aksi || '') + ' ' + String(l.modul || ''))).length;
+    const ideaAuthors = mSet().ideaAuthors || {};
     const myIdeaList = (mdata.ideas || []).filter(i => {
-      const by = String(i.created_by || i.pic || '').trim().toLowerCase();
-      const byEm = String(i.created_by_email || '').trim().toLowerCase();
+      const auth = ideaAuthors[i.id] || {};
+      const by = String(i.created_by || auth.nama || i.pic || '').trim().toLowerCase();
+      const byEm = String(i.created_by_email || auth.email || '').trim().toLowerCase();
       return (em && byEm === em) || (by && by === String(picName || '').trim().toLowerCase());
     });
     const totalIdeas = Math.max(ideaLogs, myIdeaList.length);
@@ -2096,7 +2112,7 @@
                   </div>
                   <h3 style="margin:0 0 6px;font-size:15.5px;cursor:pointer;" onclick="Views.openIdeaModal('${esc(i.id)}')">${esc(i.title)}</h3>
                   <small style="color:var(--text-muted);display:block;margin-bottom:6px;">${esc(i.brand)} • ${esc(i.platform)} • ${esc(i.format)} • ${esc(i.pillar)}</small>
-                  ${i.created_by ? `<small style="color:var(--text-secondary);display:block;margin-bottom:6px;">💡 Pengusul: <strong>${esc(i.created_by)}</strong></small>` : ''}
+                  ${(() => { const au = i.created_by || ((s.ideaAuthors && s.ideaAuthors[i.id] && s.ideaAuthors[i.id].nama) || ''); return au ? `<small style="color:var(--text-secondary);display:block;margin-bottom:6px;">💡 Pengusul: <strong>${esc(au)}</strong></small>` : ''; })()}
                   <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">${esc(i.notes || i.adaptation || '-')}</p>
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
@@ -3680,15 +3696,24 @@
       created_by_email: (prev && prev.created_by_email) || (Store.user && Store.user.email) || '',
       created_at: (prev && prev.created_at) || new Date().toISOString()
     };
+    const curSet = mSet();
+    const nextAuthors = Object.assign({}, curSet.ideaAuthors || {});
+    if (item.created_by || item.created_by_email) {
+      nextAuthors[id] = { nama: item.created_by, email: item.created_by_email };
+    }
+    const nextSettings = Object.assign({}, curSet, { ideaAuthors: nextAuthors });
     Store.mutate(function (s) {
       const idx = (s.mediaData.ideas || []).findIndex(x => x.id === id);
       if (idx >= 0) s.mediaData.ideas[idx] = item;
       else s.mediaData.ideas.unshift(item);
+      if (!s.mediaData.extra) s.mediaData.extra = {};
+      s.mediaData.extra.settings = nextSettings;
     });
     App.closeModal();
     App.rerenderActive();
     App.toast('Idea disimpan!', 'ok');
     API.call('media.saveIdea', item).catch(function () {});
+    API.call('media.saveExtra', { key: 'settings_master', type: 'settings', value: nextSettings }, { silent: true }).catch(function () {});
   };
 
   window.Views.deletePvIdea = function (id) {
