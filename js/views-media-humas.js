@@ -547,6 +547,46 @@
   // ==========================================================================
   let _dashTrendMetric = 'reach';
 
+  let _backfilledIdeaAuthors = false;
+  function backfillIdeaAuthorsFromLogs() {
+    if (_backfilledIdeaAuthors) return;
+    if (Store.role !== 'Super Admin' && Store.role !== 'Kepala Unit') return;
+    const ideas = md().ideas || [];
+    const logs = Store.data.logs || [];
+    if (!ideas.length) return;
+    if (!logs.length && API.isLive) {
+      _backfilledIdeaAuthors = true;
+      API.call('admin.logs', {}, { silent: true }).then(function (res) {
+        if (res && res.success && Array.isArray(res.data)) {
+          Store.data.logs = res.data;
+          _backfilledIdeaAuthors = false;
+          backfillIdeaAuthorsFromLogs();
+        }
+      }).catch(function () {});
+      return;
+    }
+    if (!logs.length) return;
+    const curSet = mSet();
+    const authors = Object.assign({}, curSet.ideaAuthors || {});
+    let changed = false;
+    ideas.forEach(function (i) {
+      if (authors[i.id] && authors[i.id].nama) return;
+      const au = getIdeaAuthor(i);
+      if (au.nama || au.email) {
+        authors[i.id] = { nama: au.nama, email: au.email };
+        changed = true;
+      }
+    });
+    _backfilledIdeaAuthors = true;
+    if (!changed) return;
+    const val = Object.assign({}, curSet, { ideaAuthors: authors });
+    Store.mutate(function (s) {
+      if (!s.mediaData.extra) s.mediaData.extra = {};
+      s.mediaData.extra.settings = val;
+    });
+    if (API.isLive) API.call('media.saveExtra', { key: 'settings_master', type: 'settings', value: val }, { silent: true }).catch(function () {});
+  }
+
   let _staffLogsFetchedAt = 0;
 
   window.Views.openStaffDetailModal = function (picName, emailHint, _fromLogReload) {
@@ -556,6 +596,7 @@
       API.call('admin.logs', {}, { silent: true }).then(function (res) {
         if (res && res.success && Array.isArray(res.data)) {
           Store.data.logs = res.data;
+          backfillIdeaAuthorsFromLogs();
           if (document.getElementById('modalBackdrop') && document.getElementById('modalBackdrop').classList.contains('open')) {
             Views.openStaffDetailModal(picName, emailHint, true);
           }
@@ -712,6 +753,7 @@
 
     // Rekap Progres & Perkembangan Anggota Media (Staf Media + Koordinator Media)
     syncMediaRosterIfAdmin();
+    backfillIdeaAuthorsFromLogs();
     const isMediaLead = ['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role);
     const canSeeStaffDetail = (Store.role === 'Super Admin' || Store.role === 'Kepala Unit');
     const staffProgress = [];
