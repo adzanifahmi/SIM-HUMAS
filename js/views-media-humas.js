@@ -88,6 +88,11 @@
     return STATUS_LIST.filter(st => saved.includes(st));
   }
 
+  function hasEditorialPerm(userObj, roleHint) {
+    const allowed = getAllowedStatusesForUser(userObj, roleHint);
+    return allowed.includes('revision') || allowed.includes('scheduled') || allowed.includes('published');
+  }
+
   function getLatestRevisionNote(contentId, contentObj) {
     const notes = (md().notes || []).filter(n => n.contentId === contentId && /^\[REVISI\]/i.test(String(n.text || '')));
     if (notes.length) {
@@ -2916,8 +2921,8 @@
   window.Views.onContentStatusChange = function (val, isNew) {
     const revWrap = document.getElementById('mcRevNoteWrap');
     const revInp = document.getElementById('mcRevNote');
-    const isLead = ['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role);
-    if (revWrap && isLead) {
+    const canRevise = getAllowedStatusesForUser(Store.user, Store.role).includes('revision');
+    if (revWrap && canRevise) {
       const show = (val === 'revision');
       revWrap.style.display = show ? 'block' : 'none';
       if (revInp) revInp.required = show;
@@ -2941,11 +2946,12 @@
 
     const isStafMedia = Store.role === 'Staf Media';
     const isLead = ['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role);
+    const canEditOthers = isLead || hasEditorialPerm(Store.user, Store.role);
     const curUserName = String((Store.user && Store.user.nama) || '').trim().toLowerCase();
     const fixedPic = cur
       ? String(c.pic || '').trim()
       : (isStafMedia ? ((Store.user && Store.user.nama) || '') : (prefill && prefill.pic ? prefill.pic : ''));
-    const canEditContent = isLead || !cur || !fixedPic || fixedPic.toLowerCase() === curUserName;
+    const canEditContent = canEditOthers || !cur || !fixedPic || fixedPic.toLowerCase() === curUserName;
     const stafMediaUsers = (Store.data.users || [])
       .filter(u => (u.peran === 'Staf Media' || u.role === 'Staf Media') && (u.nama || u.email))
       .map(u => String(u.nama || u.email).trim())
@@ -2953,6 +2959,7 @@
     const picOptions = stafMediaUsers.slice();
     if (fixedPic && !picOptions.includes(fixedPic)) picOptions.unshift(fixedPic);
     const allowedStatuses = getAllowedStatusesForUser(Store.user, Store.role);
+    const canWriteRevNote = allowedStatuses.includes('revision');
     const revNoteInfo = cur && cur.status === 'revision' ? getLatestRevisionNote(cur.id, cur) : null;
     const campVal = cur ? (c.campaignId || '__none__') : (c.campaignId || '');
 
@@ -3035,7 +3042,7 @@
                 </select>`}
           </div>
         </div>
-        ${isLead ? `
+        ${canWriteRevNote ? `
           <div class="form-group" id="mcRevNoteWrap" style="display:${c.status === 'revision' ? 'block' : 'none'};background:var(--warn-soft, rgba(245,158,11,0.1));padding:10px 12px;border-radius:10px;border:1px solid #D97706;">
             <label class="form-label" style="color:var(--warn-text, #B45309);">Catatan Revisi untuk Staf *</label>
             <textarea class="textarea" id="mcRevNote" rows="2" placeholder="Tuliskan bagian yang perlu direvisi oleh staf..." ${c.status === 'revision' ? 'required' : ''}>${esc(revNoteInfo ? revNoteInfo.text : '')}</textarea>
@@ -3082,10 +3089,10 @@
     e.preventDefault();
     const id = existId || ('K' + Date.now().toString(36).toUpperCase());
     const prev = existId ? (md().contents || []).find(x => x.id === existId) : null;
-    if (Store.role === 'Staf Media' && prev && prev.pic) {
+    if (Store.role === 'Staf Media' && prev && prev.pic && !hasEditorialPerm(Store.user, Store.role)) {
       const me = String((Store.user && Store.user.nama) || '').trim().toLowerCase();
       if (String(prev.pic).trim().toLowerCase() !== me) {
-        return App.toast('Hanya PIC yang ditugaskan (' + prev.pic + '), Koordinator Media, atau Admin yang dapat mengubah konten ini.', 'err');
+        return App.toast('Hanya PIC yang ditugaskan (' + prev.pic + '), staf dengan akses revisi/jadwal/publish, Koordinator Media, atau Admin yang dapat mengubah konten ini.', 'err');
       }
     }
     const deadline = document.getElementById('mcDeadline').value;
@@ -3104,7 +3111,9 @@
       revNoteEl.focus();
       return App.toast('Tuliskan catatan revisi untuk staf terlebih dahulu.', 'warn');
     }
-    const picVal = Store.role === 'Staf Media' && Store.user ? Store.user.nama : document.getElementById('mcPic').value.trim();
+    const picVal = Store.role === 'Staf Media'
+      ? ((prev && prev.pic) ? prev.pic : ((Store.user && Store.user.nama) || ''))
+      : document.getElementById('mcPic').value.trim();
     const item = {
       id: id,
       title: document.getElementById('mcTitle').value.trim(),
