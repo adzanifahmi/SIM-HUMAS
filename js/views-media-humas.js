@@ -291,7 +291,11 @@
       const rn = getLatestRevisionNote(c.id, c);
       alerts.push({ kind: 'Revisi', cls: 'pill-warn', item: c, msg: rn ? ('Catatan revisi: ' + rn.text) : 'Memerlukan revisi sebelum dijadwalkan.' });
     });
-    contents.filter(c => c.status === 'content_done').forEach(c => alerts.push({ kind: 'Siap Review', cls: 'pill-info', item: c, msg: 'Hasil konten selesai, siap ditinjau & dijadwalkan.' }));
+    contents.filter(c => c.status === 'content_done').forEach(c => {
+      if (!overduePost.some(x => x.id === c.id) && !lateDeadline.some(x => x.id === c.id)) {
+        alerts.push({ kind: 'Siap Review', cls: 'pill-info', item: c, msg: 'Hasil konten selesai, siap ditinjau & dijadwalkan.' });
+      }
+    });
 
     // Performance bulan ini
     const pubMonth = contents.filter(c => c.status === 'published' && ((c.date || '').startsWith(ym) || !c.date));
