@@ -2931,7 +2931,64 @@
     if (isNew && val) Views.advanceContentField('mcDeadline');
   };
 
+  let _pendingContentImg = null;
+  let _removedContentImg = false;
+
+  window.Views.previewContentImage = function (src) {
+    if (!src) return;
+    let lb = document.getElementById('mcImgLightbox');
+    if (lb) lb.remove();
+    lb = document.createElement('div');
+    lb.id = 'mcImgLightbox';
+    lb.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:12px;';
+    lb.onclick = function (e) { if (e.target === lb) lb.remove(); };
+    lb.innerHTML = `
+      <img src="${esc(src)}" alt="Preview Konten" style="max-width:94vw;max-height:82vh;border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,0.45);object-fit:contain;background:#fff;"/>
+      <div style="display:flex;gap:10px;">
+        <a href="${esc(src)}" target="_blank" rel="noopener" class="btn btn-gold btn-sm">Buka di Tab Baru</a>
+        <button type="button" class="btn btn-outline btn-sm" style="background:#fff;color:#0F172A;" onclick="document.getElementById('mcImgLightbox').remove()">Tutup</button>
+      </div>
+    `;
+    document.body.appendChild(lb);
+  };
+
+  window.Views.onContentImageSelect = async function (inp) {
+    const f = inp && inp.files && inp.files[0];
+    if (!f) return;
+    if (!/^image\//i.test(f.type)) {
+      inp.value = '';
+      return App.toast('Harap pilih file gambar (JPG/PNG/WEBP).', 'warn');
+    }
+    const item = await compressImageFile(f);
+    _pendingContentImg = item;
+    _removedContentImg = false;
+    const wrap = document.getElementById('mcImgPreviewWrap');
+    if (wrap) {
+      wrap.innerHTML = `
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <img src="${esc(item.previewUrl)}" alt="Preview" onclick="Views.previewContentImage('${esc(item.previewUrl)}')" style="width:110px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--border-light);cursor:pointer;" title="Klik untuk perbesar"/>
+          <div style="min-width:0;flex:1;">
+            <strong style="display:block;font-size:12.5px;">${esc(item.name)}</strong>
+            <small style="color:var(--ok-text, #15803D);display:block;">Siap diunggah saat klik Simpan Konten • Klik gambar untuk perbesar</small>
+            <button type="button" class="btn btn-danger-outline btn-xs" style="margin-top:6px;" onclick="Views.removeContentImage()">Hapus Gambar</button>
+          </div>
+        </div>
+      `;
+    }
+  };
+
+  window.Views.removeContentImage = function () {
+    _pendingContentImg = null;
+    _removedContentImg = true;
+    const inp = document.getElementById('mcImgFile');
+    if (inp) inp.value = '';
+    const wrap = document.getElementById('mcImgPreviewWrap');
+    if (wrap) wrap.innerHTML = '<small style="color:var(--text-muted);">Belum ada gambar diunggah.</small>';
+  };
+
   window.Views.openContentModal = function (id, presetDate, prefill) {
+    _pendingContentImg = null;
+    _removedContentImg = false;
     const d = md();
     const s = mSet();
     const cur = id ? (d.contents || []).find(x => x.id === id) : null;
@@ -3049,6 +3106,29 @@
           </div>
         ` : ''}
         <div class="form-group"><label class="form-label">Brief Konten</label><textarea class="textarea" id="mcBrief" rows="2">${esc(c.brief)}</textarea></div>
+        <div class="form-group" style="background:var(--bg-subtle);padding:12px;border-radius:10px;border:1px solid var(--border-light);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <label class="form-label" style="margin:0;">Gambar / Pratinjau Desain Konten</label>
+            ${canEditContent ? `
+              <label class="btn btn-outline btn-xs" style="cursor:pointer;margin:0;">
+                ${icon('upload')} ${c.status === 'revision' ? 'Upload Ulang Gambar Revisi' : (c.thumb_url ? 'Ganti Gambar' : 'Upload Gambar')}
+                <input type="file" id="mcImgFile" accept="image/*" style="display:none;" onchange="Views.onContentImageSelect(this)"/>
+              </label>
+            ` : ''}
+          </div>
+          <div id="mcImgPreviewWrap">
+            ${c.thumb_url ? `
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                <img src="${esc(c.thumb_url)}" alt="Desain Konten" onclick="Views.previewContentImage('${esc(c.thumb_url)}')" style="width:110px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--border-light);cursor:pointer;background:#fff;" title="Klik untuk perbesar"/>
+                <div style="min-width:0;flex:1;">
+                  <strong style="display:block;font-size:12.5px;">Gambar Desain Terlampir</strong>
+                  <small style="color:var(--text-muted);display:block;">Klik gambar untuk melihat ukuran penuh (cek Koordinator / Admin).</small>
+                  ${canEditContent ? `<button type="button" class="btn btn-danger-outline btn-xs" style="margin-top:6px;" onclick="Views.removeContentImage()">Hapus Gambar</button>` : ''}
+                </div>
+              </div>
+            ` : `<small style="color:var(--text-muted);">Belum ada gambar diunggah. Unggah desain/draft agar bisa langsung dicek Koordinator atau Admin Darurat.</small>`}
+          </div>
+        </div>
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Link Hasil Konten (Drive/Canva/Figma)</label><input class="input" id="mcHasil" value="${esc(c.hasil)}" placeholder="https://..."/></div>
           <div class="form-group"><label class="form-label">Published URL</label><input class="input" id="mcPubUrl" value="${esc(c.publishedUrl)}" placeholder="https://..."/></div>
@@ -3114,6 +3194,10 @@
     const picVal = Store.role === 'Staf Media'
       ? ((prev && prev.pic) ? prev.pic : ((Store.user && Store.user.nama) || ''))
       : document.getElementById('mcPic').value.trim();
+    const pendingImg = _pendingContentImg;
+    const nextThumbUrl = pendingImg
+      ? pendingImg.previewUrl
+      : (_removedContentImg ? '' : String((prev && prev.thumb_url) || ''));
     const item = {
       id: id,
       title: document.getElementById('mcTitle').value.trim(),
@@ -3131,6 +3215,7 @@
       brief: document.getElementById('mcBrief').value.trim(),
       hasil: document.getElementById('mcHasil').value.trim(),
       publishedUrl: document.getElementById('mcPubUrl').value.trim(),
+      thumb_url: nextThumbUrl,
       caption: document.getElementById('mcCaption').value.trim(),
       hashtags: document.getElementById('mcHashtags').value.trim(),
       revisionNote: statusVal === 'revision' ? (revNoteText || (prev && prev.revisionNote) || '') : '',
@@ -3141,6 +3226,8 @@
       shares: Number((prev && prev.shares) || 0),
       saves: Number((prev && prev.saves) || 0)
     };
+    _pendingContentImg = null;
+    _removedContentImg = false;
     Store.mutate(function (s) {
       const idx = (s.mediaData.contents || []).findIndex(x => x.id === id);
       if (idx >= 0) s.mediaData.contents[idx] = item;
@@ -3163,8 +3250,22 @@
     });
     App.closeModal();
     App.rerenderActive();
-    App.toast(statusVal === 'revision' ? 'Status diubah ke Revisi & catatan dikirim ke staf!' : ('Konten "' + item.title + '" disimpan!'), 'ok');
-    API.call('media.saveContent', item).catch(function () {});
+    App.toast(statusVal === 'revision' ? 'Status diubah ke Revisi & catatan dikirim ke staf!' : (pendingImg ? 'Konten & gambar sedang disimpan ke Drive...' : ('Konten "' + item.title + '" disimpan!')), 'ok');
+    const apiPayload = Object.assign({}, item);
+    if (pendingImg && pendingImg.base64) {
+      apiPayload.thumb_url = '';
+      apiPayload.fileBase64 = pendingImg.base64;
+      apiPayload.fileName = 'konten-' + id + '-' + (pendingImg.name || 'desain.jpg');
+      apiPayload.fileMime = pendingImg.mimeType || 'image/jpeg';
+    }
+    API.call('media.saveContent', apiPayload).then(function (res) {
+      if (res && res.success && res.data && res.data.thumb_url) {
+        Store.mutate(function (s) {
+          const idx = (s.mediaData.contents || []).findIndex(x => x.id === id);
+          if (idx >= 0) s.mediaData.contents[idx].thumb_url = res.data.thumb_url;
+        });
+      }
+    }).catch(function () {});
     if (revNoteText) {
       API.call('media.addNote', { contentId: id, text: '[REVISI] ' + revNoteText }, { silent: true }).catch(function () {});
     }
