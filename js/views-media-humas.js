@@ -2141,15 +2141,44 @@
   let _ideaView = 'gallery';
   let _ideaF = { q: '', pil: '', st: '', plat: '', fav: '' };
 
+  let _normalizedIdeaTitles = false;
+  function uppercaseExistingIdeasIfNeeded() {
+    if (_normalizedIdeaTitles) return;
+    _normalizedIdeaTitles = true;
+    const ideas = md().ideas || [];
+    const changed = [];
+    ideas.forEach(function (i) {
+      const up = String(i.title || '').trim().toUpperCase();
+      if (up && i.title !== up) {
+        i.title = up;
+        changed.push(Object.assign({}, i));
+      }
+    });
+    if (changed.length) {
+      Store.mutate(function (s) {
+        (s.mediaData.ideas || []).forEach(function (i) {
+          const up = String(i.title || '').trim().toUpperCase();
+          if (up && i.title !== up) i.title = up;
+        });
+      });
+      if (API.isLive && Store.isInternal()) {
+        changed.forEach(function (item) {
+          API.call('media.saveIdea', item, { silent: true }).catch(function () {});
+        });
+      }
+    }
+  }
+
   window.Views['media-ideas'] = function () {
     backfillIdeaAuthorsFromLogs();
+    uppercaseExistingIdeasIfNeeded();
     const d = md();
     const s = mSet();
     const list = (d.ideas || []).filter(i => {
       if (_ideaF.q && !((i.title || '') + ' ' + (i.brand || '') + ' ' + (i.notes || '')).toLowerCase().includes(_ideaF.q.toLowerCase())) return false;
       if (_ideaF.pil && i.pillar !== _ideaF.pil) return false;
       if (_ideaF.st && i.status !== _ideaF.st) return false;
-      if (_ideaF.plat && i.platform !== _ideaF.plat) return false;
+      if (_ideaF.plat && !String(i.platform || '').toLowerCase().split(',').map(x => x.trim()).includes(_ideaF.plat.toLowerCase())) return false;
       if (_ideaF.fav === 'yes' && !i.favorite) return false;
       return true;
     });
@@ -3760,11 +3789,24 @@
         ` : ''}
         <fieldset ${!canEditCore ? 'disabled' : ''} style="border:none;padding:0;margin:0;">
           <div class="grid grid-2">
-            <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Judul Idea *</label><input class="input" id="miTitle" required value="${esc(it.title)}"/></div>
+            <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Judul Idea * <small style="color:var(--text-muted);font-weight:400;">(otomatis HURUF BESAR saat disimpan)</small></label><input class="input" id="miTitle" required value="${esc(String(it.title || '').toUpperCase())}" style="text-transform:uppercase;"/></div>
             <div class="form-group"><label class="form-label">Brand / Akun</label><select class="select" id="miBrand">${s.accounts.map(a => `<option value="${esc(a)}" ${it.brand === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}<option value="General" ${it.brand === 'General' ? 'selected' : ''}>General</option></select></div>
             <div class="form-group"><label class="form-label">Content Pillar</label><select class="select" id="miPillar">${s.pillars.map(p => `<option value="${esc(p)}" ${it.pillar === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
-            <div class="form-group"><label class="form-label">Platform</label><select class="select" id="miPlat">${s.platforms.map(p => `<option value="${esc(p)}" ${it.platform === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
-            <div class="form-group"><label class="form-label">Format</label><select class="select" id="miFmt">${s.formats.map(f => `<option value="${esc(f)}" ${it.format === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
+            <div class="form-group" style="grid-column:1/-1;">
+              <label class="form-label">Platform / Sosmed (bisa pilih lebih dari 1) *</label>
+              ${(() => {
+                const selectedPlats = String(it.platform || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+                return `<div style="display:flex;flex-wrap:wrap;gap:8px;padding:8px 10px;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:10px;">
+                  ${s.platforms.map(p => `
+                    <label style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--bg-surface);border:1px solid var(--border-light);font-size:12.5px;cursor:pointer;">
+                      <input type="checkbox" name="miPlat" value="${esc(p)}" ${selectedPlats.includes(p.toLowerCase()) ? 'checked' : ''}/>
+                      <span>${esc(p)}</span>
+                    </label>
+                  `).join('')}
+                </div>`;
+              })()}
+            </div>
+            <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Format</label><select class="select" id="miFmt">${s.formats.map(f => `<option value="${esc(f)}" ${it.format === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
             <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Source / Link Referensi</label><input class="input" id="miSource" value="${esc(it.source)}" placeholder="https://..."/></div>
             <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Catatan</label><textarea class="textarea" id="miNotes" rows="2">${esc(it.notes)}</textarea></div>
           </div>
@@ -3795,12 +3837,17 @@
       (prevAuth.nama && meNama && prevAuth.nama.toLowerCase() === meNama);
     const canEditCore = !prev || isProposer || (Store.role === 'Super Admin' || Store.role === 'Kepala Unit');
 
+    const pickedPlats = Array.prototype.slice.call(document.querySelectorAll('#frmPvIdea input[name="miPlat"]:checked')).map(el => el.value.trim()).filter(Boolean);
+    if (canEditCore && !pickedPlats.length) {
+      return App.toast('Pilih minimal 1 Platform / Sosmed.', 'warn');
+    }
+
     const item = {
       id: id,
-      title: canEditCore ? document.getElementById('miTitle').value.trim() : prev.title,
+      title: String(canEditCore ? document.getElementById('miTitle').value.trim() : prev.title).toUpperCase(),
       brand: canEditCore ? document.getElementById('miBrand').value : prev.brand,
       pillar: canEditCore ? document.getElementById('miPillar').value : prev.pillar,
-      platform: canEditCore ? document.getElementById('miPlat').value : prev.platform,
+      platform: canEditCore ? pickedPlats.join(', ') : prev.platform,
       format: canEditCore ? document.getElementById('miFmt').value : prev.format,
       source: canEditCore ? document.getElementById('miSource').value.trim() : (prev.source || ''),
       notes: canEditCore ? document.getElementById('miNotes').value.trim() : (prev.notes || ''),
@@ -3862,7 +3909,7 @@
       _ideaId: idea.id,
       title: idea.title,
       account: idea.brand === 'General' ? mSet().accounts[0] : idea.brand,
-      platform: idea.platform,
+      platform: String(idea.platform || '').split(',')[0].trim() || mSet().platforms[0],
       type: idea.format,
       pillar: idea.pillar,
       brief: [idea.notes, idea.adaptation].filter(Boolean).join('\n\n')
@@ -4555,7 +4602,12 @@
         }
       });
       if (stale.length) {
-        Store.save();
+        Store.mutate(function (s) {
+          (s.kegiatan || []).forEach(function (k) {
+            const nextSt = window.UIHelpers.resolveAgendaStatus(k);
+            if (k.status !== nextSt) k.status = nextSt;
+          });
+        });
         if (API.isLive && Store.isInternal()) {
           stale.forEach(function (item) {
             API.call('kegiatan.update', { id: item.id, nama: item.nama, kategori: item.kategori, status: item.status, tanggal: item.tanggal, lokasi: item.lokasi }).catch(function () {});
