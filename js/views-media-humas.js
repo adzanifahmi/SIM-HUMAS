@@ -2941,7 +2941,11 @@
 
     const isStafMedia = Store.role === 'Staf Media';
     const isLead = ['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role);
-    const fixedPic = isStafMedia ? ((Store.user && Store.user.nama) || c.pic || '') : (cur ? c.pic : (prefill && prefill.pic ? prefill.pic : ''));
+    const curUserName = String((Store.user && Store.user.nama) || '').trim().toLowerCase();
+    const fixedPic = cur
+      ? String(c.pic || '').trim()
+      : (isStafMedia ? ((Store.user && Store.user.nama) || '') : (prefill && prefill.pic ? prefill.pic : ''));
+    const canEditContent = isLead || !cur || !fixedPic || fixedPic.toLowerCase() === curUserName;
     const stafMediaUsers = (Store.data.users || [])
       .filter(u => (u.peran === 'Staf Media' || u.role === 'Staf Media') && (u.nama || u.email))
       .map(u => String(u.nama || u.email).trim())
@@ -2952,14 +2956,20 @@
     const revNoteInfo = cur && cur.status === 'revision' ? getLatestRevisionNote(cur.id, cur) : null;
     const campVal = cur ? (c.campaignId || '__none__') : (c.campaignId || '');
 
-    App.openModal(cur ? 'Detail & Edit Konten' : 'Konten Baru', `
+    App.openModal(cur ? (canEditContent ? 'Detail & Edit Konten' : 'Detail Konten (Hanya Baca)') : 'Konten Baru', `
       <form id="frmPvContent" onsubmit="Views.savePvContent(event, '${esc(c.id)}', '${esc((prefill && prefill._ideaId) || '')}')">
+        ${!canEditContent ? `
+          <div style="padding:10px 14px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-light);margin-bottom:14px;font-size:13px;color:var(--text-secondary);">
+            🔒 Konten ini ditugaskan ke <strong>${esc(fixedPic)}</strong>. Hanya PIC yang ditugaskan, Koordinator Media, atau Admin yang dapat mengubah konten ini.
+          </div>
+        ` : ''}
         ${revNoteInfo ? `
           <div style="padding:10px 14px;border-radius:10px;background:var(--warn-soft, rgba(245,158,11,0.12));border:1px solid #D97706;margin-bottom:14px;">
             <strong style="display:block;font-size:13px;color:var(--warn-text, #B45309);">⚠️ Catatan Revisi dari ${esc(revNoteInfo.by)}</strong>
             <div style="font-size:13px;margin-top:4px;white-space:pre-wrap;">${esc(revNoteInfo.text)}</div>
           </div>
         ` : ''}
+        <fieldset ${!canEditContent ? 'disabled' : ''} style="border:none;padding:0;margin:0;">
         <div class="grid grid-2">
           <div class="form-group" style="grid-column:1/-1;">
             <label class="form-label">Judul Konten *</label>
@@ -3038,6 +3048,7 @@
         </div>
         <div class="form-group"><label class="form-label">Caption</label><textarea class="textarea" id="mcCaption" rows="2">${esc(c.caption)}</textarea></div>
         <div class="form-group"><label class="form-label">Hashtag</label><input class="input" id="mcHashtags" value="${esc(c.hashtags)}"/></div>
+        </fieldset>
 
         ${cur ? `
           <div style="border-top:1px solid var(--border-light);padding-top:10px;">
@@ -3054,8 +3065,8 @@
       </form>
     `, `
       ${cur && Store.canDelete() ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.deletePvContent('${esc(cur.id)}')">Hapus</button>` : ''}
-      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
-      <button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmPvContent').requestSubmit()">Simpan Konten</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">${canEditContent ? 'Batal' : 'Tutup'}</button>
+      ${canEditContent ? `<button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmPvContent').requestSubmit()">Simpan Konten</button>` : ''}
     `);
     if (isNew) setTimeout(() => { const t = document.getElementById('mcTitle'); if (t) t.focus(); }, 80);
   };
@@ -3071,6 +3082,12 @@
     e.preventDefault();
     const id = existId || ('K' + Date.now().toString(36).toUpperCase());
     const prev = existId ? (md().contents || []).find(x => x.id === existId) : null;
+    if (Store.role === 'Staf Media' && prev && prev.pic) {
+      const me = String((Store.user && Store.user.nama) || '').trim().toLowerCase();
+      if (String(prev.pic).trim().toLowerCase() !== me) {
+        return App.toast('Hanya PIC yang ditugaskan (' + prev.pic + '), Koordinator Media, atau Admin yang dapat mengubah konten ini.', 'err');
+      }
+    }
     const deadline = document.getElementById('mcDeadline').value;
     const rawCamp = document.getElementById('mcCamp').value;
     const accVal = document.getElementById('mcAcc').value;
