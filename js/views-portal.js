@@ -21,7 +21,7 @@ window.Views = window.Views || {};
   function statusPill(st) {
     const s = String(st || '');
     if (/disetujui|selesai|terbit|diterima|baik|siap publikasi|viral|unggulan/i.test(s)) return '<span class="pill pill-ok">' + esc(s) + '</span>';
-    if (/revisi|menunggu|ringan|hari ini|dalam pengerjaan|antrean/i.test(s)) return '<span class="pill pill-warn">' + esc(s) + '</span>';
+    if (/revisi|menunggu|ringan|hari ini|dalam pengerjaan|antrean|berlangsung/i.test(s)) return '<span class="pill pill-warn">' + esc(s) + '</span>';
     if (/dibatalkan|ditolak|urgent|berat|sedang|prioritas|pemeliharaan/i.test(s)) return '<span class="pill pill-err">' + esc(s) + '</span>';
     return '<span class="pill pill-info">' + esc(s) + '</span>';
   }
@@ -246,7 +246,26 @@ window.Views = window.Views || {};
     return html;
   }
 
-  window.UIHelpers = { esc: esc, statusPill: statusPill, originPill: originPill, makeTicketQrSvg: makeTicketQrSvg, makeBarcodeSvg: makeBarcodeSvg, qrSvg: qrSvg, qrMatrix: qrMatrix, parseTiketMeta: parseTiketMeta, renderTiketMetaBox: renderTiketMetaBox };
+  function getLocalTodayStr() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + d;
+  }
+
+  function resolveAgendaStatus(item) {
+    const rawTgl = String((item && item.tanggal) || '').trim();
+    const m = rawTgl.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (!m) return String((item && item.status) || 'Terjadwal');
+    const tgl = m[1];
+    const today = getLocalTodayStr();
+    if (tgl > today) return 'Terjadwal';
+    if (tgl === today) return 'Berlangsung';
+    return 'Selesai';
+  }
+
+  window.UIHelpers = { esc: esc, statusPill: statusPill, originPill: originPill, makeTicketQrSvg: makeTicketQrSvg, makeBarcodeSvg: makeBarcodeSvg, qrSvg: qrSvg, qrMatrix: qrMatrix, parseTiketMeta: parseTiketMeta, renderTiketMetaBox: renderTiketMetaBox, getLocalTodayStr: getLocalTodayStr, resolveAgendaStatus: resolveAgendaStatus };
 
   window.Views.validateSuratPdf = function (inp) {
     const f = inp && inp.files && inp.files[0];
@@ -477,7 +496,7 @@ window.Views = window.Views || {};
             </div>
             <div class="grid grid-3 mb-24">
               ${pubEvents.length ? pubEvents.map(k => {
-                const st = String(k.status || 'Terjadwal');
+                const st = resolveAgendaStatus(k);
                 const pillCls = st === 'Selesai' ? 'pill-ok' : (st === 'Berlangsung' ? 'pill-warn' : 'pill-info');
                 return `
                   <div class="card card-hover agenda-card-contrast">

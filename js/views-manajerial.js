@@ -295,7 +295,7 @@ window.Views = window.Views || {};
                     <strong style="font-size:13.5px;display:block;">${esc(k.lokasi)}</strong>
                     <small style="color:var(--text-secondary);">${esc(k.nama)}</small>
                   </div>
-                  ${pill(k.status)}
+                  ${pill(window.UIHelpers.resolveAgendaStatus(k))}
                 </div>
               `).join('')}
             </div>

@@ -3322,7 +3322,7 @@
             ${d.kegiatan.length ? d.kegiatan.map(k => `
               <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
                 <div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">${pill(k.status)}<small>${esc(k.kategori)}</small></div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">${pill(window.UIHelpers.resolveAgendaStatus(k))}<small>${esc(k.kategori)}</small></div>
                   <h3 style="margin:0 0 6px;font-size:15px;">${esc(k.nama)}</h3>
                   <small style="color:var(--text-secondary);display:block;">${icon('map-pin')} ${esc(k.lokasi)} • ${esc(k.tanggal)}</small>
                 </div>
@@ -3340,7 +3340,27 @@
 
   window.Views.setHumasTab = function (t) { _humasTab = t; App.rerenderActive(); };
   let _autoSyncedBeritaDates = false;
+  let _autoSyncedAgendaStatus = false;
   window.Views.autoSyncBeritaDatesIfNeeded = function () {
+    if (!_autoSyncedAgendaStatus && Store.data && Array.isArray(Store.data.kegiatan)) {
+      _autoSyncedAgendaStatus = true;
+      const stale = [];
+      Store.data.kegiatan.forEach(function (k) {
+        const nextSt = window.UIHelpers.resolveAgendaStatus(k);
+        if (k.status !== nextSt) {
+          k.status = nextSt;
+          stale.push(Object.assign({}, k));
+        }
+      });
+      if (stale.length) {
+        Store.save();
+        if (API.isLive && Store.isInternal()) {
+          stale.forEach(function (item) {
+            API.call('kegiatan.update', { id: item.id, nama: item.nama, kategori: item.kategori, status: item.status, tanggal: item.tanggal, lokasi: item.lokasi }).catch(function () {});
+          });
+        }
+      }
+    }
     if (_autoSyncedBeritaDates || !API.isLive || !Store.isInternal()) return;
     const list = (Store.data && Store.data.berita) || [];
     const needsSync = list.some(b => /^https?:\/\//i.test(String(b.isi || '')) && (!b.tgl_terbit || b.tgl_terbit === '2020-01-01' || b.tgl_terbit === '2026-12-14'));
@@ -3481,19 +3501,29 @@
     }
   };
 
+  window.Views.onAgendaDateChange = function () {
+    const tglEl = document.getElementById('agTgl');
+    const stEl = document.getElementById('agStatus');
+    if (tglEl && stEl) {
+      stEl.value = window.UIHelpers.resolveAgendaStatus({ tanggal: tglEl.value });
+    }
+  };
+
   window.Views.openAddAgendaModal = function (id) {
     const existing = id ? (Store.data.kegiatan || []).find(x => x.id === id) : null;
     const katOpts = ['Konferensi Pers', 'Liputan', 'Kerja Sama', 'Seremonial', 'Publikasi'];
     const stOpts = ['Terjadwal', 'Berlangsung', 'Selesai'];
+    const initTgl = existing && existing.tanggal ? existing.tanggal : window.UIHelpers.getLocalTodayStr();
+    const initStatus = window.UIHelpers.resolveAgendaStatus({ tanggal: initTgl });
     App.openModal(existing ? 'Edit Agenda & Event Kehumasan' : 'Tambah Agenda & Event Kehumasan', `
       <form id="frmAgenda" onsubmit="Views.saveNewAgenda(event, '${esc(id || '')}')">
         <div class="form-group"><label class="form-label">Nama Agenda / Event *</label><input class="input" id="agNama" required value="${esc(existing ? existing.nama : '')}" placeholder="Contoh: Konferensi Pers PMB 2027"/></div>
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Kategori</label><select class="select" id="agKat">${katOpts.map(o => `<option ${existing && existing.kategori === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label">Status</label><select class="select" id="agStatus">${stOpts.map(o => `<option ${existing && existing.status === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Status (Otomatis sesuai tanggal)</label><select class="select" id="agStatus" disabled>${stOpts.map(o => `<option ${initStatus === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
         </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Tanggal *</label><input type="date" class="input" id="agTgl" required value="${esc(existing && existing.tanggal ? existing.tanggal : new Date().toISOString().slice(0, 10))}"/></div>
+          <div class="form-group"><label class="form-label">Tanggal *</label><input type="date" class="input" id="agTgl" required value="${esc(initTgl)}" oninput="Views.onAgendaDateChange()" onchange="Views.onAgendaDateChange()"/></div>
           <div class="form-group"><label class="form-label">Lokasi *</label><input class="input" id="agLokasi" required value="${esc(existing ? existing.lokasi : '')}" placeholder="Contoh: Auditorium IAIHM"/></div>
         </div>
       </form>
@@ -3508,12 +3538,13 @@
     e.preventDefault();
     const isEdit = !!editId;
     const tempId = editId || ('EVT-' + Date.now().toString().slice(-4));
+    const agTgl = document.getElementById('agTgl').value;
     const item = {
       id: tempId,
       nama: document.getElementById('agNama').value.trim(),
       kategori: document.getElementById('agKat').value,
-      status: document.getElementById('agStatus').value,
-      tanggal: document.getElementById('agTgl').value,
+      status: window.UIHelpers.resolveAgendaStatus({ tanggal: agTgl }),
+      tanggal: agTgl,
       lokasi: document.getElementById('agLokasi').value.trim()
     };
     Store.mutate(function (s) {
