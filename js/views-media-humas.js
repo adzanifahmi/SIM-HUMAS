@@ -3922,14 +3922,43 @@
     const accList = (s.accounts && s.accounts.length) ? s.accounts : ['Kampus Official'];
     const cur = id ? (d.campaigns || []).find(x => x.id === id) : null;
     const c = cur || { id: '', name: '', brand: accList[0], client: '', pic: (Store.user && Store.user.nama) || '', color: s.colors[0], start: todayIso(), end: '', budget: 0, target: 8, status: 'active', platforms: ['Instagram'], notes: '' };
-    const brandOpts = (c.brand && accList.indexOf(c.brand) === -1) ? [c.brand].concat(accList) : accList;
+    const selectedBrands = String(c.brand || '').split(',').map(x => x.trim()).filter(Boolean);
+    const brandOpts = accList.slice();
+    selectedBrands.forEach(b => { if (!brandOpts.some(x => x.toLowerCase() === b.toLowerCase())) brandOpts.push(b); });
+
+    const teamNames = getMediaTeamNames(true);
+    const picBase = teamNames.length ? teamNames : (s.teams && s.teams.length ? s.teams : []);
+    const selectedPics = String(c.pic || '').split(',').map(x => x.trim()).filter(Boolean);
+    const picOpts = picBase.slice();
+    selectedPics.forEach(p => { if (!picOpts.some(x => x.toLowerCase() === p.toLowerCase())) picOpts.push(p); });
+
     App.openModal(cur ? 'Edit Campaign' : 'Campaign Baru', `
       <form id="frmPvCamp" onsubmit="Views.savePvCampaign(event, '${esc(c.id)}')">
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Nama Campaign *</label><input class="input" id="mkName" required value="${esc(c.name)}"/></div>
-          <div class="form-group"><label class="form-label">Brand / Akun *</label><select class="select" id="mkBrand" required>${brandOpts.map(a => `<option value="${esc(a)}" ${c.brand === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div>
           <div class="form-group"><label class="form-label">Klien / Unit</label><input class="input" id="mkClient" value="${esc(c.client)}"/></div>
-          <div class="form-group"><label class="form-label">PIC</label><input class="input" id="mkPic" value="${esc(c.pic)}"/></div>
+          <div class="form-group" style="grid-column:1/-1;">
+            <label class="form-label">Brand / Akun (bisa pilih lebih dari 1) *</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;padding:8px 10px;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:10px;">
+              ${brandOpts.map(a => `
+                <label style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--bg-surface);border:1px solid var(--border-light);font-size:12.5px;cursor:pointer;">
+                  <input type="checkbox" name="mkBrand" value="${esc(a)}" ${selectedBrands.some(x => x.toLowerCase() === a.toLowerCase()) ? 'checked' : ''}/>
+                  <span>${esc(a)}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+          <div class="form-group" style="grid-column:1/-1;">
+            <label class="form-label">PIC / Tim Terlibat (bisa pilih lebih dari 1)</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;padding:8px 10px;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:10px;">
+              ${picOpts.length ? picOpts.map(nm => `
+                <label style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--bg-surface);border:1px solid var(--border-light);font-size:12.5px;cursor:pointer;">
+                  <input type="checkbox" name="mkPic" value="${esc(nm)}" ${selectedPics.some(x => x.toLowerCase() === nm.toLowerCase()) ? 'checked' : ''}/>
+                  <span>${esc(nm)}</span>
+                </label>
+              `).join('') : '<small style="color:var(--text-muted);">Belum ada data anggota tim media.</small>'}
+            </div>
+          </div>
           <div class="form-group"><label class="form-label">Tanggal Mulai</label><input type="date" class="input" id="mkStart" value="${esc(c.start)}"/></div>
           <div class="form-group"><label class="form-label">Tanggal Selesai</label><input type="date" class="input" id="mkEnd" value="${esc(c.end)}"/></div>
           <div class="form-group"><label class="form-label">Budget (Rp)</label><input type="number" min="0" class="input" id="mkBudget" value="${Number(c.budget || 0)}"/></div>
@@ -3950,10 +3979,13 @@
   window.Views.savePvCampaign = function (e, existId) {
     e.preventDefault();
     const id = existId || ('C' + Date.now().toString(36).toUpperCase());
+    const brands = Array.from(document.querySelectorAll('#frmPvCamp input[name="mkBrand"]:checked')).map(x => x.value.trim()).filter(Boolean);
+    if (!brands.length) return App.toast('Pilih minimal 1 Brand / Akun.', 'warn');
+    const pics = Array.from(document.querySelectorAll('#frmPvCamp input[name="mkPic"]:checked')).map(x => x.value.trim()).filter(Boolean);
     const plats = Array.from(document.querySelectorAll('input[name="mkPlat"]:checked')).map(x => x.value);
     const item = {
-      id: id, name: document.getElementById('mkName').value.trim(), brand: document.getElementById('mkBrand').value.trim(),
-      client: document.getElementById('mkClient').value.trim(), pic: document.getElementById('mkPic').value.trim(),
+      id: id, name: document.getElementById('mkName').value.trim(), brand: brands.join(', '),
+      client: document.getElementById('mkClient').value.trim(), pic: pics.join(', '),
       start: document.getElementById('mkStart').value, end: document.getElementById('mkEnd').value,
       budget: Number(document.getElementById('mkBudget').value || 0), target: Math.max(1, Number(document.getElementById('mkTarget').value || 1)),
       status: document.getElementById('mkStatus').value, color: document.getElementById('mkColor').value,
