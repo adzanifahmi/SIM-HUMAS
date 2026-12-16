@@ -49,6 +49,7 @@
 
   const NEW_DEFAULT_PILLARS = ['Edukasi & Info', 'Prestasi & Karya', 'Kehidupan Kampus', 'Cerita & Inspirasi', 'Interaksi & Promosi'];
   const LEGACY_PILLARS_RE = /^(inspiration|education|engagement|behind the scenes|storytelling)$/i;
+  const DEFAULT_STAF_STATUSES = ['draft', 'in_progress', 'content_done'];
 
   function mSet() {
     const d = md();
@@ -64,9 +65,97 @@
       formats: s.formats && s.formats.length ? s.formats : ['Reels', 'Feed', 'Carousel', 'Story', 'Video'],
       pillars: !isLegacyDefault ? rawPil : NEW_DEFAULT_PILLARS.slice(),
       colors: s.colors && s.colors.length ? s.colors : ['#0B2945', '#087E85', '#D97706', '#15803D', '#B42318', '#6D28D9'],
-      teams: s.teams && s.teams.length ? s.teams : ['Rina Setiawati', 'Dimas Aditya', 'Bagus Pratama']
+      teams: s.teams && s.teams.length ? s.teams : ['Rina Setiawati', 'Dimas Aditya', 'Bagus Pratama'],
+      staffStatusPerms: (s.staffStatusPerms && typeof s.staffStatusPerms === 'object') ? s.staffStatusPerms : {}
     };
   }
+
+  function staffPermKey(email, nama) {
+    return String(email || nama || '').trim().toLowerCase();
+  }
+
+  function getAllowedStatusesForUser(userObj, roleHint) {
+    const role = roleHint || (userObj && userObj.role) || Store.role;
+    if (['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(role)) {
+      return STATUS_LIST.slice();
+    }
+    const perms = mSet().staffStatusPerms || {};
+    const kEmail = staffPermKey(userObj && userObj.email, '');
+    const kNama = staffPermKey('', userObj && userObj.nama);
+    const saved = (kEmail && Array.isArray(perms[kEmail]) && perms[kEmail].length)
+      ? perms[kEmail]
+      : ((kNama && Array.isArray(perms[kNama]) && perms[kNama].length) ? perms[kNama] : DEFAULT_STAF_STATUSES);
+    return STATUS_LIST.filter(st => saved.includes(st));
+  }
+
+  function getLatestRevisionNote(contentId, contentObj) {
+    const notes = (md().notes || []).filter(n => n.contentId === contentId && /^\[REVISI\]/i.test(String(n.text || '')));
+    if (notes.length) {
+      const last = notes[notes.length - 1];
+      return {
+        text: String(last.text || '').replace(/^\[REVISI\]\s*/i, '').trim(),
+        by: (last.name || 'Koordinator') + (last.role ? ' (' + last.role + ')' : '')
+      };
+    }
+    if (contentObj && contentObj.revisionNote) {
+      return { text: String(contentObj.revisionNote), by: contentObj.revisionBy || 'Koordinator / Admin' };
+    }
+    return null;
+  }
+
+  window.Views.openStaffStatusPermModal = function (picName, email) {
+    if (!['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role)) {
+      return App.toast('Hanya Koordinator Media atau Admin Darurat yang dapat mengatur hak status.', 'err');
+    }
+    const key = staffPermKey(email, picName);
+    const curAllowed = getAllowedStatusesForUser({ email: email, nama: picName }, 'Staf Media');
+    App.openModal('Atur Hak Status Konten — ' + picName, `
+      <form id="frmStaffPerm" onsubmit="Views.saveStaffStatusPerm(event, '${esc(key)}', '${esc(picName)}')">
+        <p style="font-size:13px;color:var(--text-secondary);margin-top:0;">
+          Pilih status konten yang boleh diaktifkan/dipilih oleh <strong>${esc(picName)}</strong> saat membuat atau memperbarui konten:
+        </p>
+        <div style="display:flex;flex-direction:column;gap:8px;margin:14px 0;">
+          ${STATUS_LIST.map(st => `
+            <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-subtle);border-radius:10px;cursor:pointer;">
+              <input type="checkbox" name="spStatus" value="${st}" ${curAllowed.includes(st) ? 'checked' : ''} style="width:16px;height:16px;"/>
+              <div>
+                <strong style="display:block;font-size:13.5px;">${STATUS_LABELS[st]}</strong>
+                <small style="color:var(--text-muted);">${
+                  st === 'draft' ? 'Membuat rencana / draf konten awal' :
+                  st === 'in_progress' ? 'Menandai konten sedang dikerjakan' :
+                  st === 'content_done' ? 'Menandai hasil desain/video selesai & siap direview' :
+                  st === 'revision' ? 'Menandai konten perlu revisi' :
+                  st === 'scheduled' ? 'Menjadwalkan konten siap tayang' :
+                  'Menandai konten sudah resmi terbit (Published)'
+                }</small>
+              </div>
+            </label>
+          `).join('')}
+        </div>
+      </form>
+    `, `
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmStaffPerm').requestSubmit()">Simpan Hak Status</button>
+    `);
+  };
+
+  window.Views.saveStaffStatusPerm = function (e, key, picName) {
+    e.preventDefault();
+    const checked = Array.prototype.slice.call(document.querySelectorAll('#frmStaffPerm input[name="spStatus"]:checked')).map(el => el.value);
+    if (!checked.length) return App.toast('Minimal pilih 1 status yang diizinkan.', 'warn');
+    const curSet = mSet();
+    const nextPerms = Object.assign({}, curSet.staffStatusPerms || {});
+    nextPerms[key] = checked;
+    const val = Object.assign({}, curSet, { staffStatusPerms: nextPerms });
+    Store.mutate(function (s) {
+      if (!s.mediaData.extra) s.mediaData.extra = {};
+      s.mediaData.extra.settings = val;
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Hak status untuk ' + picName + ' diperbarui (' + checked.length + ' status aktif).', 'ok');
+    API.call('media.saveExtra', { key: 'settings_master', type: 'settings', value: val }, { silent: true }).catch(function () {});
+  };
 
   function engOf(c) {
     return (Number(c.likes) || 0) + (Number(c.comments) || 0) + (Number(c.shares) || 0) + (Number(c.saves) || 0);
@@ -198,7 +287,10 @@
     lateDeadline.forEach(c => {
       if (!overduePost.some(x => x.id === c.id)) alerts.push({ kind: 'Deadline Terlewat', cls: 'pill-err', item: c, msg: `Deadline ${c.deadline} telah terlewat.` });
     });
-    contents.filter(c => c.status === 'revision').forEach(c => alerts.push({ kind: 'Revisi', cls: 'pill-warn', item: c, msg: 'Memerlukan revisi sebelum dijadwalkan.' }));
+    contents.filter(c => c.status === 'revision').forEach(c => {
+      const rn = getLatestRevisionNote(c.id, c);
+      alerts.push({ kind: 'Revisi', cls: 'pill-warn', item: c, msg: rn ? ('Catatan revisi: ' + rn.text) : 'Memerlukan revisi sebelum dijadwalkan.' });
+    });
     contents.filter(c => c.status === 'content_done').forEach(c => alerts.push({ kind: 'Siap Review', cls: 'pill-info', item: c, msg: 'Hasil konten selesai, siap ditinjau & dijadwalkan.' }));
 
     // Performance bulan ini
@@ -282,6 +374,35 @@
           </div>
         </div>
 
+        ${(() => {
+          const myRevItems = contents.filter(c => c.status === 'revision' && (Store.role !== 'Staf Media' || String(c.pic || '').trim().toLowerCase() === String(u.nama || '').trim().toLowerCase()));
+          if (!myRevItems.length) return '';
+          return `
+            <div class="card mb-20" style="border-left:4px solid #D97706;background:var(--warn-soft, rgba(245,158,11,0.1));">
+              <div class="sec-head" style="margin-bottom:10px;">
+                <div>
+                  <h2 class="sec-title" style="color:var(--warn-text, #B45309);">⚠️ Ada ${myRevItems.length} Konten Perlu Revisi</h2>
+                  <small style="color:var(--text-secondary);">Segera cek catatan revisi dari Koordinator / Admin dan perbaiki kontennya.</small>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                ${myRevItems.map(c => {
+                  const rn = getLatestRevisionNote(c.id, c);
+                  return `
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;background:var(--bg-surface);border-radius:10px;border:1px solid var(--border-light);flex-wrap:wrap;">
+                      <div style="min-width:0;flex:1;">
+                        <strong style="display:block;font-size:13.5px;">${esc(c.title)} <span class="pill pill-warn" style="margin-left:6px;">Revisi</span></strong>
+                        <small style="color:var(--text-secondary);display:block;margin-top:3px;">${rn ? '📝 <strong>Catatan (' + esc(rn.by) + '):</strong> ' + esc(rn.text) : 'Belum ada catatan tambahan. Klik untuk lihat detail.'}</small>
+                      </div>
+                      <button type="button" class="btn btn-gold btn-xs" onclick="Views.openContentModal('${esc(c.id)}')">Perbaiki Sekarang</button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        })()}
+
         <!-- 8 Stat Cards (Semua Bisa Diklik untuk Lihat Daftar Konten) -->
         <div class="pv-stat-grid">
           <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('month')"><div class="pv-stat-top"><span>Konten bulan ini</span>${icon('file-text')}</div><div class="pv-stat-val tabular">${monthItems.length}</div><div class="pv-stat-sub">semua status • klik lihat</div></div>
@@ -340,9 +461,12 @@
             ${staffProgress.length ? `
               <div class="table-wrap">
                 <table class="data-table">
-                  <thead><tr><th>Nama Anggota (PIC)</th><th>Total Konten</th><th>Dikerjakan</th><th>Selesai / Terjadwal</th><th>Revisi</th><th>Deadline Terdekat</th></tr></thead>
+                  <thead><tr><th>Nama Anggota (PIC)</th><th>Total Konten</th><th>Dikerjakan</th><th>Selesai / Terjadwal</th><th>Revisi</th><th>Deadline Terdekat</th><th>Hak Status</th></tr></thead>
                   <tbody>
-                    ${staffProgress.map(sp => `
+                    ${staffProgress.map(sp => {
+                      const isStaf = sp.role === 'Staf Media' || !sp.role;
+                      const allowedSt = getAllowedStatusesForUser({ email: sp.email, nama: sp.pic }, sp.role || 'Staf Media');
+                      return `
                       <tr ${canSeeStaffDetail ? `onclick="Views.openStaffDetailModal('${esc(sp.pic)}','${esc(sp.email || '')}')" style="cursor:pointer;" title="Klik untuk lihat rincian keaktifan &amp; keseriusan anggota"` : ''}>
                         <td>
                           <strong>${esc(sp.pic)}</strong>
@@ -353,8 +477,14 @@
                         <td class="tabular"><span class="pill pill-ok">${sp.done}</span></td>
                         <td class="tabular"><span class="pill ${sp.rev ? 'pill-warn' : 'pill-info'}">${sp.rev}</span></td>
                         <td class="tabular">${esc(sp.nearest || '-')}</td>
+                        <td onclick="event.stopPropagation()">
+                          ${isStaf
+                            ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.openStaffStatusPermModal('${esc(sp.pic)}','${esc(sp.email || '')}')">${icon('settings')} ${allowedSt.length} Status</button>`
+                            : `<span class="pill pill-ok">Penuh (6)</span>`}
+                        </td>
                       </tr>
-                    `).join('')}
+                    `;
+                    }).join('')}
                   </tbody>
                 </table>
               </div>
@@ -2751,34 +2881,125 @@
     if (updatedItem) API.call('media.saveContent', updatedItem).catch(function () {});
   };
 
+  window.Views.advanceContentField = function (nextId) {
+    if (!nextId) return;
+    setTimeout(function () {
+      const el = document.getElementById(nextId);
+      if (!el) return;
+      el.focus();
+      try {
+        if (typeof el.showPicker === 'function') el.showPicker();
+      } catch (e) {}
+    }, 60);
+  };
+
+  window.Views.onContentStatusChange = function (val, isNew) {
+    const revWrap = document.getElementById('mcRevNoteWrap');
+    const revInp = document.getElementById('mcRevNote');
+    const isLead = ['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role);
+    if (revWrap && isLead) {
+      const show = (val === 'revision');
+      revWrap.style.display = show ? 'block' : 'none';
+      if (revInp) revInp.required = show;
+      if (show && revInp) { setTimeout(() => revInp.focus(), 60); return; }
+    }
+    if (isNew && val) Views.advanceContentField('mcDeadline');
+  };
+
   window.Views.openContentModal = function (id, presetDate, prefill) {
     const d = md();
     const s = mSet();
     const cur = id ? (d.contents || []).find(x => x.id === id) : null;
+    const isNew = !cur;
     const c = cur || Object.assign({
-      id: '', title: '', campaignId: '', account: s.accounts[0], platform: s.platforms[0], type: s.formats[0],
-      pillar: s.pillars[0], date: presetDate || '', time: presetDate ? '18:00' : '', deadline: '', status: 'draft',
+      id: '', title: '', campaignId: '', account: '', platform: '', type: '',
+      pillar: '', date: presetDate || '', time: presetDate ? '18:00' : '', deadline: '', status: '',
       pic: (Store.user && Store.user.nama) || s.teams[0], assign: '', brief: '', hasil: '', caption: '', hashtags: '',
       publishedUrl: '', reach: 0, likes: 0, comments: 0, shares: 0, saves: 0
     }, prefill || {});
     const notes = cur ? (d.notes || []).filter(n => n.contentId === cur.id) : [];
 
     const isStafMedia = Store.role === 'Staf Media';
+    const isLead = ['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role);
     const fixedPic = isStafMedia ? ((Store.user && Store.user.nama) || c.pic || '') : c.pic;
+    const allowedStatuses = getAllowedStatusesForUser(Store.user, Store.role);
+    const revNoteInfo = cur && cur.status === 'revision' ? getLatestRevisionNote(cur.id, cur) : null;
+    const campVal = cur ? (c.campaignId || '__none__') : (c.campaignId || '');
 
     App.openModal(cur ? 'Detail & Edit Konten' : 'Konten Baru', `
       <form id="frmPvContent" onsubmit="Views.savePvContent(event, '${esc(c.id)}', '${esc((prefill && prefill._ideaId) || '')}')">
+        ${revNoteInfo ? `
+          <div style="padding:10px 14px;border-radius:10px;background:var(--warn-soft, rgba(245,158,11,0.12));border:1px solid #D97706;margin-bottom:14px;">
+            <strong style="display:block;font-size:13px;color:var(--warn-text, #B45309);">⚠️ Catatan Revisi dari ${esc(revNoteInfo.by)}</strong>
+            <div style="font-size:13px;margin-top:4px;white-space:pre-wrap;">${esc(revNoteInfo.text)}</div>
+          </div>
+        ` : ''}
         <div class="grid grid-2">
-          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Judul Konten *</label><input class="input" id="mcTitle" required value="${esc(c.title)}"/></div>
-          <div class="form-group"><label class="form-label">Campaign</label><select class="select" id="mcCamp"><option value="">(Tanpa Campaign)</option>${(d.campaigns || []).map(k => `<option value="${esc(k.id)}" ${c.campaignId === k.id ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label">Akun</label><select class="select" id="mcAcc">${s.accounts.map(a => `<option value="${esc(a)}" ${c.account === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label">Platform</label><select class="select" id="mcPlat">${s.platforms.map(p => `<option value="${esc(p)}" ${c.platform === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label">Format</label><select class="select" id="mcType">${s.formats.map(f => `<option value="${esc(f)}" ${c.type === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label">Content Pillar</label><select class="select" id="mcPillar">${s.pillars.map(p => `<option value="${esc(p)}" ${c.pillar === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label">Status</label><select class="select" id="mcStatus">${STATUS_LIST.map(st => `<option value="${st}" ${c.status === st ? 'selected' : ''}>${STATUS_LABELS[st]}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label">Deadline *</label><input type="date" class="input" id="mcDeadline" required value="${esc(c.deadline)}"/></div>
-          <div class="form-group"><label class="form-label">PIC / Assign Tim ${isStafMedia ? '🔒' : ''}</label><input class="input" id="mcPic" value="${esc(fixedPic)}" ${isStafMedia ? 'readonly style="background:var(--bg-subtle);color:var(--text-secondary);"' : ''}/></div>
+          <div class="form-group" style="grid-column:1/-1;">
+            <label class="form-label">Judul Konten *</label>
+            <input class="input" id="mcTitle" required value="${esc(c.title)}" placeholder="Tulis judul konten lalu tekan Enter..."
+              ${isNew ? `onkeydown="if(event.key==='Enter'&&this.value.trim()){event.preventDefault();Views.advanceContentField('mcCamp');}" onblur="if(this.value.trim()&&!document.getElementById('mcCamp').value){Views.advanceContentField('mcCamp');}"` : ''}/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Campaign *</label>
+            <select class="select" id="mcCamp" required ${isNew ? `onchange="if(this.value)Views.advanceContentField('mcAcc')"` : ''}>
+              <option value="" disabled ${!campVal ? 'selected' : ''}>-- Pilih Campaign --</option>
+              <option value="__none__" ${campVal === '__none__' ? 'selected' : ''}>(Tanpa Campaign)</option>
+              ${(d.campaigns || []).map(k => `<option value="${esc(k.id)}" ${campVal === k.id ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Akun *</label>
+            <select class="select" id="mcAcc" required ${isNew ? `onchange="if(this.value)Views.advanceContentField('mcPlat')"` : ''}>
+              <option value="" disabled ${!c.account ? 'selected' : ''}>-- Pilih Akun --</option>
+              ${s.accounts.map(a => `<option value="${esc(a)}" ${c.account === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Platform *</label>
+            <select class="select" id="mcPlat" required ${isNew ? `onchange="if(this.value)Views.advanceContentField('mcType')"` : ''}>
+              <option value="" disabled ${!c.platform ? 'selected' : ''}>-- Pilih Platform --</option>
+              ${s.platforms.map(p => `<option value="${esc(p)}" ${c.platform === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Format *</label>
+            <select class="select" id="mcType" required ${isNew ? `onchange="if(this.value)Views.advanceContentField('mcPillar')"` : ''}>
+              <option value="" disabled ${!c.type ? 'selected' : ''}>-- Pilih Format --</option>
+              ${s.formats.map(f => `<option value="${esc(f)}" ${c.type === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Content Pillar *</label>
+            <select class="select" id="mcPillar" required ${isNew ? `onchange="if(this.value)Views.advanceContentField('mcStatus')"` : ''}>
+              <option value="" disabled ${!c.pillar ? 'selected' : ''}>-- Pilih Content Pillar --</option>
+              ${s.pillars.map(p => `<option value="${esc(p)}" ${c.pillar === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Status *</label>
+            <select class="select" id="mcStatus" required onchange="Views.onContentStatusChange(this.value, ${isNew ? 'true' : 'false'})">
+              <option value="" disabled ${!c.status ? 'selected' : ''}>-- Pilih Status --</option>
+              ${(cur && c.status && !allowedStatuses.includes(c.status)) ? `<option value="${esc(c.status)}" selected>${esc(STATUS_LABELS[c.status] || c.status)} (Saat ini)</option>` : ''}
+              ${allowedStatuses.map(st => `<option value="${st}" ${c.status === st ? 'selected' : ''}>${STATUS_LABELS[st]}</option>`).join('')}
+            </select>
+            ${isStafMedia ? `<small style="color:var(--text-muted);display:block;margin-top:3px;">Hak status Anda diatur oleh Koordinator / Admin.</small>` : ''}
+          </div>
+          <div class="form-group">
+            <label class="form-label">Deadline *</label>
+            <input type="date" class="input" id="mcDeadline" required value="${esc(c.deadline)}"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">PIC / Assign Tim ${isStafMedia ? '🔒' : ''}</label>
+            <input class="input" id="mcPic" value="${esc(fixedPic)}" ${isStafMedia ? 'readonly style="background:var(--bg-subtle);color:var(--text-secondary);"' : ''}/>
+          </div>
         </div>
+        ${isLead ? `
+          <div class="form-group" id="mcRevNoteWrap" style="display:${c.status === 'revision' ? 'block' : 'none'};background:var(--warn-soft, rgba(245,158,11,0.1));padding:10px 12px;border-radius:10px;border:1px solid #D97706;">
+            <label class="form-label" style="color:var(--warn-text, #B45309);">Catatan Revisi untuk Staf *</label>
+            <textarea class="textarea" id="mcRevNote" rows="2" placeholder="Tuliskan bagian yang perlu direvisi oleh staf..." ${c.status === 'revision' ? 'required' : ''}>${esc(revNoteInfo ? revNoteInfo.text : '')}</textarea>
+          </div>
+        ` : ''}
         <div class="form-group"><label class="form-label">Brief Konten</label><textarea class="textarea" id="mcBrief" rows="2">${esc(c.brief)}</textarea></div>
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Link Hasil Konten (Drive/Canva/Figma)</label><input class="input" id="mcHasil" value="${esc(c.hasil)}" placeholder="https://..."/></div>
@@ -2801,10 +3022,11 @@
         ` : ''}
       </form>
     `, `
-      ${cur ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.deletePvContent('${esc(cur.id)}')">Hapus</button>` : ''}
+      ${cur && Store.canDelete() ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.deletePvContent('${esc(cur.id)}')">Hapus</button>` : ''}
       <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
       <button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmPvContent').requestSubmit()">Simpan Konten</button>
     `);
+    if (isNew) setTimeout(() => { const t = document.getElementById('mcTitle'); if (t) t.focus(); }, 80);
   };
 
   window.Views.calcModalEr = function () {
@@ -2819,16 +3041,31 @@
     const id = existId || ('K' + Date.now().toString(36).toUpperCase());
     const prev = existId ? (md().contents || []).find(x => x.id === existId) : null;
     const deadline = document.getElementById('mcDeadline').value;
+    const rawCamp = document.getElementById('mcCamp').value;
+    const accVal = document.getElementById('mcAcc').value;
+    const platVal = document.getElementById('mcPlat').value;
+    const typeVal = document.getElementById('mcType').value;
+    const pillarVal = document.getElementById('mcPillar').value;
+    const statusVal = document.getElementById('mcStatus').value;
+    if (!rawCamp || !accVal || !platVal || !typeVal || !pillarVal || !statusVal || !deadline) {
+      return App.toast('Harap lengkapi seluruh kolom wajib (Judul, Campaign, Akun, Platform, Format, Content Pillar, Status, dan Deadline).', 'warn');
+    }
+    const revNoteEl = document.getElementById('mcRevNote');
+    const revNoteText = (statusVal === 'revision' && revNoteEl) ? revNoteEl.value.trim() : '';
+    if (statusVal === 'revision' && revNoteEl && !revNoteText) {
+      revNoteEl.focus();
+      return App.toast('Tuliskan catatan revisi untuk staf terlebih dahulu.', 'warn');
+    }
     const picVal = Store.role === 'Staf Media' && Store.user ? Store.user.nama : document.getElementById('mcPic').value.trim();
     const item = {
       id: id,
       title: document.getElementById('mcTitle').value.trim(),
-      campaignId: document.getElementById('mcCamp').value,
-      account: document.getElementById('mcAcc').value,
-      platform: document.getElementById('mcPlat').value,
-      type: document.getElementById('mcType').value,
-      pillar: document.getElementById('mcPillar').value,
-      status: document.getElementById('mcStatus').value,
+      campaignId: rawCamp === '__none__' ? '' : rawCamp,
+      account: accVal,
+      platform: platVal,
+      type: typeVal,
+      pillar: pillarVal,
+      status: statusVal,
       date: deadline || (prev && prev.date) || '',
       time: (prev && prev.time) || '',
       deadline: deadline,
@@ -2839,6 +3076,8 @@
       publishedUrl: document.getElementById('mcPubUrl').value.trim(),
       caption: document.getElementById('mcCaption').value.trim(),
       hashtags: document.getElementById('mcHashtags').value.trim(),
+      revisionNote: statusVal === 'revision' ? (revNoteText || (prev && prev.revisionNote) || '') : '',
+      revisionBy: statusVal === 'revision' ? ((Store.user && Store.user.nama) || Store.role) : '',
       reach: Number((prev && prev.reach) || 0),
       likes: Number((prev && prev.likes) || 0),
       comments: Number((prev && prev.comments) || 0),
@@ -2849,6 +3088,17 @@
       const idx = (s.mediaData.contents || []).findIndex(x => x.id === id);
       if (idx >= 0) s.mediaData.contents[idx] = item;
       else s.mediaData.contents.unshift(item);
+      if (revNoteText) {
+        if (!Array.isArray(s.mediaData.notes)) s.mediaData.notes = [];
+        s.mediaData.notes.push({
+          id: 'NT-' + Date.now().toString(36),
+          contentId: id,
+          name: (Store.user && Store.user.nama) || 'Koordinator',
+          role: Store.role || 'Koordinator Media',
+          text: '[REVISI] ' + revNoteText,
+          created_at: new Date().toISOString()
+        });
+      }
       if (fromIdeaId) {
         const idea = (s.mediaData.ideas || []).find(i => i.id === fromIdeaId);
         if (idea) { idea.status = 'Converted'; idea.contentId = id; }
@@ -2856,8 +3106,11 @@
     });
     App.closeModal();
     App.rerenderActive();
-    App.toast('Konten "' + item.title + '" disimpan!', 'ok');
+    App.toast(statusVal === 'revision' ? 'Status diubah ke Revisi & catatan dikirim ke staf!' : ('Konten "' + item.title + '" disimpan!'), 'ok');
     API.call('media.saveContent', item).catch(function () {});
+    if (revNoteText) {
+      API.call('media.addNote', { contentId: id, text: '[REVISI] ' + revNoteText }, { silent: true }).catch(function () {});
+    }
   };
 
   window.Views.deletePvContent = function (id) {
