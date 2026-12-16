@@ -2142,6 +2142,7 @@
   let _ideaF = { q: '', pil: '', st: '', plat: '', fav: '' };
 
   window.Views['media-ideas'] = function () {
+    backfillIdeaAuthorsFromLogs();
     const d = md();
     const s = mSet();
     const list = (d.ideas || []).filter(i => {
