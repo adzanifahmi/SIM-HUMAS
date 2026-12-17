@@ -1326,7 +1326,7 @@ window.Views = window.Views || {};
                   <td class="tabular"><strong>${rp(p.estimasi_harga)}</strong></td>
                   <td style="color:var(--ok-text);font-weight:600;">Terendah: ${rp(p.harga_terendah || p.estimasi_harga)}</td>
                   <td><strong>${esc(p.vendor_terpilih)}</strong><small style="display:block;color:var(--text-muted);">${esc(p.rating || '')}</small></td>
-                  <td>${actionHtml}</td>
+                  <td><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">${actionHtml}${(Store.canDelete() || Store.role === 'Staf Sarpras') ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteProc('${esc(p.id)}')" title="Hapus Pengadaan">${icon('trash')}</button>` : ''}</div></td>
                 </tr>
               `;
               }).join('') : `<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--text-muted);">Belum ada pengajuan pengadaan barang.</td></tr>`}
@@ -1369,6 +1369,23 @@ window.Views = window.Views || {};
     App.rerenderActive();
     App.toast('Pengadaan ' + id + ' diperbarui: ' + tahap + ' (' + status + ').', 'ok');
     API.call('procurement.advance', { id: id, tahap: tahap, status: status }).catch(function () {});
+  };
+
+  window.Views.deleteProc = function (id) {
+    if (!Store.canDelete() && Store.role !== 'Staf Sarpras') {
+      return App.toast('Anda tidak memiliki izin menghapus data pengadaan.', 'err');
+    }
+    if (!confirm('Hapus permanen data pengadaan ' + id + '?')) return;
+    Store.mutate(function (s) {
+      s.pengadaan = (s.pengadaan || []).filter(function (x) { return x.id !== id; });
+    });
+    App.rerenderActive();
+    App.toast('Data pengadaan ' + id + ' dihapus.', 'ok');
+    if (API.isLive) {
+      API.call('procurement.delete', { id: id }).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
   };
   window.Views.openAddProcModal = function () {
     App.openModal('Ajukan Kebutuhan Pengadaan Barang', `
