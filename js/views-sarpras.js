@@ -1391,14 +1391,15 @@ window.Views = window.Views || {};
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">
             ${steps.map((st, idx) => {
-              const isDone = activeProc && idx < activeStepIdx;
-              const isCurrent = activeProc && idx === activeStepIdx;
+              const isAllDone = activeProc && (activeStepIdx === 5 || String(activeProc.status || '').toLowerCase() === 'selesai');
+              const isDone = activeProc && (idx < activeStepIdx || (isAllDone && idx === 5));
+              const isCurrent = activeProc && !isDone && idx === activeStepIdx;
               const borderCol = isDone ? '#15803D' : (isCurrent ? 'var(--gold)' : 'var(--border-light)');
               const bgCol = isCurrent ? 'var(--gold-soft, rgba(245,196,67,0.14))' : (isDone ? 'rgba(21,128,61,0.08)' : 'var(--bg-subtle)');
               return `
                 <div style="background:${bgCol};padding:12px;border-radius:10px;border:1px solid ${isCurrent ? 'var(--gold)' : 'var(--border-light)'};border-left:4px solid ${borderCol};">
                   <strong style="font-size:13px;display:block;">${isDone ? '✓ ' : (isCurrent ? '● ' : '')}${st}</strong>
-                  <small style="color:var(--text-muted);display:block;">${isCurrent ? 'Tahap saat ini' : (isDone ? 'Sudah lewat' : (idx === 5 ? stepCounts[5] + ' selesai' : stepCounts[idx] + ' paket'))}</small>
+                  <small style="color:var(--text-muted);display:block;">${isCurrent ? 'Tahap saat ini' : (isDone ? (idx === 5 ? 'Selesai' : 'Sudah lewat') : (idx === 5 ? stepCounts[5] + ' selesai' : stepCounts[idx] + ' paket'))}</small>
                   ${(() => {
                     const logs = getProcStageLogs(activeProc);
                     const ts = logs['0' + (idx + 1)] || (idx === 0 && activeProc ? activeProc.created_at : '');
