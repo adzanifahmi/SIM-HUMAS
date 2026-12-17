@@ -887,12 +887,13 @@ window.Views = window.Views || {};
             <p class="page-sub mb-16">Nilai rahasia Kelas A tidak pernah disimpan di Git, Google Sheets, atau dikirim mentah ke browser. Kosongkan input untuk mempertahankan nilai lama, atau ketik <code>__HAPUS__</code> untuk menghapus.</p>
             <form onsubmit="Views.saveSecrets(event)">
               <div class="grid grid-2">
-                ${['FONNTE_TOKEN', 'GOOGLE_CLIENT_ID', 'WEBHOOK_SECRET', 'AI_API_KEY', 'YOUTUBE_API_KEY', 'META_GRAPH_TOKEN'].map(k => {
+                ${['FONNTE_TOKEN', 'WA_ADMIN_PRIBADI', 'GOOGLE_CLIENT_ID', 'WEBHOOK_SECRET', 'AI_API_KEY', 'YOUTUBE_API_KEY', 'META_GRAPH_TOKEN'].map(k => {
                   const s = (d.secretsMeta || []).find(x => x.key === k) || { key: k, ada: false, tersamar: '' };
+                  const ph = k === 'WA_ADMIN_PRIBADI' ? 'Nomor WA pribadi Anda (mis. 0812xxx) untuk notif surat masuk...' : 'Masukkan nilai baru atau biarkan kosong...';
                   return `
                   <div class="form-group">
                     <label class="form-label">${esc(s.key)} ${s.ada ? `<span class="pill pill-ok" style="margin-left:6px;">Tersimpan: ${esc(s.tersamar)}</span>` : '<span class="pill pill-muted" style="margin-left:6px;">Belum diisi</span>'}</label>
-                    <input type="password" class="input" data-secret-key="${esc(s.key)}" placeholder="Masukkan nilai baru atau biarkan kosong..." autocomplete="new-password" />
+                    <input type="${k === 'WA_ADMIN_PRIBADI' ? 'text' : 'password'}" class="input" data-secret-key="${esc(s.key)}" placeholder="${ph}" autocomplete="new-password" />
                   </div>
                 `;
                 }).join('')}
