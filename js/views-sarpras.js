@@ -1298,7 +1298,7 @@ window.Views = window.Views || {};
       bodyHtml = `<iframe src="${esc(frameUrl)}" style="width:100%;height:70vh;border:1px solid var(--border-light);border-radius:10px;background:#fff;"></iframe>`;
     }
     App.openModal(title, bodyHtml, `
-      <button type="button" class="btn btn-outline btn-sm" onclick="Views.uploadProcDoc('${esc(id)}','${docType}')">${icon('upload')} Ganti Dokumen</button>
+      ${Store.role === 'Staf Sarpras' ? `<button type="button" class="btn btn-outline btn-sm" onclick="Views.uploadProcDoc('${esc(id)}','${docType}')">${icon('upload')} Ganti Dokumen</button>` : ''}
       <button type="button" class="btn btn-navy btn-sm" onclick="Views.openProcDocTab('${esc(id)}','${docType}')">Buka di Tab Baru</button>
       <button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal()">Tutup</button>
     `);
@@ -1450,8 +1450,16 @@ window.Views = window.Views || {};
                   <td class="tabular"><strong>${rp(p.estimasi_harga)}</strong></td>
                   <td onclick="event.stopPropagation()">
                     <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                      ${p.surat_url ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.previewProcDoc('${esc(p.id)}','surat')">📄 Lihat Surat</button>` : `<button type="button" class="btn btn-outline btn-xs" onclick="Views.uploadProcDoc('${esc(p.id)}','surat')">${icon('upload')} Surat</button>`}
-                      ${(p.nota_url || p.faktur_url) ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.previewProcDoc('${esc(p.id)}','nota')">🧾 Lihat Nota</button>` : `<button type="button" class="btn btn-outline btn-xs" onclick="Views.uploadProcDoc('${esc(p.id)}','nota')">${icon('upload')} Nota</button>`}
+                      ${p.surat_url
+                        ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.previewProcDoc('${esc(p.id)}','surat')">📄 Lihat Surat</button>`
+                        : (Store.role === 'Staf Sarpras'
+                          ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.uploadProcDoc('${esc(p.id)}','surat')">${icon('upload')} Surat</button>`
+                          : `<span class="pill pill-muted">Surat: Belum diupload</span>`)}
+                      ${(p.nota_url || p.faktur_url)
+                        ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.previewProcDoc('${esc(p.id)}','nota')">🧾 Lihat Nota</button>`
+                        : (Store.role === 'Staf Sarpras'
+                          ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.uploadProcDoc('${esc(p.id)}','nota')">${icon('upload')} Nota</button>`
+                          : `<span class="pill pill-muted">Nota: Belum diupload</span>`)}
                     </div>
                   </td>
                   <td><strong>${esc(p.vendor_terpilih)}</strong><small style="display:block;color:var(--text-muted);">${esc(p.rating || '')}</small></td>
