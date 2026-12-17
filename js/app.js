@@ -239,7 +239,6 @@
             </div>
           </div>
           <a href="#/servicedesk" class="nav-item" data-nav="servicedesk" title="Lihat tampilan Portal 3-in-1 Publik">${icon('eye')} Portal Publik</a>
-          <button type="button" class="nav-item" style="background:none;border:none;cursor:pointer;" onclick="if(window.SimTour)SimTour.start()">${icon('sparkles')} Tur Panduan</button>
         `;
 
         desktopNav.querySelectorAll('.nav-drop-btn').forEach(btn => {

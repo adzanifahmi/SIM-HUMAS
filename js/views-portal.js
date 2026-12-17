@@ -2662,8 +2662,30 @@ window.Views = window.Views || {};
     if (!canvas || !_cropImg) return;
     const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
     Store.updateProfileLocal({ foto_profil: dataUrl });
-    App.toast('Foto profil berhasil diterapkan ke Akun & E-SimHumas Card!', 'ok');
+    App.toast('Menyimpan foto profil ke server...', 'ok');
     App.rerenderActive();
+    const u = Store.user || {};
+    if (API.isLive && u.email) {
+      API.call('auth.updateProfile', {
+        role: u.role,
+        nama: u.nama || 'Pengguna',
+        nim_nip: u.nim_nip || '',
+        unit: u.unit || 'Unit Humas',
+        hp: u.hp || '0800000000',
+        ttl: u.ttl || '',
+        keanggotaan: u.keanggotaan || '',
+        alamat: u.alamat || '',
+        jabatan: u.jabatan || '',
+        foto_profil: dataUrl
+      }).then(function (res) {
+        if (res && res.success && res.data && res.data.user && res.data.user.foto_profil) {
+          Store.updateProfileLocal({ foto_profil: res.data.user.foto_profil });
+          App.toast('Foto profil tersimpan permanen!', 'ok');
+        }
+      }).catch(function (err) {
+        if (err && err.message) App.toast('Gagal simpan foto ke server: ' + err.message, 'err');
+      });
+    }
   };
 
   window.Views.removeProfilePhoto = function () {
