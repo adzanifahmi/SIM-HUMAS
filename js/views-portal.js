@@ -2682,12 +2682,19 @@ window.Views = window.Views || {};
         jabatan: u.jabatan || '',
         foto_profil: dataUrl
       }).then(function (res) {
-        if (res && res.success && res.data && res.data.user && res.data.user.foto_profil) {
-          Store.updateProfileLocal({ foto_profil: res.data.user.foto_profil });
-          App.toast('Foto profil tersimpan permanen!', 'ok');
+        if (res && res.success && res.data && res.data.user) {
+          const svFoto = res.data.user.foto_profil || dataUrl;
+          Store.updateProfileLocal({ foto_profil: svFoto });
+          Store.mutate(function (s) {
+            const target = (s.users || []).find(x => String(x.email || '').toLowerCase() === String(u.email || '').toLowerCase());
+            if (target) target.foto_profil = svFoto;
+          });
+          App.toast('Foto profil tersimpan permanen di server!', 'ok');
+        } else {
+          App.toast('Gagal menyimpan foto ke server: ' + ((res && res.message) || 'Respon server tidak valid'), 'err');
         }
       }).catch(function (err) {
-        if (err && err.message) App.toast('Gagal simpan foto ke server: ' + err.message, 'err');
+        App.toast('Gagal simpan foto ke server: ' + ((err && err.message) || 'Cek koneksi / deploy GAS'), 'err');
       });
     }
   };
