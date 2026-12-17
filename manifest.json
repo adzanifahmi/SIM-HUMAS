@@ -1,0 +1,25 @@
+{
+  "name": "HUMAS IAIHM",
+  "short_name": "HUMAS IAIHM",
+  "description": "SIM-HUMAS — Sistem Informasi Media, Humas & Sarana Prasarana IAI KH. Ahmad Hasyim Muzadi",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0B2945",
+  "theme_color": "#0B2945",
+  "icons": [
+    {
+      "src": "assets/logo-simhumas.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/logo-simhumas.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

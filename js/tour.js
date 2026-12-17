@@ -1,0 +1,394 @@
+/**
+ * ============================================================================
+ * SIM-HUMAS — Interactive Spotlight Onboarding Tour & PWA Installer (HUMAS IAIHM)
+ * ============================================================================
+ * - Tour Publik: tampil otomatis saat pertama kali membuka web SIM-HUMAS.
+ * - Tour Staf Media & Humas: tampil terus setiap buka web sampai mencentang "Saya sudah paham".
+ * - Tour Staf Sarpras: tampil terus setiap buka web sampai mencentang "Saya sudah paham".
+ */
+(function () {
+  let _activeTour = null;
+  let _stepIdx = 0;
+  let _deferredPrompt = null;
+
+  // Tangkap event install PWA (Chrome / Edge / Android)
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    _deferredPrompt = e;
+    const btn = document.getElementById('btnInstallPwaNav');
+    if (btn) btn.style.display = 'inline-flex';
+  });
+
+  if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+
+  const TOURS = {
+    public: {
+      id: 'public',
+      requireUnderstandCheck: false,
+      steps: [
+        {
+          selector: null,
+          title: 'Selamat datang di SIM-HUMAS! 👋',
+          body: 'Ikuti tur singkat (±1 menit) untuk mengenal letak & fungsi menu di Portal HUMAS IAIHM. Kami akan menyorot tiap bagiannya langsung di layar Anda.'
+        },
+        {
+          selector: '.app-tile-grid-mobile, .service-grid, #layananUtamaSection, .hero-banner',
+          title: '5 Layanan Utama Kampus 🏛️',
+          body: 'Pilih langsung layanan yang Anda butuhkan: Peminjaman Ruangan, Peminjaman Barang, Permintaan Desain, Laporan Kerusakan, atau Publikasi Berita.'
+        },
+        {
+          selector: 'a[href="#/ajukan"], .mb-item[data-nav="ajukan"]',
+          title: 'Ajukan Layanan Online 📝',
+          body: 'Isi formulir pengajuan dengan cepat. Untuk peminjaman ruangan, sistem otomatis mengecek ketersediaan ruangan agar tidak terjadi jadwal bentrok.'
+        },
+        {
+          selector: 'a[href="#/lacak-tiket"], .mb-item[data-nav="lacak-tiket"]',
+          title: 'Lacak Tiket & QR Resmi 🔍',
+          body: 'Pantau status pengajuan Anda secara real-time (Diproses, Revisi, Disetujui). Setelah disetujui, QR Tiket resmi siap diunduh & notifikasi otomatis masuk ke WhatsApp Anda.'
+        },
+        {
+          selector: 'a[href="#/login"], #navUserBtn, .navbar-right',
+          title: 'Masuk / Daftar Akun Civitas 👤',
+          body: 'Login menggunakan Email atau Google untuk menyimpan riwayat pengajuan Anda. Dosen/Tendik diverifikasi admin, sedangkan Mahasiswa & Eksternal langsung aktif.'
+        },
+        {
+          selector: null,
+          title: 'Pasang Aplikasi HUMAS IAIHM di HP 📱',
+          body: 'Anda bisa memasang web ini di layar beranda HP dengan ikon biru-putih "HUMAS IAIHM" agar lebih cepat diakses seperti aplikasi resmi.',
+          showInstallBtn: true
+        }
+      ]
+    },
+
+    media: {
+      id: 'media',
+      requireUnderstandCheck: true,
+      steps: [
+        {
+          selector: null,
+          title: 'Selamat Datang, Tim Media & Humas! 🎬',
+          body: 'Anda telah diangkat menjadi bagian dari Tim Media & Humas IAIHM. Ikuti panduan singkat ini untuk memahami alur kerja harian Anda. Tur ini akan terus muncul hingga Anda mencentang "Saya sudah paham".'
+        },
+        {
+          selector: 'a[href="#/media"], .mb-item[data-nav="media"], .pv-subnav',
+          title: 'Dashboard Media & Prioritas Kerja 📊',
+          body: 'Pantau ringkasan progres konten, deadline terdekat, dan daftar prioritas kerja. Semua progres konten & project bersama Anda tercatat otomatis di sini.'
+        },
+        {
+          selector: 'a[href="#/media-kalender"], .mb-item[data-nav="media-kalender"]',
+          title: 'Kalender Konten & Unggah Hasil 📅',
+          body: 'Buat draf konten, pilih kolaborator (Project Bersama), unggah preview desain/gambar, dan ubah status menjadi "Siap Review" agar Koordinator & Admin mendapat notifikasi WA otomatis.'
+        },
+        {
+          selector: 'a[href="#/media-ideas"]',
+          title: 'Bank Ideas (Sumbang Ide) 💡',
+          body: 'Kumpulkan ide konten kreatif Anda di Bank Ideas. Setiap ide yang dipilih dan dijadikan konten akan otomatis memberi poin kolaborasi kepada Anda sebagai pengusul ide!'
+        },
+        {
+          selector: 'a[href="#/ai-assistant"]',
+          title: 'AI Asisten Media ✨',
+          body: 'Gunakan AI Asisten khusus untuk membantu riset caption, naskah reels, dan ide berita. Anda bisa mengirim foto, file, atau paste screenshot, dan riwayat chat tersimpan khusus di akun Anda.'
+        },
+        {
+          selector: 'a[href="#/dam"]',
+          title: 'Resources & Digital Asset (DAM) 📂',
+          body: 'Simpan AI prompt, catatan copywriting, serta link Google Drive Bank Foto Kampus/Mahasiswa, Bank Video, Bank Logo, dan Template Desain.'
+        },
+        {
+          selector: 'a[href="#/humas"]',
+          title: 'Humas Center & Berita Kampus 📣',
+          body: 'Kelola publikasi berita resmi kampus, kontak media/mitra, dan agenda kegiatan kehumasan (yang otomatis mengirim pengingat H-1 pukul 12.00 WIB).'
+        }
+      ]
+    },
+
+    sarpras: {
+      id: 'sarpras',
+      requireUnderstandCheck: true,
+      steps: [
+        {
+          selector: null,
+          title: 'Selamat Datang, Tim Sarana & Prasarana! 🏛️',
+          body: 'Anda telah diberikan akses khusus Workspace Sarpras. Pelajari alur kerja pengelolaan ruangan, inventaris, dan peminjaman berikut. Tur ini akan terus muncul hingga Anda mencentang "Saya sudah paham".'
+        },
+        {
+          selector: 'a[href="#/inventaris"], .mb-item[data-nav="inventaris"]',
+          title: 'Inventaris, Kamera AI & Stock Opname 📦',
+          body: 'Catat aset tiap ruangan/kelas (bisa pakai Kamera AI otomatis + isi Jumlah Unit/Qty). Gunakan "+ Ruang" untuk barang sejenis di ruangan lain, dan lakukan Stock Opname per ruangan untuk audit rutin.'
+        },
+        {
+          selector: 'a[href="#/kelola-fasilitas"], .mb-item[data-nav="kelola-fasilitas"]',
+          title: 'Kelola Ruangan, Lantai & QR KIR 🚪',
+          body: 'Kelola master ruangan per Lantai 1/2/3, pantau Nilai Aset Ruangan, atur Stok Unit Layak Pakai (+ / -) untuk peralatan pinjaman, serta cetak QR KIR resmi (1 lembar A4) untuk ditempel di pintu kelas.'
+        },
+        {
+          selector: 'a[href="#/booking"], .mb-item[data-nav="booking"]',
+          title: 'Kalender Jadwal Ruangan Bulanan 📆',
+          body: 'Pantau seluruh jadwal pemakaian ruangan dalam 1 bulan penuh. Sistem otomatis mencegah pengajuan ganda di jam & ruangan yang sama.'
+        },
+        {
+          selector: 'a[href="#/maintenance"], .mb-item[data-nav="maintenance"]',
+          title: 'Papan Pemeliharaan & Perbaikan 🔧',
+          body: 'Tindak lanjuti laporan kerusakan fasilitas kampus dari tahap Laporan Masuk, Dalam Pengerjaan, hingga Selesai.'
+        },
+        {
+          selector: 'a[href="#/procurement"]',
+          title: 'Pengadaan Barang (6 Tahap) 🛒',
+          body: 'Kelola pengajuan pengadaan barang secara transparan: unggah surat pengajuan di Tahap 3 dan nota pembelian di Tahap 5 untuk divalidasi Kepala Unit.'
+        },
+        {
+          selector: 'a[href="#/tiket"], .mb-item[data-nav="tiket"]',
+          title: 'Verifikasi Tiket Peminjaman 🎫',
+          body: 'Proses pengajuan peminjaman ruangan & barang. Saat disetujui/revisi/dibatalkan, pemohon otomatis menerima notifikasi WhatsApp & QR Tiket.'
+        }
+      ]
+    }
+  };
+
+  function getStaffStorageKey(tourId) {
+    const email = (window.Store && Store.user && Store.user.email) ? String(Store.user.email).toLowerCase() : 'anon';
+    return 'simhumas_tour_' + tourId + '_understood_' + email;
+  }
+
+  function ensureDom() {
+    let root = document.getElementById('simTourOverlay');
+    if (root) return root;
+    root = document.createElement('div');
+    root.id = 'simTourOverlay';
+    root.innerHTML = `
+      <div id="simTourBackdrop"></div>
+      <div id="simTourSpotlight"></div>
+      <div id="simTourCard" role="dialog" aria-modal="true">
+        <div class="sim-tour-top">
+          <span id="simTourStepLbl">LANGKAH 1 DARI 6</span>
+          <div id="simTourDots" class="sim-tour-dots"></div>
+        </div>
+        <h3 id="simTourTitle"></h3>
+        <p id="simTourBody"></p>
+        <div id="simTourInstallWrap" style="display:none;margin-bottom:12px;">
+          <button type="button" class="btn btn-gold btn-sm" style="width:100%;" onclick="SimTour.installPwa()">📲 Pasang Aplikasi HUMAS IAIHM Sekarang</button>
+        </div>
+        <label id="simTourUnderstandWrap" class="sim-tour-check" style="display:none;">
+          <input type="checkbox" id="simTourUnderstandChk" />
+          <span>Saya sudah paham, jangan tampilkan tur ini lagi</span>
+        </label>
+        <div class="sim-tour-foot">
+          <button type="button" class="sim-tour-skip" onclick="SimTour.close(false)">Lewati</button>
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="simTourPrevBtn" class="sim-tour-btn-sec" onclick="SimTour.prev()">← Kembali</button>
+            <button type="button" id="simTourNextBtn" class="sim-tour-btn-pri" onclick="SimTour.next()">Mulai Tur</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(root);
+    window.addEventListener('resize', positionCurrentStep);
+    window.addEventListener('scroll', positionCurrentStep, true);
+    return root;
+  }
+
+  function findVisibleTarget(selector) {
+    if (!selector) return null;
+    const sels = selector.split(',').map(s => s.trim()).filter(Boolean);
+    for (let i = 0; i < sels.length; i++) {
+      const els = document.querySelectorAll(sels[i]);
+      for (let j = 0; j < els.length; j++) {
+        const rect = els[j].getBoundingClientRect();
+        if (rect.width > 8 && rect.height > 8) return els[j];
+      }
+    }
+    return null;
+  }
+
+  function positionCurrentStep() {
+    if (!_activeTour) return;
+    const step = _activeTour.steps[_stepIdx];
+    const spot = document.getElementById('simTourSpotlight');
+    const card = document.getElementById('simTourCard');
+    const backdrop = document.getElementById('simTourBackdrop');
+    if (!spot || !card || !backdrop) return;
+
+    const target = findVisibleTarget(step.selector);
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const cw = Math.min(360, vw - 28);
+    card.style.width = cw + 'px';
+
+    if (target) {
+      const r = target.getBoundingClientRect();
+      const pad = 6;
+      spot.style.display = 'block';
+      spot.style.top = Math.max(4, r.top - pad) + 'px';
+      spot.style.left = Math.max(4, r.left - pad) + 'px';
+      spot.style.width = Math.min(vw - 8, r.width + pad * 2) + 'px';
+      spot.style.height = (r.height + pad * 2) + 'px';
+      backdrop.style.background = 'transparent';
+
+      const ch = card.offsetHeight || 220;
+      let top = r.bottom + 14;
+      if (top + ch > vh - 14) top = r.top - ch - 14;
+      if (top < 14) top = Math.max(14, (vh - ch) / 2);
+      let left = r.left;
+      if (left + cw > vw - 14) left = vw - cw - 14;
+      if (left < 14) left = 14;
+
+      card.style.top = top + 'px';
+      card.style.left = left + 'px';
+      card.style.transform = 'none';
+    } else {
+      spot.style.display = 'none';
+      backdrop.style.background = 'rgba(7, 21, 38, 0.74)';
+      card.style.top = '50%';
+      card.style.left = '50%';
+      card.style.transform = 'translate(-50%, -50%)';
+    }
+  }
+
+  function renderStep() {
+    if (!_activeTour) return;
+    const root = ensureDom();
+    root.classList.add('open');
+    const steps = _activeTour.steps;
+    const step = steps[_stepIdx];
+
+    const target = findVisibleTarget(step.selector);
+    if (target && typeof target.scrollIntoView === 'function') {
+      try { target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' }); } catch (e) {}
+    }
+
+    document.getElementById('simTourStepLbl').textContent = 'LANGKAH ' + (_stepIdx + 1) + ' DARI ' + steps.length;
+    document.getElementById('simTourDots').innerHTML = steps.map((_, idx) =>
+      `<span class="${idx === _stepIdx ? 'active' : ''}"></span>`
+    ).join('');
+    document.getElementById('simTourTitle').textContent = step.title;
+    document.getElementById('simTourBody').textContent = step.body;
+
+    document.getElementById('simTourInstallWrap').style.display = step.showInstallBtn ? 'block' : 'none';
+    const chkWrap = document.getElementById('simTourUnderstandWrap');
+    chkWrap.style.display = _activeTour.requireUnderstandCheck ? 'flex' : 'none';
+
+    const prevBtn = document.getElementById('simTourPrevBtn');
+    const nextBtn = document.getElementById('simTourNextBtn');
+    prevBtn.style.display = _stepIdx === 0 ? 'none' : 'inline-flex';
+    nextBtn.textContent = _stepIdx === 0 ? 'Mulai Tur' : (_stepIdx === steps.length - 1 ? 'Selesai ✓' : 'Lanjut →');
+
+    setTimeout(positionCurrentStep, 40);
+    setTimeout(positionCurrentStep, 260);
+  }
+
+  window.SimTour = {
+    start: function (tourKey) {
+      const key = tourKey || this.detectRoleTour();
+      if (!TOURS[key]) return;
+      _activeTour = TOURS[key];
+      _stepIdx = 0;
+      const root = ensureDom();
+      const chk = document.getElementById('simTourUnderstandChk');
+      if (chk) chk.checked = false;
+      root.classList.add('open');
+      renderStep();
+    },
+
+    detectRoleTour: function () {
+      const role = (window.Store && Store.role) || '';
+      if (role === 'Staf Media' || role === 'Staf Humas' || role === 'Koordinator Media') return 'media';
+      if (role === 'Staf Sarpras') return 'sarpras';
+      return 'public';
+    },
+
+    next: function () {
+      if (!_activeTour) return;
+      if (_stepIdx < _activeTour.steps.length - 1) {
+        _stepIdx++;
+        renderStep();
+      } else {
+        this.close(true);
+      }
+    },
+
+    prev: function () {
+      if (!_activeTour || _stepIdx <= 0) return;
+      _stepIdx--;
+      renderStep();
+    },
+
+    close: function (completed) {
+      const tour = _activeTour;
+      const chk = document.getElementById('simTourUnderstandChk');
+      const understood = !!(chk && chk.checked);
+      if (tour) {
+        if (tour.requireUnderstandCheck) {
+          sessionStorage.setItem('simhumas_tour_seen_sess_' + tour.id, '1');
+          if (understood) {
+            localStorage.setItem(getStaffStorageKey(tour.id), '1');
+          }
+        } else {
+          localStorage.setItem('simhumas_tour_public_done', '1');
+        }
+      }
+      _activeTour = null;
+      const root = document.getElementById('simTourOverlay');
+      if (root) root.classList.remove('open');
+    },
+
+    autoCheck: function () {
+      if (_activeTour) return;
+      if (!window.Store) return;
+      const role = Store.role || '';
+      if (role === 'Staf Media' || role === 'Staf Humas' || role === 'Koordinator Media') {
+        if (localStorage.getItem(getStaffStorageKey('media')) === '1') return;
+        if (sessionStorage.getItem('simhumas_tour_seen_sess_media') === '1') return;
+        setTimeout(() => this.start('media'), 650);
+        return;
+      }
+      if (role === 'Staf Sarpras') {
+        if (localStorage.getItem(getStaffStorageKey('sarpras')) === '1') return;
+        if (sessionStorage.getItem('simhumas_tour_seen_sess_sarpras') === '1') return;
+        setTimeout(() => this.start('sarpras'), 650);
+        return;
+      }
+      if (!Store.isInternal()) {
+        if (localStorage.getItem('simhumas_tour_public_done') === '1') return;
+        setTimeout(() => this.start('public'), 700);
+      }
+    },
+
+    installPwa: async function () {
+      if (_deferredPrompt) {
+        _deferredPrompt.prompt();
+        try { await _deferredPrompt.userChoice; } catch (e) {}
+        _deferredPrompt = null;
+        return;
+      }
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      if (window.App && App.openModal) {
+        App.openModal('Pasang Aplikasi HUMAS IAIHM di HP', `
+          <div style="text-align:center;margin-bottom:14px;">
+            <img src="assets/logo-simhumas.png" alt="HUMAS IAIHM" style="width:68px;height:68px;border-radius:16px;box-shadow:0 6px 18px rgba(11,41,69,0.2);background:#fff;padding:6px;"/>
+            <h3 style="margin:8px 0 2px;">HUMAS IAIHM</h3>
+            <small style="color:var(--text-muted);">Akses cepat langsung dari layar beranda HP Anda</small>
+          </div>
+          ${isIos ? `
+            <ol style="font-size:13.5px;line-height:1.7;padding-left:18px;margin:0;">
+              <li>Buka web ini di browser <strong>Safari</strong>.</li>
+              <li>Ketuk tombol <strong>Bagikan (ikon kotak panah ke atas ⬆️)</strong> di bagian bawah layar.</li>
+              <li>Pilih menu <strong>"Tambahkan ke Layar Utama" (Add to Home Screen)</strong>.</li>
+              <li>Pastikan nama aplikasi <strong>HUMAS IAIHM</strong>, lalu ketuk <strong>Tambah</strong>.</li>
+            </ol>
+          ` : `
+            <ol style="font-size:13.5px;line-height:1.7;padding-left:18px;margin:0;">
+              <li>Buka web ini di <strong>Google Chrome / Edge</strong>.</li>
+              <li>Ketuk ikon <strong>titik tiga (⋮)</strong> di pojok kanan atas browser.</li>
+              <li>Pilih <strong>"Tambahkan ke layar utama" / "Instal aplikasi"</strong>.</li>
+              <li>Konfirmasi <strong>Instal</strong> — ikon biru-putih <strong>HUMAS IAIHM</strong> langsung muncul di layar HP Anda!</li>
+            </ol>
+          `}
+        `, `<button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal()">Mengerti</button>`);
+      }
+    }
+  };
+})();
