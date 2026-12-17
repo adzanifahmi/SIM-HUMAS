@@ -2374,25 +2374,49 @@
             ${cats.map(c => `<button type="button" class="tab-btn ${_damCat === c ? 'active' : ''}" onclick="Views.setDamCat('${c}')">${c}</button>`).join('')}
           </div>
           <div class="grid grid-4">
-            ${damItems.map(a => `
+            ${damItems.map(a => {
+              const isFolder = a.format === 'Folder' || (!String(a.file_url || '').startsWith('data:') && String(a.file_url || '').includes('drive.google.com/drive/folders'));
+              const isImg = !isFolder && (String(a.file_url || '').startsWith('data:image/') || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(String(a.file_url || '')));
+              const driveIdMatch = String(a.file_url || '').match(/\/d\/([a-zA-Z0-9_-]+)/) || String(a.file_url || '').match(/[?&]id=([a-zA-Z0-9_-]+)/);
+              const imgSrc = isImg ? a.file_url : (!isFolder && driveIdMatch ? `https://drive.google.com/thumbnail?id=${driveIdMatch[1]}&sz=w600` : '');
+              const safeUrl = esc(a.file_url || '#');
+              return `
               <div class="card card-hover" style="padding:0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;">
                 <div>
-                  <div style="height:120px;background:linear-gradient(135deg,${a.warna || '#0B2945'},#1E3A5F);color:#fff;padding:14px;display:flex;flex-direction:column;justify-content:space-between;">
-                    <span class="pill" style="background:rgba(255,255,255,0.16);color:#fff;align-self:flex-start;">${esc(a.format)}</span>
-                    <strong style="font-size:13px;">${esc(a.jumlah_item)}</strong>
+                  <div style="height:140px;position:relative;background:${isFolder ? 'linear-gradient(135deg,#0B2945,#1E3A5F)' : '#0f172a'};color:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+                    ${isFolder ? `
+                      <div style="text-align:center;padding:12px;">
+                        <div style="font-size:36px;line-height:1;">📁</div>
+                        <div style="font-size:11px;opacity:.85;margin-top:6px;">Folder Google Drive</div>
+                      </div>
+                    ` : (imgSrc ? `
+                      <a href="${safeUrl}" target="_blank" rel="noopener" style="display:block;width:100%;height:100%;">
+                        <img src="${esc(imgSrc)}" alt="${esc(a.judul)}" style="width:100%;height:100%;object-fit:cover;display:block;" onerror="this.style.display='none'"/>
+                      </a>
+                    ` : `
+                      <div style="text-align:center;padding:12px;">
+                        <div style="font-size:32px;line-height:1;">📄</div>
+                        <div style="font-size:11px;opacity:.85;margin-top:6px;">${esc(a.ukuran || 'File')}</div>
+                      </div>
+                    `)}
+                    <span class="pill" style="position:absolute;top:10px;left:10px;background:rgba(15,23,42,0.72);color:#fff;font-size:11px;">${isFolder ? 'Folder' : 'File'}</span>
+                    ${Store.canDelete() ? `<button type="button" title="Hapus" onclick="Views.deleteDamAsset('${esc(a.id)}')" style="position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:999px;border:none;background:rgba(220,38,38,0.88);color:#fff;cursor:pointer;font-weight:700;line-height:1;">×</button>` : ''}
                   </div>
-                  <div style="padding:14px;">
-                    <small style="color:var(--text-muted);">${esc(a.kode)} • ${esc(a.tahun)}</small>
-                    <h3 style="margin:4px 0 6px;font-size:14px;">${esc(a.judul)}</h3>
+                  <div style="padding:12px 14px;">
+                    <h3 style="margin:0 0 4px;font-size:14px;line-height:1.35;">${esc(a.judul)}</h3>
                     <small style="color:var(--text-secondary);">${esc(a.kategori)}</small>
                   </div>
                 </div>
-                <div style="padding:10px 14px;border-top:1px solid var(--border-light);display:flex;justify-content:space-between;align-items:center;">
-                  <small style="color:var(--text-muted);">${esc(a.ukuran)}</small>
-                  <button type="button" class="btn btn-outline btn-xs" onclick="App.toast('Mengunduh aset ${esc(a.kode)}...', 'ok')">${icon('download')} Unduh</button>
+                <div style="padding:10px 14px;border-top:1px solid var(--border-light);display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <small style="color:var(--text-muted);">${esc(a.ukuran || (isFolder ? 'Drive' : ''))}</small>
+                  <div style="display:flex;gap:6px;">
+                    ${a.file_url ? `<a href="${safeUrl}" target="_blank" rel="noopener" class="btn btn-outline btn-xs" style="text-decoration:none;">${isFolder ? 'Buka Folder' : 'Buka'}</a>` : ''}
+                    ${!isFolder && a.file_url ? `<a href="${safeUrl}" download="${esc(a.judul || 'aset')}" class="btn btn-gold btn-xs" style="text-decoration:none;">${icon('download')} Unduh</a>` : ''}
+                  </div>
                 </div>
               </div>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
         `}
       </div>
@@ -4071,21 +4095,17 @@
   window.Views.openDamAssetModal = function () {
     App.openModal('Tambah Digital Aset Kampus', `
       <form id="frmDamAsset" onsubmit="Views.saveDamAsset(event)">
-        <div class="form-group"><label class="form-label">Nama Aset / Folder *</label><input class="input" id="dmJudul" required placeholder="Contoh: Dokumentasi Wisuda 2026 / Logo Resmi PNG"/></div>
-        <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Kategori *</label><select class="select" id="dmKat"><option>Bank Foto Kegiatan</option><option>Bank Video</option><option>Logo Resmi Kampus</option><option>Template Desain</option></select></div>
-          <div class="form-group"><label class="form-label">Tipe Tampilan *</label><select class="select" id="dmFmt"><option value="Folder">Folder / Koleksi (Banyak File)</option><option value="File">File Spesifik (Lihat &amp; Download)</option></select></div>
-        </div>
+        <div class="form-group"><label class="form-label">Nama Aset *</label><input class="input" id="dmJudul" required placeholder="Contoh: Logo Resmi Kampus / Dokumentasi Wisuda"/></div>
+        <div class="form-group"><label class="form-label">Kategori *</label><select class="select" id="dmKat"><option>Bank Foto Kegiatan</option><option>Bank Video</option><option>Logo Resmi Kampus</option><option>Template Desain</option></select></div>
         <div class="form-group">
-          <label class="form-label">Link Google Drive / URL (Opsional jika upload file langsung)</label>
+          <label class="form-label">Link Google Drive (Opsional — tampil sebagai Folder)</label>
           <input type="url" class="input" id="dmUrl" placeholder="https://drive.google.com/..."/>
         </div>
         <div class="form-group" style="background:var(--bg-subtle);padding:10px 12px;border-radius:10px;border:1px dashed var(--border-light);">
-          <label class="form-label">Atau Upload Multi-File Langsung (Foto / Video / PDF / Desain)</label>
+          <label class="form-label">Atau Upload Gambar / File Langsung (Bisa pilih banyak)</label>
           <input type="file" id="dmFiles" multiple accept="image/*,video/*,.pdf,.zip,.ai,.psd,.fig" class="input" style="padding:6px;"/>
-          <small style="color:var(--text-muted);display:block;margin-top:4px;">Bisa pilih beberapa file sekaligus — otomatis tersimpan ke Google Drive.</small>
+          <small style="color:var(--text-muted);display:block;margin-top:4px;">Jika upload langsung, tampilannya langsung menampilkan preview gambar/file.</small>
         </div>
-        <div class="form-group"><label class="form-label">Jumlah Item / Keterangan</label><input class="input" id="dmJml" placeholder="Contoh: 24 foto / 12 MB"/></div>
       </form>
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmDamAsset').requestSubmit()">Simpan Aset</button>`);
   };
@@ -4094,9 +4114,7 @@
     e.preventDefault();
     const judul = document.getElementById('dmJudul').value.trim();
     const kat = document.getElementById('dmKat').value;
-    const fmt = document.getElementById('dmFmt').value;
     const url = document.getElementById('dmUrl').value.trim();
-    const jml = document.getElementById('dmJml').value.trim();
     const files = Array.prototype.slice.call((document.getElementById('dmFiles') && document.getElementById('dmFiles').files) || []);
     if (!url && !files.length) {
       return App.toast('Isi Link Google Drive atau pilih minimal 1 file untuk diunggah.', 'warn');
@@ -4144,10 +4162,10 @@
       id: 'DAM-' + Date.now().toString(36).toUpperCase(),
       judul: judul,
       kategori: kat,
-      format: fmt,
+      format: 'Folder',
       file_url: url,
-      jumlah_item: fmt === 'Folder' ? (jml || 'Koleksi') : '',
-      ukuran: fmt === 'File' ? jml : ''
+      jumlah_item: 'Folder Drive',
+      ukuran: ''
     };
     Store.mutate(function (s) {
       if (!Array.isArray(s.dam)) s.dam = [];
