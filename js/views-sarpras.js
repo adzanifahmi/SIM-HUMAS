@@ -1359,16 +1359,29 @@ window.Views = window.Views || {};
 
         <!-- Daftar Ruangan & Barang yang Ditempatkan (Acuan Lokasi Inventaris) -->
         <div class="card mt-24" style="margin-top:24px;">
-          <div class="sec-head">
+          <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
             <div>
               <h2 class="sec-title">Daftar Ruangan &amp; Inventaris Terpasang (${ruangList.length} Ruangan)</h2>
               <small style="color:var(--text-muted);">Ruangan ini menjadi acuan pilihan lokasi saat menambah aset inventaris, lengkap dengan kondisi barang di dalamnya.</small>
             </div>
-            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddFasilitasModal('Ruangan')">${icon('plus')} Tambah Ruangan</button>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <select class="select" style="height:34px;font-size:12.5px;" onchange="Views.setFloorFilter(this.value)">
+                <option value="" ${!window._kfFloorFilter ? 'selected' : ''}>Semua Lantai (${ruangList.length})</option>
+                <option value="1" ${window._kfFloorFilter === '1' ? 'selected' : ''}>Lantai 1</option>
+                <option value="2" ${window._kfFloorFilter === '2' ? 'selected' : ''}>Lantai 2</option>
+                <option value="3" ${window._kfFloorFilter === '3' ? 'selected' : ''}>Lantai 3</option>
+              </select>
+              <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddFasilitasModal('Ruangan')">${icon('plus')} Tambah Ruangan</button>
+            </div>
           </div>
-          ${ruangList.length ? `
+          ${(() => {
+            const fl = window._kfFloorFilter || '';
+            const shownRooms = fl
+              ? ruangList.filter(r => new RegExp('(lantai|lt\\.?)[\\s\\.]*' + fl + '\\b', 'i').test(String(r.lokasi || '')))
+              : ruangList;
+            return shownRooms.length ? `
             <div class="grid grid-2" style="gap:14px;">
-              ${ruangList.map(r => {
+              ${shownRooms.map(r => {
                 const itemsInRoom = (d.inventaris || []).filter(a => String(a.lokasi || '').trim().toLowerCase() === String(r.nama || '').trim().toLowerCase());
                 const totalUnitRoom = itemsInRoom.reduce((s, a) => s + Math.max(1, Number(a.jumlah || 1)), 0);
                 const totalNilaiRoom = itemsInRoom.reduce((s, a) => s + (Number(a.harga || 0) * Math.max(1, Number(a.jumlah || 1))), 0);
@@ -1411,7 +1424,8 @@ window.Views = window.Views || {};
                 `;
               }).join('')}
             </div>
-          ` : '<div style="text-align:center;padding:28px;color:var(--text-muted);font-size:13px;">Belum ada ruangan terdaftar. Klik <strong>Tambah Ruangan</strong> untuk mulai membuat data ruangan.</div>'}
+          ` : '<div style="text-align:center;padding:28px;color:var(--text-muted);font-size:13px;">Belum ada ruangan pada filter lantai ini.</div>';
+          })()}
         </div>
       </div>
     `;
@@ -1553,6 +1567,8 @@ window.Views = window.Views || {};
     `, 'modal-lg');
   };
 
+  window.Views.setFloorFilter = function (f) { window._kfFloorFilter = f || ''; App.rerenderActive(); };
+
   window.Views.openAddFasilitasModal = function (defaultJenis) {
     const j = defaultJenis || 'Ruangan';
     App.openModal('Tambah Ruangan / Fasilitas Baru', `
@@ -1561,9 +1577,10 @@ window.Views = window.Views || {};
           <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="fasJenis" required><option value="Ruangan" ${j === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${j === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
           <div class="form-group"><label class="form-label">Status *</label><select class="select" id="fasStatus"><option value="Tersedia">Tersedia</option><option value="Pemeliharaan">Pemeliharaan</option></select></div>
         </div>
-        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas *</label><input class="input" id="fasNama" required placeholder="Contoh: Ruang Studio Media / Aula Utama"/></div>
-        <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Lokasi / Gedung *</label><input class="input" id="fasLok" required placeholder="Contoh: Gedung Rektorat Lt. 2"/></div>
+        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas *</label><input class="input" id="fasNama" required placeholder="Contoh: Ruang Kelas 102 / Mikrofon Nirkabel"/></div>
+        <div class="grid grid-3">
+          <div class="form-group"><label class="form-label">Gedung *</label><input class="input" id="fasGedung" list="fasGedungList" required value="Gedung Utama" placeholder="Gedung Utama"/><datalist id="fasGedungList"><option value="Gedung Utama"/><option value="Gedung Rektorat"/><option value="Gedung Kuliah A"/><option value="Gedung Kuliah B"/><option value="Pusat Mahasiswa"/></datalist></div>
+          <div class="form-group"><label class="form-label">Lantai *</label><select class="select" id="fasLantai" required><option value="Lantai 1">Lantai 1</option><option value="Lantai 2">Lantai 2</option><option value="Lantai 3">Lantai 3</option><option value="Halaman / Luar Gedung">Halaman / Luar Gedung</option></select></div>
           <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit *</label><input type="number" class="input" id="fasKap" required value="30" min="1"/></div>
         </div>
       </form>
@@ -1572,11 +1589,13 @@ window.Views = window.Views || {};
 
   window.Views.saveNewFasilitas = function (e) {
     e.preventDefault();
+    const gdg = document.getElementById('fasGedung').value.trim();
+    const lnt = document.getElementById('fasLantai').value;
     const item = {
       id: 'FAS-' + Date.now().toString().slice(-5),
       nama: document.getElementById('fasNama').value.trim(),
       jenis: document.getElementById('fasJenis').value,
-      lokasi: document.getElementById('fasLok').value.trim(),
+      lokasi: [gdg, lnt].filter(Boolean).join(' • '),
       kapasitas: Number(document.getElementById('fasKap').value || 1),
       jumlah_unit: Number(document.getElementById('fasKap').value || 1),
       layak_pakai: Number(document.getElementById('fasKap').value || 1),
@@ -1597,6 +1616,10 @@ window.Views = window.Views || {};
   window.Views.openEditFasilitasModal = function (id) {
     const f = (Store.data.fasilitas || []).find(function (x) { return x.id === id; });
     if (!f) return;
+    const rawLok = String(f.lokasi || '');
+    const lntMatch = rawLok.match(/(?:lantai|lt\.?)\s*([123])/i);
+    const curLnt = lntMatch ? ('Lantai ' + lntMatch[1]) : (/halaman|luar/i.test(rawLok) ? 'Halaman / Luar Gedung' : 'Lantai 1');
+    const curGdg = rawLok.replace(/\s*[•\-]?\s*(?:lantai|lt\.?)\s*[123]/i, '').replace(/\s*[•\-]?\s*Halaman \/ Luar Gedung/i, '').trim() || 'Gedung Utama';
     App.openModal('Edit Ruangan / Fasilitas — ' + f.nama, `
       <form id="frmEditFas" onsubmit="Views.saveEditedFasilitas(event, '${esc(f.id)}')">
         <div class="grid grid-2">
@@ -1604,8 +1627,9 @@ window.Views = window.Views || {};
           <div class="form-group"><label class="form-label">Status *</label><select class="select" id="edFasStatus"><option value="Tersedia" ${f.status === 'Tersedia' || f.status === 'Aktif' ? 'selected' : ''}>Tersedia</option><option value="Pemeliharaan" ${f.status === 'Pemeliharaan' ? 'selected' : ''}>Pemeliharaan</option></select></div>
         </div>
         <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas *</label><input class="input" id="edFasNama" required value="${esc(f.nama)}"/></div>
-        <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Lokasi / Gedung *</label><input class="input" id="edFasLok" required value="${esc(f.lokasi || '')}"/></div>
+        <div class="grid grid-3">
+          <div class="form-group"><label class="form-label">Gedung *</label><input class="input" id="edFasGedung" list="fasGedungList" required value="${esc(curGdg)}"/><datalist id="fasGedungList"><option value="Gedung Utama"/><option value="Gedung Rektorat"/><option value="Gedung Kuliah A"/><option value="Gedung Kuliah B"/><option value="Pusat Mahasiswa"/></datalist></div>
+          <div class="form-group"><label class="form-label">Lantai *</label><select class="select" id="edFasLantai" required>${['Lantai 1', 'Lantai 2', 'Lantai 3', 'Halaman / Luar Gedung'].map(l => `<option value="${l}" ${curLnt === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
           <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit *</label><input type="number" class="input" id="edFasKap" required value="${Number(f.kapasitas || f.jumlah_unit || 1)}" min="1"/></div>
         </div>
       </form>
@@ -1617,11 +1641,13 @@ window.Views = window.Views || {};
     const oldItem = (Store.data.fasilitas || []).find(function (x) { return x.id === id; });
     const oldNama = oldItem ? oldItem.nama : '';
     const kap = Number(document.getElementById('edFasKap').value || 1);
+    const gdg = document.getElementById('edFasGedung').value.trim();
+    const lnt = document.getElementById('edFasLantai').value;
     const patch = {
       id: id,
       nama: document.getElementById('edFasNama').value.trim(),
       jenis: document.getElementById('edFasJenis').value,
-      lokasi: document.getElementById('edFasLok').value.trim(),
+      lokasi: [gdg, lnt].filter(Boolean).join(' • '),
       kapasitas: kap,
       jumlah_unit: kap,
       status: document.getElementById('edFasStatus').value
