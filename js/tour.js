@@ -74,47 +74,56 @@
           body: 'Anda telah diangkat menjadi bagian dari Tim Media & Humas IAIHM. Kami akan mengenalkan seluruh menu sidebar Anda satu per satu. Tur ini akan terus muncul hingga Anda mencentang "Saya sudah paham".'
         },
         {
-          selector: '#adminSidebar a[href="#/media"], .mb-item[data-nav="media"], .pv-subnav',
+          selector: '#adminSidebar a[href="#/media"], #mobileDrawerLinks a[href="#/media"], .mb-item[data-nav="media"]',
+          openDrawerOnMobile: true,
           title: '1. Dashboard Media & Progres Tim 📊',
           body: 'Pantau ringkasan progres konten, deadline terdekat, prioritas kerja, serta tabel perkembangan seluruh anggota tim (Sumbang Ide, Kehadiran, hingga frekuensi masuk web).'
         },
         {
-          selector: '#adminSidebar a[href="#/media-kalender"], .mb-item[data-nav="media-kalender"]',
+          selector: '#adminSidebar a[href="#/media-kalender"], #mobileDrawerLinks a[href="#/media-kalender"], .mb-item[data-nav="media-kalender"]',
+          openDrawerOnMobile: true,
           title: '2. Kalender Konten & Produksi 📅',
           body: 'Buat draf konten, pilih kolaborator (Project Bersama), unggah preview desain/gambar, dan ubah status menjadi "Siap Review" agar Koordinator & Admin mendapat notifikasi WA otomatis.'
         },
         {
-          selector: '#adminSidebar a[href="#/media-toolkit"], .mb-item[data-nav="media-toolkit"]',
+          selector: '#adminSidebar a[href="#/media-toolkit"], #mobileDrawerLinks a[href="#/media-toolkit"], .mb-item[data-nav="media-toolkit"]',
+          openDrawerOnMobile: true,
           title: '3. Content Toolkit 🎨',
           body: 'Panduan brand voice resmi kampus, rencana konten bulanan, serta alat bantu produksi konten agar konsisten dengan identitas IAIHM.'
         },
         {
-          selector: '#adminSidebar a[href="#/ai-assistant"]',
+          selector: '#adminSidebar a[href="#/ai-assistant"], #mobileDrawerLinks a[href="#/ai-assistant"]',
+          openDrawerOnMobile: true,
           title: '4. AI Asisten Media ✨',
           body: 'Room chat AI khusus untuk membantu riset caption, naskah reels, dan ide berita. Bisa kirim foto, file, atau paste screenshot, dan riwayat chat tersimpan khusus per akun.'
         },
         {
-          selector: '#adminSidebar a[href="#/media-campaign"]',
+          selector: '#adminSidebar a[href="#/media-campaign"], #mobileDrawerLinks a[href="#/media-campaign"]',
+          openDrawerOnMobile: true,
           title: '5. Manajemen Campaign 🚩',
           body: 'Kelola program kampanye tematik (seperti PMB, Wisuda, Event Besar), lengkap dengan target konten, brand/akun, dan pembagian tim PIC.'
         },
         {
-          selector: '#adminSidebar a[href="#/media-ideas"]',
+          selector: '#adminSidebar a[href="#/media-ideas"], #mobileDrawerLinks a[href="#/media-ideas"]',
+          openDrawerOnMobile: true,
           title: '6. Bank Ideas (Sumbang Ide) 💡',
           body: 'Kumpulkan ide konten kreatif Anda di sini. Setiap ide yang dipilih & dijadikan konten otomatis memberi poin kolaborasi kepada Anda sebagai pengusul ide!'
         },
         {
-          selector: '#adminSidebar a[href="#/dam"]',
+          selector: '#adminSidebar a[href="#/dam"], #mobileDrawerLinks a[href="#/dam"]',
+          openDrawerOnMobile: true,
           title: '7. Resources & Digital Asset (DAM) 📂',
           body: 'Simpan AI prompt, catatan copywriting, serta link Google Drive Bank Foto Kampus/Mahasiswa, Bank Video, Bank Logo, dan Template Desain per Prodi/Ormawa.'
         },
         {
-          selector: '#adminSidebar a[href="#/analytics"], .mb-item[data-nav="analytics"]',
+          selector: '#adminSidebar a[href="#/analytics"], #mobileDrawerLinks a[href="#/analytics"], .mb-item[data-nav="analytics"]',
+          openDrawerOnMobile: true,
           title: '8. Media Analytics 📈',
           body: 'Catat dan pantau metrik performa konten (Reach, Likes, Engagement Rate), tren bulanan, serta ekspor laporan evaluasi media.'
         },
         {
-          selector: '#adminSidebar a[href="#/humas"]',
+          selector: '#adminSidebar a[href="#/humas"], #mobileDrawerLinks a[href="#/humas"]',
+          openDrawerOnMobile: true,
           title: '9. Humas Center & Berita Kampus 📣',
           body: 'Kelola publikasi berita resmi kampus, database kontak media/mitra, dan agenda kegiatan kehumasan (otomatis mengirim pengingat WA H-1 pukul 12.00 WIB).'
         }
@@ -131,37 +140,44 @@
           body: 'Anda telah diberikan akses Workspace Sarpras. Kami akan mengenalkan seluruh menu sidebar Sarpras satu per satu. Tur ini akan terus muncul hingga Anda mencentang "Saya sudah paham".'
         },
         {
-          selector: '#adminSidebar a[href="#/inventaris"], .mb-item[data-nav="inventaris"]',
+          selector: '#adminSidebar a[href="#/inventaris"], #mobileDrawerLinks a[href="#/inventaris"], .mb-item[data-nav="inventaris"]',
+          openDrawerOnMobile: true,
           title: '1. Inventaris, Kamera AI & Stock Opname 📦',
           body: 'Catat aset tiap ruangan/kelas (bisa pakai Kamera AI otomatis + isi Jumlah Unit/Qty). Gunakan "+ Ruang" untuk barang sejenis di ruangan lain, dan lakukan Stock Opname per ruangan.'
         },
         {
-          selector: '#adminSidebar a[href="#/booking"], .mb-item[data-nav="booking"]',
+          selector: '#adminSidebar a[href="#/booking"], #mobileDrawerLinks a[href="#/booking"], .mb-item[data-nav="booking"]',
+          openDrawerOnMobile: true,
           title: '2. Kalender Jadwal Ruangan Bulanan 📆',
           body: 'Pantau seluruh jadwal pemakaian ruangan selama 1 bulan penuh dalam kotak kalender rapi. Sistem otomatis mencegah pengajuan ganda di jam & ruangan yang sama.'
         },
         {
-          selector: '#adminSidebar a[href="#/kelola-fasilitas"], .mb-item[data-nav="kelola-fasilitas"]',
+          selector: '#adminSidebar a[href="#/kelola-fasilitas"], #mobileDrawerLinks a[href="#/kelola-fasilitas"], .mb-item[data-nav="kelola-fasilitas"]',
+          openDrawerOnMobile: true,
           title: '3. Kelola Fasilitas, Lantai & QR KIR 🚪',
           body: 'Kelola master ruangan per Lantai 1/2/3, pantau Nilai Aset Ruangan, atur Stok Unit Layak Pakai (+ / -) untuk peralatan pinjaman, serta cetak QR KIR resmi (1 lembar A4) untuk pintu kelas.'
         },
         {
-          selector: '#adminSidebar a[href="#/maintenance"], .mb-item[data-nav="maintenance"]',
+          selector: '#adminSidebar a[href="#/maintenance"], #mobileDrawerLinks a[href="#/maintenance"], .mb-item[data-nav="maintenance"]',
+          openDrawerOnMobile: true,
           title: '4. Papan Pemeliharaan & Perbaikan 🔧',
           body: 'Tindak lanjuti laporan kerusakan fasilitas kampus dari tahap Laporan Masuk, Dalam Pengerjaan, hingga Selesai.'
         },
         {
-          selector: '#adminSidebar a[href="#/procurement"]',
+          selector: '#adminSidebar a[href="#/procurement"], #mobileDrawerLinks a[href="#/procurement"]',
+          openDrawerOnMobile: true,
           title: '5. Pengadaan Barang (6 Tahap) 🛒',
           body: 'Kelola pengajuan pengadaan barang secara transparan: unggah surat pengajuan di Tahap 3 dan nota pembelian di Tahap 5 untuk divalidasi Kepala Unit.'
         },
         {
-          selector: '#adminSidebar a[href="#/tiket"], .mb-item[data-nav="tiket"]',
+          selector: '#adminSidebar a[href="#/tiket"], #mobileDrawerLinks a[href="#/tiket"], .mb-item[data-nav="tiket"]',
+          openDrawerOnMobile: true,
           title: '6. Verifikasi Tiket Peminjaman 🎫',
           body: 'Proses pengajuan peminjaman ruangan & barang. Saat disetujui/revisi/dibatalkan, pemohon otomatis menerima notifikasi WhatsApp & QR Tiket.'
         },
         {
-          selector: '#adminSidebar a[href="#/verifikasi"]',
+          selector: '#adminSidebar a[href="#/verifikasi"], #mobileDrawerLinks a[href="#/verifikasi"]',
+          openDrawerOnMobile: true,
           title: '7. Verifikasi Kartu & QR Scanner 📷',
           body: 'Scan QR Tiket peminjaman, QR Kartu Civitas, maupun QR KIR pintu ruangan langsung menggunakan kamera HP Anda.'
         }
@@ -282,12 +298,23 @@
     }
   }
 
+  function syncMobileDrawerForStep(step) {
+    const drawer = document.getElementById('mobileDrawer');
+    if (!drawer) return;
+    if (window.innerWidth <= 1024 && step && step.openDrawerOnMobile) {
+      drawer.classList.add('open');
+    } else {
+      drawer.classList.remove('open');
+    }
+  }
+
   function renderStep() {
     if (!_activeTour) return;
     const root = ensureDom();
     root.classList.add('open');
     const steps = _activeTour.steps;
     const step = steps[_stepIdx];
+    syncMobileDrawerForStep(step);
 
     const target = findVisibleTarget(step.selector);
     if (target && typeof target.scrollIntoView === 'function') {
@@ -365,6 +392,8 @@
         }
       }
       _activeTour = null;
+      const drawer = document.getElementById('mobileDrawer');
+      if (drawer) drawer.classList.remove('open');
       const root = document.getElementById('simTourOverlay');
       if (root) root.classList.remove('open');
     },
