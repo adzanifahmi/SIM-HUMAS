@@ -41,17 +41,17 @@
           body: 'Pilih langsung layanan yang Anda butuhkan: Peminjaman Ruangan, Peminjaman Barang, Permintaan Desain, Laporan Kerusakan, atau Publikasi Berita.'
         },
         {
-          selector: 'a[href="#/ajukan"], .mb-item[data-nav="ajukan"]',
+          selector: '.mb-item[data-nav="ajukan"], #desktopNav a[href="#/ajukan"], .hero-actions a[href="#/ajukan"]',
           title: 'Ajukan Layanan Online 📝',
           body: 'Isi formulir pengajuan dengan cepat. Untuk peminjaman ruangan, sistem otomatis mengecek ketersediaan ruangan agar tidak terjadi jadwal bentrok.'
         },
         {
-          selector: 'a[href="#/lacak-tiket"], .mb-item[data-nav="lacak-tiket"]',
+          selector: '.mb-item[data-nav="lacak-tiket"], #desktopNav a[href="#/lacak-tiket"], .hero-actions a[href="#/lacak-tiket"]',
           title: 'Lacak Tiket & QR Resmi 🔍',
           body: 'Pantau status pengajuan Anda secara real-time (Diproses, Revisi, Disetujui). Setelah disetujui, QR Tiket resmi siap diunduh & notifikasi otomatis masuk ke WhatsApp Anda.'
         },
         {
-          selector: 'a[href="#/login"], #navUserBtn, .navbar-right',
+          selector: '.navbar-right a[href="#/login"], #navUserBtn, .mb-item[data-nav="login"]',
           title: 'Masuk / Daftar Akun Civitas 👤',
           body: 'Login menggunakan Email atau Google untuk menyimpan riwayat pengajuan Anda. Dosen/Tendik diverifikasi admin, sedangkan Mahasiswa & Eksternal langsung aktif.'
         },
@@ -191,14 +191,28 @@
     return root;
   }
 
+  function isElementReallyVisible(el) {
+    if (!el) return false;
+    if (el.closest('.mobile-drawer:not(.open), .drawer:not(.open), .dropdown-menu')) return false;
+    let cur = el;
+    while (cur && cur !== document.body) {
+      const st = window.getComputedStyle(cur);
+      if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return false;
+      cur = cur.parentElement;
+    }
+    const r = el.getBoundingClientRect();
+    if (r.width < 10 || r.height < 10) return false;
+    if (r.right <= 0 || r.left >= window.innerWidth) return false;
+    return true;
+  }
+
   function findVisibleTarget(selector) {
     if (!selector) return null;
     const sels = selector.split(',').map(s => s.trim()).filter(Boolean);
     for (let i = 0; i < sels.length; i++) {
       const els = document.querySelectorAll(sels[i]);
       for (let j = 0; j < els.length; j++) {
-        const rect = els[j].getBoundingClientRect();
-        if (rect.width > 8 && rect.height > 8) return els[j];
+        if (isElementReallyVisible(els[j])) return els[j];
       }
     }
     return null;
