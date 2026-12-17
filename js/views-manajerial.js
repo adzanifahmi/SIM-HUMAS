@@ -517,26 +517,30 @@ window.Views = window.Views || {};
 
         <div class="grid grid-3-2">
           <div class="card">
-            <div class="sec-head">
+            <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
               <h2 class="sec-title">Pekerjaan Mendesak &amp; Tugas Staf</h2>
-              <div class="tab-bar">
-                <button type="button" class="tab-btn ${!_taskUrgentOnly ? 'active' : ''}" onclick="Views.setTaskFilter(false)">Semua (${d.tugas.length})</button>
-                <button type="button" class="tab-btn ${_taskUrgentOnly ? 'active' : ''}" onclick="Views.setTaskFilter(true)">Urgent</button>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <div class="tab-bar">
+                  <button type="button" class="tab-btn ${!_taskUrgentOnly ? 'active' : ''}" onclick="Views.setTaskFilter(false)">Semua (${(d.tugas || []).length})</button>
+                  <button type="button" class="tab-btn ${_taskUrgentOnly ? 'active' : ''}" onclick="Views.setTaskFilter(true)">Urgent</button>
+                </div>
+                <button type="button" class="btn btn-gold btn-xs" onclick="Views.openAddTugasModal()">${icon('plus')} Tambah</button>
               </div>
             </div>
             <div style="display:flex;flex-direction:column;gap:10px;">
-              ${tasks.map(t => `
+              ${tasks.length ? tasks.map(t => `
                 <div style="background:var(--bg-subtle);padding:12px 14px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:12px;">
                   <div>
                     <strong style="display:block;font-size:14px;${t.status === 'Selesai' ? 'text-decoration:line-through;opacity:0.65;' : ''}">${esc(t.judul)}</strong>
                     <small style="color:var(--text-secondary);">Bidang: ${esc(t.bidang)} • PIC: ${esc(t.pic)} • Tenggat: ${esc(t.deadline)}</small>
                   </div>
-                  <div style="display:flex;align-items:center;gap:8px;">
+                  <div style="display:flex;align-items:center;gap:6px;">
                     ${pill(t.status === 'Selesai' ? 'Selesai' : t.prioritas)}
-                    ${t.status !== 'Selesai' ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.completeTask('${esc(t.id)}')">✓</button>` : ''}
+                    ${t.status !== 'Selesai' ? `<button type="button" class="btn btn-outline btn-xs" title="Tandai selesai" onclick="Views.completeTask('${esc(t.id)}')">✓</button>` : ''}
+                    ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:3px 8px;font-size:11px;border-radius:6px;" title="Hapus tugas" onclick="Views.deleteTask('${esc(t.id)}')">${icon('trash')}</button>` : ''}
                   </div>
                 </div>
-              `).join('')}
+              `).join('') : '<div style="padding:16px;text-align:center;color:var(--text-muted);font-size:13px;">Belum ada tugas staf. Klik <strong>+ Tambah</strong> untuk menugaskan pekerjaan mendesak.</div>'}
             </div>
           </div>
 
@@ -578,20 +582,34 @@ window.Views = window.Views || {};
     App.toast('Tugas ditandai selesai!', 'ok');
     API.call('tugas.update', { id: id, status: 'Selesai', progres: 100 }).catch(function () {});
   };
+  window.Views.deleteTask = function (id) {
+    if (!Store.canDelete()) return App.toast('Hanya Admin Darurat / Kepala Unit yang dapat menghapus tugas.', 'err');
+    if (!confirm('Hapus tugas ini?')) return;
+    Store.mutate(function (s) { s.tugas = (s.tugas || []).filter(x => x.id !== id); });
+    App.rerenderActive();
+    App.toast('Tugas staf dihapus.', 'ok');
+    API.call('tugas.delete', { id: id }).catch(function (err) {
+      if (err && err.message) App.toast(err.message, 'err');
+    });
+  };
   window.Views.openAddTugasModal = function () {
+    const staffOpts = (Store.data.users || [])
+      .filter(u => ['Staf Media', 'Koordinator Media', 'Staf Sarpras', 'Staf Humas', 'Kepala Unit'].includes(u.peran))
+      .map(u => u.nama).filter(Boolean);
+    const today = new Date().toISOString().slice(0, 10);
     App.openModal('Tambah Tugas Staf Baru', `
       <form id="frmTugas" onsubmit="Views.saveNewTugas(event)">
-        <div class="form-group"><label class="form-label">Judul Tugas *</label><input class="input" id="tgJudul" required placeholder="Contoh: Rilis Laporan Bulanan Media"/></div>
+        <div class="form-group"><label class="form-label">Judul Tugas *</label><input class="input" id="tgJudul" required placeholder="Contoh: Rilis Laporan Bulanan Media / Cek Proyektor Auditorium"/></div>
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Bidang</label><select class="select" id="tgBid"><option>Media</option><option>Humas</option><option>Sarana &amp; Prasarana</option></select></div>
-          <div class="form-group"><label class="form-label">Prioritas</label><select class="select" id="tgPrio"><option>Normal</option><option>Hari ini</option><option>Urgent</option></select></div>
+          <div class="form-group"><label class="form-label">Prioritas</label><select class="select" id="tgPrio"><option>Urgent</option><option>Hari ini</option><option>Normal</option></select></div>
         </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">PIC Staf</label><input class="input" id="tgPic" value="Rina Setiawati"/></div>
-          <div class="form-group"><label class="form-label">Tenggat</label><input class="input" id="tgDl" value="Besok, 16:00"/></div>
+          <div class="form-group"><label class="form-label">PIC Staf *</label><input class="input" id="tgPic" list="tgStaffList" required placeholder="Pilih atau ketik nama staf"/><datalist id="tgStaffList">${staffOpts.map(n => `<option value="${esc(n)}"/>`).join('')}</datalist></div>
+          <div class="form-group"><label class="form-label">Tenggat</label><input type="date" class="input" id="tgDl" value="${today}"/></div>
         </div>
       </form>
-    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmTugas').requestSubmit()">Simpan Tugas</button>`);
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmTugas').requestSubmit()">Simpan Tugas</button>`);
   };
   window.Views.saveNewTugas = function (e) {
     e.preventDefault();
