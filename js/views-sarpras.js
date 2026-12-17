@@ -1237,14 +1237,37 @@ window.Views = window.Views || {};
   // --------------------------------------------------------------------------
   window.Views.procurement = function () {
     const d = Store.data;
+    const list = d.pengadaan || [];
     const steps = ['01 Pengajuan', '02 Verifikasi', '03 Persetujuan', '04 Pembelian', '05 Penerimaan', '06 Arsip Faktur'];
+    function stepIndexOf(p) {
+      const t = String((p && p.tahap) || '').toLowerCase();
+      const s = String((p && p.status) || '').toLowerCase();
+      if (t.indexOf('06') === 0 || t.indexOf('arsip') > -1 || s === 'selesai') return 5;
+      if (t.indexOf('05') === 0 || t.indexOf('penerimaan') > -1) return 4;
+      if (t.indexOf('04') === 0 || t.indexOf('pembelian') > -1 || s === 'disetujui') return 3;
+      if (t.indexOf('03') === 0 || t.indexOf('persetujuan') > -1) return 2;
+      if (t.indexOf('02') === 0 || t.indexOf('verifikasi') > -1) return 1;
+      return 0;
+    }
+    const stepCounts = [0, 0, 0, 0, 0, 0];
+    list.forEach(p => { stepCounts[stepIndexOf(p)]++; });
+    const totalAnggaran = list.reduce((a, p) => a + (Number(p.estimasi_harga) || 0), 0);
+    const totalEfisiensi = list.reduce((a, p) => {
+      const est = Number(p.estimasi_harga) || 0;
+      const low = Number(p.harga_terendah) || est;
+      return a + Math.max(0, est - low);
+    }, 0);
+    const waitVerifCnt = stepCounts[0] + stepCounts[1] + stepCounts[2];
+    const buyCnt = stepCounts[3] + stepCounts[4];
+    const isApprover = (Store.role === 'Super Admin' || Store.role === 'Kepala Unit');
+
     return `
       <div class="container">
         <div class="page-header">
           <div>
             <div class="page-eyebrow">PROCUREMENT MANAGEMENT • KHUSUS SARPRAS &amp; KEPALA UNIT</div>
             <h1 class="page-title">Pengadaan Barang &amp; Komparasi Vendor</h1>
-            <p class="page-sub">Alur pengadaan 6 tahap, perbandingan penawaran harga vendor, persetujuan, hingga arsip nota &amp; faktur.</p>
+            <p class="page-sub">Alur pengadaan 6 tahap, perbandingan penawaran harga vendor, persetujuan Kepala Unit, hingga arsip nota &amp; faktur.</p>
           </div>
           <div class="page-actions">
             <button type="button" class="btn btn-outline btn-sm" onclick="App.exportCSV('pengadaan-sim-humas.csv', Store.data.pengadaan)">${icon('download')} Ekspor Arsip</button>
@@ -1253,43 +1276,60 @@ window.Views = window.Views || {};
         </div>
 
         <div class="card mb-24">
-          <strong style="display:block;margin-bottom:12px;">Alur Pengadaan Barang (6 Tahap)</strong>
+          <strong style="display:block;margin-bottom:12px;">Alur Pengadaan Barang (6 Tahap Real-Time)</strong>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">
             ${steps.map((st, idx) => `
               <div style="background:var(--bg-subtle);padding:12px;border-radius:10px;border-left:3px solid ${idx < 3 ? 'var(--gold)' : 'var(--navy)'};">
                 <strong style="font-size:13px;display:block;">${st}</strong>
-                <small style="color:var(--text-muted);">${idx === 5 ? '24 selesai' : (idx + 1) + ' paket aktif'}</small>
+                <small style="color:var(--text-muted);">${idx === 5 ? stepCounts[5] + ' selesai' : stepCounts[idx] + ' paket aktif'}</small>
               </div>
             `).join('')}
-          </div>
           </div>
         </div>
 
         <div class="grid grid-4 mb-24">
-          <div class="card card-navy stat-card"><span class="stat-label" style="color:rgba(255,255,255,0.75);">TOTAL ESTIMASI ANGGARAN</span><div class="stat-val tabular" style="font-size:24px;">Rp 482.500.000</div><small style="color:var(--gold);">↗ +12,4% kuartal ini</small></div>
-          <div class="card stat-card"><span class="stat-label">MENUNGGU VERIFIKASI</span><div class="stat-val tabular">5 Paket</div><small style="color:var(--text-muted);">Perlu tinjauan Tim Sarpras</small></div>
-          <div class="card stat-card"><span class="stat-label">PROSES PEMBELIAN</span><div class="stat-val tabular">4 Paket</div><small style="color:var(--text-muted);">PO diterbitkan ke vendor</small></div>
-          <div class="card stat-card"><span class="stat-label">EFISIENSI HARGA</span><div class="stat-val tabular" style="color:var(--ok-text);font-size:24px;">Rp 34.200.000</div><small style="color:var(--text-muted);">Penghematan komparasi vendor</small></div>
+          <div class="card card-navy stat-card"><span class="stat-label" style="color:rgba(255,255,255,0.75);">TOTAL ESTIMASI ANGGARAN</span><div class="stat-val tabular" style="font-size:22px;">${rp(totalAnggaran)}</div><small style="color:var(--gold);">${list.length} paket pengajuan</small></div>
+          <div class="card stat-card"><span class="stat-label">MENUNGGU VERIFIKASI / ACC</span><div class="stat-val tabular">${waitVerifCnt} Paket</div><small style="color:var(--text-muted);">Tahap 01–03</small></div>
+          <div class="card stat-card"><span class="stat-label">PROSES PEMBELIAN</span><div class="stat-val tabular">${buyCnt} Paket</div><small style="color:var(--text-muted);">Tahap 04–05</small></div>
+          <div class="card stat-card"><span class="stat-label">EFISIENSI HARGA</span><div class="stat-val tabular" style="color:var(--ok-text);font-size:22px;">${rp(totalEfisiensi)}</div><small style="color:var(--text-muted);">Selisih komparasi vendor</small></div>
         </div>
 
         <div class="table-wrap mb-24">
           <table class="data-table">
             <thead><tr><th>ID &amp; Kebutuhan Barang</th><th>Tahap &amp; Status</th><th>Estimasi Harga</th><th>Perbandingan Harga</th><th>Vendor Terpilih</th><th>Aksi</th></tr></thead>
             <tbody>
-              ${d.pengadaan.map(p => `
+              ${list.length ? list.map(p => {
+                const idx = stepIndexOf(p);
+                const isRejected = /ditolak/i.test(String(p.status || ''));
+                let actionHtml = '';
+                if (isRejected) {
+                  actionHtml = `<span class="pill pill-err">Ditolak</span>`;
+                } else if (idx === 0) {
+                  actionHtml = `<button type="button" class="btn btn-outline btn-xs" onclick="Views.advanceProc('${esc(p.id)}','02 Verifikasi','Verifikasi')">Verifikasi Sarpras</button>`;
+                } else if (idx === 1) {
+                  actionHtml = `<button type="button" class="btn btn-outline btn-xs" onclick="Views.advanceProc('${esc(p.id)}','03 Persetujuan','Menunggu Persetujuan')">Ajukan ke Kepala Unit</button>`;
+                } else if (idx === 2) {
+                  actionHtml = isApprover
+                    ? `<div style="display:flex;gap:4px;flex-wrap:wrap;"><button type="button" class="btn btn-gold btn-xs" onclick="Views.advanceProc('${esc(p.id)}','04 Pembelian','Disetujui')">Setujui</button><button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.advanceProc('${esc(p.id)}','03 Persetujuan','Ditolak')">Tolak</button></div>`
+                    : `<span class="pill pill-warn">Menunggu Kepala Unit</span>`;
+                } else if (idx === 3) {
+                  actionHtml = `<button type="button" class="btn btn-navy btn-xs" onclick="Views.advanceProc('${esc(p.id)}','05 Penerimaan','Barang Diterima')">Barang Diterima</button>`;
+                } else if (idx === 4) {
+                  actionHtml = `<button type="button" class="btn btn-gold btn-xs" onclick="Views.advanceProc('${esc(p.id)}','06 Arsip Faktur','Selesai')">Arsipkan Faktur</button>`;
+                } else {
+                  actionHtml = `<span class="pill pill-ok">✓ Selesai</span>`;
+                }
+                return `
                 <tr>
                   <td><strong>${esc(p.id)} · ${esc(p.kebutuhan)}</strong><small style="display:block;color:var(--text-muted);">${esc(p.unit)} • ${esc(p.jumlah)}</small></td>
                   <td><small style="display:block;">${esc(p.tahap)}</small>${pill(p.status)}</td>
                   <td class="tabular"><strong>${rp(p.estimasi_harga)}</strong></td>
                   <td style="color:var(--ok-text);font-weight:600;">Terendah: ${rp(p.harga_terendah || p.estimasi_harga)}</td>
                   <td><strong>${esc(p.vendor_terpilih)}</strong><small style="display:block;color:var(--text-muted);">${esc(p.rating || '')}</small></td>
-                  <td>
-                    ${p.status !== 'Disetujui'
-                      ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.advanceProc('${esc(p.id)}')">Verifikasi / Setujui</button>`
-                      : `<span class="pill pill-ok">Selesai PO</span>`}
-                  </td>
+                  <td>${actionHtml}</td>
                 </tr>
-              `).join('')}
+              `;
+              }).join('') : `<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--text-muted);">Belum ada pengajuan pengadaan barang.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -1314,16 +1354,22 @@ window.Views = window.Views || {};
     `;
   };
 
-  window.Views.advanceProc = function (id) {
+  window.Views.advanceProc = function (id, nextTahap, nextStatus) {
+    const tahap = nextTahap || '04 Pembelian';
+    const status = nextStatus || 'Disetujui';
+    if (status === 'Disetujui' || status === 'Ditolak') {
+      if (Store.role !== 'Super Admin' && Store.role !== 'Kepala Unit') {
+        return App.toast('Hanya Kepala Unit atau Admin Darurat yang dapat menyetujui/menolak anggaran.', 'err');
+      }
+    }
     Store.mutate(function (s) {
       const p = s.pengadaan.find(x => x.id === id);
-      if (p) { p.tahap = 'Status Pembelian'; p.status = 'Disetujui'; }
+      if (p) { p.tahap = tahap; p.status = status; }
     });
     App.rerenderActive();
-    App.toast('Pengadaan ' + id + ' disetujui & PO diterbitkan!', 'ok');
-    API.call('procurement.advance', { id: id, tahap: 'Status Pembelian', status: 'Disetujui' }).catch(function () {});
+    App.toast('Pengadaan ' + id + ' diperbarui: ' + tahap + ' (' + status + ').', 'ok');
+    API.call('procurement.advance', { id: id, tahap: tahap, status: status }).catch(function () {});
   };
-
   window.Views.openAddProcModal = function () {
     App.openModal('Ajukan Kebutuhan Pengadaan Barang', `
       <form id="frmProc" onsubmit="Views.saveNewProc(event)">
