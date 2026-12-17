@@ -1826,20 +1826,22 @@ window.Views = window.Views || {};
     modeInp.value = nextMode;
     if (nextMode === 'pin') {
       lblSec.textContent = 'PIN 6-Digit (Angka)';
-      inpSec.type = 'text';
-      inpSec.inputMode = 'numeric';
+      inpSec.type = 'tel';
+      inpSec.setAttribute('inputmode', 'numeric');
+      inpSec.setAttribute('pattern', '[0-9]*');
+      inpSec.setAttribute('autocomplete', 'one-time-code');
       inpSec.maxLength = 6;
-      inpSec.setAttribute('pattern', '\\d{6}');
-      inpSec.placeholder = '123456';
-      inpSec.style.cssText = "font-family:'Courier New',monospace;font-size:18px;font-weight:800;letter-spacing:0.35em;text-align:center;";
+      inpSec.placeholder = '••••••';
+      inpSec.style.cssText = "font-family:'Courier New',monospace;font-size:20px;font-weight:800;letter-spacing:0.35em;text-align:center;-webkit-text-security:disc;";
       inpSec.oninput = function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); };
       btn.innerHTML = icon('lock') + ' Kembali ke Password';
     } else {
       lblSec.textContent = 'Password';
       inpSec.type = 'password';
-      inpSec.inputMode = 'text';
+      inpSec.setAttribute('inputmode', 'text');
       inpSec.removeAttribute('maxLength');
       inpSec.removeAttribute('pattern');
+      inpSec.removeAttribute('autocomplete');
       inpSec.placeholder = 'Masukkan password Anda';
       inpSec.style.cssText = '';
       inpSec.oninput = null;
