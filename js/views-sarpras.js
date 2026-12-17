@@ -245,6 +245,8 @@ window.Views = window.Views || {};
         <td>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
             <button type="button" class="btn btn-outline btn-xs" onclick="Views.openAsetQR('${esc(a.kode_aset)}')">${icon('qr')} QR</button>
+            <button type="button" class="btn btn-outline btn-xs" onclick="Views.openEditAsetModal('${esc(a.kode_aset)}')" title="Edit aset">${icon('edit')} Edit</button>
+            <button type="button" class="btn btn-outline btn-xs" onclick="Views.openDuplicateAsetModal('${esc(a.kode_aset)}')" title="Salin ke ruangan lain">+ Ruang</button>
             ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:4px 9px;font-size:11.5px;border-radius:7px;" onclick="Views.deleteAset('${esc(a.kode_aset)}')" title="Hapus aset permanen">${icon('trash')} Hapus</button>` : ''}
           </div>
         </td>
@@ -265,6 +267,71 @@ window.Views = window.Views || {};
         if (err && err.message) App.toast(err.message, 'err');
       });
     }
+  };
+
+  window.Views.openEditAsetModal = function (kode) {
+    const a = (Store.data.inventaris || []).find(x => x.kode_aset === kode);
+    if (!a) return;
+    const katOpts = ['Elektronik & IT', 'Audio Visual', 'Pendingin Ruangan', 'Furnitur Kantor', 'Kendaraan & Operasional', 'Peralatan Lainnya'];
+    const ruangOpts = (Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan');
+    App.openModal('Edit Aset — ' + a.kode_aset, `
+      <form id="frmEditAset" onsubmit="Views.saveEditAset(event, '${esc(a.kode_aset)}')">
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Nama Barang *</label><input class="input" id="edAsNama" required value="${esc(a.nama)}" /></div>
+          <div class="form-group"><label class="form-label">Kategori *</label><select class="select" id="edAsKat">${katOpts.map(k => `<option ${a.kategori === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label class="form-label">Lokasi Penempatan *</label>
+            ${ruangOpts.length ? `
+              <select class="select" id="edAsLok" required>
+                ${ruangOpts.map(r => `<option value="${esc(r.nama)}" ${String(a.lokasi || '').toLowerCase() === String(r.nama || '').toLowerCase() ? 'selected' : ''}>${esc(r.nama)}</option>`).join('')}
+                ${!ruangOpts.some(r => String(r.nama || '').toLowerCase() === String(a.lokasi || '').toLowerCase()) ? `<option value="${esc(a.lokasi)}" selected>${esc(a.lokasi)}</option>` : ''}
+              </select>
+            ` : `<input class="input" id="edAsLok" required value="${esc(a.lokasi)}" />`}
+          </div>
+          <div class="form-group"><label class="form-label">Kondisi Fisik *</label><select class="select" id="edAsKond">${['Baik', 'Rusak Ringan', 'Rusak Sedang', 'Rusak Berat'].map(k => `<option ${a.kondisi === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
+        </div>
+        <div class="grid grid-3">
+          <div class="form-group"><label class="form-label">Jumlah Unit (Qty) *</label><input type="number" class="input" id="edAsQty" required min="1" value="${Math.max(1, Number(a.jumlah || 1))}" /></div>
+          <div class="form-group"><label class="form-label">Harga Satuan (Rp)</label><input type="number" class="input" id="edAsHarga" min="0" value="${Number(a.harga || 0)}" /></div>
+          <div class="form-group"><label class="form-label">Penanggung Jawab</label><input class="input" id="edAsPj" value="${esc(a.penanggung_jawab || '')}" /></div>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmEditAset').requestSubmit()">Simpan Perubahan</button>`);
+  };
+
+  window.Views.saveEditAset = function (e, kode) {
+    e.preventDefault();
+    const patch = {
+      kode_aset: kode,
+      nama: document.getElementById('edAsNama').value.trim(),
+      kategori: document.getElementById('edAsKat').value,
+      lokasi: document.getElementById('edAsLok').value.trim(),
+      kondisi: document.getElementById('edAsKond').value,
+      jumlah: Math.max(1, Number(document.getElementById('edAsQty').value || 1)),
+      harga: Number(document.getElementById('edAsHarga').value || 0),
+      penanggung_jawab: document.getElementById('edAsPj').value.trim()
+    };
+    Store.mutate(function (s) {
+      const t = (s.inventaris || []).find(x => x.kode_aset === kode);
+      if (t) Object.assign(t, patch);
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Aset ' + kode + ' diperbarui.', 'ok');
+    if (API.isLive) API.call('aset.update', patch).catch(function (err) { if (err && err.message) App.toast(err.message, 'err'); });
+  };
+
+  window.Views.openDuplicateAsetModal = function (kode) {
+    const a = (Store.data.inventaris || []).find(x => x.kode_aset === kode);
+    if (!a) return;
+    Views.openAddAsetModal(a.foto_url || '', {
+      nama: a.nama,
+      kategori: a.kategori,
+      harga: a.harga,
+      merk_seri: ''
+    });
   };
 
   window.Views.openAsetQR = function (kode) {
@@ -1374,9 +1441,9 @@ window.Views = window.Views || {};
         ${items.length ? `
           <div class="table-wrap">
             <table class="data-table" style="font-size:12.5px;">
-              <thead><tr><th>No</th><th>Kode Aset</th><th>Nama Barang</th><th>Jumlah</th><th>Kondisi</th><th>Penanggung Jawab</th></tr></thead>
+              <thead><tr><th>No</th><th>Kode Aset</th><th>Nama Barang</th><th>Jumlah</th><th>Kondisi</th></tr></thead>
               <tbody>
-                ${items.map((a, idx) => `<tr><td class="tabular">${idx + 1}</td><td class="tabular">${esc(a.kode_aset)}</td><td><strong>${esc(a.nama)}</strong></td><td class="tabular"><strong>${Math.max(1, Number(a.jumlah || 1))} Unit</strong></td><td>${pill(a.kondisi)}</td><td>${esc(a.penanggung_jawab || '-')}</td></tr>`).join('')}
+                ${items.map((a, idx) => `<tr><td class="tabular">${idx + 1}</td><td class="tabular">${esc(a.kode_aset)}</td><td><strong>${esc(a.nama)}</strong></td><td class="tabular"><strong>${Math.max(1, Number(a.jumlah || 1))} Unit</strong></td><td>${pill(a.kondisi)}</td></tr>`).join('')}
               </tbody>
             </table>
           </div>
@@ -1385,8 +1452,51 @@ window.Views = window.Views || {};
     `;
   }
 
-  window.Views.kir = function () {
-    const raw = (location.hash.split('/')[2] || '').split('?')[0];
+  window.Views.printKirDocument = function (roomName) {
+    const kirUrl = location.origin + location.pathname + '#/kir/' + encodeURIComponent(roomName);
+    const roomObj = (Store.data.fasilitas || []).find(f => String(f.nama || '').trim().toLowerCase() === String(roomName || '').trim().toLowerCase());
+    const items = (Store.data.inventaris || []).filter(a => String(a.lokasi || '').trim().toLowerCase() === String(roomName || '').trim().toLowerCase());
+    const totalUnit = items.reduce((s, a) => s + Math.max(1, Number(a.jumlah || 1)), 0);
+    const kampus = (Store.data.settings && Store.data.settings.NAMA_KAMPUS) || 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
+    const lastAudit = items.map(a => a.last_opname).filter(Boolean).sort().pop() || 'Belum diaudit';
+    const qrHtml = makeQrSvg(kirUrl).replace('width="168" height="168"', 'width="96" height="96"');
+    const win = window.open('', '_blank', 'width=820,height=1000');
+    if (!win) return window.print();
+    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/><title>KIR - ${esc(roomName)}</title><style>
+      @page { size: A4 portrait; margin: 10mm; }
+      body { font-family: Arial, sans-serif; color: #0f172a; margin: 0; font-size: 11px; }
+      .hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0B2945; padding-bottom: 8px; margin-bottom: 10px; }
+      .eyebrow { font-size: 9px; font-weight: 800; color: #B45309; letter-spacing: .06em; text-transform: uppercase; }
+      h1 { margin: 2px 0; font-size: 16px; }
+      table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+      th, td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: left; font-size: 10.5px; }
+      th { background: #f1f5f9; font-weight: 700; }
+      .foot { margin-top: 14px; display: flex; justify-content: space-between; font-size: 10px; color: #475569; }
+    </style></head><body>
+      <div class="hdr">
+        <div>
+          <div class="eyebrow">Kartu Inventaris Ruangan (KIR) Resmi</div>
+          <h1>Ruangan: ${esc(roomName)}</h1>
+          <div>${esc(kampus)} • ${esc((roomObj && roomObj.lokasi) || 'Gedung Kampus')} • Kapasitas: ${esc((roomObj && roomObj.kapasitas) || '-')} org</div>
+          <div>Audit Terakhir: ${esc(lastAudit)}</div>
+        </div>
+        <div style="text-align:center;">${qrHtml}<div style="font-size:8.5px;margin-top:2px;">Scan QR Dokumen KIR</div></div>
+      </div>
+      <strong>Daftar Inventaris Terpasang (${items.length} Jenis • ${totalUnit} Unit)</strong>
+      <table>
+        <thead><tr><th style="width:28px;">No</th><th style="width:105px;">Kode Aset</th><th>Nama Barang</th><th style="width:70px;">Jumlah</th><th style="width:90px;">Kondisi</th></tr></thead>
+        <tbody>
+          ${items.length ? items.map((a, idx) => `<tr><td>${idx + 1}</td><td>${esc(a.kode_aset)}</td><td><strong>${esc(a.nama)}</strong></td><td>${Math.max(1, Number(a.jumlah || 1))} Unit</td><td>${esc(a.kondisi)}</td></tr>`).join('') : '<tr><td colspan="5" style="text-align:center;">Belum ada barang inventaris.</td></tr>'}
+        </tbody>
+      </table>
+      <div class="foot"><span>Dicetak dari SIM-HUMAS pada ${new Date().toLocaleDateString('id-ID')}</span><span>Unit Sarana &amp; Prasarana</span></div>
+      <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 200); };<\/script>
+    </body></html>`);
+    win.document.close();
+  };
+
+  window.Views.kir = function (params) {
+    const raw = (params && params.sub) || (location.hash.split('/')[2] || '').split('?')[0];
     const roomName = decodeURIComponent(raw || '').trim() || 'Ruangan';
     const kirUrl = location.origin + location.pathname + '#/kir/' + encodeURIComponent(roomName);
     return `
@@ -1398,7 +1508,7 @@ window.Views = window.Views || {};
           ${buildKirDocumentHtml(roomName, kirUrl)}
           <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;border-top:1px solid var(--border-light);padding-top:12px;">
             <a href="#/servicedesk" class="btn btn-outline btn-sm">Portal SIM-HUMAS</a>
-            <button type="button" class="btn btn-gold btn-sm" onclick="window.print()">${icon('printer')} Cetak Dokumen KIR</button>
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.printKirDocument('${esc(roomName)}')">${icon('printer')} Cetak 1 Lembar A4</button>
           </div>
         </div>
       </div>
@@ -1439,7 +1549,7 @@ window.Views = window.Views || {};
     App.openModal('Kartu Inventaris Ruangan (KIR) — ' + roomName, buildKirDocumentHtml(roomName, kirUrl), `
       <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
       <a href="#/kir/${encodeURIComponent(roomName)}" onclick="App.closeModal()" class="btn btn-outline btn-sm">Buka Halaman Resmi</a>
-      <button type="button" class="btn btn-gold btn-sm" onclick="window.print()">${icon('printer')} Cetak KIR</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="Views.printKirDocument('${esc(roomName)}')">${icon('printer')} Cetak 1 Lembar A4</button>
     `, 'modal-lg');
   };
 

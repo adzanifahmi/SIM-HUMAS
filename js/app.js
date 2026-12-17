@@ -34,13 +34,18 @@
     const fallback = Store.getHomeRoute();
     const raw = (location.hash || ('#/' + fallback)).replace(/^#\/?/, '');
     const parts = raw.split('?');
-    let route = (parts[0] || fallback).toLowerCase();
+    const segs = (parts[0] || fallback).split('/');
+    let route = (segs[0] || fallback).toLowerCase();
+    const subArg = segs.slice(1).join('/');
     // Alias kompatibilitas rute lama ke 4 menu baru
     if (route === 'beranda') route = 'servicedesk';
     if (route === 'pengajuan-saya') route = 'lacak-tiket';
     if (route === 'portal') route = Store.getHomeRoute();
     if (ROUTES.indexOf(route) === -1) route = fallback;
     const params = {};
+    if (subArg) {
+      try { params.sub = decodeURIComponent(subArg); } catch (e) { params.sub = subArg; }
+    }
     if (parts[1]) {
       new URLSearchParams(parts[1]).forEach(function (v, k) { params[k] = v; });
     }
