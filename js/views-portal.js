@@ -2661,10 +2661,10 @@ window.Views = window.Views || {};
     const canvas = document.getElementById('profCropCanvas');
     if (!canvas || !_cropImg) return;
     const tmp = document.createElement('canvas');
-    tmp.width = 200;
-    tmp.height = 250;
-    tmp.getContext('2d').drawImage(canvas, 0, 0, 200, 250);
-    const dataUrl = tmp.toDataURL('image/jpeg', 0.72);
+    tmp.width = 160;
+    tmp.height = 200;
+    tmp.getContext('2d').drawImage(canvas, 0, 0, 160, 200);
+    const dataUrl = tmp.toDataURL('image/jpeg', 0.70);
     Store.updateProfileLocal({ foto_profil: dataUrl });
     App.toast('Menyimpan foto profil ke server...', 'ok');
     App.rerenderActive();
@@ -2682,14 +2682,16 @@ window.Views = window.Views || {};
         jabatan: u.jabatan || '',
         foto_profil: dataUrl
       }).then(function (res) {
-        if (res && res.success && res.data && res.data.user) {
-          const svFoto = res.data.user.foto_profil || dataUrl;
+        if (res && res.success && res.data && res.data.user && res.data.user.foto_profil) {
+          const svFoto = res.data.user.foto_profil;
           Store.updateProfileLocal({ foto_profil: svFoto });
           Store.mutate(function (s) {
             const target = (s.users || []).find(x => String(x.email || '').toLowerCase() === String(u.email || '').toLowerCase());
             if (target) target.foto_profil = svFoto;
           });
           App.toast('Foto profil tersimpan permanen di server!', 'ok');
+        } else if (res && res.success) {
+          App.toast('Server GAS belum menyimpan foto! Pastikan 03_Write_Core_Tiket_Sarpras.gs sudah di-deploy New Version.', 'err');
         } else {
           App.toast('Gagal menyimpan foto ke server: ' + ((res && res.message) || 'Respon server tidak valid'), 'err');
         }
