@@ -378,7 +378,7 @@
     });
     const ses = {
       id: 'ATT-' + Date.now().toString(36).toUpperCase(),
-      judul: judul,
+      judul: judul || 'Folder Google Drive',
       tanggal: tanggal,
       kategori: kategori,
       created_by: (Store.user && Store.user.nama) || Store.role,
@@ -2383,23 +2383,23 @@
               return `
               <div class="card card-hover" style="padding:0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;">
                 <div>
-                  <div style="height:140px;position:relative;background:${isFolder ? 'linear-gradient(135deg,#0B2945,#1E3A5F)' : '#0f172a'};color:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+                  <div style="height:${isFolder ? '140px' : '190px'};position:relative;background:${isFolder ? 'linear-gradient(135deg,#0B2945,#1E3A5F)' : '#0f172a'};color:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;">
                     ${isFolder ? `
-                      <div style="text-align:center;padding:12px;">
-                        <div style="font-size:36px;line-height:1;">📁</div>
+                      <a href="${safeUrl}" target="_blank" rel="noopener" style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;color:#fff;text-decoration:none;padding:12px;">
+                        <div style="font-size:38px;line-height:1;">📁</div>
                         <div style="font-size:11px;opacity:.85;margin-top:6px;">Folder Google Drive</div>
-                      </div>
+                      </a>
+                      <span class="pill" style="position:absolute;top:10px;left:10px;background:rgba(15,23,42,0.72);color:#fff;font-size:11px;">Folder</span>
                     ` : (imgSrc ? `
                       <a href="${safeUrl}" target="_blank" rel="noopener" style="display:block;width:100%;height:100%;">
                         <img src="${esc(imgSrc)}" alt="${esc(a.judul)}" style="width:100%;height:100%;object-fit:cover;display:block;" onerror="this.style.display='none'"/>
                       </a>
                     ` : `
-                      <div style="text-align:center;padding:12px;">
+                      <a href="${safeUrl}" target="_blank" rel="noopener" style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;color:#fff;text-decoration:none;padding:12px;">
                         <div style="font-size:32px;line-height:1;">📄</div>
                         <div style="font-size:11px;opacity:.85;margin-top:6px;">${esc(a.ukuran || 'File')}</div>
-                      </div>
+                      </a>
                     `)}
-                    <span class="pill" style="position:absolute;top:10px;left:10px;background:rgba(15,23,42,0.72);color:#fff;font-size:11px;">${isFolder ? 'Folder' : 'File'}</span>
                     ${Store.canDelete() ? `<button type="button" title="Hapus" onclick="Views.deleteDamAsset('${esc(a.id)}')" style="position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:999px;border:none;background:rgba(220,38,38,0.88);color:#fff;cursor:pointer;font-weight:700;line-height:1;">×</button>` : ''}
                   </div>
                   <div style="padding:12px 14px;">
@@ -4095,7 +4095,7 @@
   window.Views.openDamAssetModal = function () {
     App.openModal('Tambah Digital Aset Kampus', `
       <form id="frmDamAsset" onsubmit="Views.saveDamAsset(event)">
-        <div class="form-group"><label class="form-label">Nama Aset *</label><input class="input" id="dmJudul" required placeholder="Contoh: Logo Resmi Kampus / Dokumentasi Wisuda"/></div>
+        <div class="form-group"><label class="form-label">Nama Aset (Opsional jika upload file)</label><input class="input" id="dmJudul" placeholder="Otomatis pakai nama file jika dikosongkan"/></div>
         <div class="form-group"><label class="form-label">Kategori *</label><select class="select" id="dmKat"><option>Bank Foto Kegiatan</option><option>Bank Video</option><option>Logo Resmi Kampus</option><option>Template Desain</option></select></div>
         <div class="form-group">
           <label class="form-label">Link Google Drive (Opsional — tampil sebagai Folder)</label>
@@ -4134,7 +4134,7 @@
         const b64 = dataUrl.split(',')[1] || '';
         const item = {
           id: 'DAM-' + Date.now().toString(36).toUpperCase() + i,
-          judul: files.length > 1 ? (judul + ' — ' + f.name) : judul,
+          judul: judul ? (files.length > 1 ? (judul + ' — ' + f.name) : judul) : f.name,
           kategori: kat,
           format: 'File',
           file_url: dataUrl,
@@ -4160,7 +4160,7 @@
 
     const item = {
       id: 'DAM-' + Date.now().toString(36).toUpperCase(),
-      judul: judul,
+      judul: judul || 'Folder Google Drive',
       kategori: kat,
       format: 'Folder',
       file_url: url,
