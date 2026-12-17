@@ -168,7 +168,7 @@ window.Views = window.Views || {};
           </div>
         </div>
 
-        <div class="card mb-24">
+        <div class="card mb-24" id="procTrackerCard">
           <div class="sec-head">
             <div>
               <h2 class="sec-title">Rekap Total Aset Se-Lembaga (${recapList.length} Jenis Barang • ${total} Unit)</h2>
@@ -1069,7 +1069,7 @@ window.Views = window.Views || {};
           </div>
         </div>
 
-        <div class="card mb-24">
+        <div class="card mb-24" id="procTrackerCard">
           <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
             <div>
               <h2 class="sec-title">Kalender Bulanan — ${esc(monthLabel)} (${esc(_selectedRuang)})</h2>
@@ -1758,6 +1758,22 @@ window.Views = window.Views || {};
     App.rerenderActive();
   };
 
+  if (!window.__procResetBound) {
+    window.__procResetBound = true;
+    window.addEventListener('hashchange', function () {
+      if (_selectedProcId && location.hash.indexOf('#/procurement') !== 0) {
+        _selectedProcId = '';
+      }
+    });
+    document.addEventListener('click', function (ev) {
+      if (!_selectedProcId) return;
+      if (location.hash.indexOf('#/procurement') !== 0) return;
+      if (ev.target && ev.target.closest && (ev.target.closest('#procTableWrap') || ev.target.closest('#procTrackerCard') || ev.target.closest('.modal-backdrop'))) return;
+      _selectedProcId = '';
+      App.rerenderActive();
+    });
+  }
+
   window.Views.openProcDocTab = function (id, docType) {
     const item = (Store.data.pengadaan || []).find(x => x.id === id);
     const url = item ? (docType === 'nota' ? (item.nota_url || item.faktur_url) : item.surat_url) : '';
@@ -1879,7 +1895,7 @@ window.Views = window.Views || {};
           </div>
         </div>
 
-        <div class="card mb-24">
+        <div class="card mb-24" id="procTrackerCard">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
             <strong>Alur Pengadaan Barang (6 Tahap Real-Time)</strong>
             ${activeProc ? `<small style="color:var(--text-secondary);">Melacak: <strong>${esc(activeProc.id)} · ${esc(activeProc.kebutuhan)}</strong> (${esc(steps[activeStepIdx])}) • <a href="javascript:void(0)" onclick="Views.selectProc('')" style="color:var(--navy);font-weight:700;">Reset</a></small>` : `<small style="color:var(--text-muted);">Klik salah satu baris pengadaan di bawah untuk melacak posisinya pada 6 tahap</small>`}
@@ -1914,7 +1930,7 @@ window.Views = window.Views || {};
           <div class="card stat-card"><span class="stat-label">SELESAI &amp; ARSIP</span><div class="stat-val tabular" style="color:var(--ok-text);">${doneCnt} Paket</div><small style="color:var(--text-muted);">Tahap 06 • Nota terarsip</small></div>
         </div>
 
-        <div class="table-wrap mb-24">
+        <div class="table-wrap mb-24" id="procTableWrap">
           <table class="data-table">
             <thead><tr><th>ID &amp; Kebutuhan Barang</th><th>Tahap &amp; Status</th><th>Estimasi Harga</th><th>Dokumen (Surat &amp; Nota)</th><th>Vendor Terpilih</th><th>Aksi</th></tr></thead>
             <tbody>

@@ -613,22 +613,47 @@ window.Views = window.Views || {};
   };
 
   // --------------------------------------------------------------------------
-  // 3. E-ARSIP & SURAT KELUAR (Sesuai Stitch #8)
+  // 3. E-ARSIP & SURAT KELUAR (100% Data Real-Time)
   // --------------------------------------------------------------------------
   window.Views.arsip = function () {
-    const list = Store.data.arsip;
+    const list = Store.data.arsip || [];
+    const total = list.length;
     const diterima = list.filter(a => a.status === 'Diterima').length;
+    const terkirim = list.filter(a => a.status !== 'Diterima').length;
+    const pctDiterima = total ? Math.round((diterima / total) * 100) : 0;
+
+    const cPortal = list.filter(a => /portal/i.test(String(a.kanal || ''))).length;
+    const cEmail = list.filter(a => /email/i.test(String(a.kanal || ''))).length;
+    const cWa = list.filter(a => /wa|whatsapp/i.test(String(a.kanal || ''))).length;
+    const pPortal = total ? Math.round((cPortal / total) * 100) : 0;
+    const pEmail = total ? Math.round((cEmail / total) * 100) : 0;
+    const pWa = total ? Math.max(0, 100 - pPortal - pEmail) : 0;
+    const dPortal = total ? Math.round((cPortal / total) * 289) : 0;
+    const dEmail = total ? Math.round((cEmail / total) * 289) : 0;
+    const dWa = total ? Math.round((cWa / total) * 289) : 0;
+
     return `
       <div class="container">
+        <div class="page-header">
+          <div>
+            <div class="page-eyebrow">E-ARSIP &amp; DISTRIBUSI SURAT RESMI</div>
+            <h1 class="page-title">E-Arsip &amp; Surat Keluar</h1>
+            <p class="page-sub">Catat surat keluar resmi unit (Undangan, Surat Tugas, Balasan, SK), simpan file PDF di Drive, dan lacak bukti terima.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddArsipModal()">${icon('plus')} Catat Surat Keluar</button>
+          </div>
+        </div>
+
         <div class="grid grid-4 mb-24">
           <div class="card card-navy" style="grid-column:span 1;">
             <small style="color:var(--gold);font-weight:700;">ARSIP &amp; DISTRIBUSI</small>
             <h2 style="margin:6px 0;font-size:20px;">Surat Keluar &amp; Arsip Resmi</h2>
-            <small>Terintegrasi Tanda Tangan &amp; Bukti Terima Digital.</small>
+            <small>Terintegrasi file PDF Drive &amp; konfirmasi bukti terima digital.</small>
           </div>
-          <div class="card stat-card"><span class="stat-label">Total Arsip Keluar</span><div class="stat-bot"><span class="stat-val tabular">${144 + list.length}</span><span class="pill pill-ok">+12 bulan ini</span></div></div>
-          <div class="card stat-card"><span class="stat-label">Diterima (Terkonfirmasi)</span><div class="stat-bot"><span class="stat-val tabular">${129 + diterima}</span><small style="color:var(--text-muted);">89,2% tersertifikasi</small></div></div>
-          <div class="card stat-card"><span class="stat-label">Terkirim (Menunggu)</span><div class="stat-bot"><span class="stat-val tabular">16</span><span class="pill pill-info">Dalam antrean</span></div></div>
+          <div class="card stat-card"><span class="stat-label">Total Arsip Keluar</span><div class="stat-bot"><span class="stat-val tabular">${total}</span><span class="pill pill-info">Terdata</span></div></div>
+          <div class="card stat-card"><span class="stat-label">Diterima (Terkonfirmasi)</span><div class="stat-bot"><span class="stat-val tabular">${diterima}</span><small style="color:var(--text-muted);">${pctDiterima}% terkonfirmasi</small></div></div>
+          <div class="card stat-card"><span class="stat-label">Terkirim (Menunggu)</span><div class="stat-bot"><span class="stat-val tabular">${terkirim}</span><span class="pill ${terkirim ? 'pill-warn' : 'pill-ok'}">${terkirim ? 'Menunggu' : 'Selesai'}</span></div></div>
         </div>
 
         <div class="filter-bar">
@@ -641,20 +666,23 @@ window.Views = window.Views || {};
         <div class="grid grid-2-1">
           <div id="arsipListContainer" style="display:flex;flex-direction:column;gap:12px;"></div>
           <div class="card" style="height:fit-content;">
-            <h2 class="sec-title mb-16">Kanal Pengiriman</h2>
+            <h2 class="sec-title mb-16">Kanal Pengiriman (Aktual)</h2>
             <div style="text-align:center;margin-bottom:14px;">
               <svg width="120" height="120" viewBox="0 0 120 120">
-                <circle cx="60" cy="60" r="46" fill="none" stroke="#0B2945" stroke-width="15" stroke-dasharray="156 289" transform="rotate(-90 60 60)"/>
-                <circle cx="60" cy="60" r="46" fill="none" stroke="#F5C443" stroke-width="15" stroke-dasharray="87 289" stroke-dashoffset="-156" transform="rotate(-90 60 60)"/>
-                <circle cx="60" cy="60" r="46" fill="none" stroke="#166534" stroke-width="15" stroke-dasharray="46 289" stroke-dashoffset="-243" transform="rotate(-90 60 60)"/>
-                <text x="60" y="58" text-anchor="middle" font-size="20" font-weight="800" fill="currentColor">148</text>
+                <circle cx="60" cy="60" r="46" fill="none" stroke="var(--bg-muted)" stroke-width="15"/>
+                ${total ? `
+                  <circle cx="60" cy="60" r="46" fill="none" stroke="#0B2945" stroke-width="15" stroke-dasharray="${dPortal} 289" transform="rotate(-90 60 60)"/>
+                  <circle cx="60" cy="60" r="46" fill="none" stroke="#F5C443" stroke-width="15" stroke-dasharray="${dEmail} 289" stroke-dashoffset="${-dPortal}" transform="rotate(-90 60 60)"/>
+                  <circle cx="60" cy="60" r="46" fill="none" stroke="#166534" stroke-width="15" stroke-dasharray="${dWa} 289" stroke-dashoffset="${-(dPortal + dEmail)}" transform="rotate(-90 60 60)"/>
+                ` : ''}
+                <text x="60" y="58" text-anchor="middle" font-size="20" font-weight="800" fill="currentColor">${total}</text>
                 <text x="60" y="72" text-anchor="middle" font-size="10" fill="var(--text-muted)">Surat</text>
               </svg>
             </div>
             <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
-              <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:8px 12px;border-radius:8px;"><span>● Portal Kampus</span><strong>54%</strong></div>
-              <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:8px 12px;border-radius:8px;"><span>● Email Resmi</span><strong>30%</strong></div>
-              <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:8px 12px;border-radius:8px;"><span>● WhatsApp</span><strong>16%</strong></div>
+              <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:8px 12px;border-radius:8px;"><span>● Portal Kampus</span><strong>${pPortal}% (${cPortal})</strong></div>
+              <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:8px 12px;border-radius:8px;"><span>● Email Resmi</span><strong>${pEmail}% (${cEmail})</strong></div>
+              <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:8px 12px;border-radius:8px;"><span>● WhatsApp</span><strong>${pWa}% (${cWa})</strong></div>
             </div>
           </div>
         </div>
@@ -662,12 +690,100 @@ window.Views = window.Views || {};
     `;
   };
 
+  window.Views.openAddArsipModal = function () {
+    const today = new Date().toISOString().slice(0, 10);
+    App.openModal('Catat Surat Keluar / Arsip Baru', `
+      <form id="frmArsip" onsubmit="Views.saveNewArsip(event)">
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Nomor Surat Resmi *</label><input class="input" id="arNoSurat" required placeholder="Contoh: 012/HUMAS-IAIHM/XII/2026"/></div>
+          <div class="form-group"><label class="form-label">Jenis Surat *</label><select class="select" id="arJenis"><option>Surat Balasan / Persetujuan</option><option>Surat Undangan</option><option>Surat Tugas</option><option>Surat Pengantar / Kerjasama</option><option>SK / Edaran</option></select></div>
+        </div>
+        <div class="form-group"><label class="form-label">Perihal / Judul Surat *</label><input class="input" id="arPerihal" required placeholder="Contoh: Persetujuan Peminjaman Auditorium untuk Seminar"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Tujuan / Penerima *</label><input class="input" id="arPenerima" required placeholder="Contoh: Ketua DEMA / Instansi Mitra"/></div>
+          <div class="form-group"><label class="form-label">Organisasi / Unit *</label><input class="input" id="arOrg" required value="Unit Humas & Sarpras"/></div>
+        </div>
+        <div class="grid grid-3">
+          <div class="form-group"><label class="form-label">Kanal Pengiriman</label><select class="select" id="arKanal"><option>WhatsApp</option><option>Portal Kampus</option><option>Email Resmi</option></select></div>
+          <div class="form-group"><label class="form-label">Status</label><select class="select" id="arStatus"><option value="Terkirim">Terkirim</option><option value="Diterima">Diterima</option></select></div>
+          <div class="form-group"><label class="form-label">Tanggal Terbit</label><input type="date" class="input" id="arTgl" value="${today}"/></div>
+        </div>
+        <div class="form-group"><label class="form-label">Lampiran File PDF Surat (Opsional)</label><input type="file" id="arFile" accept=".pdf,image/*" class="input" style="padding:6px;"/></div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmArsip').requestSubmit()">Simpan ke E-Arsip</button>`);
+  };
+
+  window.Views.saveNewArsip = async function (e) {
+    e.preventDefault();
+    const seq = String((Store.data.arsip || []).length + 1).padStart(4, '0');
+    const fileInput = document.getElementById('arFile');
+    const f = fileInput && fileInput.files && fileInput.files[0];
+    let b64 = '';
+    if (f) {
+      b64 = await new Promise(res => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result || '').split(',')[1] || '');
+        r.readAsDataURL(f);
+      });
+    }
+    const status = document.getElementById('arStatus').value;
+    const item = {
+      no_agenda: 'ARS-' + seq,
+      no_surat: document.getElementById('arNoSurat').value.trim(),
+      jenis_surat: document.getElementById('arJenis').value,
+      perihal: document.getElementById('arPerihal').value.trim(),
+      penerima: document.getElementById('arPenerima').value.trim(),
+      organisasi: document.getElementById('arOrg').value.trim(),
+      kanal: document.getElementById('arKanal').value,
+      status: status,
+      tgl_terbit: document.getElementById('arTgl').value || new Date().toISOString().slice(0, 10),
+      konfirmasi_hash: status === 'Diterima' ? Math.random().toString(36).slice(2, 10).toUpperCase() : '',
+      file_url: ''
+    };
+    Store.mutate(function (s) {
+      if (!Array.isArray(s.arsip)) s.arsip = [];
+      s.arsip.unshift(item);
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Surat keluar disimpan ke E-Arsip!', 'ok');
+    API.call('arsip.create', Object.assign({}, item, f ? { fileBase64: b64, fileName: f.name, fileMime: f.type || 'application/pdf' } : {})).then(function (res) {
+      if (res && res.success && res.data && res.data.file_url) {
+        Store.mutate(function (s) {
+          const found = (s.arsip || []).find(x => x.no_agenda === item.no_agenda);
+          if (found) found.file_url = res.data.file_url;
+        });
+        App.rerenderActive();
+      }
+    }).catch(function (err) { if (err && err.message) App.toast(err.message, 'err'); });
+  };
+
+  window.Views.confirmArsip = function (noAgenda) {
+    const hash = Math.random().toString(36).slice(2, 10).toUpperCase();
+    Store.mutate(function (s) {
+      const a = (s.arsip || []).find(x => x.no_agenda === noAgenda);
+      if (a) { a.status = 'Diterima'; a.konfirmasi_hash = hash; }
+    });
+    App.rerenderActive();
+    App.toast('Surat ditandai Diterima.', 'ok');
+    API.call('arsip.confirm', { no_agenda: noAgenda }).catch(function () {});
+  };
+
+  window.Views.deleteArsip = function (noAgenda) {
+    if (!Store.canDelete()) return App.toast('Hanya Admin Darurat / Kepala Unit yang dapat menghapus arsip.', 'err');
+    if (!confirm('Hapus arsip surat ' + noAgenda + '?')) return;
+    Store.mutate(function (s) { s.arsip = (s.arsip || []).filter(x => x.no_agenda !== noAgenda); });
+    App.rerenderActive();
+    App.toast('Arsip surat dihapus.', 'ok');
+    API.call('arsip.delete', { no_agenda: noAgenda }).catch(function () {});
+  };
+
   window.Views.renderArsipRows = function () {
     const el = document.getElementById('arsipListContainer');
     if (!el) return;
     const q = (document.getElementById('arsSearch')?.value || '').toLowerCase();
     const st = document.getElementById('arsStatus')?.value || '';
-    const rows = Store.data.arsip.filter(a => {
+    const rows = (Store.data.arsip || []).filter(a => {
       if (st && a.status !== st) return false;
       if (q && !(a.no_agenda + ' ' + a.no_surat + ' ' + a.perihal + ' ' + a.organisasi).toLowerCase().includes(q)) return false;
       return true;
@@ -692,10 +808,15 @@ window.Views = window.Views || {};
             <span style="color:var(--text-muted);">${esc(a.tgl_terbit)}</span>
             ${a.konfirmasi_hash ? `<span class="pill pill-ok">✓ Dikonfirmasi • Hash ${esc(a.konfirmasi_hash)}</span>` : ''}
           </div>
-          <button type="button" class="btn btn-navy btn-xs" onclick="Views.previewSuratPDF('${esc(a.no_agenda)}')">${icon('printer')} PDF Akhir</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${a.status !== 'Diterima' ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.confirmArsip('${esc(a.no_agenda)}')">✓ Tandai Diterima</button>` : ''}
+            ${a.file_url ? `<a href="${esc(a.file_url)}" target="_blank" rel="noopener" class="btn btn-outline btn-xs" style="text-decoration:none;">📄 File PDF</a>` : ''}
+            <button type="button" class="btn btn-navy btn-xs" onclick="Views.previewSuratPDF('${esc(a.no_agenda)}')">${icon('printer')} Pratinjau</button>
+            ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="Views.deleteArsip('${esc(a.no_agenda)}')">${icon('trash')}</button>` : ''}
+          </div>
         </div>
       </div>
-    `).join('') || '<div class="card" style="text-align:center;color:var(--text-muted);">Arsip surat tidak ditemukan.</div>';
+    `).join('') || '<div class="card" style="text-align:center;padding:24px;color:var(--text-muted);">Belum ada arsip surat keluar. Klik <strong>+ Catat Surat Keluar</strong> untuk mulai mengarsipkan surat resmi.</div>';
   };
 
   window.Views.previewSuratPDF = function (noAgenda) {
