@@ -400,8 +400,71 @@ window.Views = window.Views || {};
 
   window.Views.manajemen = function () {
     const d = Store.data;
-    const tasks = _taskUrgentOnly ? d.tugas.filter(t => t.prioritas === 'Urgent' || t.prioritas === 'Hari ini') : d.tugas;
-    const avgKpi = (d.kpi.reduce((a, b) => a + b.capaian, 0) / (d.kpi.length || 1)).toFixed(1);
+    const tasks = _taskUrgentOnly ? (d.tugas || []).filter(t => t.prioritas === 'Urgent' || t.prioritas === 'Hari ini') : (d.tugas || []);
+
+    // Hitung KPI & Pekerjaan 100% Real-Time dari data aktual SIM-HUMAS
+    const contents = (d.mediaData && d.mediaData.contents) || [];
+    const cntDone = contents.filter(c => ['content_done', 'scheduled', 'published'].includes(c.status)).length;
+    const cntProg = contents.filter(c => c.status === 'in_progress' || c.status === 'revision').length;
+    const cntQueue = contents.filter(c => c.status === 'draft' || c.status === 'idea').length;
+    const newsPub = (d.berita || []).filter(b => b.status === 'Terbit').length;
+
+    const tkAll = d.tiket || [];
+    const tkDone = tkAll.filter(t => ['Disetujui', 'Selesai'].includes(t.status)).length;
+    const tkProg = tkAll.filter(t => ['Diproses', 'Revisi'].includes(t.status)).length;
+    const tkQueue = tkAll.filter(t => t.status === 'Menunggu').length;
+
+    const pbAll = d.perbaikan || [];
+    const pbDone = pbAll.filter(p => p.status === 'Selesai').length;
+    const pbProg = pbAll.filter(p => p.status === 'Dalam Pengerjaan').length;
+    const pbQueue = pbAll.filter(p => p.status === 'Laporan Masuk').length;
+
+    const invAll = d.inventaris || [];
+    const invTotalUnit = invAll.reduce((s, a) => s + Math.max(1, Number(a.jumlah || 1)), 0);
+    const invBaikUnit = invAll.filter(a => a.kondisi === 'Baik').reduce((s, a) => s + Math.max(1, Number(a.jumlah || 1)), 0);
+
+    const tgAll = d.tugas || [];
+    const tgDone = tgAll.filter(t => t.status === 'Selesai').length;
+    const prAll = d.pengadaan || [];
+    const prDone = prAll.filter(p => p.status === 'Selesai' || String(p.tahap || '').indexOf('06') === 0).length;
+
+    const totalJobs = tgAll.length + tkAll.length + contents.length + pbAll.length;
+    const doneJobs = tgDone + tkDone + cntDone + pbDone;
+    const progJobs = (tgAll.length - tgDone) + tkProg + cntProg + pbProg;
+    const queueJobs = tkQueue + cntQueue + pbQueue;
+    const pct = (n, tot) => tot ? Math.round((n / tot) * 100) : 0;
+
+    const liveKpi = [
+      {
+        bidang: 'Bidang Media & Konten',
+        deskripsi: cntDone + '/' + contents.length + ' konten tuntas • ' + newsPub + ' berita terbit',
+        capaian: contents.length ? pct(cntDone, contents.length) : (newsPub ? 100 : 0),
+        warna: '#0B2945'
+      },
+      {
+        bidang: 'Bidang Layanan Humas & Tiket',
+        deskripsi: tkDone + '/' + tkAll.length + ' pengajuan disetujui/selesai',
+        capaian: pct(tkDone, tkAll.length),
+        warna: '#15803D'
+      },
+      {
+        bidang: 'Bidang Sarpras & Kelayakan Aset',
+        deskripsi: invBaikUnit + '/' + invTotalUnit + ' unit aset Baik • ' + pbDone + '/' + pbAll.length + ' perbaikan selesai',
+        capaian: (invTotalUnit + pbAll.length) ? pct(invBaikUnit + pbDone, invTotalUnit + pbAll.length) : 0,
+        warna: '#D97706'
+      },
+      {
+        bidang: 'Bidang Tugas Staf & Pengadaan',
+        deskripsi: tgDone + '/' + tgAll.length + ' tugas staf • ' + prDone + '/' + prAll.length + ' pengadaan tuntas',
+        capaian: pct(tgDone + prDone, tgAll.length + prAll.length),
+        warna: '#2563EB'
+      }
+    ];
+    const activeKpis = liveKpi.filter(k => k.capaian > 0);
+    const avgKpiNum = activeKpis.length ? (activeKpis.reduce((a, b) => a + b.capaian, 0) / activeKpis.length) : 0;
+    const avgKpi = avgKpiNum.toFixed(1);
+    const kpiDash = Math.round((avgKpiNum / 100) * 251);
+    const kpiVerdict = avgKpiNum >= 80 ? 'Performa Sangat Baik' : avgKpiNum >= 60 ? 'Performa Unit Baik' : avgKpiNum > 0 ? 'Perlu Perhatian' : 'Belum Ada Data';
 
     return `
       <div class="container">
@@ -409,7 +472,7 @@ window.Views = window.Views || {};
           <div>
             <div class="page-eyebrow">MONITORING KINERJA KEPALA UNIT</div>
             <h1 class="page-title">Dasbor Manajerial: Tugas, Anggaran &amp; KPI</h1>
-            <p class="page-sub">Pantau distribusi tugas staf, capaian program kerja per bidang, dan serapan RKA secara terpusat.</p>
+            <p class="page-sub">Analisis KPI real-time otomatis dari seluruh progres Media, Layanan Tiket, Sarpras, Pengadaan, dan Tugas Staf.</p>
           </div>
           <div class="page-actions">
             <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddTugasModal()">${icon('plus')} Tambah Tugas Staf</button>
@@ -418,19 +481,19 @@ window.Views = window.Views || {};
         </div>
 
         <div class="grid grid-4 mb-24">
-          <div class="card stat-card"><span class="stat-label">Total Pekerjaan</span><div class="stat-bot"><span class="stat-val tabular">${119 + d.tugas.length}</span><span class="pill pill-info">100% Terdaftar</span></div></div>
-          <div class="card stat-card"><span class="stat-label">Pekerjaan Selesai</span><div class="stat-bot"><span class="stat-val tabular" style="color:var(--ok-text);">${97 + d.tugas.filter(t => t.status === 'Selesai').length}</span><span class="pill pill-ok">79,0% Tuntas</span></div></div>
-          <div class="card stat-card"><span class="stat-label">Dalam Proses</span><div class="stat-bot"><span class="stat-val tabular" style="color:var(--warn-text);">19</span><span class="pill pill-warn">15,3% Berjalan</span></div></div>
-          <div class="card stat-card"><span class="stat-label">Belum Dikerjakan</span><div class="stat-bot"><span class="stat-val tabular" style="color:var(--err-text);">7</span><span class="pill pill-err">5,7% Antrean</span></div></div>
+          <div class="card stat-card"><span class="stat-label">Total Pekerjaan Aktif</span><div class="stat-bot"><span class="stat-val tabular">${totalJobs}</span><span class="pill pill-info">Real-Time</span></div></div>
+          <div class="card stat-card"><span class="stat-label">Pekerjaan Selesai</span><div class="stat-bot"><span class="stat-val tabular" style="color:var(--ok-text);">${doneJobs}</span><span class="pill pill-ok">${pct(doneJobs, totalJobs)}% Tuntas</span></div></div>
+          <div class="card stat-card"><span class="stat-label">Dalam Proses</span><div class="stat-bot"><span class="stat-val tabular" style="color:var(--warn-text);">${progJobs}</span><span class="pill pill-warn">${pct(progJobs, totalJobs)}% Berjalan</span></div></div>
+          <div class="card stat-card"><span class="stat-label">Antrean / Draft</span><div class="stat-bot"><span class="stat-val tabular" style="color:var(--err-text);">${queueJobs}</span><span class="pill pill-err">${pct(queueJobs, totalJobs)}% Antrean</span></div></div>
         </div>
 
         <div class="grid grid-2-1 mb-24">
           <div class="card">
-            <div class="sec-head"><h2 class="sec-title">Capaian Program Kerja &amp; KPI Per Bidang</h2><span class="pill pill-info">Target KPI: 80%</span></div>
+            <div class="sec-head"><h2 class="sec-title">Capaian Program Kerja &amp; KPI Per Bidang (Otomatis)</h2><span class="pill pill-info">Target KPI: 80%</span></div>
             <div style="display:flex;flex-direction:column;gap:18px;">
-              ${d.kpi.map(k => `
+              ${liveKpi.map(k => `
                 <div>
-                  <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                  <div style="display:flex;justify-content:space-between;margin-bottom:6px;gap:8px;">
                     <div><strong>${esc(k.bidang)}</strong> <small style="color:var(--text-muted);">• ${esc(k.deskripsi)}</small></div>
                     <strong class="tabular">${k.capaian}%</strong>
                   </div>
@@ -443,12 +506,12 @@ window.Views = window.Views || {};
           <div class="card" style="text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;">
             <svg width="110" height="110" viewBox="0 0 100 100">
               <circle cx="50" cy="50" r="40" fill="none" stroke="var(--bg-muted)" stroke-width="10"/>
-              <circle cx="50" cy="50" r="40" fill="none" stroke="#0B2945" stroke-width="10" stroke-dasharray="196 251" stroke-linecap="round" transform="rotate(-90 50 50)"/>
+              <circle cx="50" cy="50" r="40" fill="none" stroke="#0B2945" stroke-width="10" stroke-dasharray="${kpiDash} 251" stroke-linecap="round" transform="rotate(-90 50 50)"/>
               <text x="50" y="50" text-anchor="middle" font-size="18" font-weight="800" fill="currentColor">${avgKpi}%</text>
               <text x="50" y="64" text-anchor="middle" font-size="9" fill="var(--text-muted)">Rata-rata KPI</text>
             </svg>
-            <strong style="margin-top:8px;">Performa Unit Baik</strong>
-            <small style="color:var(--text-secondary);margin-top:4px;">Media melampaui target bulanan; Sarpras fokus penyelesaian tiket AC.</small>
+            <strong style="margin-top:8px;">${kpiVerdict}</strong>
+            <small style="color:var(--text-secondary);margin-top:4px;">Dihitung otomatis dari capaian bidang aktif di SIM-HUMAS.</small>
           </div>
         </div>
 
@@ -660,13 +723,46 @@ window.Views = window.Views || {};
   // --------------------------------------------------------------------------
   window.Views.laporan = function () {
     const d = Store.data;
+    const tkList = d.tiket || [];
+    const arList = d.arsip || [];
+    const bkList = d.booking || [];
+    const pendingCnt = tkList.filter(t => ['Menunggu', 'Diproses', 'Revisi'].includes(t.status)).length;
+    const roomTk = tkList.filter(t => t.jenis_layanan === 'Peminjaman Ruangan' && !['Dibatalkan', 'Ditolak'].includes(t.status));
+    const totalResv = bkList.length + roomTk.length;
+    const approvedResv = bkList.filter(b => b.status === 'Disetujui').length + roomTk.filter(t => ['Disetujui', 'Selesai'].includes(t.status)).length;
+
+    // Tren 3 bulan terakhir (real-time dari tiket & arsip)
+    const nowDt = new Date();
+    const months3 = [-2, -1, 0].map(offset => {
+      const dt = new Date(nowDt.getFullYear(), nowDt.getMonth() + offset, 1);
+      const ym = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
+      const label = dt.toLocaleDateString('id-ID', { month: 'long' });
+      const masuk = tkList.filter(t => String(t.created_at || t.target_selesai || '').slice(0, 7) === ym).length;
+      const keluar = arList.filter(a => String(a.tanggal || a.created_at || '').slice(0, 7) === ym).length;
+      return { label, masuk, keluar };
+    });
+    const maxBar = Math.max(1, ...months3.map(m => Math.max(m.masuk, m.keluar)));
+
+    // Penggunaan fasilitas aktual
+    const facMap = {};
+    bkList.forEach(b => {
+      const k = String(b.fasilitas || 'Lainnya').trim();
+      facMap[k] = (facMap[k] || 0) + 1;
+    });
+    roomTk.forEach(t => {
+      const k = String(t.lokasi || '').split('•')[0].trim() || 'Ruangan';
+      facMap[k] = (facMap[k] || 0) + 1;
+    });
+    const facColors = ['#0B2945', '#F5C443', '#15803D', '#2563EB', '#775A00'];
+    const facRows = Object.keys(facMap).map((k, idx) => [k, facMap[k], facColors[idx % facColors.length]]).sort((a, b) => b[1] - a[1]).slice(0, 5);
+
     return `
       <div class="container">
         <div class="page-header">
           <div>
             <div class="page-eyebrow">LAPORAN OPERASIONAL &amp; ARSIP</div>
             <h1 class="page-title">Ringkasan Layanan &amp; Fasilitas</h1>
-            <p class="page-sub">Kombinasi grafik statistik dan tabel data berfilter dengan ekspor Excel (CSV) dan cetak PDF resmi.</p>
+            <p class="page-sub">Statistik real-time dari data SIM-HUMAS dengan ekspor Excel (CSV) dan cetak PDF resmi.</p>
           </div>
           <div class="page-actions">
             <button type="button" class="btn btn-outline btn-sm" onclick="App.exportCSV('laporan-sim-humas.csv', Store.data.tiket)">${icon('download')} Ekspor Excel</button>
@@ -675,37 +771,40 @@ window.Views = window.Views || {};
         </div>
 
         <div class="grid grid-4 mb-24">
-          <div class="card stat-card"><span class="stat-label">Surat Masuk (Unik)</span><div class="stat-val tabular">${d.tiket.length + 2}</div><small style="color:var(--text-muted);">Mencakup 15 kebutuhan</small></div>
-          <div class="card stat-card"><span class="stat-label">Surat Keluar</span><div class="stat-val tabular">${d.arsip.length}</div><span class="pill pill-ok">↗ Terarsip</span></div>
-          <div class="card stat-card"><span class="stat-label">Tindak Lanjut Tertunda</span><div class="stat-val tabular">${d.tiket.filter(t => t.status === 'Menunggu').length}</div><span class="pill pill-warn">Perlu Aksi</span></div>
-          <div class="card stat-card"><span class="stat-label">Reservasi Fasilitas</span><div class="stat-val tabular">${d.booking.length}</div><small style="color:var(--text-muted);">${d.booking.filter(b => b.status === 'Disetujui').length} disetujui</small></div>
+          <div class="card stat-card"><span class="stat-label">Surat / Tiket Masuk</span><div class="stat-val tabular">${tkList.length}</div><small style="color:var(--text-muted);">${tkList.filter(t => ['Disetujui', 'Selesai'].includes(t.status)).length} disetujui/selesai</small></div>
+          <div class="card stat-card"><span class="stat-label">E-Arsip &amp; Surat Keluar</span><div class="stat-val tabular">${arList.length}</div><span class="pill pill-ok">↗ Terarsip</span></div>
+          <div class="card stat-card"><span class="stat-label">Tindak Lanjut Aktif</span><div class="stat-val tabular">${pendingCnt}</div><span class="pill ${pendingCnt ? 'pill-warn' : 'pill-ok'}">${pendingCnt ? 'Perlu Aksi' : 'Tuntas'}</span></div>
+          <div class="card stat-card"><span class="stat-label">Reservasi Fasilitas</span><div class="stat-val tabular">${totalResv}</div><small style="color:var(--text-muted);">${approvedResv} disetujui</small></div>
         </div>
 
         <div class="grid grid-2-1 mb-24">
           <div class="card">
             <div class="sec-head"><h2 class="sec-title">Tren Bulanan Surat Masuk &amp; Keluar</h2><small style="color:var(--text-muted);">■ Masuk &nbsp; <span style="color:var(--gold);">■</span> Keluar</small></div>
-            <div style="display:flex;align-items:flex-end;justify-content:space-around;height:160px;padding-top:20px;">
-              ${[['Oktober',95,42],['November',72,38],['Desember',88,52]].map(m => `
+            <div style="display:flex;align-items:flex-end;justify-content:space-around;height:165px;padding-top:24px;">
+              ${months3.map(m => {
+                const hM = Math.max(8, Math.round((m.masuk / maxBar) * 110));
+                const hK = Math.max(8, Math.round((m.keluar / maxBar) * 110));
+                return `
                 <div style="text-align:center;">
                   <div style="display:flex;align-items:flex-end;gap:8px;justify-content:center;margin-bottom:8px;">
-                    <div style="width:32px;height:${m[1]}px;background:#0B2945;border-radius:6px 6px 2px 2px;"></div>
-                    <div style="width:32px;height:${m[2]}px;background:#F5C443;border-radius:6px 6px 2px 2px;"></div>
+                    <div style="display:flex;flex-direction:column;align-items:center;"><small style="font-size:10px;font-weight:700;margin-bottom:2px;">${m.masuk}</small><div style="width:32px;height:${hM}px;background:#0B2945;border-radius:6px 6px 2px 2px;"></div></div>
+                    <div style="display:flex;flex-direction:column;align-items:center;"><small style="font-size:10px;font-weight:700;margin-bottom:2px;">${m.keluar}</small><div style="width:32px;height:${hK}px;background:#F5C443;border-radius:6px 6px 2px 2px;"></div></div>
                   </div>
-                  <small style="color:var(--text-muted);font-weight:600;">${m[0]}</small>
-                </div>
-              `).join('')}
+                  <small style="color:var(--text-muted);font-weight:600;">${esc(m.label)}</small>
+                </div>`;
+              }).join('')}
             </div>
           </div>
 
           <div class="card">
-            <h2 class="sec-title mb-16">Penggunaan Fasilitas</h2>
+            <h2 class="sec-title mb-16">Penggunaan Fasilitas (Aktual)</h2>
             <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
-              ${[['Aula Utama', 3, '#0B2945'], ['Ruang Sidang B-101', 2, '#F5C443'], ['Lab Komputer Terpadu', 2, '#47607F'], ['Ruang Rapat Senat', 1, '#775A00']].map(f => `
+              ${facRows.length ? facRows.map(f => `
                 <div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg-subtle);padding:9px 12px;border-radius:8px;">
-                  <span><span style="color:${f[2]};">●</span> ${f[0]}</span>
+                  <span><span style="color:${f[2]};">●</span> ${esc(f[0])}</span>
                   <strong class="tabular">${f[1]} reservasi</strong>
                 </div>
-              `).join('')}
+              `).join('') : '<small style="color:var(--text-muted);">Belum ada data pemakaian ruangan.</small>'}
             </div>
           </div>
         </div>

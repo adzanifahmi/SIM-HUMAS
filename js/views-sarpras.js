@@ -1754,7 +1754,7 @@ window.Views = window.Views || {};
   }
 
   window.Views.selectProc = function (id) {
-    _selectedProcId = id || '';
+    _selectedProcId = (!id || _selectedProcId === id) ? '' : id;
     App.rerenderActive();
   };
 
@@ -1855,8 +1855,8 @@ window.Views = window.Views || {};
     }
     const stepCounts = [0, 0, 0, 0, 0, 0];
     list.forEach(p => { stepCounts[stepIndexOf(p)]++; });
-    const activeProc = list.find(x => x.id === _selectedProcId) || list[0] || null;
-    if (activeProc) _selectedProcId = activeProc.id;
+    const activeProc = _selectedProcId ? (list.find(x => x.id === _selectedProcId) || null) : null;
+    if (!activeProc) _selectedProcId = '';
     const activeStepIdx = activeProc ? stepIndexOf(activeProc) : -1;
 
     const totalAnggaran = list.reduce((a, p) => a + (Number(p.estimasi_harga) || 0), 0);
@@ -1882,7 +1882,7 @@ window.Views = window.Views || {};
         <div class="card mb-24">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
             <strong>Alur Pengadaan Barang (6 Tahap Real-Time)</strong>
-            ${activeProc ? `<small style="color:var(--text-secondary);">Melacak: <strong>${esc(activeProc.id)} · ${esc(activeProc.kebutuhan)}</strong> (${esc(steps[activeStepIdx])})</small>` : ''}
+            ${activeProc ? `<small style="color:var(--text-secondary);">Melacak: <strong>${esc(activeProc.id)} · ${esc(activeProc.kebutuhan)}</strong> (${esc(steps[activeStepIdx])}) • <a href="javascript:void(0)" onclick="Views.selectProc('')" style="color:var(--navy);font-weight:700;">Reset</a></small>` : `<small style="color:var(--text-muted);">Klik salah satu baris pengadaan di bawah untuk melacak posisinya pada 6 tahap</small>`}
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">
             ${steps.map((st, idx) => {
@@ -1890,12 +1890,13 @@ window.Views = window.Views || {};
               const isDone = activeProc && (idx < activeStepIdx || (isAllDone && idx === 5));
               const isCurrent = activeProc && !isDone && idx === activeStepIdx;
               const borderCol = isDone ? '#15803D' : (isCurrent ? 'var(--gold)' : 'var(--border-light)');
-              const bgCol = isCurrent ? 'var(--gold-soft, rgba(245,196,67,0.14))' : (isDone ? 'rgba(21,128,61,0.08)' : 'var(--bg-subtle)');
+              const bgCol = isCurrent ? 'var(--gold-soft, rgba(245,196,67,0.14))' : (isDone ? 'rgba(21,128,61,0.08)' : 'var(--bg-surface)');
               return `
-                <div style="background:${bgCol};padding:12px;border-radius:10px;border:1px solid ${isCurrent ? 'var(--gold)' : 'var(--border-light)'};border-left:4px solid ${borderCol};">
+                <div style="background:${bgCol};padding:12px;border-radius:10px;border:1px solid ${isCurrent ? 'var(--gold)' : 'var(--border-light)'};${activeProc ? 'border-left:4px solid ' + borderCol + ';' : ''}">
                   <strong style="font-size:13px;display:block;">${isDone ? '✓ ' : (isCurrent ? '● ' : '')}${st}</strong>
-                  <small style="color:var(--text-muted);display:block;">${isCurrent ? 'Tahap saat ini' : (isDone ? (idx === 5 ? 'Selesai' : 'Sudah lewat') : (idx === 5 ? stepCounts[5] + ' selesai' : stepCounts[idx] + ' paket'))}</small>
+                  <small style="color:var(--text-muted);display:block;">${activeProc ? (isCurrent ? 'Tahap saat ini' : (isDone ? (idx === 5 ? 'Selesai' : 'Sudah lewat') : 'Belum dilalui')) : (idx === 5 ? stepCounts[5] + ' selesai' : stepCounts[idx] + ' paket')}</small>
                   ${(() => {
+                    if (!activeProc) return '';
                     const logs = getProcStageLogs(activeProc);
                     const ts = logs['0' + (idx + 1)] || (idx === 0 && activeProc ? activeProc.created_at : '');
                     return ts ? `<small class="tabular" style="display:block;margin-top:4px;font-size:11px;color:var(--text-secondary);">🕒 ${esc(fmtProcDt(ts))}</small>` : '';

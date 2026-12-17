@@ -752,6 +752,54 @@
     });
 
     initLenisAndGsap();
+
+    // Auto-logout setelah 15 menit tidak ada aktivitas (kecuali Admin Darurat)
+    const IDLE_LIMIT_MS = 15 * 60 * 1000;
+    const IDLE_KEY = 'simhumas:last_activity_at';
+    let _lastTouchSave = 0;
+
+    function isEmergencyAdmin() {
+      const u = Store.user;
+      if (!u) return false;
+      return !!(u.darurat || u.id === 'DARURAT' || String(u.email || '').toLowerCase() === 'darurat@simhumas.local' || Store.role === 'Super Admin');
+    }
+
+    function recordActivity(force) {
+      if (!Store.user || isEmergencyAdmin()) return;
+      const now = Date.now();
+      if (!force && (now - _lastTouchSave) < 5000) return;
+      _lastTouchSave = now;
+      try { localStorage.setItem(IDLE_KEY, String(now)); } catch (e) {}
+    }
+
+    function checkIdleLogout() {
+      if (!Store.user || isEmergencyAdmin()) return false;
+      let lastAt = 0;
+      try { lastAt = Number(localStorage.getItem(IDLE_KEY) || '0'); } catch (e) {}
+      if (!lastAt) {
+        recordActivity(true);
+        return false;
+      }
+      if ((Date.now() - lastAt) >= IDLE_LIMIT_MS) {
+        Store.logout();
+        if (window.App && App.closeModal) App.closeModal();
+        App.go('login');
+        App.toast('Sesi Anda berakhir otomatis karena tidak ada aktivitas selama 15 menit. Silakan masuk kembali.', 'warn');
+        return true;
+      }
+      return false;
+    }
+
+    checkIdleLogout();
+    ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove', 'click'].forEach(function (evName) {
+      window.addEventListener(evName, function () { recordActivity(false); }, { passive: true });
+    });
+    setInterval(checkIdleLogout, 20000);
+    window.addEventListener('focus', checkIdleLogout);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') checkIdleLogout();
+    });
+
     const init = parseHash();
     mountAndShow(init.route, init.params);
 

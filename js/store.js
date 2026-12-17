@@ -94,7 +94,7 @@
     { route: 'booking', group: 'Sarana & Prasarana', ico: 'calendar-check', bg: 'bg-blue-soft', title: 'Kalender Jadwal Ruangan', sub: 'Kalender bulanan pemakaian ruangan' },
     { route: 'kelola-fasilitas', group: 'Sarana & Prasarana', ico: 'building', bg: 'bg-navy-soft', title: 'Kelola Fasilitas & Stok', sub: 'Blokir pemeliharaan & stok unit AV' },
     { route: 'maintenance', group: 'Sarana & Prasarana', ico: 'wrench', bg: 'bg-rose-soft', title: 'Papan Pemeliharaan', sub: 'Kanban perbaikan & penugasan teknisi', badgeFn: s => s.perbaikan.filter(p => p.status !== 'Selesai').length },
-    { route: 'procurement', group: 'Sarana & Prasarana', ico: 'shopping-cart', bg: 'bg-gold-soft', title: 'Procurement Barang', sub: 'Alur 6 tahap & komparasi vendor', badgeFn: s => s.pengadaan.filter(p => p.status !== 'Disetujui').length },
+    { route: 'procurement', group: 'Sarana & Prasarana', ico: 'shopping-cart', bg: 'bg-gold-soft', title: 'Procurement Barang', sub: 'Alur 6 tahap & komparasi vendor', badgeFn: s => (s.pengadaan || []).filter(p => p.status !== 'Selesai' && p.status !== 'Disetujui' && p.status !== 'Ditolak' && String(p.tahap || '').indexOf('06') !== 0).length },
 
     { route: 'manajemen', group: 'Manajerial & Sistem', ico: 'check-square', bg: 'bg-green-soft', title: 'Tugas, Anggaran & KPI', sub: 'Distribusi tugas staf & serapan RKA' },
     { route: 'arsip', group: 'Manajerial & Sistem', ico: 'folder-archive', bg: 'bg-teal-soft', title: 'E-Arsip & Surat Keluar', sub: 'Distribusi surat & hash konfirmasi' },
@@ -566,6 +566,7 @@
       }
       _session = sess;
       saveJSON('session', sess);
+      try { localStorage.setItem('simhumas:last_activity_at', String(Date.now())); } catch (e) {}
       this.emit('auth');
     },
 
@@ -574,6 +575,7 @@
       localStorage.removeItem(NS + 'session');
       localStorage.removeItem('simhumas:v2:session');
       localStorage.removeItem('simhumas:v1:session');
+      try { localStorage.removeItem('simhumas:last_activity_at'); } catch (e) {}
       this.emit('auth');
     },
 
