@@ -1263,6 +1263,26 @@ window.Views = window.Views || {};
     App.rerenderActive();
   };
 
+  window.Views.openProcDocTab = function (id, docType) {
+    const item = (Store.data.pengadaan || []).find(x => x.id === id);
+    const url = item ? (docType === 'nota' ? item.nota_url : item.surat_url) : '';
+    if (!url) return App.toast('Dokumen belum diunggah.', 'warn');
+    if (/^data:/i.test(url)) {
+      try {
+        const parts = url.split(',');
+        const mimeMatch = parts[0].match(/data:([^;]+)/i);
+        const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+        const bin = atob(parts[1] || '');
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+        window.open(blobUrl, '_blank', 'noopener');
+        return;
+      } catch (e) {}
+    }
+    window.open(url, '_blank', 'noopener');
+  };
+
   window.Views.previewProcDoc = function (id, docType) {
     const item = (Store.data.pengadaan || []).find(x => x.id === id);
     const url = item ? (docType === 'nota' ? item.nota_url : item.surat_url) : '';
@@ -1279,7 +1299,7 @@ window.Views = window.Views || {};
     }
     App.openModal(title, bodyHtml, `
       <button type="button" class="btn btn-outline btn-sm" onclick="Views.uploadProcDoc('${esc(id)}','${docType}')">${icon('upload')} Ganti Dokumen</button>
-      <a href="${esc(url)}" target="_blank" rel="noopener" class="btn btn-navy btn-sm">Buka di Tab Baru</a>
+      <button type="button" class="btn btn-navy btn-sm" onclick="Views.openProcDocTab('${esc(id)}','${docType}')">Buka di Tab Baru</button>
       <button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal()">Tutup</button>
     `);
   };

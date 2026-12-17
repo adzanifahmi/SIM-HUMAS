@@ -4071,14 +4071,17 @@
       favorite: document.getElementById('rsFav').checked, updatedAt: new Date().toISOString()
     };
     Store.mutate(function (s) {
-      const idx = (s.mediaData.resources || []).findIndex(x => x.id === id);
+      if (!Array.isArray(s.mediaData.resources)) s.mediaData.resources = [];
+      const idx = s.mediaData.resources.findIndex(x => x.id === id);
       if (idx >= 0) s.mediaData.resources[idx] = item;
       else s.mediaData.resources.unshift(item);
     });
     App.closeModal();
     App.rerenderActive();
     App.toast('Resource disimpan!', 'ok');
-    API.call('media.saveResource', item).catch(function () {});
+    API.call('media.saveResource', item).catch(function (err) {
+      if (err && err.message) App.toast('Gagal simpan ke server: ' + err.message, 'err');
+    });
   };
 
   window.Views.deletePvResource = function (id) {
