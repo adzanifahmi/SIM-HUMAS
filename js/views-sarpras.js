@@ -1235,6 +1235,53 @@ window.Views = window.Views || {};
   // --------------------------------------------------------------------------
   // 4. PROCUREMENT MANAGEMENT (Sesuai Stitch #22)
   // --------------------------------------------------------------------------
+  let _selectedProcId = '';
+
+  window.Views.selectProc = function (id) {
+    _selectedProcId = id || '';
+    App.rerenderActive();
+  };
+
+  window.Views.uploadProcDoc = function (id, docType) {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/*,.pdf';
+    inp.onchange = function () {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        const dataUrl = String(reader.result || '');
+        const b64 = dataUrl.split(',')[1] || '';
+        const field = docType === 'nota' ? 'nota_url' : 'surat_url';
+        Store.mutate(function (s) {
+          const item = (s.pengadaan || []).find(x => x.id === id);
+          if (item) item[field] = dataUrl;
+        });
+        App.rerenderActive();
+        App.toast((docType === 'nota' ? 'Nota/Faktur' : 'Surat Pengajuan') + ' diunggah!', 'ok');
+        if (API.isLive && b64) {
+          API.call('procurement.advance', {
+            id: id,
+            docType: docType,
+            fileBase64: b64,
+            fileName: (docType === 'nota' ? 'nota-' : 'surat-') + id + '-' + f.name,
+            fileMime: f.type || 'application/octet-stream'
+          }).then(function (res) {
+            if (res && res.success && res.data && res.data[field]) {
+              Store.mutate(function (s) {
+                const item = (s.pengadaan || []).find(x => x.id === id);
+                if (item) item[field] = res.data[field];
+              });
+            }
+          }).catch(function () {});
+        }
+      };
+      reader.readAsDataURL(f);
+    };
+    inp.click();
+  };
+
   window.Views.procurement = function () {
     const d = Store.data;
     const list = d.pengadaan || [];
@@ -1251,14 +1298,14 @@ window.Views = window.Views || {};
     }
     const stepCounts = [0, 0, 0, 0, 0, 0];
     list.forEach(p => { stepCounts[stepIndexOf(p)]++; });
+    const activeProc = list.find(x => x.id === _selectedProcId) || list[0] || null;
+    if (activeProc) _selectedProcId = activeProc.id;
+    const activeStepIdx = activeProc ? stepIndexOf(activeProc) : -1;
+
     const totalAnggaran = list.reduce((a, p) => a + (Number(p.estimasi_harga) || 0), 0);
-    const totalEfisiensi = list.reduce((a, p) => {
-      const est = Number(p.estimasi_harga) || 0;
-      const low = Number(p.harga_terendah) || est;
-      return a + Math.max(0, est - low);
-    }, 0);
     const waitVerifCnt = stepCounts[0] + stepCounts[1] + stepCounts[2];
     const buyCnt = stepCounts[3] + stepCounts[4];
+    const doneCnt = stepCounts[5];
     const isApprover = (Store.role === 'Super Admin' || Store.role === 'Kepala Unit');
 
     return `
@@ -1267,7 +1314,7 @@ window.Views = window.Views || {};
           <div>
             <div class="page-eyebrow">PROCUREMENT MANAGEMENT • KHUSUS SARPRAS &amp; KEPALA UNIT</div>
             <h1 class="page-title">Pengadaan Barang &amp; Komparasi Vendor</h1>
-            <p class="page-sub">Alur pengadaan 6 tahap, perbandingan penawaran harga vendor, persetujuan Kepala Unit, hingga arsip nota &amp; faktur.</p>
+            <p class="page-sub">Klik baris pengadaan untuk melacak posisinya pada 6 tahap, unggah surat pengajuan &amp; nota faktur.</p>
           </div>
           <div class="page-actions">
             <button type="button" class="btn btn-outline btn-sm" onclick="App.exportCSV('pengadaan-sim-humas.csv', Store.data.pengadaan)">${icon('download')} Ekspor Arsip</button>
@@ -1276,14 +1323,23 @@ window.Views = window.Views || {};
         </div>
 
         <div class="card mb-24">
-          <strong style="display:block;margin-bottom:12px;">Alur Pengadaan Barang (6 Tahap Real-Time)</strong>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+            <strong>Alur Pengadaan Barang (6 Tahap Real-Time)</strong>
+            ${activeProc ? `<small style="color:var(--text-secondary);">Melacak: <strong>${esc(activeProc.id)} · ${esc(activeProc.kebutuhan)}</strong> (${esc(steps[activeStepIdx])})</small>` : ''}
+          </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">
-            ${steps.map((st, idx) => `
-              <div style="background:var(--bg-subtle);padding:12px;border-radius:10px;border-left:3px solid ${idx < 3 ? 'var(--gold)' : 'var(--navy)'};">
-                <strong style="font-size:13px;display:block;">${st}</strong>
-                <small style="color:var(--text-muted);">${idx === 5 ? stepCounts[5] + ' selesai' : stepCounts[idx] + ' paket aktif'}</small>
-              </div>
-            `).join('')}
+            ${steps.map((st, idx) => {
+              const isDone = activeProc && idx < activeStepIdx;
+              const isCurrent = activeProc && idx === activeStepIdx;
+              const borderCol = isDone ? '#15803D' : (isCurrent ? 'var(--gold)' : 'var(--border-light)');
+              const bgCol = isCurrent ? 'var(--gold-soft, rgba(245,196,67,0.14))' : (isDone ? 'rgba(21,128,61,0.08)' : 'var(--bg-subtle)');
+              return `
+                <div style="background:${bgCol};padding:12px;border-radius:10px;border:1px solid ${isCurrent ? 'var(--gold)' : 'var(--border-light)'};border-left:4px solid ${borderCol};">
+                  <strong style="font-size:13px;display:block;">${isDone ? '✓ ' : (isCurrent ? '● ' : '')}${st}</strong>
+                  <small style="color:var(--text-muted);">${isCurrent ? 'Tahap saat ini' : (isDone ? 'Sudah lewat' : (idx === 5 ? stepCounts[5] + ' selesai' : stepCounts[idx] + ' paket'))}</small>
+                </div>
+              `;
+            }).join('')}
           </div>
         </div>
 
@@ -1291,15 +1347,16 @@ window.Views = window.Views || {};
           <div class="card card-navy stat-card"><span class="stat-label" style="color:rgba(255,255,255,0.75);">TOTAL ESTIMASI ANGGARAN</span><div class="stat-val tabular" style="font-size:22px;">${rp(totalAnggaran)}</div><small style="color:var(--gold);">${list.length} paket pengajuan</small></div>
           <div class="card stat-card"><span class="stat-label">MENUNGGU VERIFIKASI / ACC</span><div class="stat-val tabular">${waitVerifCnt} Paket</div><small style="color:var(--text-muted);">Tahap 01–03</small></div>
           <div class="card stat-card"><span class="stat-label">PROSES PEMBELIAN</span><div class="stat-val tabular">${buyCnt} Paket</div><small style="color:var(--text-muted);">Tahap 04–05</small></div>
-          <div class="card stat-card"><span class="stat-label">EFISIENSI HARGA</span><div class="stat-val tabular" style="color:var(--ok-text);font-size:22px;">${rp(totalEfisiensi)}</div><small style="color:var(--text-muted);">Selisih komparasi vendor</small></div>
+          <div class="card stat-card"><span class="stat-label">SELESAI &amp; ARSIP</span><div class="stat-val tabular" style="color:var(--ok-text);">${doneCnt} Paket</div><small style="color:var(--text-muted);">Tahap 06 • Nota terarsip</small></div>
         </div>
 
         <div class="table-wrap mb-24">
           <table class="data-table">
-            <thead><tr><th>ID &amp; Kebutuhan Barang</th><th>Tahap &amp; Status</th><th>Estimasi Harga</th><th>Perbandingan Harga</th><th>Vendor Terpilih</th><th>Aksi</th></tr></thead>
+            <thead><tr><th>ID &amp; Kebutuhan Barang</th><th>Tahap &amp; Status</th><th>Estimasi Harga</th><th>Dokumen (Surat &amp; Nota)</th><th>Vendor Terpilih</th><th>Aksi</th></tr></thead>
             <tbody>
               ${list.length ? list.map(p => {
                 const idx = stepIndexOf(p);
+                const isSel = activeProc && activeProc.id === p.id;
                 const isRejected = /ditolak/i.test(String(p.status || ''));
                 let actionHtml = '';
                 if (isRejected) {
@@ -1320,13 +1377,18 @@ window.Views = window.Views || {};
                   actionHtml = `<span class="pill pill-ok">✓ Selesai</span>`;
                 }
                 return `
-                <tr>
+                <tr onclick="Views.selectProc('${esc(p.id)}')" style="cursor:pointer;${isSel ? 'background:var(--bg-subtle);outline:1px solid var(--gold);' : ''}">
                   <td><strong>${esc(p.id)} · ${esc(p.kebutuhan)}</strong><small style="display:block;color:var(--text-muted);">${esc(p.unit)} • ${esc(p.jumlah)}</small></td>
                   <td><small style="display:block;">${esc(p.tahap)}</small>${pill(p.status)}</td>
                   <td class="tabular"><strong>${rp(p.estimasi_harga)}</strong></td>
-                  <td style="color:var(--ok-text);font-weight:600;">Terendah: ${rp(p.harga_terendah || p.estimasi_harga)}</td>
+                  <td onclick="event.stopPropagation()">
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                      ${p.surat_url ? `<a href="${esc(p.surat_url)}" target="_blank" rel="noopener" class="btn btn-outline btn-xs">📄 Surat</a>` : `<button type="button" class="btn btn-outline btn-xs" onclick="Views.uploadProcDoc('${esc(p.id)}','surat')">${icon('upload')} Surat</button>`}
+                      ${p.nota_url ? `<a href="${esc(p.nota_url)}" target="_blank" rel="noopener" class="btn btn-outline btn-xs">🧾 Nota</a>` : `<button type="button" class="btn btn-outline btn-xs" onclick="Views.uploadProcDoc('${esc(p.id)}','nota')">${icon('upload')} Nota</button>`}
+                    </div>
+                  </td>
                   <td><strong>${esc(p.vendor_terpilih)}</strong><small style="display:block;color:var(--text-muted);">${esc(p.rating || '')}</small></td>
-                  <td><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">${actionHtml}${(Store.canDelete() || Store.role === 'Staf Sarpras') ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteProc('${esc(p.id)}')" title="Hapus Pengadaan">${icon('trash')}</button>` : ''}</div></td>
+                  <td onclick="event.stopPropagation()"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">${actionHtml}${(Store.canDelete() || Store.role === 'Staf Sarpras') ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteProc('${esc(p.id)}')" title="Hapus Pengadaan">${icon('trash')}</button>` : ''}</div></td>
                 </tr>
               `;
               }).join('') : `<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--text-muted);">Belum ada pengajuan pengadaan barang.</td></tr>`}
@@ -1366,6 +1428,7 @@ window.Views = window.Views || {};
       const p = s.pengadaan.find(x => x.id === id);
       if (p) { p.tahap = tahap; p.status = status; }
     });
+    _selectedProcId = id;
     App.rerenderActive();
     App.toast('Pengadaan ' + id + ' diperbarui: ' + tahap + ' (' + status + ').', 'ok');
     API.call('procurement.advance', { id: id, tahap: tahap, status: status }).catch(function () {});
