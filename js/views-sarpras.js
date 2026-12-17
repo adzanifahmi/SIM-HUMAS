@@ -1237,6 +1237,27 @@ window.Views = window.Views || {};
   // --------------------------------------------------------------------------
   let _selectedProcId = '';
 
+  function fmtProcDt(iso) {
+    if (!iso) return '';
+    try {
+      const dt = new Date(iso);
+      if (isNaN(dt.getTime())) return String(iso);
+      return dt.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + dt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+    } catch (e) { return String(iso); }
+  }
+
+  function getProcStageLogs(p) {
+    if (!p) return {};
+    if (p.stage_logs && typeof p.stage_logs === 'object') return p.stage_logs;
+    try {
+      if (typeof p.perbandingan_json === 'string' && p.perbandingan_json.trim().startsWith('{')) {
+        const parsed = JSON.parse(p.perbandingan_json);
+        if (parsed && parsed.stage_logs) return parsed.stage_logs;
+      }
+    } catch (e) {}
+    return {};
+  }
+
   window.Views.selectProc = function (id) {
     _selectedProcId = id || '';
     App.rerenderActive();
@@ -1336,7 +1357,12 @@ window.Views = window.Views || {};
               return `
                 <div style="background:${bgCol};padding:12px;border-radius:10px;border:1px solid ${isCurrent ? 'var(--gold)' : 'var(--border-light)'};border-left:4px solid ${borderCol};">
                   <strong style="font-size:13px;display:block;">${isDone ? '✓ ' : (isCurrent ? '● ' : '')}${st}</strong>
-                  <small style="color:var(--text-muted);">${isCurrent ? 'Tahap saat ini' : (isDone ? 'Sudah lewat' : (idx === 5 ? stepCounts[5] + ' selesai' : stepCounts[idx] + ' paket'))}</small>
+                  <small style="color:var(--text-muted);display:block;">${isCurrent ? 'Tahap saat ini' : (isDone ? 'Sudah lewat' : (idx === 5 ? stepCounts[5] + ' selesai' : stepCounts[idx] + ' paket'))}</small>
+                  ${(() => {
+                    const logs = getProcStageLogs(activeProc);
+                    const ts = logs['0' + (idx + 1)] || (idx === 0 && activeProc ? activeProc.created_at : '') || (isCurrent && activeProc ? activeProc.updated_at : '');
+                    return ts ? `<small class="tabular" style="display:block;margin-top:4px;font-size:11px;color:var(--text-secondary);">🕒 ${esc(fmtProcDt(ts))}</small>` : '';
+                  })()}
                 </div>
               `;
             }).join('')}
@@ -1378,7 +1404,7 @@ window.Views = window.Views || {};
                 }
                 return `
                 <tr onclick="Views.selectProc('${esc(p.id)}')" style="cursor:pointer;${isSel ? 'background:var(--bg-subtle);outline:1px solid var(--gold);' : ''}">
-                  <td><strong>${esc(p.id)} · ${esc(p.kebutuhan)}</strong><small style="display:block;color:var(--text-muted);">${esc(p.unit)} • ${esc(p.jumlah)}</small></td>
+                  <td><strong>${esc(p.id)} · ${esc(p.kebutuhan)}</strong><small style="display:block;color:var(--text-muted);">${esc(p.unit)} • ${esc(p.jumlah)}</small>${p.created_at ? `<small class="tabular" style="display:block;font-size:11px;color:var(--text-secondary);margin-top:2px;">🕒 Dibuat: ${esc(fmtProcDt(p.created_at))}</small>` : ''}</td>
                   <td><small style="display:block;">${esc(p.tahap)}</small>${pill(p.status)}</td>
                   <td class="tabular"><strong>${rp(p.estimasi_harga)}</strong></td>
                   <td onclick="event.stopPropagation()">
@@ -1424,14 +1450,25 @@ window.Views = window.Views || {};
         return App.toast('Hanya Kepala Unit atau Admin Darurat yang dapat menyetujui/menolak anggaran.', 'err');
       }
     }
+    const nowIso = new Date().toISOString();
+    const stepCode = (String(tahap).match(/^0([1-6])/) || ['', ''])[1];
+    let updatedLogs = null;
     Store.mutate(function (s) {
       const p = s.pengadaan.find(x => x.id === id);
-      if (p) { p.tahap = tahap; p.status = status; }
+      if (p) {
+        p.tahap = tahap;
+        p.status = status;
+        p.updated_at = nowIso;
+        const logs = Object.assign({}, getProcStageLogs(p));
+        if (stepCode) logs['0' + stepCode] = nowIso;
+        p.stage_logs = logs;
+        updatedLogs = logs;
+      }
     });
     _selectedProcId = id;
     App.rerenderActive();
     App.toast('Pengadaan ' + id + ' diperbarui: ' + tahap + ' (' + status + ').', 'ok');
-    API.call('procurement.advance', { id: id, tahap: tahap, status: status }).catch(function () {});
+    API.call('procurement.advance', { id: id, tahap: tahap, status: status, updated_at: nowIso, perbandingan_json: JSON.stringify({ stage_logs: updatedLogs || {} }) }).catch(function () {});
   };
 
   window.Views.deleteProc = function (id) {
@@ -1475,7 +1512,11 @@ window.Views = window.Views || {};
       tahap: 'Verifikasi Kebutuhan',
       status: 'Menunggu',
       vendor_terpilih: document.getElementById('prVendor').value.trim(),
-      rating: 'Menunggu komparasi'
+      rating: 'Menunggu komparasi',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      stage_logs: { '01': new Date().toISOString(), '02': new Date().toISOString() },
+      perbandingan_json: JSON.stringify({ stage_logs: { '01': new Date().toISOString(), '02': new Date().toISOString() } })
     };
     Store.mutate(function (s) { s.pengadaan.unshift(item); });
     App.closeModal();
