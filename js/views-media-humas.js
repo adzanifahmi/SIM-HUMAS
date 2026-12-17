@@ -4076,24 +4076,76 @@
           <div class="form-group"><label class="form-label">Kategori *</label><select class="select" id="dmKat"><option>Bank Foto Kegiatan</option><option>Bank Video</option><option>Logo Resmi Kampus</option><option>Template Desain</option></select></div>
           <div class="form-group"><label class="form-label">Tipe Tampilan *</label><select class="select" id="dmFmt"><option value="Folder">Folder / Koleksi (Banyak File)</option><option value="File">File Spesifik (Lihat &amp; Download)</option></select></div>
         </div>
-        <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Link Google Drive / File *</label><input type="url" class="input" id="dmUrl" required placeholder="https://drive.google.com/..."/></div>
-          <div class="form-group"><label class="form-label">Jumlah Item / Keterangan</label><input class="input" id="dmJml" placeholder="Contoh: 24 foto / 12 MB"/></div>
+        <div class="form-group">
+          <label class="form-label">Link Google Drive / URL (Opsional jika upload file langsung)</label>
+          <input type="url" class="input" id="dmUrl" placeholder="https://drive.google.com/..."/>
         </div>
+        <div class="form-group" style="background:var(--bg-subtle);padding:10px 12px;border-radius:10px;border:1px dashed var(--border-light);">
+          <label class="form-label">Atau Upload Multi-File Langsung (Foto / Video / PDF / Desain)</label>
+          <input type="file" id="dmFiles" multiple accept="image/*,video/*,.pdf,.zip,.ai,.psd,.fig" class="input" style="padding:6px;"/>
+          <small style="color:var(--text-muted);display:block;margin-top:4px;">Bisa pilih beberapa file sekaligus — otomatis tersimpan ke Google Drive.</small>
+        </div>
+        <div class="form-group"><label class="form-label">Jumlah Item / Keterangan</label><input class="input" id="dmJml" placeholder="Contoh: 24 foto / 12 MB"/></div>
       </form>
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmDamAsset').requestSubmit()">Simpan Aset</button>`);
   };
 
-  window.Views.saveDamAsset = function (e) {
+  window.Views.saveDamAsset = async function (e) {
     e.preventDefault();
+    const judul = document.getElementById('dmJudul').value.trim();
+    const kat = document.getElementById('dmKat').value;
     const fmt = document.getElementById('dmFmt').value;
+    const url = document.getElementById('dmUrl').value.trim();
     const jml = document.getElementById('dmJml').value.trim();
+    const files = Array.prototype.slice.call((document.getElementById('dmFiles') && document.getElementById('dmFiles').files) || []);
+    if (!url && !files.length) {
+      return App.toast('Isi Link Google Drive atau pilih minimal 1 file untuk diunggah.', 'warn');
+    }
+    _resTab = 'dam';
+    App.closeModal();
+
+    if (files.length) {
+      App.toast('Mengunggah ' + files.length + ' file ke Digital Asset...', 'ok');
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        const dataUrl = await new Promise(function (resolve) {
+          const r = new FileReader();
+          r.onload = function () { resolve(String(r.result || '')); };
+          r.readAsDataURL(f);
+        });
+        const b64 = dataUrl.split(',')[1] || '';
+        const item = {
+          id: 'DAM-' + Date.now().toString(36).toUpperCase() + i,
+          judul: files.length > 1 ? (judul + ' — ' + f.name) : judul,
+          kategori: kat,
+          format: 'File',
+          file_url: dataUrl,
+          ukuran: Math.max(1, Math.round(f.size / 1024)) + ' KB',
+          jumlah_item: '1 file'
+        };
+        Store.mutate(function (s) {
+          if (!Array.isArray(s.asetDigital)) s.asetDigital = [];
+          s.asetDigital.unshift(item);
+        });
+        App.rerenderActive();
+        API.call('dam.create', Object.assign({}, item, { file_url: '', fileBase64: b64, fileName: f.name, fileMime: f.type || 'application/octet-stream' })).then(function (res) {
+          if (res && res.success && res.data && res.data.file_url) {
+            Store.mutate(function (s) {
+              const found = (s.asetDigital || []).find(x => x.id === item.id);
+              if (found) found.file_url = res.data.file_url;
+            });
+          }
+        }).catch(function () {});
+      }
+      return;
+    }
+
     const item = {
       id: 'DAM-' + Date.now().toString(36).toUpperCase(),
-      judul: document.getElementById('dmJudul').value.trim(),
-      kategori: document.getElementById('dmKat').value,
+      judul: judul,
+      kategori: kat,
       format: fmt,
-      file_url: document.getElementById('dmUrl').value.trim(),
+      file_url: url,
       jumlah_item: fmt === 'Folder' ? (jml || 'Koleksi') : '',
       ukuran: fmt === 'File' ? jml : ''
     };
@@ -4101,11 +4153,11 @@
       if (!Array.isArray(s.asetDigital)) s.asetDigital = [];
       s.asetDigital.unshift(item);
     });
-    _resTab = 'dam';
-    App.closeModal();
     App.rerenderActive();
     App.toast('Digital aset disimpan!', 'ok');
-    API.call('dam.create', item).catch(function () {});
+    API.call('dam.create', item).catch(function (err) {
+      if (err && err.message) App.toast(err.message, 'err');
+    });
   };
 
   window.Views.deleteDamAsset = function (id) {
@@ -4114,6 +4166,7 @@
     Store.mutate(function (s) { s.asetDigital = (s.asetDigital || []).filter(x => x.id !== id); });
     App.rerenderActive();
     App.toast('Digital aset dihapus.', 'ok');
+    API.call('dam.delete', { id: id }).catch(function () {});
   };
 
   window.Views.savePvResource = function (e, existId) {
