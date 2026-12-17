@@ -1263,6 +1263,27 @@ window.Views = window.Views || {};
     App.rerenderActive();
   };
 
+  window.Views.previewProcDoc = function (id, docType) {
+    const item = (Store.data.pengadaan || []).find(x => x.id === id);
+    const url = item ? (docType === 'nota' ? item.nota_url : item.surat_url) : '';
+    if (!url) return App.toast('Dokumen belum diunggah.', 'warn');
+    const title = (docType === 'nota' ? 'Pratinjau Nota / Faktur — ' : 'Pratinjau Surat Pengajuan — ') + id;
+    let bodyHtml = '';
+    if (/^data:image\//i.test(url) || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(url) || /drive\.google\.com\/thumbnail/i.test(url)) {
+      bodyHtml = `<div style="text-align:center;"><img src="${esc(url)}" alt="${esc(title)}" style="max-width:100%;max-height:70vh;border-radius:10px;border:1px solid var(--border-light);object-fit:contain;"/></div>`;
+    } else {
+      let frameUrl = url;
+      const m = url.match(/drive\.google\.com\/file\/d\/([^/]+)/i) || url.match(/[?&]id=([^&]+)/i);
+      if (m) frameUrl = 'https://drive.google.com/file/d/' + m[1] + '/preview';
+      bodyHtml = `<iframe src="${esc(frameUrl)}" style="width:100%;height:70vh;border:1px solid var(--border-light);border-radius:10px;background:#fff;"></iframe>`;
+    }
+    App.openModal(title, bodyHtml, `
+      <button type="button" class="btn btn-outline btn-sm" onclick="Views.uploadProcDoc('${esc(id)}','${docType}')">${icon('upload')} Ganti Dokumen</button>
+      <a href="${esc(url)}" target="_blank" rel="noopener" class="btn btn-navy btn-sm">Buka di Tab Baru</a>
+      <button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal()">Tutup</button>
+    `);
+  };
+
   window.Views.uploadProcDoc = function (id, docType) {
     const inp = document.createElement('input');
     inp.type = 'file';
@@ -1409,8 +1430,8 @@ window.Views = window.Views || {};
                   <td class="tabular"><strong>${rp(p.estimasi_harga)}</strong></td>
                   <td onclick="event.stopPropagation()">
                     <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                      ${p.surat_url ? `<a href="${esc(p.surat_url)}" target="_blank" rel="noopener" class="btn btn-outline btn-xs">📄 Surat</a>` : `<button type="button" class="btn btn-outline btn-xs" onclick="Views.uploadProcDoc('${esc(p.id)}','surat')">${icon('upload')} Surat</button>`}
-                      ${p.nota_url ? `<a href="${esc(p.nota_url)}" target="_blank" rel="noopener" class="btn btn-outline btn-xs">🧾 Nota</a>` : `<button type="button" class="btn btn-outline btn-xs" onclick="Views.uploadProcDoc('${esc(p.id)}','nota')">${icon('upload')} Nota</button>`}
+                      ${p.surat_url ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.previewProcDoc('${esc(p.id)}','surat')">📄 Lihat Surat</button>` : `<button type="button" class="btn btn-outline btn-xs" onclick="Views.uploadProcDoc('${esc(p.id)}','surat')">${icon('upload')} Surat</button>`}
+                      ${p.nota_url ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.previewProcDoc('${esc(p.id)}','nota')">🧾 Lihat Nota</button>` : `<button type="button" class="btn btn-outline btn-xs" onclick="Views.uploadProcDoc('${esc(p.id)}','nota')">${icon('upload')} Nota</button>`}
                     </div>
                   </td>
                   <td><strong>${esc(p.vendor_terpilih)}</strong><small style="display:block;color:var(--text-muted);">${esc(p.rating || '')}</small></td>
@@ -1445,6 +1466,13 @@ window.Views = window.Views || {};
   window.Views.advanceProc = function (id, nextTahap, nextStatus) {
     const tahap = nextTahap || '04 Pembelian';
     const status = nextStatus || 'Disetujui';
+    const curItem = (Store.data.pengadaan || []).find(x => x.id === id);
+    if ((String(tahap).indexOf('03') === 0 || String(tahap).indexOf('04') === 0) && status !== 'Ditolak' && curItem && !curItem.surat_url) {
+      return App.toast('Wajib upload Surat Pengajuan terlebih dahulu sebelum masuk Tahap 03 Persetujuan!', 'warn');
+    }
+    if ((String(tahap).indexOf('06') === 0 || status === 'Selesai') && curItem && !curItem.nota_url) {
+      return App.toast('Wajib upload Nota / Faktur Pembelian terlebih dahulu sebelum menyelesaikan Tahap 06!', 'warn');
+    }
     if (status === 'Disetujui' || status === 'Ditolak') {
       if (Store.role !== 'Super Admin' && Store.role !== 'Kepala Unit') {
         return App.toast('Hanya Kepala Unit atau Admin Darurat yang dapat menyetujui/menolak anggaran.', 'err');
