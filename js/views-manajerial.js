@@ -475,7 +475,6 @@ window.Views = window.Views || {};
             <p class="page-sub">Analisis KPI real-time otomatis dari seluruh progres Media, Layanan Tiket, Sarpras, Pengadaan, dan Tugas Staf.</p>
           </div>
           <div class="page-actions">
-            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddTugasModal()">${icon('plus')} Tambah Tugas Staf</button>
             <button type="button" class="btn btn-navy btn-sm" onclick="window.print()">${icon('download')} Unduh Ringkasan</button>
           </div>
         </div>
