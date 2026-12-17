@@ -3890,7 +3890,9 @@
     App.closeModal();
     App.rerenderActive();
     App.toast(statusVal === 'revision' ? 'Status diubah ke Revisi & catatan dikirim ke staf!' : (pendingImg ? 'Konten & gambar sedang disimpan ke Drive...' : ('Konten "' + item.title + '" disimpan!')), 'ok');
-    const apiPayload = Object.assign({}, item);
+    const apiPayload = Object.assign({}, item, {
+      revisionNote: (document.getElementById('mcRevNote') && document.getElementById('mcRevNote').value.trim()) || ''
+    });
     if (pendingImg && pendingImg.base64) {
       apiPayload.thumb_url = '';
       apiPayload.fileBase64 = pendingImg.base64;
