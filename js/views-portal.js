@@ -2919,6 +2919,7 @@ window.Views = window.Views || {};
             ['Semua', 'Semua Pintu (' + all.length + ')'],
             ['Mahasiswa', '🎓 Mahasiswa (' + all.filter(t => Store.getTicketOrigin(t) === 'Mahasiswa').length + ')'],
             ['Dosen & Tendik', '👨‍🏫 Dosen & Tendik (' + all.filter(t => Store.getTicketOrigin(t) === 'Dosen & Tendik').length + ')'],
+            ['Staf Media', '🛡️ Staf Media (' + all.filter(t => Store.getTicketOrigin(t) === 'Staf Media').length + ')'],
             ['Eksternal', '🌐 Eksternal / Mitra (' + all.filter(t => Store.getTicketOrigin(t) === 'Eksternal').length + ')'],
             ['SLA', '🚨 Peringatan SLA (' + slaCount + ')']
           ].map(tab => `

@@ -217,7 +217,7 @@ window.Views = window.Views || {};
     const filtered = pendingAll.filter(t => {
       if (_decFilter === 'Konflik') return !!t.konflik_info;
       if (_decFilter === 'SLA') return Store.isSlaAlert(t);
-      if (_decFilter === 'Mahasiswa' || _decFilter === 'Dosen & Tendik' || _decFilter === 'Eksternal') {
+      if (_decFilter === 'Mahasiswa' || _decFilter === 'Dosen & Tendik' || _decFilter === 'Staf Media' || _decFilter === 'Eksternal') {
         return Store.getTicketOrigin(t) === _decFilter;
       }
       return true;
@@ -242,6 +242,7 @@ window.Views = window.Views || {};
                 <button type="button" class="tab-btn ${_decFilter === 'Semua' ? 'active' : ''}" onclick="Views.setDecFilter('Semua')">Semua (${pendingAll.length})</button>
                 <button type="button" class="tab-btn ${_decFilter === 'Mahasiswa' ? 'active' : ''}" onclick="Views.setDecFilter('Mahasiswa')">🎓 Mahasiswa (${pendingAll.filter(x => Store.getTicketOrigin(x) === 'Mahasiswa').length})</button>
                 <button type="button" class="tab-btn ${_decFilter === 'Dosen & Tendik' ? 'active' : ''}" onclick="Views.setDecFilter('Dosen & Tendik')">👨‍🏫 Dosen (${pendingAll.filter(x => Store.getTicketOrigin(x) === 'Dosen & Tendik').length})</button>
+                <button type="button" class="tab-btn ${_decFilter === 'Staf Media' ? 'active' : ''}" onclick="Views.setDecFilter('Staf Media')">🛡️ Staf Media (${pendingAll.filter(x => Store.getTicketOrigin(x) === 'Staf Media').length})</button>
                 <button type="button" class="tab-btn ${_decFilter === 'Eksternal' ? 'active' : ''}" onclick="Views.setDecFilter('Eksternal')">🌐 Eksternal (${pendingAll.filter(x => Store.getTicketOrigin(x) === 'Eksternal').length})</button>
                 <button type="button" class="tab-btn ${_decFilter === 'SLA' ? 'active' : ''}" onclick="Views.setDecFilter('SLA')">🚨 SLA (${pendingAll.filter(x => Store.isSlaAlert(x)).length})</button>
               </div>
