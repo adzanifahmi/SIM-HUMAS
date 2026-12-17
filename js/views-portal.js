@@ -2967,14 +2967,15 @@ window.Views = window.Views || {};
     }
     const avatarUrl = Store.getAvatar();
     try {
-      const res = await API.call('auth.updateProfile', { role, nama, nim_nip, unit, hp, ttl, keanggotaan, alamat, jabatan, pin });
+      const res = await API.call('auth.updateProfile', { role, nama, nim_nip, unit, hp, ttl, keanggotaan, alamat, jabatan, pin, foto_profil: avatarUrl });
+      const savedFoto = (res && res.data && res.data.user && res.data.user.foto_profil) || avatarUrl;
       if (res && res.success && res.data) {
         if (res.data.token && res.data.user) {
           Store.setSession({
             token: res.data.token,
             user: Object.assign({}, res.data.user, {
               profil_lengkap: true,
-              foto_profil: avatarUrl,
+              foto_profil: savedFoto,
               jabatan: jabatan,
               alamat: alamat,
               ttl: ttl,
@@ -2983,7 +2984,7 @@ window.Views = window.Views || {};
           });
         }
       }
-      Store.updateProfileLocal({ role, nama, nim_nip, unit, hp, jabatan, alamat, ttl, keanggotaan: (res && res.data && res.data.user && res.data.user.keanggotaan) || keanggotaan, status_aktif: (res && res.data && res.data.user) ? res.data.user.status_aktif : true, foto_profil: avatarUrl, profil_lengkap: true });
+      Store.updateProfileLocal({ role, nama, nim_nip, unit, hp, jabatan, alamat, ttl, keanggotaan: (res && res.data && res.data.user && res.data.user.keanggotaan) || keanggotaan, status_aktif: (res && res.data && res.data.user) ? res.data.user.status_aktif : true, foto_profil: savedFoto, profil_lengkap: true });
       App.toast((res && res.message) || 'Profil & E-SimHumas Card berhasil diperbarui!', (res && res.data && res.data.menunggu_verifikasi) ? 'warn' : 'ok');
       if (!Store.isInternal()) {
         App.go('servicedesk');
