@@ -4638,12 +4638,12 @@
 
         ${_humasTab === 'berita' ? `
           <div class="grid grid-3">
-            ${d.berita.slice().sort((a, b) => String(b.tgl_terbit || b.created_at || '').localeCompare(String(a.tgl_terbit || a.created_at || ''))).map(b => `
+            ${d.berita.slice().sort((a, b) => String(resolveBeritaDate(b)).localeCompare(String(resolveBeritaDate(a)))).map(b => `
               <div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
                 <div>
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                     ${pill(b.status)}
-                    <div style="display:flex;align-items:center;gap:6px;"><small style="color:var(--text-muted);">${esc(b.tgl_terbit)}</small>${Store.canDelete() ? `<button type="button" class="btn btn-danger-outline btn-xs" style="padding:2px 7px;line-height:1;" title="Hapus Berita" onclick="Views.deleteBerita('${esc(b.id)}')">×</button>` : ''}</div>
+                    <div style="display:flex;align-items:center;gap:6px;"><small style="color:var(--text-muted);">${esc(resolveBeritaDate(b))}</small>${Store.canDelete() ? `<button type="button" class="btn btn-danger-outline btn-xs" style="padding:2px 7px;line-height:1;" title="Hapus Berita" onclick="Views.deleteBerita('${esc(b.id)}')">×</button>` : ''}</div>
                   </div>
                   <h3 style="margin:0 0 8px;font-size:16px;">${esc(b.judul)}</h3>
                   <p style="margin:0;font-size:13px;color:var(--text-secondary);">${esc(b.ringkasan)}</p>
@@ -4746,6 +4746,21 @@
       }
     }).catch(function () {});
   };
+  function resolveBeritaDate(b) {
+    if (!b) return '';
+    const t = String(b.tgl_terbit || '').trim();
+    if (t && t !== '2020-01-01') return t;
+    const txt = String(b.ringkasan || '') + ' ' + String(b.judul || '');
+    const m = txt.match(/(\d{1,2})\/(\d{1,2})\/(20\d{2})/);
+    if (m) {
+      return m[3] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0');
+    }
+    if (b.created_at && /^\d{4}-\d{2}-\d{2}/.test(String(b.created_at))) {
+      return String(b.created_at).slice(0, 10);
+    }
+    return t || '-';
+  }
+
   window.Views.deleteBerita = function (id) {
     if (!Store.canDelete()) return App.toast('Hanya Admin Darurat / Kepala Unit yang dapat menghapus rilis berita.', 'err');
     if (!confirm('Hapus permanen rilis berita ini?')) return;
