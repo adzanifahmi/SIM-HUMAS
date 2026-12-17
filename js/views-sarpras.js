@@ -1265,7 +1265,7 @@ window.Views = window.Views || {};
 
   window.Views.openProcDocTab = function (id, docType) {
     const item = (Store.data.pengadaan || []).find(x => x.id === id);
-    const url = item ? (docType === 'nota' ? item.nota_url : item.surat_url) : '';
+    const url = item ? (docType === 'nota' ? (item.nota_url || item.faktur_url) : item.surat_url) : '';
     if (!url) return App.toast('Dokumen belum diunggah.', 'warn');
     if (/^data:/i.test(url)) {
       try {
@@ -1285,7 +1285,7 @@ window.Views = window.Views || {};
 
   window.Views.previewProcDoc = function (id, docType) {
     const item = (Store.data.pengadaan || []).find(x => x.id === id);
-    const url = item ? (docType === 'nota' ? item.nota_url : item.surat_url) : '';
+    const url = item ? (docType === 'nota' ? (item.nota_url || item.faktur_url) : item.surat_url) : '';
     if (!url) return App.toast('Dokumen belum diunggah.', 'warn');
     const title = (docType === 'nota' ? 'Pratinjau Nota / Faktur — ' : 'Pratinjau Surat Pengajuan — ') + id;
     let bodyHtml = '';
@@ -1451,7 +1451,7 @@ window.Views = window.Views || {};
                   <td onclick="event.stopPropagation()">
                     <div style="display:flex;gap:6px;flex-wrap:wrap;">
                       ${p.surat_url ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.previewProcDoc('${esc(p.id)}','surat')">📄 Lihat Surat</button>` : `<button type="button" class="btn btn-outline btn-xs" onclick="Views.uploadProcDoc('${esc(p.id)}','surat')">${icon('upload')} Surat</button>`}
-                      ${p.nota_url ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.previewProcDoc('${esc(p.id)}','nota')">🧾 Lihat Nota</button>` : `<button type="button" class="btn btn-outline btn-xs" onclick="Views.uploadProcDoc('${esc(p.id)}','nota')">${icon('upload')} Nota</button>`}
+                      ${(p.nota_url || p.faktur_url) ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.previewProcDoc('${esc(p.id)}','nota')">🧾 Lihat Nota</button>` : `<button type="button" class="btn btn-outline btn-xs" onclick="Views.uploadProcDoc('${esc(p.id)}','nota')">${icon('upload')} Nota</button>`}
                     </div>
                   </td>
                   <td><strong>${esc(p.vendor_terpilih)}</strong><small style="display:block;color:var(--text-muted);">${esc(p.rating || '')}</small></td>
