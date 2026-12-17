@@ -714,6 +714,7 @@ window.Views = window.Views || {};
                 <div style="background:var(--bg-subtle);padding:7px 10px;border-radius:7px;display:flex;justify-content:space-between;font-size:12.5px;">
                   <span>Verifikasi</span><strong style="color:var(--ok-text);">${esc(m.verifikasi_oleh || 'Kepala Unit Sarpras')}</strong>
                 </div>
+                ${(Store.canDelete() || Store.role === 'Staf Sarpras') ? `<button type="button" class="btn btn-danger-outline btn-xs" style="margin-top:4px;align-self:flex-end;" onclick="Views.deleteMaintenance('${esc(m.id)}')">${icon('trash')} Hapus</button>` : ''}
               </div>
             `).join('')}
           </div>
@@ -759,6 +760,23 @@ window.Views = window.Views || {};
     App.rerenderActive();
     App.toast('Perbaikan #' + id + ' selesai & terverifikasi!', 'ok');
     API.call('maintenance.update', { id: id, status: 'Selesai' }).catch(function () {});
+  };
+
+  window.Views.deleteMaintenance = function (id) {
+    if (!Store.canDelete() && Store.role !== 'Staf Sarpras') {
+      return App.toast('Anda tidak memiliki izin menghapus data pemeliharaan.', 'err');
+    }
+    if (!confirm('Hapus permanen kartu pemeliharaan #' + id + '?')) return;
+    Store.mutate(function (s) {
+      s.perbaikan = (s.perbaikan || []).filter(function (x) { return x.id !== id; });
+    });
+    App.rerenderActive();
+    App.toast('Kartu pemeliharaan dihapus.', 'ok');
+    if (API.isLive) {
+      API.call('maintenance.delete', { id: id }).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
   };
 
   // --------------------------------------------------------------------------
