@@ -2971,7 +2971,11 @@ window.Views = window.Views || {};
       }
       Store.updateProfileLocal({ role, nama, nim_nip, unit, hp, jabatan, alamat, ttl, keanggotaan: (res && res.data && res.data.user && res.data.user.keanggotaan) || keanggotaan, status_aktif: (res && res.data && res.data.user) ? res.data.user.status_aktif : true, foto_profil: avatarUrl, profil_lengkap: true });
       App.toast((res && res.message) || 'Profil & E-SimHumas Card berhasil diperbarui!', (res && res.data && res.data.menunggu_verifikasi) ? 'warn' : 'ok');
-      App.rerenderActive();
+      if (!Store.isInternal()) {
+        App.go('servicedesk');
+      } else {
+        App.rerenderActive();
+      }
     } catch (err) {
       App.toast(err.message, 'err');
     }
