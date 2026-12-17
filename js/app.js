@@ -766,6 +766,7 @@
         }
       }, 15000);
       window.addEventListener('focus', function () { API.checkRealtimeSync(); });
+      window.addEventListener('online', function () { API.checkRealtimeSync(); });
       document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'visible') API.checkRealtimeSync();
       });

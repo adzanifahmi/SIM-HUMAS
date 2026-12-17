@@ -100,6 +100,7 @@ window.Views = window.Views || {};
           </div>
           <div class="page-actions">
             <button type="button" class="btn btn-outline btn-sm" onclick="App.exportCSV('inventaris-aset.csv', Store.data.inventaris)">${icon('download')} Ekspor Excel / CSV</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="if(window.SimTour)SimTour.start('sarpras')">${icon('sparkles')} Tur Panduan</button>
             <button type="button" class="btn btn-navy btn-sm" onclick="Views.openStockOpnameModal()">${icon('check-square')} Mulai Stock Opname</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="Views.openCameraAddAsetModal()">${icon('camera')} Input via Kamera</button>
             <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddAsetModal()">${icon('plus')} Tambah Aset Baru</button>

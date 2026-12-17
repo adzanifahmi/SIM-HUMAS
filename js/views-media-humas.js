@@ -534,6 +534,7 @@
     return `
       <div class="pv-subnav no-print" style="justify-content:flex-end;">
         <div class="pv-actions">
+          <button type="button" class="btn btn-outline btn-xs" onclick="if(window.SimTour)SimTour.start('media')">${icon('sparkles')} Tur Panduan</button>
           <button type="button" class="btn btn-outline btn-xs" onclick="Views.openMediaSettingsModal()">${icon('settings')} Master Media</button>
           <button type="button" class="btn btn-navy btn-xs" onclick="Views.openAiAssistantModal()">${icon('sparkles')} AI Assistant</button>
           <button type="button" class="btn btn-gold btn-xs" onclick="Views.openQuickAddMediaModal()">${icon('plus')} Buat Baru</button>

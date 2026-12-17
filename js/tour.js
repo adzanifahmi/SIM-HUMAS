@@ -71,37 +71,52 @@
         {
           selector: null,
           title: 'Selamat Datang, Tim Media & Humas! 🎬',
-          body: 'Anda telah diangkat menjadi bagian dari Tim Media & Humas IAIHM. Ikuti panduan singkat ini untuk memahami alur kerja harian Anda. Tur ini akan terus muncul hingga Anda mencentang "Saya sudah paham".'
+          body: 'Anda telah diangkat menjadi bagian dari Tim Media & Humas IAIHM. Kami akan mengenalkan seluruh menu sidebar Anda satu per satu. Tur ini akan terus muncul hingga Anda mencentang "Saya sudah paham".'
         },
         {
-          selector: 'a[href="#/media"], .mb-item[data-nav="media"], .pv-subnav',
-          title: 'Dashboard Media & Prioritas Kerja 📊',
-          body: 'Pantau ringkasan progres konten, deadline terdekat, dan daftar prioritas kerja. Semua progres konten & project bersama Anda tercatat otomatis di sini.'
+          selector: '#adminSidebar a[href="#/media"], .mb-item[data-nav="media"], .pv-subnav',
+          title: '1. Dashboard Media & Progres Tim 📊',
+          body: 'Pantau ringkasan progres konten, deadline terdekat, prioritas kerja, serta tabel perkembangan seluruh anggota tim (Sumbang Ide, Kehadiran, hingga frekuensi masuk web).'
         },
         {
-          selector: 'a[href="#/media-kalender"], .mb-item[data-nav="media-kalender"]',
-          title: 'Kalender Konten & Unggah Hasil 📅',
+          selector: '#adminSidebar a[href="#/media-kalender"], .mb-item[data-nav="media-kalender"]',
+          title: '2. Kalender Konten & Produksi 📅',
           body: 'Buat draf konten, pilih kolaborator (Project Bersama), unggah preview desain/gambar, dan ubah status menjadi "Siap Review" agar Koordinator & Admin mendapat notifikasi WA otomatis.'
         },
         {
-          selector: 'a[href="#/media-ideas"]',
-          title: 'Bank Ideas (Sumbang Ide) 💡',
-          body: 'Kumpulkan ide konten kreatif Anda di Bank Ideas. Setiap ide yang dipilih dan dijadikan konten akan otomatis memberi poin kolaborasi kepada Anda sebagai pengusul ide!'
+          selector: '#adminSidebar a[href="#/media-toolkit"], .mb-item[data-nav="media-toolkit"]',
+          title: '3. Content Toolkit 🎨',
+          body: 'Panduan brand voice resmi kampus, rencana konten bulanan, serta alat bantu produksi konten agar konsisten dengan identitas IAIHM.'
         },
         {
-          selector: 'a[href="#/ai-assistant"]',
-          title: 'AI Asisten Media ✨',
-          body: 'Gunakan AI Asisten khusus untuk membantu riset caption, naskah reels, dan ide berita. Anda bisa mengirim foto, file, atau paste screenshot, dan riwayat chat tersimpan khusus di akun Anda.'
+          selector: '#adminSidebar a[href="#/ai-assistant"]',
+          title: '4. AI Asisten Media ✨',
+          body: 'Room chat AI khusus untuk membantu riset caption, naskah reels, dan ide berita. Bisa kirim foto, file, atau paste screenshot, dan riwayat chat tersimpan khusus per akun.'
         },
         {
-          selector: 'a[href="#/dam"]',
-          title: 'Resources & Digital Asset (DAM) 📂',
-          body: 'Simpan AI prompt, catatan copywriting, serta link Google Drive Bank Foto Kampus/Mahasiswa, Bank Video, Bank Logo, dan Template Desain.'
+          selector: '#adminSidebar a[href="#/media-campaign"]',
+          title: '5. Manajemen Campaign 🚩',
+          body: 'Kelola program kampanye tematik (seperti PMB, Wisuda, Event Besar), lengkap dengan target konten, brand/akun, dan pembagian tim PIC.'
         },
         {
-          selector: 'a[href="#/humas"]',
-          title: 'Humas Center & Berita Kampus 📣',
-          body: 'Kelola publikasi berita resmi kampus, kontak media/mitra, dan agenda kegiatan kehumasan (yang otomatis mengirim pengingat H-1 pukul 12.00 WIB).'
+          selector: '#adminSidebar a[href="#/media-ideas"]',
+          title: '6. Bank Ideas (Sumbang Ide) 💡',
+          body: 'Kumpulkan ide konten kreatif Anda di sini. Setiap ide yang dipilih & dijadikan konten otomatis memberi poin kolaborasi kepada Anda sebagai pengusul ide!'
+        },
+        {
+          selector: '#adminSidebar a[href="#/dam"]',
+          title: '7. Resources & Digital Asset (DAM) 📂',
+          body: 'Simpan AI prompt, catatan copywriting, serta link Google Drive Bank Foto Kampus/Mahasiswa, Bank Video, Bank Logo, dan Template Desain per Prodi/Ormawa.'
+        },
+        {
+          selector: '#adminSidebar a[href="#/analytics"], .mb-item[data-nav="analytics"]',
+          title: '8. Media Analytics 📈',
+          body: 'Catat dan pantau metrik performa konten (Reach, Likes, Engagement Rate), tren bulanan, serta ekspor laporan evaluasi media.'
+        },
+        {
+          selector: '#adminSidebar a[href="#/humas"]',
+          title: '9. Humas Center & Berita Kampus 📣',
+          body: 'Kelola publikasi berita resmi kampus, database kontak media/mitra, dan agenda kegiatan kehumasan (otomatis mengirim pengingat WA H-1 pukul 12.00 WIB).'
         }
       ]
     },
@@ -113,37 +128,42 @@
         {
           selector: null,
           title: 'Selamat Datang, Tim Sarana & Prasarana! 🏛️',
-          body: 'Anda telah diberikan akses khusus Workspace Sarpras. Pelajari alur kerja pengelolaan ruangan, inventaris, dan peminjaman berikut. Tur ini akan terus muncul hingga Anda mencentang "Saya sudah paham".'
+          body: 'Anda telah diberikan akses Workspace Sarpras. Kami akan mengenalkan seluruh menu sidebar Sarpras satu per satu. Tur ini akan terus muncul hingga Anda mencentang "Saya sudah paham".'
         },
         {
-          selector: 'a[href="#/inventaris"], .mb-item[data-nav="inventaris"]',
-          title: 'Inventaris, Kamera AI & Stock Opname 📦',
-          body: 'Catat aset tiap ruangan/kelas (bisa pakai Kamera AI otomatis + isi Jumlah Unit/Qty). Gunakan "+ Ruang" untuk barang sejenis di ruangan lain, dan lakukan Stock Opname per ruangan untuk audit rutin.'
+          selector: '#adminSidebar a[href="#/inventaris"], .mb-item[data-nav="inventaris"]',
+          title: '1. Inventaris, Kamera AI & Stock Opname 📦',
+          body: 'Catat aset tiap ruangan/kelas (bisa pakai Kamera AI otomatis + isi Jumlah Unit/Qty). Gunakan "+ Ruang" untuk barang sejenis di ruangan lain, dan lakukan Stock Opname per ruangan.'
         },
         {
-          selector: 'a[href="#/kelola-fasilitas"], .mb-item[data-nav="kelola-fasilitas"]',
-          title: 'Kelola Ruangan, Lantai & QR KIR 🚪',
-          body: 'Kelola master ruangan per Lantai 1/2/3, pantau Nilai Aset Ruangan, atur Stok Unit Layak Pakai (+ / -) untuk peralatan pinjaman, serta cetak QR KIR resmi (1 lembar A4) untuk ditempel di pintu kelas.'
+          selector: '#adminSidebar a[href="#/booking"], .mb-item[data-nav="booking"]',
+          title: '2. Kalender Jadwal Ruangan Bulanan 📆',
+          body: 'Pantau seluruh jadwal pemakaian ruangan selama 1 bulan penuh dalam kotak kalender rapi. Sistem otomatis mencegah pengajuan ganda di jam & ruangan yang sama.'
         },
         {
-          selector: 'a[href="#/booking"], .mb-item[data-nav="booking"]',
-          title: 'Kalender Jadwal Ruangan Bulanan 📆',
-          body: 'Pantau seluruh jadwal pemakaian ruangan dalam 1 bulan penuh. Sistem otomatis mencegah pengajuan ganda di jam & ruangan yang sama.'
+          selector: '#adminSidebar a[href="#/kelola-fasilitas"], .mb-item[data-nav="kelola-fasilitas"]',
+          title: '3. Kelola Fasilitas, Lantai & QR KIR 🚪',
+          body: 'Kelola master ruangan per Lantai 1/2/3, pantau Nilai Aset Ruangan, atur Stok Unit Layak Pakai (+ / -) untuk peralatan pinjaman, serta cetak QR KIR resmi (1 lembar A4) untuk pintu kelas.'
         },
         {
-          selector: 'a[href="#/maintenance"], .mb-item[data-nav="maintenance"]',
-          title: 'Papan Pemeliharaan & Perbaikan 🔧',
+          selector: '#adminSidebar a[href="#/maintenance"], .mb-item[data-nav="maintenance"]',
+          title: '4. Papan Pemeliharaan & Perbaikan 🔧',
           body: 'Tindak lanjuti laporan kerusakan fasilitas kampus dari tahap Laporan Masuk, Dalam Pengerjaan, hingga Selesai.'
         },
         {
-          selector: 'a[href="#/procurement"]',
-          title: 'Pengadaan Barang (6 Tahap) 🛒',
+          selector: '#adminSidebar a[href="#/procurement"]',
+          title: '5. Pengadaan Barang (6 Tahap) 🛒',
           body: 'Kelola pengajuan pengadaan barang secara transparan: unggah surat pengajuan di Tahap 3 dan nota pembelian di Tahap 5 untuk divalidasi Kepala Unit.'
         },
         {
-          selector: 'a[href="#/tiket"], .mb-item[data-nav="tiket"]',
-          title: 'Verifikasi Tiket Peminjaman 🎫',
+          selector: '#adminSidebar a[href="#/tiket"], .mb-item[data-nav="tiket"]',
+          title: '6. Verifikasi Tiket Peminjaman 🎫',
           body: 'Proses pengajuan peminjaman ruangan & barang. Saat disetujui/revisi/dibatalkan, pemohon otomatis menerima notifikasi WhatsApp & QR Tiket.'
+        },
+        {
+          selector: '#adminSidebar a[href="#/verifikasi"]',
+          title: '7. Verifikasi Kartu & QR Scanner 📷',
+          body: 'Scan QR Tiket peminjaman, QR Kartu Civitas, maupun QR KIR pintu ruangan langsung menggunakan kamera HP Anda.'
         }
       ]
     }
