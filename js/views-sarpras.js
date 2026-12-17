@@ -1304,13 +1304,16 @@ window.Views = window.Views || {};
               ${ruangList.map(r => {
                 const itemsInRoom = (d.inventaris || []).filter(a => String(a.lokasi || '').trim().toLowerCase() === String(r.nama || '').trim().toLowerCase());
                 const totalUnitRoom = itemsInRoom.reduce((s, a) => s + Math.max(1, Number(a.jumlah || 1)), 0);
+                const totalNilaiRoom = itemsInRoom.reduce((s, a) => s + (Number(a.harga || 0) * Math.max(1, Number(a.jumlah || 1))), 0);
                 const lastAudit = itemsInRoom.map(a => a.last_opname).filter(Boolean).sort().pop() || '';
+                const previewItems = itemsInRoom.slice(0, 3);
                 return `
                   <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;">
                     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px;">
                       <div>
                         <strong style="font-size:15px;">${esc(r.nama)}</strong>
                         <small style="display:block;color:var(--text-muted);">${esc(r.lokasi || '-')} • Kapasitas: ${esc(r.kapasitas || '-')} org${lastAudit ? ' • Audit: ' + esc(lastAudit) : ''}</small>
+                        <small style="display:block;color:var(--gold);font-weight:700;margin-top:2px;">Nilai Aset Ruangan: ${rp(totalNilaiRoom)}</small>
                       </div>
                       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                         ${pill(r.status || 'Tersedia')}
@@ -1320,8 +1323,11 @@ window.Views = window.Views || {};
                       </div>
                     </div>
                     <div style="border-top:1px solid var(--border-light);padding-top:8px;margin-top:8px;">
-                      <small style="font-weight:700;color:var(--text-secondary);display:block;margin-bottom:6px;">Barang di Ruangan Ini (${itemsInRoom.length} Jenis • ${totalUnitRoom} Unit):</small>
-                      ${itemsInRoom.length ? itemsInRoom.map(a => {
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                        <small style="font-weight:700;color:var(--text-secondary);">Barang di Ruangan Ini (${itemsInRoom.length} Jenis • ${totalUnitRoom} Unit):</small>
+                        ${itemsInRoom.length > 3 ? `<button type="button" class="btn btn-outline btn-xs" style="padding:2px 8px;font-size:11px;" onclick="Views.openRoomItemsModal('${esc(r.nama)}')">Lihat Semua (${itemsInRoom.length})</button>` : ''}
+                      </div>
+                      ${previewItems.length ? previewItems.map(a => {
                         const q = Math.max(1, Number(a.jumlah || 1));
                         return `
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;padding:4px 0;">
@@ -1332,6 +1338,7 @@ window.Views = window.Views || {};
                           ${pill(a.kondisi)}
                         </div>`;
                       }).join('') : '<small style="color:var(--text-muted);">Belum ada barang inventaris ditempatkan di ruangan ini.</small>'}
+                      ${itemsInRoom.length > 3 ? `<small style="display:block;color:var(--text-muted);margin-top:4px;">+ ${itemsInRoom.length - 3} barang lainnya...</small>` : ''}
                     </div>
                   </div>
                 `;
@@ -1385,14 +1392,46 @@ window.Views = window.Views || {};
     return `
       <div class="container" style="padding-top:20px;padding-bottom:32px;">
         <div class="card">
+          <div style="background:var(--ok-bg,#dcfce7);color:var(--ok-text,#166534);border:1px solid #86efac;padding:10px 14px;border-radius:10px;margin-bottom:14px;font-size:13px;font-weight:700;">
+            ✅ Dokumen Resmi Kartu Inventaris Ruangan (KIR) Terverifikasi — ${esc(roomName)}
+          </div>
           ${buildKirDocumentHtml(roomName, kirUrl)}
           <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;border-top:1px solid var(--border-light);padding-top:12px;">
-            <a href="#/kelola-fasilitas" class="btn btn-outline btn-sm">Kembali</a>
+            <a href="#/servicedesk" class="btn btn-outline btn-sm">Portal SIM-HUMAS</a>
             <button type="button" class="btn btn-gold btn-sm" onclick="window.print()">${icon('printer')} Cetak Dokumen KIR</button>
           </div>
         </div>
       </div>
     `;
+  };
+
+  window.Views.openRoomItemsModal = function (roomName) {
+    const items = (Store.data.inventaris || []).filter(a => String(a.lokasi || '').trim().toLowerCase() === String(roomName || '').trim().toLowerCase());
+    const totalUnit = items.reduce((s, a) => s + Math.max(1, Number(a.jumlah || 1)), 0);
+    const totalNilai = items.reduce((s, a) => s + (Number(a.harga || 0) * Math.max(1, Number(a.jumlah || 1))), 0);
+    App.openModal('Inventaris Ruangan — ' + roomName, `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-subtle);border-radius:10px;margin-bottom:12px;flex-wrap:wrap;">
+        <span><strong>${items.length} Jenis Barang</strong> • ${totalUnit} Unit Fisik</span>
+        <strong style="color:var(--gold);">Total Nilai Aset: ${rp(totalNilai)}</strong>
+      </div>
+      <div style="max-height:55vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
+        ${items.map(a => {
+          const q = Math.max(1, Number(a.jumlah || 1));
+          return `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border-light);border-radius:8px;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                ${a.foto_url ? `<img src="${esc(a.foto_url)}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--border);"/>` : ''}
+                <div>
+                  <strong style="font-size:13px;">${esc(a.nama)}</strong> <span class="pill pill-info" style="font-size:10.5px;">${q} Unit</span>
+                  <small style="display:block;color:var(--text-muted);">${esc(a.kode_aset)} • Nilai: ${rp(Number(a.harga || 0) * q)}</small>
+                </div>
+              </div>
+              ${pill(a.kondisi)}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`, 'modal-lg');
   };
 
   window.Views.openRoomQrModal = function (roomName) {
