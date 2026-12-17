@@ -2373,7 +2373,16 @@
 
         ${_ideaView === 'gallery' ? `
           <div class="grid grid-3">
-            ${list.map(i => `
+            ${list.map(i => {
+              const au = getIdeaAuthor(i);
+              const u = Store.user || {};
+              const meN = String(u.nama || '').trim().toLowerCase();
+              const meE = String(u.email || '').trim().toLowerCase();
+              const isOwn = (!au.nama && !au.email) || (au.email && meE && au.email.toLowerCase() === meE) || (au.nama && meN && au.nama.toLowerCase() === meN);
+              const canEditIdea = isOwn || Store.role === 'Super Admin' || Store.role === 'Kepala Unit';
+              const rawSrc = String(i.source || '').trim();
+              const srcHref = rawSrc ? (/^https?:\/\//i.test(rawSrc) ? rawSrc : (/\./.test(rawSrc) ? 'https://' + rawSrc : '')) : '';
+              return `
               <div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
                 <div>
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -2382,33 +2391,38 @@
                   </div>
                   <h3 style="margin:0 0 6px;font-size:15.5px;cursor:pointer;" onclick="Views.openIdeaModal('${esc(i.id)}')">${esc(i.title)}</h3>
                   <small style="color:var(--text-muted);display:block;margin-bottom:6px;">${esc(i.brand)} • ${esc(i.platform)} • ${esc(i.format)} • ${esc(i.pillar)}</small>
-                  ${(() => { const au = getIdeaAuthor(i).nama; return au ? `<small style="color:var(--text-secondary);display:block;margin-bottom:6px;">💡 Pengusul: <strong>${esc(au)}</strong></small>` : ''; })()}
+                  ${au.nama ? `<small style="color:var(--text-secondary);display:block;margin-bottom:6px;">💡 Pengusul: <strong>${esc(au.nama)}</strong></small>` : ''}
+                  ${srcHref ? `<a href="${esc(srcHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--navy);background:rgba(11,41,69,0.08);padding:4px 10px;border-radius:8px;text-decoration:none;margin-bottom:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🔗 Buka Link Referensi ↗</a>` : ''}
                   <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">${esc(i.notes || i.adaptation || '-')}</p>
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
-                  <button type="button" class="btn btn-outline btn-xs" onclick="Views.openIdeaModal('${esc(i.id)}')">Edit</button>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="Views.openIdeaModal('${esc(i.id)}')">${canEditIdea ? 'Ubah' : 'Lihat Detail'}</button>
                   ${i.status !== 'Converted'
                     ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.convertIdeaToContent('${esc(i.id)}')">Jadikan Konten →</button>`
                     : `<small style="color:var(--ok-text);font-weight:700;">✓ Sudah jadi konten</small>`}
                 </div>
-              </div>
-            `).join('') || '<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-muted);">Belum ada ide.</div>'}
+              </div>`;
+            }).join('') || '<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-muted);">Belum ada ide.</div>'}
           </div>
         ` : `
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>Favorit</th><th>Judul Idea</th><th>Brand / Platform</th><th>Pillar</th><th>Status</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Favorit</th><th>Judul Idea</th><th>Referensi</th><th>Brand / Platform</th><th>Pillar</th><th>Status</th><th>Aksi</th></tr></thead>
               <tbody>
-                ${list.map(i => `
+                ${list.map(i => {
+                  const rawSrc = String(i.source || '').trim();
+                  const srcHref = rawSrc ? (/^https?:\/\//i.test(rawSrc) ? rawSrc : (/\./.test(rawSrc) ? 'https://' + rawSrc : '')) : '';
+                  return `
                   <tr>
                     <td><button type="button" class="btn btn-outline btn-xs" onclick="Views.toggleIdeaFav('${esc(i.id)}')">${i.favorite ? '★' : '☆'}</button></td>
                     <td><strong style="cursor:pointer;" onclick="Views.openIdeaModal('${esc(i.id)}')">${esc(i.title)}</strong></td>
+                    <td>${srcHref ? `<a href="${esc(srcHref)}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:var(--navy);text-decoration:underline;">🔗 Buka Link ↗</a>` : '<small style="color:var(--text-muted);">-</small>'}</td>
                     <td>${esc(i.brand)} • ${esc(i.platform)}</td>
                     <td><small>${esc(i.pillar)}</small></td>
                     <td><span class="pill pill-muted">${esc(i.status)}</span></td>
                     <td>${i.status !== 'Converted' ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.convertIdeaToContent('${esc(i.id)}')">Jadikan Konten</button>` : '✓'}</td>
-                  </tr>
-                `).join('')}
+                  </tr>`;
+                }).join('')}
               </tbody>
             </table>
           </div>
@@ -3966,11 +3980,20 @@
     const isAdmin = (Store.role === 'Super Admin' || Store.role === 'Kepala Unit');
     const canEditCore = !cur || isProposer || isAdmin;
 
-    App.openModal(cur ? 'Edit Idea' : 'Idea Baru', `
+    const rawSrc = String(it.source || '').trim();
+    const srcHref = rawSrc ? (/^https?:\/\//i.test(rawSrc) ? rawSrc : (/\./.test(rawSrc) ? 'https://' + rawSrc : '')) : '';
+
+    App.openModal(cur ? (canEditCore ? 'Ubah Idea' : 'Detail Idea (Hanya Baca)') : 'Idea Baru', `
       <form id="frmPvIdea" onsubmit="Views.savePvIdea(event, '${esc(it.id)}')">
         ${cur && !canEditCore ? `
           <div style="padding:10px 12px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-light);margin-bottom:12px;font-size:12.5px;color:var(--text-secondary);">
-            🔒 Ide ini diusulkan oleh <strong>${esc(auth.nama || auth.email)}</strong>. Judul s/d Catatan hanya dapat diubah oleh pengusul, namun Anda bebas mengisi <strong>Adaptasi Ide, Status &amp; Favorit</strong> di bawah.
+            🔒 Ide ini diusulkan oleh <strong>${esc(auth.nama || auth.email)}</strong>. Anda dapat membuka link referensinya langsung, namun tidak berhak mengubah ide milik staf lain.
+          </div>
+        ` : ''}
+        ${srcHref ? `
+          <div style="padding:10px 12px;border-radius:10px;background:rgba(11,41,69,0.06);border:1px solid var(--border-light);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <a href="${esc(srcHref)}" target="_blank" rel="noopener" style="font-size:13px;font-weight:700;color:var(--navy);word-break:break-all;text-decoration:underline;">🔗 ${esc(rawSrc)} ↗</a>
+            <a href="${esc(srcHref)}" target="_blank" rel="noopener" class="btn btn-navy btn-xs" style="text-decoration:none;flex-shrink:0;">Buka Link ↗</a>
           </div>
         ` : ''}
         <fieldset ${!canEditCore ? 'disabled' : ''} style="border:none;padding:0;margin:0;">
@@ -3995,18 +4018,16 @@
             <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Format</label><select class="select" id="miFmt">${s.formats.map(f => `<option value="${esc(f)}" ${it.format === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
             <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Source / Link Referensi</label><input class="input" id="miSource" value="${esc(it.source)}" placeholder="https://..."/></div>
             <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Catatan</label><textarea class="textarea" id="miNotes" rows="2">${esc(it.notes)}</textarea></div>
+            <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Adaptasi Ide</label><textarea class="textarea" id="miAdapt" rows="2">${esc(it.adaptation)}</textarea></div>
+            <div class="form-group"><label class="form-label">Status</label><select class="select" id="miStatus">${['New', 'Selected', 'Converted', 'Archived'].map(st => `<option ${it.status === st ? 'selected' : ''}>${st}</option>`).join('')}</select></div>
+            <div class="form-group" style="display:flex;align-items:center;padding-top:24px;"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="miFav" ${it.favorite ? 'checked' : ''}/> <span>Tandai Favorit ★</span></label></div>
           </div>
         </fieldset>
-        <div class="grid grid-2">
-          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Adaptasi Ide</label><textarea class="textarea" id="miAdapt" rows="2">${esc(it.adaptation)}</textarea></div>
-          <div class="form-group"><label class="form-label">Status</label><select class="select" id="miStatus">${['New', 'Selected', 'Converted', 'Archived'].map(st => `<option ${it.status === st ? 'selected' : ''}>${st}</option>`).join('')}</select></div>
-          <div class="form-group" style="display:flex;align-items:center;padding-top:24px;"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="miFav" ${it.favorite ? 'checked' : ''}/> <span>Tandai Favorit ★</span></label></div>
-        </div>
       </form>
     `, `
       ${cur && canEditCore ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.deletePvIdea('${esc(cur.id)}')">Hapus</button>` : ''}
-      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
-      <button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmPvIdea').requestSubmit()">Simpan Idea</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">${canEditCore ? 'Batal' : 'Tutup'}</button>
+      ${canEditCore ? `<button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmPvIdea').requestSubmit()">Simpan Idea</button>` : ''}
     `);
   };
 
