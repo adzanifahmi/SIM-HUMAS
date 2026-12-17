@@ -1006,7 +1006,7 @@
                   <thead>
                     <tr>
                       <th>Nama Anggota (PIC)</th>
-                      <th>Keaktifan</th>
+                      <th>Sumbang Ide</th>
                       <th>Total Konten</th>
                       <th>Dikerjakan</th>
                       <th>Selesai</th>
@@ -1014,7 +1014,6 @@
                       <th>Telat</th>
                       <th>Kolaborasi</th>
                       <th>Kehadiran</th>
-                      <th>Sumbang Ide</th>
                       <th>Berita</th>
                       <th>Masuk Web</th>
                       <th>Rata-rata / Bln</th>
@@ -1039,15 +1038,13 @@
                       });
                       const newsCnt = (Store.data.berita || []).filter(b => String(b.penulis || '').toLowerCase().includes(String(sp.pic || '').toLowerCase())).length;
                       const lgStats = getMemberLoginStats(sp.pic, sp.email);
-                      const score = (lgStats.count * 2) + (myIdeas.length * 4) + (sp.done * 6) + (att.hadir * 5) + (newsCnt * 4) - (lateCnt * 3);
-                      const stBadge = score >= 25 ? ['Sangat Aktif', 'pill-ok'] : score >= 10 ? ['Aktif', 'pill-info'] : score > 0 ? ['Perlu Dorongan', 'pill-warn'] : ['Belum Aktif', 'pill-err'];
                       return `
                       <tr ${canSeeStaffDetail ? `onclick="Views.openStaffDetailModal('${esc(sp.pic)}','${esc(sp.email || '')}')" style="cursor:pointer;" title="Klik untuk melihat rincian log aktivitas"` : ''}>
                         <td>
                           <strong>${esc(sp.pic)}</strong>
                           ${sp.role ? `<span class="pill ${sp.role === 'Koordinator Media' ? 'pill-gold' : 'pill-muted'}" style="margin-left:6px;font-size:10.5px;">${esc(sp.role)}</span>` : ''}
                         </td>
-                        <td><span class="pill ${stBadge[1]}">${stBadge[0]}</span></td>
+                        <td class="tabular"><span class="pill pill-gold">${myIdeas.length}</span></td>
                         <td class="tabular">${sp.total}</td>
                         <td class="tabular"><span class="pill pill-info">${sp.prog}</span></td>
                         <td class="tabular"><span class="pill pill-ok">${sp.done}</span></td>
@@ -1055,7 +1052,6 @@
                         <td class="tabular"><span class="pill ${lateCnt ? 'pill-err' : 'pill-muted'}">${lateCnt}</span></td>
                         <td class="tabular">${collabCnt}</td>
                         <td class="tabular">${att.total ? `<span class="pill ${att.pct >= 75 ? 'pill-ok' : 'pill-warn'}">${att.hadir}/${att.total} (${att.pct}%)</span>` : '<span style="color:var(--text-muted);">-</span>'}</td>
-                        <td class="tabular"><strong>${myIdeas.length}</strong></td>
                         <td class="tabular">${newsCnt}</td>
                         <td class="tabular"><strong>${lgStats.count}x</strong></td>
                         <td class="tabular"><span class="pill pill-info">${lgStats.avgPerMonth}x/bln</span></td>
@@ -3634,7 +3630,7 @@
       ? String(c.pic || '').trim()
       : (isStafMedia ? ((Store.user && Store.user.nama) || '') : (prefill && prefill.pic ? prefill.pic : ''));
     const canEditContent = canEditOthers || !cur || !fixedPic || isUserInContentTeam(c, curUserName);
-    const curCollabs = cur ? getContentCollaborators(c) : [];
+    const curCollabs = getContentCollaborators(c);
     const curCollabsLow = curCollabs.map(x => x.toLowerCase());
     const allMediaTeam = getMediaTeamNames(true);
     const stafMediaUsers = getMediaTeamNames(false);
@@ -4076,8 +4072,11 @@
   window.Views.convertIdeaToContent = function (ideaId) {
     const idea = (md().ideas || []).find(x => x.id === ideaId);
     if (!idea) return;
+    const author = getIdeaAuthor(idea);
+    const ideaAuthorName = (author && author.nama) || idea.pic || '';
     Views.openContentModal('', todayIso(), {
       _ideaId: idea.id,
+      collaborators: ideaAuthorName ? [ideaAuthorName] : [],
       title: idea.title,
       account: idea.brand === 'General' ? mSet().accounts[0] : idea.brand,
       platform: String(idea.platform || '').split(',')[0].trim() || mSet().platforms[0],
