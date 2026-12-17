@@ -829,12 +829,26 @@ window.Views = window.Views || {};
             <input type="date" class="input" id="tkTarget" value="${besok}" required onchange="Views.liveCheckRoom()" />
           </div>
           <div class="form-group" style="margin-bottom:8px;">
-            <label class="form-label">Jam Mulai *</label>
-            <input type="time" class="input" id="tkJamMulai" value="08:00" required onchange="Views.liveCheckRoom()" />
+            <label class="form-label">Jam Mulai (WIB) *</label>
+            <select class="select" id="tkJamMulai" required onchange="Views.liveCheckRoom()">
+              ${Array.from({ length: 33 }, (_, i) => {
+                const hh = String(6 + Math.floor(i / 2)).padStart(2, '0');
+                const mm = i % 2 === 0 ? '00' : '30';
+                const v = hh + ':' + mm;
+                return `<option value="${v}" ${v === '08:00' ? 'selected' : ''}>${v} WIB</option>`;
+              }).join('')}
+            </select>
           </div>
           <div class="form-group" style="margin-bottom:8px;">
-            <label class="form-label">Jam Selesai *</label>
-            <input type="time" class="input" id="tkJamSelesai" value="10:00" required onchange="Views.liveCheckRoom()" />
+            <label class="form-label">Jam Selesai (WIB) *</label>
+            <select class="select" id="tkJamSelesai" required onchange="Views.liveCheckRoom()">
+              ${Array.from({ length: 33 }, (_, i) => {
+                const hh = String(6 + Math.floor(i / 2)).padStart(2, '0');
+                const mm = i % 2 === 0 ? '00' : '30';
+                const v = hh + ':' + mm;
+                return `<option value="${v}" ${v === '10:00' ? 'selected' : ''}>${v} WIB</option>`;
+              }).join('')}
+            </select>
           </div>
         </div>
         <div id="roomAvailabilityAlert" style="font-size:12.5px;font-weight:600;margin-top:4px;"></div>
