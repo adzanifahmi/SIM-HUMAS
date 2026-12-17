@@ -266,6 +266,21 @@ window.Views = window.Views || {};
     return 'Selesai';
   }
 
+  function resolveBeritaDate(b) {
+    if (!b) return '';
+    const t = String(b.tgl_terbit || '').trim();
+    if (t && t !== '2020-01-01') return t;
+    const txt = String(b.ringkasan || '') + ' ' + String(b.judul || '');
+    const m = txt.match(/(\d{1,2})\/(\d{1,2})\/(20\d{2})/);
+    if (m) {
+      return m[3] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0');
+    }
+    if (b.created_at && /^\d{4}-\d{2}-\d{2}/.test(String(b.created_at))) {
+      return String(b.created_at).slice(0, 10);
+    }
+    return t || '-';
+  }
+
   window.UIHelpers = { esc: esc, statusPill: statusPill, originPill: originPill, makeTicketQrSvg: makeTicketQrSvg, makeBarcodeSvg: makeBarcodeSvg, qrSvg: qrSvg, qrMatrix: qrMatrix, parseTiketMeta: parseTiketMeta, renderTiketMetaBox: renderTiketMetaBox, getLocalTodayStr: getLocalTodayStr, resolveAgendaStatus: resolveAgendaStatus };
 
   window.Views.validateSuratPdf = function (inp) {
@@ -441,8 +456,8 @@ window.Views = window.Views || {};
             .filter(b => b.status === 'Terbit')
             .slice()
             .sort(function (a, b) {
-              const da = String(a.tgl_terbit || a.created_at || '');
-              const db = String(b.tgl_terbit || b.created_at || '');
+              const da = String(resolveBeritaDate(a));
+              const db = String(resolveBeritaDate(b));
               return db.localeCompare(da);
             })
             .slice(0, 7);
@@ -473,7 +488,7 @@ window.Views = window.Views || {};
                     <div>
                       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
                         <span class="pill pill-info" style="font-size:10.5px;">${esc(b.kategori || 'Berita')}</span>
-                        <small style="color:var(--text-muted);">${esc(b.tgl_terbit || '')}</small>
+                        <small style="color:var(--text-muted);">${esc(resolveBeritaDate(b))}</small>
                       </div>
                       <strong style="display:block;font-size:14.5px;line-height:1.35;margin-bottom:6px;">${esc(b.judul)}</strong>
                       <small style="color:var(--text-secondary);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">${esc(b.ringkasan || '')}</small>
