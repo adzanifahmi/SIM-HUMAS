@@ -2314,7 +2314,7 @@
       if (_resF.fav === 'yes' && !r.favorite) return false;
       return true;
     });
-    const cats = ['Semua', 'Bank Foto Kegiatan', 'Bank Video', 'Logo Resmi Kampus', 'Template Desain'];
+    const cats = ['Semua', 'Bank Foto Kegiatan Kampus', 'Bank Foto Kegiatan Mahasiswa', 'Bank Video', 'Bank Logo', 'Template Desain'];
     const damItems = (Store.data.dam || []).filter(x => _damCat === 'Semua' || x.kategori === _damCat);
 
     return `
@@ -2404,7 +2404,7 @@
                   </div>
                   <div style="padding:12px 14px;">
                     <h3 style="margin:0 0 4px;font-size:14px;line-height:1.35;">${esc(a.judul)}</h3>
-                    <small style="color:var(--text-secondary);">${esc(a.kategori)}</small>
+                    <small style="color:var(--text-secondary);">${esc(a.kategori)}${a.kegiatan ? ' • ' + esc(a.kegiatan) : ''}</small>
                   </div>
                 </div>
                 <div style="padding:10px 14px;border-top:1px solid var(--border-light);display:flex;justify-content:space-between;align-items:center;gap:6px;">
@@ -4095,16 +4095,15 @@
   window.Views.openDamAssetModal = function () {
     App.openModal('Tambah Digital Aset Kampus', `
       <form id="frmDamAsset" onsubmit="Views.saveDamAsset(event)">
-        <div class="form-group"><label class="form-label">Nama Aset (Opsional jika upload file)</label><input class="input" id="dmJudul" placeholder="Otomatis pakai nama file jika dikosongkan"/></div>
-        <div class="form-group"><label class="form-label">Kategori *</label><select class="select" id="dmKat"><option>Bank Foto Kegiatan</option><option>Bank Video</option><option>Logo Resmi Kampus</option><option>Template Desain</option></select></div>
-        <div class="form-group">
-          <label class="form-label">Link Google Drive (Opsional — tampil sebagai Folder)</label>
-          <input type="url" class="input" id="dmUrl" placeholder="https://drive.google.com/..."/>
+        <div class="form-group"><label class="form-label">Nama Aset / Folder *</label><input class="input" id="dmJudul" required placeholder="Contoh: Dokumentasi Wisuda 2026 / Logo DEMA"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Kategori *</label><select class="select" id="dmKat"><option>Bank Foto Kegiatan Kampus</option><option>Bank Foto Kegiatan Mahasiswa</option><option>Bank Video</option><option>Bank Logo</option><option>Template Desain</option></select></div>
+          <div class="form-group"><label class="form-label">Unit / Prodi / Ormawa (Opsional)</label><input class="input" id="dmUnit" list="dmUnitList" placeholder="Contoh: Prodi PAI / DEMA / SEMA / FMBK"/><datalist id="dmUnitList"><option value="Kampus / Umum"/><option value="Prodi PAI"/><option value="Prodi MPI"/><option value="DEMA"/><option value="SEMA"/><option value="FMBK"/></datalist></div>
         </div>
-        <div class="form-group" style="background:var(--bg-subtle);padding:10px 12px;border-radius:10px;border:1px dashed var(--border-light);">
-          <label class="form-label">Atau Upload Gambar / File Langsung (Bisa pilih banyak)</label>
-          <input type="file" id="dmFiles" multiple accept="image/*,video/*,.pdf,.zip,.ai,.psd,.fig" class="input" style="padding:6px;"/>
-          <small style="color:var(--text-muted);display:block;margin-top:4px;">Jika upload langsung, tampilannya langsung menampilkan preview gambar/file.</small>
+        <div class="form-group">
+          <label class="form-label">Link Google Drive *</label>
+          <input type="url" class="input" id="dmUrl" required placeholder="https://drive.google.com/..."/>
+          <small style="color:var(--text-muted);display:block;margin-top:4px;">Gunakan link folder atau file Google Drive agar ringan dan aman untuk file berukuran besar.</small>
         </div>
       </form>
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmDamAsset').requestSubmit()">Simpan Aset</button>`);
@@ -4114,56 +4113,19 @@
     e.preventDefault();
     const judul = document.getElementById('dmJudul').value.trim();
     const kat = document.getElementById('dmKat').value;
+    const unit = (document.getElementById('dmUnit') && document.getElementById('dmUnit').value.trim()) || '';
     const url = document.getElementById('dmUrl').value.trim();
-    const files = Array.prototype.slice.call((document.getElementById('dmFiles') && document.getElementById('dmFiles').files) || []);
-    if (!url && !files.length) {
-      return App.toast('Isi Link Google Drive atau pilih minimal 1 file untuk diunggah.', 'warn');
+    if (!url) {
+      return App.toast('Link Google Drive wajib diisi.', 'warn');
     }
     _resTab = 'dam';
     App.closeModal();
-
-    if (files.length) {
-      App.toast('Mengunggah ' + files.length + ' file ke Digital Asset...', 'ok');
-      for (let i = 0; i < files.length; i++) {
-        const f = files[i];
-        const dataUrl = await new Promise(function (resolve) {
-          const r = new FileReader();
-          r.onload = function () { resolve(String(r.result || '')); };
-          r.readAsDataURL(f);
-        });
-        const b64 = dataUrl.split(',')[1] || '';
-        const item = {
-          id: 'DAM-' + Date.now().toString(36).toUpperCase() + i,
-          judul: judul ? (files.length > 1 ? (judul + ' — ' + f.name) : judul) : f.name,
-          kategori: kat,
-          format: 'File',
-          file_url: dataUrl,
-          ukuran: Math.max(1, Math.round(f.size / 1024)) + ' KB',
-          jumlah_item: '1 file'
-        };
-        Store.mutate(function (s) {
-          if (!Array.isArray(s.dam)) s.dam = [];
-          s.dam.unshift(item);
-        });
-        App.rerenderActive();
-        API.call('dam.create', Object.assign({}, item, { file_url: '', fileBase64: b64, fileName: f.name, fileMime: f.type || 'application/octet-stream' })).then(function (res) {
-          if (res && res.success && res.data && res.data.file_url) {
-            Store.mutate(function (s) {
-              const found = (s.dam || []).find(x => x.id === item.id);
-              if (found) found.file_url = res.data.file_url;
-            });
-          }
-        }).catch(function (err) {
-          App.toast('Gagal menyimpan ke server: ' + ((err && err.message) || 'Pastikan 05_Media_Center.gs sudah di-deploy'), 'err');
-        });
-      }
-      return;
-    }
 
     const item = {
       id: 'DAM-' + Date.now().toString(36).toUpperCase(),
       judul: judul || 'Folder Google Drive',
       kategori: kat,
+      kegiatan: unit,
       format: 'Folder',
       file_url: url,
       jumlah_item: 'Folder Drive',
@@ -4187,7 +4149,6 @@
         <img src="${esc(imgUrl)}" alt="${esc(title)}" style="max-width:100%;max-height:72vh;border-radius:8px;object-fit:contain;display:block;margin:0 auto;"/>
       </div>
     `, `
-      <a href="${esc(openHref)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="text-decoration:none;">Buka Tab Baru</a>
       <a href="${esc(openHref)}" download="${esc(title || 'aset')}" class="btn btn-gold btn-sm" style="text-decoration:none;">${icon('download')} Unduh</a>
       <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
     `, 'modal-lg');
