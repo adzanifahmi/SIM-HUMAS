@@ -795,6 +795,8 @@ window.Views = window.Views || {};
       if (!tgl) return;
       seen[String(b.fasilitas || '').toLowerCase() + '|' + tgl + '|' + String(b.slot_jam || '')] = true;
       out.push({
+        id: b.id || '',
+        source: 'booking',
         tgl: tgl,
         ruang: b.fasilitas || '-',
         slot: b.slot_jam || '-',
@@ -819,6 +821,8 @@ window.Views = window.Views || {};
       const key = tRuang.toLowerCase() + '|' + tgl + '|' + slot;
       if (seen[key]) return;
       out.push({
+        id: t.no_tiket || '',
+        source: 'tiket',
         tgl: tgl,
         ruang: tRuang,
         slot: slot,
@@ -902,27 +906,29 @@ window.Views = window.Views || {};
             <div style="display:grid;grid-template-columns:repeat(7,minmax(130px,1fr));gap:6px;min-width:910px;">
               ${['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'].map(h => `<div style="padding:8px;text-align:center;font-weight:700;font-size:12px;background:var(--bg-subtle);border-radius:8px;">${h}</div>`).join('')}
               ${cells.map(dayNum => {
-                if (!dayNum) return `<div style="min-height:105px;background:var(--bg-subtle);opacity:.35;border-radius:10px;"></div>`;
+                if (!dayNum) return `<div style="height:112px;background:var(--bg-subtle);opacity:.35;border-radius:10px;"></div>`;
                 const dStr = _bookingMonth + '-' + String(dayNum).padStart(2, '0');
                 const dayEvs = events.filter(e => e.tgl === dStr);
                 const isToday = dStr === todayStr;
                 const defaultRuang = _selectedRuang !== 'Semua Ruangan' ? _selectedRuang : ((ruangList[0] && ruangList[0].nama) || 'Aula Utama');
+                const first = dayEvs[0];
+                const firstBg = first ? (first.status === 'Disetujui' ? 'var(--ok-bg,#dcfce7);color:var(--ok-text,#166534)' : first.status === 'Pemeliharaan' ? 'var(--err-bg,#fee2e2);color:var(--err-text,#991b1b)' : 'var(--warn-bg,#fef3c7);color:var(--warn-text,#92400e)') : '';
+                const clickAttr = dayEvs.length
+                  ? `Views.openDayBookingModal('${dStr}')`
+                  : `Views.openBookSlotModal('${esc(defaultRuang)}','${dStr}','08:00 - 10:00')`;
                 return `
-                  <div onclick="Views.openBookSlotModal('${esc(defaultRuang)}','${dStr}','08:00 - 10:00')" style="min-height:110px;padding:8px;border-radius:10px;border:1px solid ${isToday ? 'var(--gold)' : 'var(--border-light)'};background:${isToday ? 'rgba(245,158,11,0.06)' : 'var(--bg-surface)'};cursor:pointer;display:flex;flex-direction:column;gap:4px;">
+                  <div onclick="${clickAttr}" style="height:112px;padding:8px;border-radius:10px;border:1px solid ${isToday ? 'var(--gold)' : 'var(--border-light)'};background:${isToday ? 'rgba(245,158,11,0.06)' : 'var(--bg-surface)'};cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
                       <strong class="tabular" style="font-size:13px;${isToday ? 'color:var(--gold);' : ''}">${dayNum}</strong>
-                      ${dayEvs.length ? `<span class="pill pill-info" style="font-size:10px;padding:1px 6px;">${dayEvs.length}</span>` : ''}
+                      ${dayEvs.length ? `<span class="pill pill-info" style="font-size:10px;padding:1px 6px;">${dayEvs.length} jadwal</span>` : ''}
                     </div>
-                    ${dayEvs.map(ev => {
-                      const bg = ev.status === 'Disetujui' ? 'var(--ok-bg,#dcfce7);color:var(--ok-text,#166534)' : ev.status === 'Pemeliharaan' ? 'var(--err-bg,#fee2e2);color:var(--err-text,#991b1b)' : 'var(--warn-bg,#fef3c7);color:var(--warn-text,#92400e)';
-                      return `
-                        <div style="font-size:10.5px;line-height:1.3;padding:4px 6px;border-radius:6px;background:${bg};">
-                          <strong>${esc(ev.slot)}</strong> • ${esc(ev.ruang)}<br/>
-                          <span>${esc(ev.judul)}</span><br/>
-                          <small style="opacity:.85;">${esc(ev.pemohon)} (${esc(ev.status)})</small>
-                        </div>
-                      `;
-                    }).join('')}
+                    ${first ? `
+                      <div style="font-size:10.5px;line-height:1.25;padding:4px 6px;border-radius:6px;background:${firstBg};overflow:hidden;">
+                        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;">${esc(first.slot)} • ${esc(first.ruang)}</div>
+                        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(first.judul)}</div>
+                      </div>
+                    ` : '<div style="font-size:10.5px;color:var(--text-muted);opacity:.7;">Tersedia</div>'}
+                    ${dayEvs.length > 1 ? `<div style="font-size:10.5px;font-weight:700;color:var(--gold);">+${dayEvs.length - 1} jadwal lainnya (klik lihat)</div>` : '<div></div>'}
                   </div>
                 `;
               }).join('')}
@@ -935,6 +941,43 @@ window.Views = window.Views || {};
   };
 
   window.Views.setBookingRuang = function (r) { _selectedRuang = r; App.rerenderActive(); };
+  window.Views.openDayBookingModal = function (dStr) {
+    const ruangList = Store.data.fasilitas.filter(f => f.jenis === 'Ruangan');
+    const defaultRuang = _selectedRuang !== 'Semua Ruangan' ? _selectedRuang : ((ruangList[0] && ruangList[0].nama) || 'Aula Utama');
+    const dayEvs = getMonthlyRoomEvents(_selectedRuang).filter(e => e.tgl === dStr);
+    const canDel = Store.canAccess('kelola-fasilitas') || Store.canDelete();
+    const labelTgl = new Date(dStr + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    App.openModal('Jadwal Ruangan — ' + labelTgl, `
+      <div style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;">
+        ${dayEvs.length ? dayEvs.map(ev => {
+          const pillCls = ev.status === 'Disetujui' ? 'pill-ok' : ev.status === 'Pemeliharaan' ? 'pill-err' : 'pill-warn';
+          return `
+            <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <div>
+                <div style="font-size:13px;font-weight:700;">${esc(ev.slot)} • ${esc(ev.ruang)} <span class="pill ${pillCls}" style="margin-left:4px;font-size:10.5px;">${esc(ev.status)}</span></div>
+                <div style="font-size:13px;margin-top:2px;">${esc(ev.judul)}</div>
+                <small style="color:var(--text-muted);">Pemohon: ${esc(ev.pemohon)}${ev.unit ? ' (' + esc(ev.unit) + ')' : ''}</small>
+              </div>
+              ${canDel && ev.source === 'booking' && ev.id ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteBookingItem('${esc(ev.id)}','${dStr}')">${icon('trash')} Hapus</button>` : ''}
+            </div>
+          `;
+        }).join('') : '<div style="padding:14px;text-align:center;color:var(--text-muted);">Belum ada jadwal pada tanggal ini.</div>'}
+      </div>
+    `, `
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal();Views.openBookSlotModal('${esc(defaultRuang)}','${dStr}','08:00 - 10:00')">+ Ajukan Booking di Tanggal Ini</button>
+    `);
+  };
+  window.Views.deleteBookingItem = function (id, dStr) {
+    if (!confirm('Hapus jadwal booking ini?')) return;
+    Store.mutate(function (s) { s.booking = (s.booking || []).filter(b => b.id !== id); });
+    App.rerenderActive();
+    App.toast('Jadwal booking dihapus.', 'ok');
+    if (dStr) Views.openDayBookingModal(dStr);
+    API.call('booking.delete', { id: id }).catch(function (err) {
+      if (err && err.message) App.toast(err.message, 'err');
+    });
+  };
   window.Views.openBookSlotModal = function (ruang, tgl, slot) {
     const u = Store.user;
     const ruangList = Store.data.fasilitas.filter(f => f.jenis === 'Ruangan');
