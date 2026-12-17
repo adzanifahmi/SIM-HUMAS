@@ -30,6 +30,7 @@ window.Views = window.Views || {};
     const orig = Store.getTicketOrigin(t);
     if (orig === 'Eksternal') return '<span class="pill pill-gold" style="background:var(--gold-soft);color:#854D0E;">🌐 Eksternal</span>';
     if (orig === 'Dosen & Tendik') return '<span class="pill pill-info">👨‍🏫 Dosen/Tendik</span>';
+    if (/Staf|Koordinator|Kepala Unit|Super Admin/i.test(orig)) return '<span class="pill pill-navy">🛡️ ' + esc(orig) + '</span>';
     return '<span class="pill pill-muted">🎓 Mahasiswa</span>';
   }
 
@@ -627,7 +628,7 @@ window.Views = window.Views || {};
     const reqJenis = params && params.jenis;
     const selectedJenis = (reqJenis && options.indexOf(reqJenis) > -1) ? reqJenis : options[0];
     const ruangList = Store.data.fasilitas.filter(f => f.jenis === 'Ruangan');
-    const statusPemohon = Store.isInternal() ? 'Dosen & Tendik' : u.role;
+    const statusPemohon = u.role || 'Mahasiswa';
     const unitClean = String(u.unit || '').replace(/^\[[^\]]+\]\s*/, '');
 
     return `
@@ -3137,7 +3138,10 @@ window.Views = window.Views || {};
   };
 
   window.Views.saveTiketStatus = function (noTiket) {
-    const status = document.getElementById('mdTiketStatus').value;
+    let status = document.getElementById('mdTiketStatus').value;
+    if (status === 'Diproses' || status === 'Menunggu' || status === 'Ditinjau') {
+      status = 'Disetujui';
+    }
     const pic = document.getElementById('mdTiketPic')?.value.trim() || '';
     const catatan = document.getElementById('mdTiketNote').value.trim();
     Store.mutate(function (s) {
@@ -3147,7 +3151,9 @@ window.Views = window.Views || {};
     App.closeModal();
     App.rerenderActive();
     App.toast('Tiket ' + noTiket + ' diperbarui ke "' + status + '"', 'ok');
-    API.call('tiket.updateStatus', { no_tiket: noTiket, status: status, pic: pic, catatan_keputusan: catatan }).catch(function () {});
+    API.call('tiket.updateStatus', { no_tiket: noTiket, status: status, pic: pic, catatan_keputusan: catatan }).catch(function (err) {
+      if (err && err.message) App.toast(err.message, 'err');
+    });
   };
 
   // ==========================================================================

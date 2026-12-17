@@ -482,10 +482,14 @@
       if (!t) return 'Mahasiswa';
       if (t.kategori_pemohon) return t.kategori_pemohon;
       const u = String(t.unit || '');
-      const m = u.match(/^\[(Mahasiswa|Dosen & Tendik|Eksternal)\]/i);
+      const m = u.match(/^\[(Mahasiswa|Dosen & Tendik|Eksternal|Staf Media|Koordinator Media|Staf Sarpras|Staf Humas|Kepala Unit|Super Admin)\]/i);
       if (m) {
-        const v = m[1].toLowerCase();
-        return v.indexOf('dosen') === 0 ? 'Dosen & Tendik' : (v === 'eksternal' ? 'Eksternal' : 'Mahasiswa');
+        const v = m[1];
+        const vl = v.toLowerCase();
+        if (vl.indexOf('dosen') === 0) return 'Dosen & Tendik';
+        if (vl === 'eksternal') return 'Eksternal';
+        if (vl === 'mahasiswa') return 'Mahasiswa';
+        return v;
       }
       const ul = u.toLowerCase();
       const em = String(t.email_pemohon || '').toLowerCase();
