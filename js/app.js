@@ -204,6 +204,7 @@
           </div>
           <a href="#/lacak-tiket" class="nav-item" data-nav="lacak-tiket">${icon('ticket')} Pelacakan Tiket ${myCount ? `<span class="pill pill-warn" style="padding:1px 7px;font-size:11px;">${myCount}</span>` : ''}</a>
           <a href="#/masukan" class="nav-item" data-nav="masukan">${icon('mail')} Masukan</a>
+          <button type="button" class="nav-item" style="background:none;border:none;cursor:pointer;" onclick="if(window.SimTour)SimTour.start('public')">${icon('sparkles')} Tur Panduan</button>
         `;
       } else {
         const allowed = Store.getAllowedAdminModules();
@@ -238,6 +239,7 @@
             </div>
           </div>
           <a href="#/servicedesk" class="nav-item" data-nav="servicedesk" title="Lihat tampilan Portal 3-in-1 Publik">${icon('eye')} Portal Publik</a>
+          <button type="button" class="nav-item" style="background:none;border:none;cursor:pointer;" onclick="if(window.SimTour)SimTour.start()">${icon('sparkles')} Tur Panduan</button>
         `;
 
         desktopNav.querySelectorAll('.nav-drop-btn').forEach(btn => {
@@ -346,6 +348,9 @@
         drawer.innerHTML = `
           <div style="padding:8px 10px;font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Portal Layanan SIM-HUMAS</div>
           ${items.map(it => `<a href="#/${it[0]}" class="drop-item" data-nav="${it[0]}">${icon(it[2])} <strong>${it[1]}</strong></a>`).join('')}
+          <hr style="border:none;border-top:1px solid var(--border-light);margin:8px 0;"/>
+          <button type="button" class="drop-item" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;" onclick="document.getElementById('mobileDrawer')?.classList.remove('open');if(window.SimTour)SimTour.start('public')">${icon('sparkles')} <strong>Tur Panduan</strong></button>
+          <button type="button" class="drop-item" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;" onclick="document.getElementById('mobileDrawer')?.classList.remove('open');if(window.SimTour)SimTour.installPwa()">${icon('download')} <strong>Pasang Aplikasi di HP</strong></button>
         `;
       } else {
         const allowed = Store.getAllowedAdminModules();
@@ -353,6 +358,8 @@
           <div style="padding:8px 10px;font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Workspace ${UIHelpers.esc(u.role)}</div>
           ${allowed.map(m => `<a href="#/${m.route}" class="drop-item" data-nav="${m.route}">${icon(m.ico)} <strong>${UIHelpers.esc(m.title)}</strong></a>`).join('')}
           <hr style="border:none;border-top:1px solid var(--border-light);margin:8px 0;"/>
+          <button type="button" class="drop-item" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;" onclick="document.getElementById('mobileDrawer')?.classList.remove('open');if(window.SimTour)SimTour.start()">${icon('sparkles')} <strong>Tur Panduan</strong></button>
+          <button type="button" class="drop-item" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;" onclick="document.getElementById('mobileDrawer')?.classList.remove('open');if(window.SimTour)SimTour.installPwa()">${icon('download')} <strong>Pasang Aplikasi di HP</strong></button>
           <a href="#/servicedesk" class="drop-item" data-nav="servicedesk">${icon('eye')} <strong>Lihat Web Publik</strong></a>
         `;
       }
