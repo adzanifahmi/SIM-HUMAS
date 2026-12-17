@@ -2386,12 +2386,12 @@
                   <div style="height:${isFolder ? '140px' : '190px'};position:relative;background:${isFolder ? 'linear-gradient(135deg,#0B2945,#1E3A5F)' : '#0f172a'};color:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;">
                     ${isFolder ? `
                       <a href="${safeUrl}" target="_blank" rel="noopener" style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;color:#fff;text-decoration:none;padding:12px;">
-                        <div style="font-size:38px;line-height:1;">📁</div>
-                        <div style="font-size:11px;opacity:.85;margin-top:6px;">Folder Google Drive</div>
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" fill="rgba(245,158,11,0.2)"/></svg>
+                        <div style="font-size:11px;opacity:.9;margin-top:6px;font-weight:600;">Folder Google Drive</div>
                       </a>
                       <span class="pill" style="position:absolute;top:10px;left:10px;background:rgba(15,23,42,0.72);color:#fff;font-size:11px;">Folder</span>
                     ` : (imgSrc ? `
-                      <a href="${safeUrl}" target="_blank" rel="noopener" style="display:block;width:100%;height:100%;">
+                      <a href="javascript:void(0)" onclick="Views.previewDamImage('${esc(imgSrc)}', '${esc(a.judul)}', '${safeUrl}')" style="display:block;width:100%;height:100%;cursor:zoom-in;">
                         <img src="${esc(imgSrc)}" alt="${esc(a.judul)}" style="width:100%;height:100%;object-fit:cover;display:block;" onerror="this.style.display='none'"/>
                       </a>
                     ` : `
@@ -4153,7 +4153,9 @@
               if (found) found.file_url = res.data.file_url;
             });
           }
-        }).catch(function () {});
+        }).catch(function (err) {
+          App.toast('Gagal menyimpan ke server: ' + ((err && err.message) || 'Pastikan 05_Media_Center.gs sudah di-deploy'), 'err');
+        });
       }
       return;
     }
@@ -4176,6 +4178,19 @@
     API.call('dam.create', item).catch(function (err) {
       if (err && err.message) App.toast(err.message, 'err');
     });
+  };
+
+  window.Views.previewDamImage = function (imgUrl, title, rawUrl) {
+    const openHref = rawUrl && rawUrl !== '#' ? rawUrl : imgUrl;
+    App.openModal(title || 'Preview Aset', `
+      <div style="text-align:center;background:#0f172a;border-radius:10px;padding:10px;">
+        <img src="${esc(imgUrl)}" alt="${esc(title)}" style="max-width:100%;max-height:72vh;border-radius:8px;object-fit:contain;display:block;margin:0 auto;"/>
+      </div>
+    `, `
+      <a href="${esc(openHref)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="text-decoration:none;">Buka Tab Baru</a>
+      <a href="${esc(openHref)}" download="${esc(title || 'aset')}" class="btn btn-gold btn-sm" style="text-decoration:none;">${icon('download')} Unduh</a>
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
+    `, 'modal-lg');
   };
 
   window.Views.deleteDamAsset = function (id) {
