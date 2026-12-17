@@ -1381,7 +1381,7 @@ window.Views = window.Views || {};
                   <small style="color:var(--text-muted);display:block;">${isCurrent ? 'Tahap saat ini' : (isDone ? 'Sudah lewat' : (idx === 5 ? stepCounts[5] + ' selesai' : stepCounts[idx] + ' paket'))}</small>
                   ${(() => {
                     const logs = getProcStageLogs(activeProc);
-                    const ts = logs['0' + (idx + 1)] || (idx === 0 && activeProc ? activeProc.created_at : '') || (isCurrent && activeProc ? activeProc.updated_at : '');
+                    const ts = logs['0' + (idx + 1)] || (idx === 0 && activeProc ? activeProc.created_at : '');
                     return ts ? `<small class="tabular" style="display:block;margin-top:4px;font-size:11px;color:var(--text-secondary);">🕒 ${esc(fmtProcDt(ts))}</small>` : '';
                   })()}
                 </div>
@@ -1479,7 +1479,17 @@ window.Views = window.Views || {};
       }
     }
     const nowIso = new Date().toISOString();
-    const stepCode = (String(tahap).match(/^0([1-6])/) || ['', ''])[1];
+    const nextCode = (String(tahap).match(/^0([1-6])/) || ['', ''])[1];
+    const prevIdx = curItem ? ((function (p) {
+      const t = String((p && p.tahap) || '').toLowerCase();
+      const s = String((p && p.status) || '').toLowerCase();
+      if (t.indexOf('06') === 0 || t.indexOf('arsip') > -1 || s === 'selesai') return 6;
+      if (t.indexOf('05') === 0 || t.indexOf('penerimaan') > -1) return 5;
+      if (t.indexOf('04') === 0 || t.indexOf('pembelian') > -1 || s === 'disetujui') return 4;
+      if (t.indexOf('03') === 0 || t.indexOf('persetujuan') > -1) return 3;
+      if (t.indexOf('02') === 0 || t.indexOf('verifikasi') > -1) return 2;
+      return 1;
+    })(curItem)) : 1;
     let updatedLogs = null;
     Store.mutate(function (s) {
       const p = s.pengadaan.find(x => x.id === id);
@@ -1488,7 +1498,8 @@ window.Views = window.Views || {};
         p.status = status;
         p.updated_at = nowIso;
         const logs = Object.assign({}, getProcStageLogs(p));
-        if (stepCode) logs['0' + stepCode] = nowIso;
+        logs['0' + prevIdx] = nowIso;
+        if (nextCode === '6' || status === 'Selesai') logs['06'] = nowIso;
         p.stage_logs = logs;
         updatedLogs = logs;
       }
@@ -1543,8 +1554,8 @@ window.Views = window.Views || {};
       rating: 'Menunggu komparasi',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
-      stage_logs: { '01': new Date().toISOString(), '02': new Date().toISOString() },
-      perbandingan_json: JSON.stringify({ stage_logs: { '01': new Date().toISOString(), '02': new Date().toISOString() } })
+      stage_logs: { '01': new Date().toISOString() },
+      perbandingan_json: JSON.stringify({ stage_logs: { '01': new Date().toISOString() } })
     };
     Store.mutate(function (s) { s.pengadaan.unshift(item); });
     App.closeModal();
