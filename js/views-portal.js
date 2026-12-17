@@ -1006,6 +1006,69 @@ window.Views = window.Views || {};
     }
   };
 
+  window.Views.findRoomConflict = function (ruang, tgl, jmMulai, jmSelesai) {
+    const rLow = String(ruang || '').trim().toLowerCase();
+    const dStr = String(tgl || '').slice(0, 10);
+    if (!rLow || !dStr) return null;
+
+    function toMin(t) {
+      const m = String(t || '').match(/(\d{1,2})[:.](\d{2})/);
+      return m ? (Number(m[1]) * 60 + Number(m[2])) : -1;
+    }
+    function parseRange(slot) {
+      const pts = String(slot || '').split(/[-–]/);
+      if (pts.length < 2) return null;
+      const s = toMin(pts[0]), e = toMin(pts[1]);
+      return (s >= 0 && e > s) ? { s, e } : null;
+    }
+    const reqRange = (jmMulai && jmSelesai) ? parseRange(jmMulai + ' - ' + jmSelesai) : null;
+    function overlap(otherSlot) {
+      if (!reqRange) return true;
+      const o = parseRange(otherSlot);
+      if (!o) return true;
+      return reqRange.s < o.e && o.s < reqRange.e;
+    }
+
+    const bHit = (Store.data.booking || []).find(function (b) {
+      if (['Dibatalkan', 'Ditolak'].includes(String(b.status || ''))) return false;
+      if (String(b.fasilitas || '').trim().toLowerCase() !== rLow) return false;
+      if (String(b.tanggal || '').slice(0, 10) !== dStr) return false;
+      return overlap(b.slot_jam);
+    });
+    if (bHit) {
+      return {
+        pemohon: bHit.pemohon || 'Pemohon lain',
+        unit: bHit.unit || '',
+        slot: bHit.slot_jam || '-',
+        status: bHit.status || 'Dipakai',
+        keperluan: bHit.keperluan || ''
+      };
+    }
+
+    const tHit = (Store.data.tiket || []).find(function (t) {
+      if (t.jenis_layanan !== 'Peminjaman Ruangan') return false;
+      if (['Dibatalkan', 'Ditolak', 'Selesai'].includes(String(t.status || ''))) return false;
+      const rawLok = String(t.lokasi || '');
+      const tRuang = rawLok.split('•')[0].trim().toLowerCase();
+      const tglM = rawLok.match(/(\d{4}-\d{2}-\d{2})/);
+      const tTgl = tglM ? tglM[1] : String(t.target_selesai || '').slice(0, 10);
+      if (tRuang !== rLow || tTgl !== dStr) return false;
+      const slotM = rawLok.match(/(\d{1,2}[:.]\d{2}\s*[-–]\s*\d{1,2}[:.]\d{2})/);
+      return overlap(slotM ? slotM[1] : '');
+    });
+    if (tHit) {
+      const slotM = String(tHit.lokasi || '').match(/(\d{1,2}[:.]\d{2}\s*[-–]\s*\d{1,2}[:.]\d{2})/);
+      return {
+        pemohon: tHit.pemohon || 'Pemohon lain',
+        unit: tHit.unit || '',
+        slot: slotM ? slotM[1] : '-',
+        status: tHit.status || 'Diproses',
+        keperluan: tHit.judul || ''
+      };
+    }
+    return null;
+  };
+
   window.Views.liveCheckRoom = function () {
     const box = document.getElementById('roomAvailabilityAlert');
     const ruang = document.getElementById('tkRuangSelect')?.value || '';
@@ -1014,9 +1077,13 @@ window.Views = window.Views || {};
     const jmSelesai = document.getElementById('tkJamSelesai')?.value || '';
     const slot = (jmMulai && jmSelesai) ? (jmMulai + ' - ' + jmSelesai) : (document.getElementById('tkSlotJam')?.value || '');
     if (!box) return;
-    box.innerHTML = ruang
-      ? '<div style="background:var(--bg-subtle);color:var(--text-secondary);padding:8px 12px;border-radius:8px;border:1px solid var(--border-light);">ℹ️ Ketersediaan <strong>' + esc(ruang) + '</strong> pada ' + esc(tgl) + ' (' + esc(slot) + ' WIB) akan diverifikasi langsung oleh Staf Sarpras / Admin setelah pengajuan dikirim.</div>'
-      : '';
+    if (!ruang) { box.innerHTML = ''; return; }
+    const conflict = Views.findRoomConflict(ruang, tgl, jmMulai, jmSelesai);
+    if (conflict) {
+      box.innerHTML = `<div style="background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);padding:10px 12px;border-radius:8px;border:1px solid #fca5a5;">⛔ <strong>Tidak Tersedia:</strong> ${esc(ruang)} pada ${esc(tgl)} (${esc(conflict.slot)} WIB) sudah diajukan/dipakai oleh <strong>${esc(conflict.pemohon)}</strong>${conflict.unit ? ' (' + esc(conflict.unit) + ')' : ''} — Status: ${esc(conflict.status)}. Silakan pilih tanggal, jam, atau ruangan lain.</div>`;
+    } else {
+      box.innerHTML = `<div style="background:var(--ok-bg,#dcfce7);color:var(--ok-text,#166534);padding:8px 12px;border-radius:8px;border:1px solid #86efac;">✅ <strong>Tersedia:</strong> ${esc(ruang)} pada ${esc(tgl)} (${esc(slot)} WIB) belum ada pengajuan.</div>`;
+    }
     return;
   };
 
@@ -1040,6 +1107,16 @@ window.Views = window.Views || {};
     const noSurat = document.getElementById('tkNoSurat')?.value.trim() || '';
     const suratFile = document.getElementById('tkSuratFile')?.files?.[0];
     const deskripsiRaw = document.getElementById('tkDesk')?.value.trim() || '';
+
+    if (jenis === 'Peminjaman Ruangan' && ruang) {
+      if (jmMulai && jmSelesai && jmSelesai <= jmMulai) {
+        return App.toast('Jam Selesai harus lebih besar dari Jam Mulai.', 'warn');
+      }
+      const conflict = Views.findRoomConflict(ruang, tgl, jmMulai, jmSelesai);
+      if (conflict) {
+        return App.toast('Tidak bisa diajukan! ' + ruang + ' pada ' + tgl + ' (' + conflict.slot + ') sudah dipakai/diajukan oleh ' + conflict.pemohon + '.', 'err');
+      }
+    }
 
     const extras = ['tkExtra1', 'tkExtra2', 'tkExtra3']
       .map(id => {

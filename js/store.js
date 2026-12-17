@@ -91,6 +91,7 @@
     { route: 'humas', group: 'Media & Humas', ico: 'megaphone', bg: 'bg-teal-soft', title: 'Humas Center', sub: 'Press release, mitra & relasi media', badgeFn: s => s.berita.filter(b => b.status !== 'Terbit').length },
 
     { route: 'inventaris', group: 'Sarana & Prasarana', ico: 'box', bg: 'bg-green-soft', title: 'Inventaris & QR Aset', sub: '250+ aset, kondisi & cetak label QR' },
+    { route: 'booking', group: 'Sarana & Prasarana', ico: 'calendar-check', bg: 'bg-blue-soft', title: 'Kalender Jadwal Ruangan', sub: 'Kalender bulanan pemakaian ruangan' },
     { route: 'kelola-fasilitas', group: 'Sarana & Prasarana', ico: 'building', bg: 'bg-navy-soft', title: 'Kelola Fasilitas & Stok', sub: 'Blokir pemeliharaan & stok unit AV' },
     { route: 'maintenance', group: 'Sarana & Prasarana', ico: 'wrench', bg: 'bg-rose-soft', title: 'Papan Pemeliharaan', sub: 'Kanban perbaikan & penugasan teknisi', badgeFn: s => s.perbaikan.filter(p => p.status !== 'Selesai').length },
     { route: 'procurement', group: 'Sarana & Prasarana', ico: 'shopping-cart', bg: 'bg-gold-soft', title: 'Procurement Barang', sub: 'Alur 6 tahap & komparasi vendor', badgeFn: s => s.pengadaan.filter(p => p.status !== 'Disetujui').length },

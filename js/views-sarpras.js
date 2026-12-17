@@ -782,68 +782,151 @@ window.Views = window.Views || {};
   // --------------------------------------------------------------------------
   // 3. JADWAL & BOOKING FASILITAS (Sesuai Stitch #2)
   // --------------------------------------------------------------------------
-  let _selectedRuang = 'Aula Utama';
+  let _selectedRuang = 'Semua Ruangan';
+  let _bookingMonth = new Date().toISOString().slice(0, 7);
+
+  function getMonthlyRoomEvents(ruangFilter) {
+    const out = [];
+    const seen = {};
+    (Store.data.booking || []).forEach(function (b) {
+      if (['Dibatalkan', 'Ditolak'].includes(String(b.status || ''))) return;
+      if (ruangFilter !== 'Semua Ruangan' && String(b.fasilitas || '').trim().toLowerCase() !== ruangFilter.toLowerCase()) return;
+      const tgl = String(b.tanggal || '').slice(0, 10);
+      if (!tgl) return;
+      seen[String(b.fasilitas || '').toLowerCase() + '|' + tgl + '|' + String(b.slot_jam || '')] = true;
+      out.push({
+        tgl: tgl,
+        ruang: b.fasilitas || '-',
+        slot: b.slot_jam || '-',
+        judul: b.keperluan || b.status || 'Booking',
+        pemohon: b.pemohon || '-',
+        unit: b.unit || '',
+        status: b.status || 'Menunggu'
+      });
+    });
+    (Store.data.tiket || []).forEach(function (t) {
+      if (t.jenis_layanan !== 'Peminjaman Ruangan') return;
+      if (['Dibatalkan', 'Ditolak', 'Selesai'].includes(String(t.status || ''))) return;
+      const rawLok = String(t.lokasi || '');
+      const tRuang = rawLok.split('•')[0].trim();
+      if (!tRuang) return;
+      if (ruangFilter !== 'Semua Ruangan' && tRuang.toLowerCase() !== ruangFilter.toLowerCase()) return;
+      const tglM = rawLok.match(/(\d{4}-\d{2}-\d{2})/);
+      const tgl = tglM ? tglM[1] : String(t.target_selesai || '').slice(0, 10);
+      if (!tgl) return;
+      const slotM = rawLok.match(/(\d{1,2}[:.]\d{2}\s*[-–]\s*\d{1,2}[:.]\d{2})/);
+      const slot = slotM ? slotM[1] : '-';
+      const key = tRuang.toLowerCase() + '|' + tgl + '|' + slot;
+      if (seen[key]) return;
+      out.push({
+        tgl: tgl,
+        ruang: tRuang,
+        slot: slot,
+        judul: t.judul || 'Peminjaman Ruangan',
+        pemohon: t.pemohon || '-',
+        unit: t.unit || '',
+        status: t.status || 'Diproses'
+      });
+    });
+    return out;
+  }
+
+  window.Views.shiftBookingMonth = function (delta) {
+    const pts = _bookingMonth.split('-').map(Number);
+    const d = new Date(pts[0], (pts[1] || 1) - 1 + delta, 1);
+    _bookingMonth = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    App.rerenderActive();
+  };
 
   window.Views.booking = function () {
     const ruangList = Store.data.fasilitas.filter(f => f.jenis === 'Ruangan');
-    const days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const slots = ['08:00 - 10:00', '10:30 - 12:30', '13:30 - 15:30', '16:00 - 18:00'];
+    const pts = _bookingMonth.split('-').map(Number);
+    const yr = pts[0], mo = (pts[1] || 1) - 1;
+    const monthLabel = new Date(yr, mo, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    const firstDayIdx = (new Date(yr, mo, 1).getDay() + 6) % 7; // 0 = Senin
+    const daysInMonth = new Date(yr, mo + 1, 0).getDate();
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const events = getMonthlyRoomEvents(_selectedRuang);
+
+    const cells = [];
+    for (let i = 0; i < firstDayIdx; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+    while (cells.length % 7 !== 0) cells.push(null);
 
     return `
       <div class="container">
         <div class="page-header">
           <div>
-            <div class="page-eyebrow">KALENDER SUMBER DAYA MINGGUAN • MODE PEMOHON</div>
-            <h1 class="page-title">Jadwal &amp; Ketersediaan Fasilitas</h1>
-            <p class="page-sub">Pantau ketersediaan ruangan dan peralatan kampus secara waktu nyata beserta jeda persiapan 30 menit.</p>
+            <div class="page-eyebrow">KALENDER SUMBER DAYA BULANAN • MODE STAF &amp; ADMIN</div>
+            <h1 class="page-title">Kalender Jadwal &amp; Ketersediaan Ruangan</h1>
+            <p class="page-sub">Pantau jadwal pemakaian ruangan selama 1 bulan penuh agar tidak terjadi bentrok atau pengajuan ganda.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            ${Store.canAccess('kelola-fasilitas') ? `<a href="#/kelola-fasilitas" class="btn btn-navy btn-sm">${icon('settings')} Kelola Fasilitas &amp; Stok (Staf)</a>` : ''}
+            ${Store.canAccess('kelola-fasilitas') ? `<a href="#/kelola-fasilitas" class="btn btn-navy btn-sm">${icon('settings')} Kelola Fasilitas &amp; Stok</a>` : ''}
             <span class="pill pill-ok">● Disetujui</span>
-            <span class="pill pill-warn">● Menunggu</span>
-            <span class="pill pill-info">● Internal</span>
+            <span class="pill pill-warn">● Menunggu / Diproses</span>
             <span class="pill pill-err">● Pemeliharaan</span>
           </div>
         </div>
 
         <div class="grid grid-3 mb-24">
           <div class="card">
-            <label class="form-label">Pilih Ruangan</label>
+            <label class="form-label">Filter Ruangan</label>
             <select class="select" onchange="Views.setBookingRuang(this.value)">
-              ${ruangList.map(r => `<option value="${esc(r.nama)}" ${r.nama === _selectedRuang ? 'selected' : ''}>${esc(r.nama)} (Kapasitas ${r.kapasitas})</option>`).join('')}
+              <option value="Semua Ruangan" ${_selectedRuang === 'Semua Ruangan' ? 'selected' : ''}>Semua Ruangan (${ruangList.length})</option>
+              ${ruangList.map(r => `<option value="${esc(r.nama)}" ${r.nama === _selectedRuang ? 'selected' : ''}>${esc(r.nama)} (Kap. ${r.kapasitas})</option>`).join('')}
             </select>
           </div>
           <div class="card" style="display:flex;align-items:center;justify-content:space-between;">
-            <div><small style="color:var(--text-muted);display:block;">Ketersediaan Peralatan AV</small><strong>Mikrofon Nirkabel</strong><small style="display:block;color:var(--text-secondary);">1 dari 2 unit tersedia</small></div>
-            <span class="pill pill-warn">1 / 2</span>
+            <div><small style="color:var(--text-muted);display:block;">Total Agenda Bulan Ini</small><strong style="font-size:20px;">${events.filter(e => e.tgl.startsWith(_bookingMonth)).length} Kegiatan</strong><small style="display:block;color:var(--text-secondary);">${esc(_selectedRuang)}</small></div>
+            ${icon('calendar-check')}
           </div>
           <div class="card card-navy" style="display:flex;align-items:center;justify-content:space-between;">
-            <div><small style="color:var(--gold);display:block;">STANDAR JEDA OPERASIONAL</small><strong>Persiapan &amp; Pembersihan</strong><small style="display:block;">Setup 30 menit • Clearing 30 menit</small></div>
+            <div><small style="color:var(--gold);display:block;">ANTI-BENTROK OTOMATIS</small><strong>Validasi Jadwal Aktif</strong><small style="display:block;">Slot terisi otomatis diblokir</small></div>
             ${icon('clock')}
           </div>
         </div>
 
         <div class="card mb-24">
-          <div class="sec-head">
-            <h2 class="sec-title">Jadwal Mingguan — ${esc(_selectedRuang)}</h2>
-            <small style="color:var(--text-muted);">Klik slot <strong>Tersedia</strong> untuk langsung mengajukan booking</small>
+          <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
+            <div>
+              <h2 class="sec-title">Kalender Bulanan — ${esc(monthLabel)} (${esc(_selectedRuang)})</h2>
+              <small style="color:var(--text-muted);">Klik tanggal mana saja untuk melihat atau menambahkan jadwal ruangan.</small>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button type="button" class="btn btn-outline btn-xs" onclick="Views.shiftBookingMonth(-1)">‹ Bulan Sebelumnya</button>
+              <button type="button" class="btn btn-outline btn-xs" onclick="Views.shiftBookingMonth(1)">Bulan Berikutnya ›</button>
+            </div>
           </div>
-          <div class="table-wrap">
-          <div class="cal-grid">
-            <div class="cal-head">Waktu</div>
-            ${days.map(d => `<div class="cal-head">${d}</div>`).join('')}
-            ${slots.map(slot => `
-              <div class="cal-head tabular" style="display:flex;align-items:center;justify-content:center;">${slot}</div>
-              ${days.map(day => {
-                const match = Store.data.booking.find(b => b.fasilitas === _selectedRuang && b.hari === day && b.slot_jam === slot);
-                if (!match) {
-                  return `<div class="cal-slot avail" onclick="Views.openBookSlotModal('${esc(_selectedRuang)}','${day}','${slot}')"><strong>Tersedia</strong><small style="color:var(--text-muted);">Klik untuk pesan</small></div>`;
-                }
-                const cls = match.status === 'Disetujui' ? 'booked' : match.status === 'Menunggu' ? 'pending' : match.status === 'Pemeliharaan' ? 'maint' : 'internal';
-                return `<div class="cal-slot ${cls}"><strong>${esc(match.status)}</strong><small>${esc(match.keperluan)}</small></div>`;
+          <div class="table-wrap" style="overflow-x:auto;">
+            <div style="display:grid;grid-template-columns:repeat(7,minmax(130px,1fr));gap:6px;min-width:910px;">
+              ${['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'].map(h => `<div style="padding:8px;text-align:center;font-weight:700;font-size:12px;background:var(--bg-subtle);border-radius:8px;">${h}</div>`).join('')}
+              ${cells.map(dayNum => {
+                if (!dayNum) return `<div style="min-height:105px;background:var(--bg-subtle);opacity:.35;border-radius:10px;"></div>`;
+                const dStr = _bookingMonth + '-' + String(dayNum).padStart(2, '0');
+                const dayEvs = events.filter(e => e.tgl === dStr);
+                const isToday = dStr === todayStr;
+                const defaultRuang = _selectedRuang !== 'Semua Ruangan' ? _selectedRuang : ((ruangList[0] && ruangList[0].nama) || 'Aula Utama');
+                return `
+                  <div onclick="Views.openBookSlotModal('${esc(defaultRuang)}','${dStr}','08:00 - 10:00')" style="min-height:110px;padding:8px;border-radius:10px;border:1px solid ${isToday ? 'var(--gold)' : 'var(--border-light)'};background:${isToday ? 'rgba(245,158,11,0.06)' : 'var(--bg-surface)'};cursor:pointer;display:flex;flex-direction:column;gap:4px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <strong class="tabular" style="font-size:13px;${isToday ? 'color:var(--gold);' : ''}">${dayNum}</strong>
+                      ${dayEvs.length ? `<span class="pill pill-info" style="font-size:10px;padding:1px 6px;">${dayEvs.length}</span>` : ''}
+                    </div>
+                    ${dayEvs.map(ev => {
+                      const bg = ev.status === 'Disetujui' ? 'var(--ok-bg,#dcfce7);color:var(--ok-text,#166534)' : ev.status === 'Pemeliharaan' ? 'var(--err-bg,#fee2e2);color:var(--err-text,#991b1b)' : 'var(--warn-bg,#fef3c7);color:var(--warn-text,#92400e)';
+                      return `
+                        <div style="font-size:10.5px;line-height:1.3;padding:4px 6px;border-radius:6px;background:${bg};">
+                          <strong>${esc(ev.slot)}</strong> • ${esc(ev.ruang)}<br/>
+                          <span>${esc(ev.judul)}</span><br/>
+                          <small style="opacity:.85;">${esc(ev.pemohon)} (${esc(ev.status)})</small>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                `;
               }).join('')}
-            `).join('')}
-          </div>
+            </div>
           </div>
         </div>
 
@@ -852,13 +935,17 @@ window.Views = window.Views || {};
   };
 
   window.Views.setBookingRuang = function (r) { _selectedRuang = r; App.rerenderActive(); };
-  window.Views.openBookSlotModal = function (ruang, hari, slot) {
+  window.Views.openBookSlotModal = function (ruang, tgl, slot) {
     const u = Store.user;
+    const ruangList = Store.data.fasilitas.filter(f => f.jenis === 'Ruangan');
+    const tglVal = /^\d{4}-\d{2}-\d{2}$/.test(String(tgl || '')) ? tgl : new Date().toISOString().slice(0, 10);
     App.openModal('Ajukan Booking — ' + ruang, `
-      <div style="background:var(--bg-subtle);padding:10px 12px;border-radius:8px;margin-bottom:14px;font-size:13px;">
-        <strong>✅ Slot Tersedia: ${esc(ruang)}</strong> • ${esc(hari)} • Pukul <strong>${esc(slot)}</strong>
-      </div>
-      <form id="frmBook" onsubmit="Views.confirmBooking(event,'${esc(ruang)}','${esc(hari)}','${esc(slot)}')">
+      <form id="frmBook" onsubmit="Views.confirmBooking(event)">
+        <div class="grid grid-3">
+          <div class="form-group"><label class="form-label">Ruangan *</label><select class="select" id="bkRuang">${ruangList.map(r => `<option value="${esc(r.nama)}" ${r.nama === ruang ? 'selected' : ''}>${esc(r.nama)}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Tanggal *</label><input type="date" class="input" id="bkTgl" value="${esc(tglVal)}" required /></div>
+          <div class="form-group"><label class="form-label">Jam *</label><input class="input" id="bkSlot" value="${esc(slot || '08:00 - 10:00')}" required placeholder="08:00 - 10:00"/></div>
+        </div>
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Nama Pemohon *</label><input class="input" id="bkNama" value="${esc(u ? u.nama : '')}" required placeholder="Nama penanggung jawab"/></div>
           <div class="form-group"><label class="form-label">Kategori Pemohon</label><select class="select" id="bkKatPemohon"><option ${Store.role==='Mahasiswa'?'selected':''}>Mahasiswa</option><option ${Store.role==='Dosen & Tendik'?'selected':''}>Dosen &amp; Tendik</option><option ${!u?'selected':''}>Eksternal</option></select></div>
@@ -873,8 +960,19 @@ window.Views = window.Views || {};
     `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmBook').requestSubmit()">Kirim Booking &amp; Buat Tiket</button>`);
   };
 
-  window.Views.confirmBooking = function (e, ruang, hari, slot) {
+  window.Views.confirmBooking = function (e) {
     e.preventDefault();
+    const ruang = document.getElementById('bkRuang').value;
+    const tgl = document.getElementById('bkTgl').value;
+    const slot = document.getElementById('bkSlot').value.trim();
+    const ptsSlot = slot.split(/[-–]/);
+    if (Views.findRoomConflict) {
+      const conflict = Views.findRoomConflict(ruang, tgl, (ptsSlot[0] || '').trim(), (ptsSlot[1] || '').trim());
+      if (conflict) {
+        return App.toast('Tidak bisa diajukan! ' + ruang + ' pada ' + tgl + ' (' + conflict.slot + ') sudah dipakai/diajukan oleh ' + conflict.pemohon + '.', 'err');
+      }
+    }
+    const hari = new Date(tgl + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long' });
     const nama = document.getElementById('bkNama').value.trim();
     const katP = document.getElementById('bkKatPemohon').value;
     const rawUnit = document.getElementById('bkUnit').value.trim();
@@ -884,7 +982,6 @@ window.Views = window.Views || {};
     const seq = String(Store.data.tiket.length + 150).padStart(4, '0');
     const noTiket = 'SH-2026-' + seq;
     const noAgenda = 'AG-' + seq;
-    const tgl = new Date().toISOString().slice(0, 10);
 
     const item = {
       id: 'BKG-' + seq,
@@ -955,7 +1052,7 @@ window.Views = window.Views || {};
           </div>
           <div class="page-actions">
             <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddFasilitasModal()">${icon('plus')} Tambah Ruangan / Fasilitas</button>
-            <a href="#/booking" class="btn btn-outline btn-sm">${icon('eye')} Lihat Tampilan Pemohon</a>
+            <a href="#/booking" class="btn btn-navy btn-sm">${icon('calendar-check')} Kalender Jadwal Ruangan</a>
           </div>
         </div>
 
