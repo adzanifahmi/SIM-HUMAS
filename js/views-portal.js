@@ -2660,7 +2660,11 @@ window.Views = window.Views || {};
   window.Views.applyCroppedPhoto = function () {
     const canvas = document.getElementById('profCropCanvas');
     if (!canvas || !_cropImg) return;
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    const tmp = document.createElement('canvas');
+    tmp.width = 200;
+    tmp.height = 250;
+    tmp.getContext('2d').drawImage(canvas, 0, 0, 200, 250);
+    const dataUrl = tmp.toDataURL('image/jpeg', 0.72);
     Store.updateProfileLocal({ foto_profil: dataUrl });
     App.toast('Menyimpan foto profil ke server...', 'ok');
     App.rerenderActive();

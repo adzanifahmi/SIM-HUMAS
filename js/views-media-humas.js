@@ -1040,14 +1040,18 @@
                       const newsCnt = (Store.data.berita || []).filter(b => String(b.penulis || '').toLowerCase().includes(String(sp.pic || '').toLowerCase())).length;
                       const lgStats = getMemberLoginStats(sp.pic, sp.email);
                       const usrObj = lgStats.usr || {};
-                      const fotoUrl = String(usrObj.foto_profil || '').trim();
+                      const picLow = String(sp.pic || '').trim().toLowerCase();
+                      const fallbackFotoUsr = !usrObj.foto_profil
+                        ? (Store.data.users || []).find(x => String(x.nama || '').trim().toLowerCase() === picLow && String(x.foto_profil || '').trim())
+                        : null;
+                      const fotoUrl = String(usrObj.foto_profil || (fallbackFotoUsr && fallbackFotoUsr.foto_profil) || '').trim();
                       const initials = String(sp.pic || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
                       return `
                       <tr ${canSeeStaffDetail ? `onclick="Views.openStaffDetailModal('${esc(sp.pic)}','${esc(sp.email || '')}')" style="cursor:pointer;" title="Klik untuk melihat rincian log aktivitas"` : ''}>
                         <td style="position:sticky;left:0;z-index:2;background:var(--bg-surface);box-shadow:2px 0 6px rgba(15,23,42,0.06);">
                           <div style="display:flex;align-items:center;gap:10px;">
                             ${fotoUrl ? `
-                              <img src="${esc(fotoUrl)}" alt="${esc(sp.pic)}" onclick="event.stopPropagation();App.openModal('${esc(sp.pic)}','<div style=\\'text-align:center;\\'><img src=\\'${esc(fotoUrl)}\\' style=\\'max-width:100%;max-height:70vh;border-radius:12px;object-fit:contain;\\'/></div>','<button type=\\'button\\' class=\\'btn btn-outline btn-sm\\' onclick=\\'App.closeModal()\\'>Tutup</button>')" style="width:32px;height:32px;border-radius:999px;object-fit:cover;border:1.5px solid var(--border);cursor:zoom-in;flex-shrink:0;" title="Klik untuk perbesar foto"/>
+                              <img src="${esc(fotoUrl)}" referrerpolicy="no-referrer" alt="${esc(sp.pic)}" onclick="event.stopPropagation();App.openModal('${esc(sp.pic)}','<div style=\\'text-align:center;\\'><img src=\\'${esc(fotoUrl)}\\' referrerpolicy=\\'no-referrer\\' style=\\'max-width:100%;max-height:70vh;border-radius:12px;object-fit:contain;\\'/></div>','<button type=\\'button\\' class=\\'btn btn-outline btn-sm\\' onclick=\\'App.closeModal()\\'>Tutup</button>')" style="width:32px;height:32px;border-radius:999px;object-fit:cover;border:1.5px solid var(--border);cursor:zoom-in;flex-shrink:0;" title="Klik untuk perbesar foto"/>
                             ` : `
                               <span style="width:32px;height:32px;border-radius:999px;background:var(--navy);color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${esc(initials)}</span>
                             `}
