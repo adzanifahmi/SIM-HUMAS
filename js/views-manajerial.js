@@ -792,10 +792,20 @@ window.Views = window.Views || {};
           <div class="card">
             <div class="sec-head">
               <div>
-                <h2 class="sec-title">Direktori Akun Pengguna (${d.users.length})</h2>
+                <h2 class="sec-title">Direktori Akun Pengguna (<span id="usrCountLabel">${d.users.length}</span>)</h2>
                 <div style="font-size:12.5px;color:var(--text-muted);">Kelola akun civitas, peran RBAC, reset PIN/sandi, dan hak akses admin.</div>
               </div>
               <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddUserModal()">${icon('plus')} Tambah Pengguna</button>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+              <input type="search" id="usrSearch" class="input" style="flex:1;min-width:220px;" placeholder="Cari nama, NIM/NIP, email, no. WA, atau unit/prodi..." oninput="Views.filterUserDirectory()"/>
+              <select id="usrRoleFilter" class="select" style="min-width:190px;" onchange="Views.filterUserDirectory()">
+                <option value="">Semua Peran (${d.users.length})</option>
+                ${Array.from(new Set(d.users.map(u => u.peran).filter(Boolean))).sort().map(r => {
+                  const cnt = d.users.filter(u => u.peran === r).length;
+                  return `<option value="${esc(r)}">${esc(r)} (${cnt})</option>`;
+                }).join('')}
+              </select>
             </div>
             <div class="table-wrap">
               <table class="data-table">
@@ -816,7 +826,7 @@ window.Views = window.Views || {};
                     const handle = u.nim_nip || u.id || '-';
                     const aksesLabel = u.peran === 'Super Admin' ? 'Super Admin (Penuh)' : (u.izinkan_hapus ? 'Admin + Hapus Akun' : 'Akses Standar');
                     return `
-                    <tr>
+                    <tr data-user-row data-role="${esc(u.peran || '')}" data-search="${esc(((u.nama || '') + ' ' + handle + ' ' + (u.email || '') + ' ' + (u.hp || '') + ' ' + (u.unit || '') + ' ' + (u.peran || '')).toLowerCase())}">
                       <td>
                         <div><strong>${esc(u.nama)}</strong><span class="adm-handle-pill">@${esc(handle)}</span></div>
                         <small style="display:block;color:var(--text-muted);margin-top:2px;">${esc(u.email)}</small>
@@ -1225,5 +1235,20 @@ window.Views = window.Views || {};
     API.call('admin.savePublicSettings', { LAYANAN_DESAIN_AKTIF: val }).catch(function (err) {
       if (err && err.message) App.toast(err.message, 'err');
     });
+  };
+  window.Views.filterUserDirectory = function () {
+    const q = (document.getElementById('usrSearch') && document.getElementById('usrSearch').value || '').trim().toLowerCase();
+    const role = (document.getElementById('usrRoleFilter') && document.getElementById('usrRoleFilter').value) || '';
+    const rows = document.querySelectorAll('tr[data-user-row]');
+    let shown = 0;
+    rows.forEach(function (tr) {
+      const rRole = tr.getAttribute('data-role') || '';
+      const rSearch = tr.getAttribute('data-search') || '';
+      const match = (!role || rRole === role) && (!q || rSearch.indexOf(q) !== -1);
+      tr.style.display = match ? '' : 'none';
+      if (match) shown++;
+    });
+    const lbl = document.getElementById('usrCountLabel');
+    if (lbl) lbl.textContent = String(shown);
   };
 })();
