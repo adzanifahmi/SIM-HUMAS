@@ -12,8 +12,25 @@ window.Views = window.Views || {};
 
   function rp(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
 
-  // Generator SVG QR Code Deterministik Ringan (zero external CDN)
+  // Generator SVG QR Code Asli (qrcode-generator, js/vendor/qrcode.min.js) — bisa dipindai kamera HP
   function makeQrSvg(code) {
+    try {
+      if (typeof qrcode === 'function') {
+        const qr = qrcode(0, 'M');
+        qr.addData(String(code));
+        qr.make();
+        const n = qr.getModuleCount();
+        const q = 2;
+        let d = '';
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            if (qr.isDark(r, c)) d += `M${c + q},${r + q}h1v1h-1z`;
+          }
+        }
+        const vb = n + q * 2;
+        return `<svg width="168" height="168" viewBox="0 0 ${vb} ${vb}" shape-rendering="crispEdges" style="background:#fff;padding:6px;border:1px solid var(--border);border-radius:10px;"><path d="${d}" fill="#0B2945"/></svg>`;
+      }
+    } catch (e) {}
     let hash = 2166136261;
     for (let i = 0; i < code.length; i++) {
       hash ^= code.charCodeAt(i);
@@ -331,8 +348,14 @@ window.Views = window.Views || {};
   };
 
   window.Views.handleScannedAsetCode = function (raw) {
-    const code = String(raw || '').trim().toUpperCase();
-    if (!code) return App.toast('Masukkan atau pindai kode aset terlebih dahulu.', 'warn');
+    const rawStr = String(raw || '').trim();
+    if (!rawStr) return App.toast('Masukkan atau pindai kode aset terlebih dahulu.', 'warn');
+    const kirMatch = rawStr.match(/#\/kir\/(.+)$/i) || rawStr.match(/^KIR:(.+)$/i);
+    if (kirMatch) {
+      Views.closeSarprasCamModal();
+      return Views.openRoomQrModal(decodeURIComponent(kirMatch[1].trim()));
+    }
+    const code = rawStr.toUpperCase();
     const found = (Store.data.inventaris || []).find(function (a) {
       return String(a.kode_aset || '').toUpperCase() === code;
     });
@@ -632,8 +655,8 @@ window.Views = window.Views || {};
           </div>
         ` : ''}
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Nama Barang *</label><input class="input" id="asNama" required value="${esc(ai.nama || '')}" placeholder="Contoh: Kamera Sony A6000"/></div>
-          <div class="form-group"><label class="form-label">Merk / Tipe / No. Seri *</label><input class="input" id="asSeri" required value="${esc(ai.merk_seri || '')}" placeholder="Contoh: Sony ILCE-6000 / SN-8821"/></div>
+          <div class="form-group"><label class="form-label">Nama Barang *</label><input class="input" id="asNama" required value="${esc(ai.nama || '')}" placeholder="Contoh: Kursi Kuliah / Kamera Sony" oninput="Views.autoDetectAsetCategory(this.value)"/></div>
+          <div class="form-group"><label class="form-label">Merk / Tipe / No. Seri (Opsional)</label><input class="input" id="asSeri" value="${esc(ai.merk_seri || '')}" placeholder="Contoh: Chitose / Sony ILCE-6000"/></div>
         </div>
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Kategori *</label><select class="select" id="asKat">${katOpts.map(k => `<option ${ai.kategori === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
@@ -667,6 +690,22 @@ window.Views = window.Views || {};
         <div class="form-group"><label class="form-label">Penanggung Jawab *</label><input class="input" id="asPj" required value="${esc((Store.user && Store.user.nama) || 'Staf Sarpras')}"/></div>
       </form>
     `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmAset').requestSubmit()">Simpan &amp; Buat QR</button>`);
+  };
+
+  window.Views.autoDetectAsetCategory = function (nama) {
+    const sel = document.getElementById('asKat');
+    if (!sel) return;
+    const t = String(nama || '').toLowerCase();
+    if (!t) return;
+    let pick = '';
+    if (/\b(kursi|meja|lemari|rak|papan|whiteboard|bangku|sofa|kabinet|loker|mimbar|podium)\b/.test(t)) pick = 'Furnitur Kantor';
+    else if (/\b(ac|kipas|pendingin|exhaust|fan)\b/.test(t)) pick = 'Pendingin Ruangan';
+    else if (/\b(kamera|mic|mikrofon|speaker|audio|tripod|lensa|proyektor|lcd|sound|mixer|tv|videotron)\b/.test(t)) pick = 'Audio Visual';
+    else if (/\b(mobil|motor|kendaraan|sepeda|avanza|innova)\b/.test(t)) pick = 'Kendaraan & Operasional';
+    else if (/\b(laptop|pc|komputer|printer|scanner|router|switch|wifi|lampu|kabel|monitor|ups|server)\b/.test(t)) pick = 'Elektronik & IT';
+    if (pick && Array.from(sel.options).some(o => o.value === pick || o.text === pick)) {
+      sel.value = pick;
+    }
   };
 
   window.Views.saveNewAset = function (e) {
@@ -1304,29 +1343,63 @@ window.Views = window.Views || {};
     `;
   };
 
-  window.Views.openRoomQrModal = function (roomName) {
+  function buildKirDocumentHtml(roomName, kirUrl) {
+    const roomObj = (Store.data.fasilitas || []).find(f => String(f.nama || '').trim().toLowerCase() === String(roomName || '').trim().toLowerCase());
     const items = (Store.data.inventaris || []).filter(a => String(a.lokasi || '').trim().toLowerCase() === String(roomName || '').trim().toLowerCase());
     const totalUnit = items.reduce((s, a) => s + Math.max(1, Number(a.jumlah || 1)), 0);
-    App.openModal('Kartu Inventaris Ruangan (KIR) — ' + roomName, `
-      <div id="kirPrintArea" style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;">
-        <div style="text-align:center;flex-shrink:0;">
-          ${qrSvg('KIR:' + roomName)}
-          <div style="font-size:11px;font-weight:700;margin-top:6px;">KIR • ${esc(roomName)}</div>
+    const kampus = (Store.data.settings && Store.data.settings.NAMA_KAMPUS) || 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
+    const lastAudit = items.map(a => a.last_opname).filter(Boolean).sort().pop() || 'Belum diaudit';
+    return `
+      <div id="kirPrintArea" style="padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:2px solid #0B2945;padding-bottom:12px;margin-bottom:14px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--gold);text-transform:uppercase;">KARTU INVENTARIS RUANGAN (KIR) RESMI</div>
+            <h2 style="margin:2px 0 4px;font-size:18px;">Ruangan: ${esc(roomName)}</h2>
+            <small style="color:var(--text-secondary);display:block;">${esc(kampus)} • ${esc((roomObj && roomObj.lokasi) || 'Gedung Kampus')} • Kapasitas: ${esc((roomObj && roomObj.kapasitas) || '-')} org</small>
+            <small style="color:var(--text-muted);display:block;">Audit Terakhir: ${esc(lastAudit)}</small>
+          </div>
+          <div style="text-align:center;flex-shrink:0;">
+            ${makeQrSvg(kirUrl)}
+            <div style="font-size:10px;font-weight:700;margin-top:4px;">Scan QR untuk Dokumen KIR</div>
+          </div>
         </div>
-        <div style="flex:1;min-width:220px;">
-          <strong style="font-size:14px;display:block;margin-bottom:6px;">Daftar Barang Terpasang (${items.length} Jenis • ${totalUnit} Unit)</strong>
-          ${items.length ? `
-            <table class="data-table" style="font-size:12px;">
-              <thead><tr><th>Barang</th><th>Qty</th><th>Kondisi</th></tr></thead>
+        <strong style="font-size:13.5px;display:block;margin-bottom:8px;">Daftar Inventaris Terpasang (${items.length} Jenis • ${totalUnit} Unit)</strong>
+        ${items.length ? `
+          <div class="table-wrap">
+            <table class="data-table" style="font-size:12.5px;">
+              <thead><tr><th>No</th><th>Kode Aset</th><th>Nama Barang</th><th>Jumlah</th><th>Kondisi</th><th>Penanggung Jawab</th></tr></thead>
               <tbody>
-                ${items.map(a => `<tr><td>${esc(a.nama)}</td><td class="tabular"><strong>${Math.max(1, Number(a.jumlah || 1))}</strong></td><td>${pill(a.kondisi)}</td></tr>`).join('')}
+                ${items.map((a, idx) => `<tr><td class="tabular">${idx + 1}</td><td class="tabular">${esc(a.kode_aset)}</td><td><strong>${esc(a.nama)}</strong></td><td class="tabular"><strong>${Math.max(1, Number(a.jumlah || 1))} Unit</strong></td><td>${pill(a.kondisi)}</td><td>${esc(a.penanggung_jawab || '-')}</td></tr>`).join('')}
               </tbody>
             </table>
-          ` : '<p style="color:var(--text-muted);font-size:12.5px;">Belum ada barang inventaris di ruangan ini.</p>'}
+          </div>
+        ` : '<p style="color:var(--text-muted);font-size:13px;">Belum ada barang inventaris ditempatkan di ruangan ini.</p>'}
+      </div>
+    `;
+  }
+
+  window.Views.kir = function () {
+    const raw = (location.hash.split('/')[2] || '').split('?')[0];
+    const roomName = decodeURIComponent(raw || '').trim() || 'Ruangan';
+    const kirUrl = location.origin + location.pathname + '#/kir/' + encodeURIComponent(roomName);
+    return `
+      <div class="container" style="padding-top:20px;padding-bottom:32px;">
+        <div class="card">
+          ${buildKirDocumentHtml(roomName, kirUrl)}
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;border-top:1px solid var(--border-light);padding-top:12px;">
+            <a href="#/kelola-fasilitas" class="btn btn-outline btn-sm">Kembali</a>
+            <button type="button" class="btn btn-gold btn-sm" onclick="window.print()">${icon('printer')} Cetak Dokumen KIR</button>
+          </div>
         </div>
       </div>
-    `, `
+    `;
+  };
+
+  window.Views.openRoomQrModal = function (roomName) {
+    const kirUrl = location.origin + location.pathname + '#/kir/' + encodeURIComponent(roomName);
+    App.openModal('Kartu Inventaris Ruangan (KIR) — ' + roomName, buildKirDocumentHtml(roomName, kirUrl), `
       <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
+      <a href="#/kir/${encodeURIComponent(roomName)}" onclick="App.closeModal()" class="btn btn-outline btn-sm">Buka Halaman Resmi</a>
       <button type="button" class="btn btn-gold btn-sm" onclick="window.print()">${icon('printer')} Cetak KIR</button>
     `, 'modal-lg');
   };
