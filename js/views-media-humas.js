@@ -4932,18 +4932,31 @@
           });
         });
         if (API.isLive && Store.isInternal()) {
-          stale.forEach(function (item) {
-            API.call('kegiatan.update', { id: item.id, nama: item.nama, kategori: item.kategori, status: item.status, tanggal: item.tanggal, lokasi: item.lokasi }).catch(function () {});
-          });
+          // Jalankan berurutan & senyap (maks 3 per sesi) agar tidak memicu antrean paralel ke GAS
+          (async function () {
+            for (const item of stale.slice(0, 3)) {
+              try {
+                await API.call('kegiatan.update', { id: item.id, nama: item.nama, kategori: item.kategori, status: item.status, tanggal: item.tanggal, lokasi: item.lokasi }, { silent: true });
+              } catch (e) {}
+            }
+          })();
         }
       }
     }
     if (_autoSyncedBeritaDates || !API.isLive || !Store.isInternal()) return;
+    // Hanya sinkronkan tanggal berita saat berada di modul Humas Center & maksimal 1x per 12 jam
+    const hashRoute = String(window.location.hash || '').toLowerCase();
+    if (hashRoute.indexOf('humas') === -1) return;
+    try {
+      const lastSync = Number(localStorage.getItem('simhumas:berita_sync_at') || '0');
+      if (lastSync && (Date.now() - lastSync) < 12 * 60 * 60 * 1000) return;
+    } catch (e) {}
     const list = (Store.data && Store.data.berita) || [];
     const needsSync = list.some(b => /^https?:\/\//i.test(String(b.isi || '')) && (!b.tgl_terbit || b.tgl_terbit === '2020-01-01' || b.tgl_terbit === '2026-12-14'));
     if (!needsSync) return;
     _autoSyncedBeritaDates = true;
-    API.call('berita.syncDates', {}).then(function (res) {
+    try { localStorage.setItem('simhumas:berita_sync_at', String(Date.now())); } catch (e) {}
+    API.call('berita.syncDates', {}, { silent: true }).then(function (res) {
       if (res && res.success && res.data && res.data.updated > 0) {
         API.revalidateIfStale(true);
       }

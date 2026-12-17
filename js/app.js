@@ -134,7 +134,7 @@
     if ((route === 'servicedesk' || route === 'beranda') && _activeParams && _activeParams.scroll === 'layanan' && Views.scrollToServices) {
       setTimeout(function () { Views.scrollToServices(); }, 120);
     }
-    if ((route === 'servicedesk' || route === 'beranda' || route === 'humas') && Views.autoSyncBeritaDatesIfNeeded) Views.autoSyncBeritaDatesIfNeeded();
+    if (route === 'humas' && Views.autoSyncBeritaDatesIfNeeded) Views.autoSyncBeritaDatesIfNeeded();
     if (route === 'login' && Views.initGoogleSignIn) Views.initGoogleSignIn();
     if (route === 'ajukan' && Views.onFormJenisChange) Views.onFormJenisChange();
     if (route === 'tiket' && Views.renderTiketRows) Views.renderTiketRows();
@@ -811,7 +811,7 @@
         if (document.visibilityState === 'visible') {
           API.checkRealtimeSync();
         }
-      }, 15000);
+      }, 45000);
       window.addEventListener('focus', function () { API.checkRealtimeSync(); });
       window.addEventListener('online', function () { API.checkRealtimeSync(); });
       document.addEventListener('visibilitychange', function () {

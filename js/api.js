@@ -70,9 +70,9 @@
   }
 
   async function fetchGAS(payload, isWrite, silentBg) {
-    const isBulkSync = payload && payload.action === 'berita.syncDates';
-    const timeoutMs = isBulkSync ? 55000 : (isWrite ? 45000 : 25000);
-    const maxRetry = isBulkSync ? 0 : 2;
+    const isBulkSync = payload && (payload.action === 'berita.syncDates' || payload.action === 'auth.pingVisit');
+    const timeoutMs = isBulkSync ? 25000 : (isWrite ? 45000 : 25000);
+    const maxRetry = (isBulkSync || silentBg) ? 0 : 2;
     let lastErr = null;
 
     for (let attempt = 0; attempt <= maxRetry; attempt++) {
@@ -110,7 +110,8 @@
         const isAbort = err && (err.name === 'AbortError' || String(err.message || '').indexOf('aborted') !== -1);
         lastErr = isAbort ? new Error('Server GAS sedang sibuk, silakan coba sesaat lagi.') : err;
         if (attempt < maxRetry) {
-          await new Promise(function (r) { setTimeout(r, 700 * (attempt + 1)); });
+          const jitter = Math.floor(Math.random() * 500);
+          await new Promise(function (r) { setTimeout(r, 900 * (attempt + 1) + jitter); });
         }
       }
     }
@@ -239,29 +240,34 @@
       if (!isLive) return localHandler(action, data || {});
 
       if (!isRead) {
-        _writeEpoch++;
-        window.__pendingWrites = (window.__pendingWrites || 0) + 1;
-        this._lastWriteAt = Date.now();
+        const isBgNonBlocking = (action === 'berita.syncDates' || action === 'auth.pingVisit');
+        if (!isBgNonBlocking) {
+          _writeEpoch++;
+          window.__pendingWrites = (window.__pendingWrites || 0) + 1;
+          this._lastWriteAt = Date.now();
+        }
         try {
           const writeRes = await fetchGAS({
             action: action,
             data: data || {},
             token: Store.token,
             reqId: makeReqId()
-          }, true, silentBg);
-          if (writeRes && writeRes.success && action !== 'media.aiGenerate') {
+          }, true, silentBg || isBgNonBlocking);
+          if (writeRes && writeRes.success && action !== 'media.aiGenerate' && !isBgNonBlocking) {
             _lastSyncAt = Date.now();
             this._lastWriteAt = Date.now();
           }
           return writeRes;
         } catch (err) {
-          if (window.App && typeof window.App.toast === 'function' && !/^auth\./i.test(action)) {
+          if (window.App && typeof window.App.toast === 'function' && !/^auth\./i.test(action) && !silentBg && !isBgNonBlocking) {
             window.App.toast('Gagal menyimpan ke server: ' + (err && err.message ? err.message : 'Koneksi terputus'), 'err');
           }
           throw err;
         } finally {
-          this._lastWriteAt = Date.now();
-          window.__pendingWrites = Math.max(0, (window.__pendingWrites || 1) - 1);
+          if (!isBgNonBlocking) {
+            this._lastWriteAt = Date.now();
+            window.__pendingWrites = Math.max(0, (window.__pendingWrites || 1) - 1);
+          }
         }
       }
 
@@ -278,18 +284,27 @@
       return p;
     },
 
-    // Real-time version check + SWR Background Sync
+    // Real-time version check + SWR Background Sync (dengan dedup & cooldown 10 detik anti-banjir GAS)
     checkRealtimeSync: async function () {
       if (!isLive || !navigator.onLine) return;
+      if (this._checkingSync) return;
       if ((window.__pendingWrites || 0) > 0) return;
-      if (this._lastWriteAt && (Date.now() - this._lastWriteAt) < 6000) return;
+      const now = Date.now();
+      if (this._lastWriteAt && (now - this._lastWriteAt) < 6000) return;
+      if (this._lastVersionCheckAt && (now - this._lastVersionCheckAt) < 10000) return;
+      this._checkingSync = true;
+      this._lastVersionCheckAt = now;
       const epochAtStart = _writeEpoch;
+      const ctrl = new AbortController();
+      const timer = setTimeout(function () { ctrl.abort(); }, 10000);
       try {
         const resp = await fetch(GAS_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'public.version', data: {}, token: Store.token })
+          body: JSON.stringify({ action: 'public.version', data: {}, token: Store.token }),
+          signal: ctrl.signal
         });
+        clearTimeout(timer);
         if (epochAtStart !== _writeEpoch) return;
         const res = await resp.json();
         if (res && res.success && res.data && res.data.v) {
@@ -300,7 +315,11 @@
             this._lastVer = String(res.data.v);
           }
         }
-      } catch (e) {}
+      } catch (e) {
+        clearTimeout(timer);
+      } finally {
+        this._checkingSync = false;
+      }
     },
 
     // SWR Background Sync: tidak pernah memblokir tampilan
