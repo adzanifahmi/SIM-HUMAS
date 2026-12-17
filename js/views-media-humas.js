@@ -22,7 +22,7 @@
   };
   const STATUS_LIST = ['draft', 'in_progress', 'content_done', 'revision', 'scheduled', 'published'];
   const CAMP_STATUS_LABELS = { active: 'Aktif', draft: 'Persiapan', paused: 'Dijeda', done: 'Selesai' };
-  const RES_CATS = ['AI Prompt', 'Copywriting Formula', 'Hook & CTA', 'Reference / Inspiration', 'Template & Checklist', 'Learning Material', 'Brand Profile', 'Other'];
+  const RES_CATS = ['AI Prompt', 'Hook & Copywriting', 'Template & Checklist', 'Referensi Konten', 'Lainnya'];
   const VOICE_TONES = ['santai', 'profesional', 'hangat', 'humoris', 'tegas', 'edukatif'];
 
   function md() {
@@ -2328,7 +2328,7 @@
             <p class="page-sub">Simpan catatan, AI prompt, formula copywriting, brand profile, serta repositori aset media kampus.</p>
           </div>
           <div class="page-actions">
-            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openResourceModal()">${icon('plus')} Tambah Resource</button>
+            ${_resTab === 'dam' ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openDamAssetModal()">${icon('plus')} Tambah Digital Aset</button>` : `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openResourceModal()">${icon('plus')} Tambah Resource</button>`}
           </div>
         </div>
 
@@ -4041,13 +4041,20 @@
 
   window.Views.openResourceModal = function (id) {
     const cur = id ? (md().resources || []).find(x => x.id === id) : null;
-    const r = cur || { id: '', title: '', type: 'Notes', resourceType: 'AI Prompt', content: '', url: '', tags: '', favorite: false };
+    const r = cur || { id: '', title: '', type: 'Notes', resourceType: RES_CATS[0], content: '', url: '', tags: '', favorite: false };
+    const u = Store.user || {};
+    const meNama = String(u.nama || '').trim().toLowerCase();
+    const meEmail = String(u.email || '').trim().toLowerCase();
+    const isAuthor = !cur || (!r.created_by && !r.created_by_email) ||
+      (r.created_by_email && meEmail && String(r.created_by_email).toLowerCase() === meEmail) ||
+      (r.created_by && meNama && String(r.created_by).trim().toLowerCase() === meNama);
+    const canDelRes = cur && (isAuthor || ['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role));
     App.openModal(cur ? 'Edit Resource' : 'Resource Baru', `
       <form id="frmPvRes" onsubmit="Views.savePvResource(event, '${esc(r.id)}')">
         <div class="grid grid-2">
           <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Judul *</label><input class="input" id="rsTitle" required value="${esc(r.title)}"/></div>
-          <div class="form-group"><label class="form-label">Tipe</label><select class="select" id="rsType"><option ${r.type === 'Notes' ? 'selected' : ''}>Notes</option><option ${r.type === 'Resources' ? 'selected' : ''}>Resources</option></select></div>
-          <div class="form-group"><label class="form-label">Kategori Resource</label><select class="select" id="rsCat">${RES_CATS.map(c => `<option ${r.resourceType === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Tipe</label><select class="select" id="rsType"><option value="Notes" ${r.type === 'Notes' ? 'selected' : ''}>Catatan / Prompt</option><option value="Resources" ${r.type === 'Resources' ? 'selected' : ''}>Referensi / Link</option></select></div>
+          <div class="form-group"><label class="form-label">Kategori</label><select class="select" id="rsCat">${RES_CATS.map(c => `<option ${r.resourceType === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
           <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Isi / Catatan / Formula</label><textarea class="textarea" id="rsContent" rows="4">${esc(r.content)}</textarea></div>
           <div class="form-group"><label class="form-label">URL (Opsional)</label><input class="input" id="rsUrl" value="${esc(r.url)}" placeholder="https://..."/></div>
           <div class="form-group"><label class="form-label">Tags (pisahkan koma)</label><input class="input" id="rsTags" value="${esc(r.tags)}" placeholder="hook, reels, kampus"/></div>
@@ -4055,10 +4062,58 @@
         </div>
       </form>
     `, `
-      ${cur ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.deletePvResource('${esc(cur.id)}')">Hapus</button>` : ''}
+      ${canDelRes ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.deletePvResource('${esc(cur.id)}')">Hapus</button>` : ''}
       <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
       <button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmPvRes').requestSubmit()">Simpan Resource</button>
     `);
+  };
+
+  window.Views.openDamAssetModal = function () {
+    App.openModal('Tambah Digital Aset Kampus', `
+      <form id="frmDamAsset" onsubmit="Views.saveDamAsset(event)">
+        <div class="form-group"><label class="form-label">Nama Aset / Folder *</label><input class="input" id="dmJudul" required placeholder="Contoh: Dokumentasi Wisuda 2026 / Logo Resmi PNG"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Kategori *</label><select class="select" id="dmKat"><option>Bank Foto Kegiatan</option><option>Bank Video</option><option>Logo Resmi Kampus</option><option>Template Desain</option></select></div>
+          <div class="form-group"><label class="form-label">Tipe Tampilan *</label><select class="select" id="dmFmt"><option value="Folder">Folder / Koleksi (Banyak File)</option><option value="File">File Spesifik (Lihat &amp; Download)</option></select></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Link Google Drive / File *</label><input type="url" class="input" id="dmUrl" required placeholder="https://drive.google.com/..."/></div>
+          <div class="form-group"><label class="form-label">Jumlah Item / Keterangan</label><input class="input" id="dmJml" placeholder="Contoh: 24 foto / 12 MB"/></div>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmDamAsset').requestSubmit()">Simpan Aset</button>`);
+  };
+
+  window.Views.saveDamAsset = function (e) {
+    e.preventDefault();
+    const fmt = document.getElementById('dmFmt').value;
+    const jml = document.getElementById('dmJml').value.trim();
+    const item = {
+      id: 'DAM-' + Date.now().toString(36).toUpperCase(),
+      judul: document.getElementById('dmJudul').value.trim(),
+      kategori: document.getElementById('dmKat').value,
+      format: fmt,
+      file_url: document.getElementById('dmUrl').value.trim(),
+      jumlah_item: fmt === 'Folder' ? (jml || 'Koleksi') : '',
+      ukuran: fmt === 'File' ? jml : ''
+    };
+    Store.mutate(function (s) {
+      if (!Array.isArray(s.asetDigital)) s.asetDigital = [];
+      s.asetDigital.unshift(item);
+    });
+    _resTab = 'dam';
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Digital aset disimpan!', 'ok');
+    API.call('dam.create', item).catch(function () {});
+  };
+
+  window.Views.deleteDamAsset = function (id) {
+    if (!Store.canDelete()) return App.toast('Hanya Admin Darurat / Kepala Unit yang dapat menghapus digital aset.', 'err');
+    if (!confirm('Hapus digital aset ini?')) return;
+    Store.mutate(function (s) { s.asetDigital = (s.asetDigital || []).filter(x => x.id !== id); });
+    App.rerenderActive();
+    App.toast('Digital aset dihapus.', 'ok');
   };
 
   window.Views.savePvResource = function (e, existId) {
@@ -4588,7 +4643,7 @@
                 <div>
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                     ${pill(b.status)}
-                    <small style="color:var(--text-muted);">${esc(b.tgl_terbit)}</small>
+                    <div style="display:flex;align-items:center;gap:6px;"><small style="color:var(--text-muted);">${esc(b.tgl_terbit)}</small>${Store.canDelete() ? `<button type="button" class="btn btn-danger-outline btn-xs" style="padding:2px 7px;line-height:1;" title="Hapus Berita" onclick="Views.deleteBerita('${esc(b.id)}')">×</button>` : ''}</div>
                   </div>
                   <h3 style="margin:0 0 8px;font-size:16px;">${esc(b.judul)}</h3>
                   <p style="margin:0;font-size:13px;color:var(--text-secondary);">${esc(b.ringkasan)}</p>
@@ -4691,6 +4746,15 @@
       }
     }).catch(function () {});
   };
+  window.Views.deleteBerita = function (id) {
+    if (!Store.canDelete()) return App.toast('Hanya Admin Darurat / Kepala Unit yang dapat menghapus rilis berita.', 'err');
+    if (!confirm('Hapus permanen rilis berita ini?')) return;
+    Store.mutate(function (s) { s.berita = (s.berita || []).filter(x => x.id !== id); });
+    App.rerenderActive();
+    App.toast('Rilis berita dihapus.', 'ok');
+    API.call('berita.delete', { id: id }).catch(function () {});
+  };
+
   window.Views.publishBerita = function (id) {
     Store.mutate(function (s) {
       const b = s.berita.find(x => x.id === id);
