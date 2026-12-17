@@ -4124,14 +4124,14 @@
           jumlah_item: '1 file'
         };
         Store.mutate(function (s) {
-          if (!Array.isArray(s.asetDigital)) s.asetDigital = [];
-          s.asetDigital.unshift(item);
+          if (!Array.isArray(s.dam)) s.dam = [];
+          s.dam.unshift(item);
         });
         App.rerenderActive();
         API.call('dam.create', Object.assign({}, item, { file_url: '', fileBase64: b64, fileName: f.name, fileMime: f.type || 'application/octet-stream' })).then(function (res) {
           if (res && res.success && res.data && res.data.file_url) {
             Store.mutate(function (s) {
-              const found = (s.asetDigital || []).find(x => x.id === item.id);
+              const found = (s.dam || []).find(x => x.id === item.id);
               if (found) found.file_url = res.data.file_url;
             });
           }
@@ -4150,8 +4150,8 @@
       ukuran: fmt === 'File' ? jml : ''
     };
     Store.mutate(function (s) {
-      if (!Array.isArray(s.asetDigital)) s.asetDigital = [];
-      s.asetDigital.unshift(item);
+      if (!Array.isArray(s.dam)) s.dam = [];
+      s.dam.unshift(item);
     });
     App.rerenderActive();
     App.toast('Digital aset disimpan!', 'ok');
@@ -4163,7 +4163,7 @@
   window.Views.deleteDamAsset = function (id) {
     if (!Store.canDelete()) return App.toast('Hanya Admin Darurat / Kepala Unit yang dapat menghapus digital aset.', 'err');
     if (!confirm('Hapus digital aset ini?')) return;
-    Store.mutate(function (s) { s.asetDigital = (s.asetDigital || []).filter(x => x.id !== id); });
+    Store.mutate(function (s) { s.dam = (s.dam || []).filter(x => x.id !== id); });
     App.rerenderActive();
     App.toast('Digital aset dihapus.', 'ok');
     API.call('dam.delete', { id: id }).catch(function () {});
