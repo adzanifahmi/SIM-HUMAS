@@ -438,6 +438,8 @@ button { cursor: pointer; }
   left: 0;
   z-index: 70;
   height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
   overflow: hidden;
   flex-direction: column;
 }
@@ -447,10 +449,13 @@ button { cursor: pointer; }
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 .sb-nav-scroll {
-  flex: 1;
+  flex: 1 1 0%;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   padding: 8px 12px 16px;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
@@ -464,7 +469,7 @@ button { cursor: pointer; }
   padding: 10px 12px 14px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
-@media (min-width: 901px) {
+@media (min-width: 1025px) {
   body.mode-admin-shell { padding-left: 256px; }
   body.mode-admin-shell .admin-sidebar { display: flex; }
 }
@@ -571,6 +576,7 @@ body.mode-admin-shell .grid > * { min-width: 0; }
 .spa-view { display: none; animation: fadeQuick 130ms ease-out; }
 .spa-view.active { display: block; }
 @media (max-width: 1024px) {
+  body.mode-admin-shell { padding-left: 0; }
   body.mode-admin-shell .admin-sidebar { display: none; }
   body.mode-admin-shell .app-main { padding: 20px 16px 48px; }
 }
@@ -1248,6 +1254,9 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   left: -300px;
   width: 280px;
   height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
   background: var(--bg-surface);
   z-index: 110;
   transition: left 180ms ease;
@@ -1258,13 +1267,30 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
 .mobile-drawer.open { left: 0; }
 .drawer-header {
   height: 60px;
+  flex-shrink: 0;
   padding: 0 16px;
   border-bottom: 1px solid var(--border-light);
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.drawer-body { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.drawer-body {
+  flex: 1 1 0%;
+  min-height: 0;
+  padding: 12px 12px 24px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.drawer-body .drop-item,
+.drawer-body hr {
+  flex-shrink: 0;
+}
 
 /* --- RESPONSIVE --- */
 @media (max-width: 1024px) {

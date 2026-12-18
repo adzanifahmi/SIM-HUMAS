@@ -72,8 +72,10 @@
                 el.classList.contains('modal-backdrop') ||
                 el.classList.contains('modal-card') ||
                 el.classList.contains('modal-body') ||
+                el.classList.contains('admin-sidebar') ||
                 el.classList.contains('sb-nav-scroll') ||
                 el.classList.contains('mobile-drawer') ||
+                el.classList.contains('drawer-body') ||
                 el.classList.contains('pv-chat-box')
               )) return true;
               try {
