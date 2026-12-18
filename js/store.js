@@ -34,7 +34,7 @@
   const ADMIN_SHELL_ROUTES = [
     'admin-dashboard', 'dasbor', 'tiket',
     'media', 'media-kalender', 'media-toolkit', 'ai-assistant', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'humas',
-    'inventaris', 'kelola-fasilitas', 'maintenance', 'procurement',
+    'inventaris', 'kelola-fasilitas', 'booking', 'maintenance', 'procurement',
     'manajemen', 'arsip', 'laporan', 'admin', 'verifikasi'
   ];
 

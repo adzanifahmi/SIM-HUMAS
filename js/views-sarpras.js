@@ -282,6 +282,7 @@ window.Views = window.Views || {};
             ${isEmergencyAdminUser() ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.resetAllAset()" title="Khusus Admin Darurat: Hapus semua data inventaris &amp; ruangan untuk impor ulang">${icon('trash')} Reset Aset</button>` : ''}
             <button type="button" class="btn btn-outline btn-sm" onclick="Views.openImportAsetModal()">${icon('upload')} Impor Excel / CSV</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="App.exportCSV('inventaris-aset.csv', Store.data.inventaris)">${icon('download')} Ekspor Excel / CSV</button>
+            <button type="button" class="btn btn-navy btn-sm" onclick="Views.exportInventarisPdf()">${icon('printer')} Ekspor Laporan PDF</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="if(window.SimTour)SimTour.start('sarpras')">${icon('sparkles')} Tur Panduan</button>
             <button type="button" class="btn btn-navy btn-sm" onclick="Views.openStockOpnameModal()">${icon('check-square')} Mulai Stock Opname</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="Views.openCameraAddAsetModal()">${icon('camera')} Input via Kamera</button>
@@ -475,6 +476,133 @@ window.Views = window.Views || {};
 
       </div>
     `;
+  };
+
+  window.Views.exportInventarisPdf = function () {
+    const list = Store.data.inventaris || [];
+    if (!list.length) return App.toast('Belum ada data aset untuk diekspor ke PDF.', 'warn');
+    const qtyOf = function (a) { return Math.max(1, Number(a.jumlah || 1)); };
+    const totalUnit = list.reduce((s, a) => s + qtyOf(a), 0);
+    const totalNilai = list.reduce((s, a) => s + (Number(a.harga || 0) * qtyOf(a)), 0);
+    const baikList = list.filter(a => a.kondisi === 'Baik');
+    const ringanList = list.filter(a => a.kondisi === 'Rusak Ringan' || a.kondisi === 'Rusak Sedang');
+    const beratList = list.filter(a => a.kondisi === 'Rusak Berat');
+    const sumUnit = arr => arr.reduce((s, a) => s + qtyOf(a), 0);
+    const sumNilai = arr => arr.reduce((s, a) => s + (Number(a.harga || 0) * qtyOf(a)), 0);
+    const uBaik = sumUnit(baikList), uRingan = sumUnit(ringanList), uBerat = sumUnit(beratList);
+    const nBaik = sumNilai(baikList), nRingan = sumNilai(ringanList), nBerat = sumNilai(beratList);
+    const pct = n => totalUnit ? ((n / totalUnit) * 100).toFixed(1) : '0.0';
+
+    const roomMap = {};
+    const yrMap = {};
+    list.forEach(function (a) {
+      const q = qtyOf(a);
+      const val = Number(a.harga || 0) * q;
+      const rm = String(a.lokasi || '-').trim() || '-';
+      if (!roomMap[rm]) roomMap[rm] = { ruang: rm, jenis: 0, unit: 0, baik: 0, rusak: 0, nilai: 0 };
+      roomMap[rm].jenis += 1;
+      roomMap[rm].unit += q;
+      if (a.kondisi === 'Baik') roomMap[rm].baik += q;
+      else roomMap[rm].rusak += q;
+      roomMap[rm].nilai += val;
+
+      const yr = Number(a.tahun || 0);
+      if (yr >= 2000 && yr <= 2035) {
+        if (!yrMap[yr]) yrMap[yr] = { tahun: yr, jenis: 0, unit: 0, nilai: 0 };
+        yrMap[yr].jenis += 1;
+        yrMap[yr].unit += q;
+        yrMap[yr].nilai += val;
+      }
+    });
+    const roomRows = Object.keys(roomMap).map(k => roomMap[k]).sort((a, b) => b.nilai - a.nilai);
+    const yrRows = Object.keys(yrMap).map(k => yrMap[k]).sort((a, b) => a.tahun - b.tahun);
+    const rusakRows = ringanList.concat(beratList);
+    const kampus = (Store.data.settings && Store.data.settings.NAMA_KAMPUS) || 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
+    const unitName = (Store.data.settings && Store.data.settings.NAMA_UNIT) || 'Unit Media, Humas & Sarana Prasarana';
+    const tglCetak = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+
+    const win = window.open('', '_blank', 'width=980,height=780');
+    if (!win) return App.toast('Pop-up diblokir browser. Izinkan pop-up untuk mencetak Laporan PDF.', 'warn');
+    win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Laporan Eksekutif Aset — ${esc(kampus)}</title>
+    <style>
+      @page { size: A4 portrait; margin: 14mm 14mm; }
+      body { font-family: 'Segoe UI', Arial, sans-serif; color: #0F172A; margin: 0; padding: 18px; font-size: 11px; line-height: 1.45; }
+      .kop { border-bottom: 3px solid #0B2945; padding-bottom: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; }
+      .kop h1 { margin: 2px 0; font-size: 17px; color: #0B2945; }
+      .kop .eyebrow { font-size: 10px; font-weight: 700; color: #854D0E; text-transform: uppercase; letter-spacing: .06em; }
+      .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+      .kpi { border: 1px solid #CBD5E1; border-radius: 8px; padding: 8px 10px; background: #F8FAFC; }
+      .kpi.dark { background: #0B2945; color: #FFFFFF; border-color: #0B2945; }
+      .kpi small { display: block; font-size: 9.5px; opacity: .8; text-transform: uppercase; }
+      .kpi strong { display: block; font-size: 15px; margin-top: 2px; }
+      h2 { font-size: 12.5px; color: #0B2945; border-left: 3px solid #D97706; padding-left: 8px; margin: 14px 0 6px; }
+      table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+      th, td { border: 1px solid #CBD5E1; padding: 5px 7px; text-align: left; font-size: 10.5px; }
+      th { background: #F1F5F9; font-weight: 700; color: #0B2945; }
+      .num { text-align: right; font-variant-numeric: tabular-nums; }
+      .sign { margin-top: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; page-break-inside: avoid; }
+      .sign-box { text-align: center; font-size: 11px; }
+      .sign-space { height: 54px; }
+      @media print { body { padding: 0; } }
+    </style></head><body>
+      <div class="kop">
+        <div>
+          <div class="eyebrow">Laporan Eksekutif Inventaris &amp; Kondisi Aset</div>
+          <h1>${esc(kampus)}</h1>
+          <div>${esc(unitName)} • Dicetak pada ${esc(tglCetak)}</div>
+        </div>
+        <div style="text-align:right;font-size:10px;color:#475569;">Dokumen Resmi SIM-HUMAS<br/>Untuk Pimpinan Lembaga</div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi dark"><small>Total Aset Terdaftar</small><strong>${list.length} Entri / ${totalUnit} Unit</strong></div>
+        <div class="kpi"><small>Total Nilai Perolehan</small><strong style="color:#0B2945;">${rp(totalNilai)}</strong></div>
+        <div class="kpi"><small>Layak Pakai (Baik)</small><strong style="color:#15803D;">${uBaik} Unit (${pct(uBaik)}%)</strong></div>
+        <div class="kpi"><small>Perlu Perhatian (Rusak)</small><strong style="color:#B42318;">${uRingan + uBerat} Unit (${pct(uRingan + uBerat)}%)</strong></div>
+      </div>
+
+      <h2>1. Rekapitulasi Kondisi &amp; Nilai Aset</h2>
+      <table>
+        <thead><tr><th>Kondisi Fisik</th><th class="num">Jumlah Entri</th><th class="num">Total Unit</th><th class="num">Persentase</th><th class="num">Total Nominal Aset</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Baik (Layak Pakai)</strong></td><td class="num">${baikList.length}</td><td class="num">${uBaik} Unit</td><td class="num">${pct(uBaik)}%</td><td class="num">${rp(nBaik)}</td></tr>
+          <tr><td><strong>Rusak Ringan / Rekondisi</strong></td><td class="num">${ringanList.length}</td><td class="num">${uRingan} Unit</td><td class="num">${pct(uRingan)}%</td><td class="num">${rp(nRingan)}</td></tr>
+          <tr><td><strong>Rusak Berat</strong></td><td class="num">${beratList.length}</td><td class="num">${uBerat} Unit</td><td class="num">${pct(uBerat)}%</td><td class="num">${rp(nBerat)}</td></tr>
+          <tr style="background:#F8FAFC;font-weight:700;"><td>TOTAL KESELURUHAN</td><td class="num">${list.length}</td><td class="num">${totalUnit} Unit</td><td class="num">100.0%</td><td class="num">${rp(totalNilai)}</td></tr>
+        </tbody>
+      </table>
+
+      <h2>2. Sebaran Aset &amp; Nilai per Ruangan / Lokasi (${roomRows.length} Lokasi)</h2>
+      <table>
+        <thead><tr><th>No</th><th>Ruangan / Lokasi</th><th class="num">Jenis</th><th class="num">Total Unit</th><th class="num">Baik</th><th class="num">Rusak</th><th class="num">Nilai Aset</th></tr></thead>
+        <tbody>
+          ${roomRows.map((r, i) => `<tr><td>${i + 1}</td><td><strong>${esc(r.ruang)}</strong></td><td class="num">${r.jenis}</td><td class="num">${r.unit}</td><td class="num">${r.baik}</td><td class="num">${r.rusak}</td><td class="num">${rp(r.nilai)}</td></tr>`).join('')}
+        </tbody>
+      </table>
+
+      <h2>3. Daftar Aset Rusak / Perlu Tindak Lanjut (${rusakRows.length} Entri)</h2>
+      <table>
+        <thead><tr><th>No</th><th>Kode Aset</th><th>Nama Barang</th><th>Lokasi</th><th class="num">Qty</th><th>Kondisi</th><th class="num">Nilai</th></tr></thead>
+        <tbody>
+          ${rusakRows.length ? rusakRows.map((a, i) => `<tr><td>${i + 1}</td><td>${esc(a.kode_aset)}</td><td><strong>${esc(a.nama)}</strong></td><td>${esc(a.lokasi)}</td><td class="num">${qtyOf(a)}</td><td>${esc(a.kondisi === 'Rusak Sedang' ? 'Rusak Ringan' : a.kondisi)}</td><td class="num">${rp(Number(a.harga || 0) * qtyOf(a))}</td></tr>`).join('') : '<tr><td colspan="7" style="text-align:center;">Seluruh aset dalam kondisi Baik.</td></tr>'}
+        </tbody>
+      </table>
+
+      <h2>4. Rekapitulasi Pengadaan per Tahun</h2>
+      <table>
+        <thead><tr><th>Tahun Perolehan</th><th class="num">Jumlah Entri</th><th class="num">Total Unit</th><th class="num">Total Nilai Pengadaan</th></tr></thead>
+        <tbody>
+          ${yrRows.map(y => `<tr><td><strong>${y.tahun}</strong></td><td class="num">${y.jenis}</td><td class="num">${y.unit} Unit</td><td class="num">${rp(y.nilai)}</td></tr>`).join('')}
+        </tbody>
+      </table>
+
+      <div class="sign">
+        <div class="sign-box">Mengetahui,<br/><strong>Pimpinan / Wakil Rektor II</strong><div class="sign-space"></div>( ___________________________ )</div>
+        <div class="sign-box">${esc(tglCetak)}<br/><strong>Kepala Unit Sarana &amp; Prasarana</strong><div class="sign-space"></div>( ___________________________ )</div>
+      </div>
+      <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };<\/script>
+    </body></html>`);
+    win.document.close();
   };
 
   window.Views.renderAsetRows = function (resetPage) {
@@ -1971,6 +2099,7 @@ window.Views = window.Views || {};
               <small style="color:var(--text-muted);">Ruangan ini menjadi acuan pilihan lokasi saat menambah aset inventaris, lengkap dengan kondisi barang di dalamnya.</small>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input type="search" id="kfRoomSearch" class="input" placeholder="Cari nama ruangan atau barang..." value="${esc(window._kfRoomSearch || '')}" oninput="Views.onKfRoomSearch(this.value)" style="width:220px;max-width:100%;height:34px;font-size:12.5px;" />
               ${isEmergencyAdminUser() && ruangList.length ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.resetAllAset()" title="Khusus Admin Darurat: Reset semua aset &amp; ruangan">${icon('trash')} Reset Ruangan</button>` : ''}
               <button type="button" class="btn btn-outline btn-sm" onclick="Views.syncRoomsFromInventaris(false)">${icon('refresh')} Sinkron Ruang dari Aset</button>
               <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddFasilitasModal('Ruangan')">${icon('plus')} Tambah Ruangan</button>
@@ -1986,14 +2115,20 @@ window.Views = window.Views || {};
               return 'lain';
             };
             const fl = window._kfFloorFilter || '';
-            const cAll = ruangList.length;
-            const c1 = ruangList.filter(r => detectFloor(r) === '1').length;
-            const c2 = ruangList.filter(r => detectFloor(r) === '2').length;
-            const c3 = ruangList.filter(r => detectFloor(r) === '3').length;
-            const cLain = ruangList.filter(r => detectFloor(r) === 'lain').length;
+            const rq = String(window._kfRoomSearch || '').trim().toLowerCase();
+            const qFilteredRooms = rq ? ruangList.filter(r => {
+              const matchRoom = (String(r.nama || '') + ' ' + String(r.lokasi || '')).toLowerCase().includes(rq);
+              if (matchRoom) return true;
+              return (d.inventaris || []).some(a => String(a.lokasi || '').trim().toLowerCase() === String(r.nama || '').trim().toLowerCase() && String(a.nama || '').toLowerCase().includes(rq));
+            }) : ruangList;
+            const cAll = qFilteredRooms.length;
+            const c1 = qFilteredRooms.filter(r => detectFloor(r) === '1').length;
+            const c2 = qFilteredRooms.filter(r => detectFloor(r) === '2').length;
+            const c3 = qFilteredRooms.filter(r => detectFloor(r) === '3').length;
+            const cLain = qFilteredRooms.filter(r => detectFloor(r) === 'lain').length;
             const shownRooms = fl
-              ? ruangList.filter(r => detectFloor(r) === fl)
-              : ruangList;
+              ? qFilteredRooms.filter(r => detectFloor(r) === fl)
+              : qFilteredRooms;
             const KF_PER_PAGE = 6;
             const kfTotalPages = Math.max(1, Math.ceil(shownRooms.length / KF_PER_PAGE));
             const kfPage = Math.min(kfTotalPages, Math.max(1, Number(window._kfRoomPage || 1)));
@@ -2203,6 +2338,15 @@ window.Views = window.Views || {};
 
   window.Views.setFloorFilter = function (f) { window._kfFloorFilter = f || ''; window._kfRoomPage = 1; App.rerenderActive(); };
   window.Views.setKfRoomPage = function (p) { window._kfRoomPage = Math.max(1, Number(p) || 1); App.rerenderActive(); };
+  window.Views.onKfRoomSearch = function (val) {
+    window._kfRoomSearch = val || '';
+    window._kfRoomPage = 1;
+    App.rerenderActive();
+    setTimeout(function () {
+      const inp = document.getElementById('kfRoomSearch');
+      if (inp) { inp.focus(); const len = inp.value.length; inp.setSelectionRange(len, len); }
+    }, 0);
+  };
 
   window.Views.openAddFasilitasModal = function (defaultJenis) {
     const j = defaultJenis || 'Ruangan';

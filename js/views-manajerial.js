@@ -988,6 +988,15 @@ window.Views = window.Views || {};
 
   window.Views.admin = function () {
     const d = Store.data;
+    const uniqueUsers = (function () {
+      const map = {};
+      (d.users || []).forEach(function (u) {
+        const key = String(u.email || u.id || '').toLowerCase().trim();
+        if (!key) return;
+        map[key] = u;
+      });
+      return Object.keys(map).map(function (k) { return map[k]; });
+    })();
     return `
       <div class="container">
         <div class="page-header">
@@ -1037,9 +1046,9 @@ window.Views = window.Views || {};
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
               <input type="search" id="usrSearch" class="input" style="flex:1;min-width:220px;" placeholder="Cari nama, NIM/NIP, email, no. WA, atau unit/prodi..." oninput="Views.filterUserDirectory()"/>
               <select id="usrRoleFilter" class="select" style="min-width:190px;" onchange="Views.filterUserDirectory()">
-                <option value="">Semua Peran (${d.users.length})</option>
-                ${Array.from(new Set(d.users.map(u => u.peran).filter(Boolean))).sort().map(r => {
-                  const cnt = d.users.filter(u => u.peran === r).length;
+                <option value="">Semua Peran (${uniqueUsers.length})</option>
+                ${Array.from(new Set(uniqueUsers.map(u => u.peran).filter(Boolean))).sort().map(r => {
+                  const cnt = uniqueUsers.filter(u => u.peran === r).length;
                   return `<option value="${esc(r)}">${esc(r)} (${cnt})</option>`;
                 }).join('')}
               </select>
@@ -1058,7 +1067,7 @@ window.Views = window.Views || {};
                   </tr>
                 </thead>
                 <tbody>
-                  ${d.users.map(u => {
+                  ${uniqueUsers.map(u => {
                     const isAktif = u.status_aktif !== false && String(u.status_aktif) !== 'false';
                     const handle = u.nim_nip || u.id || '-';
                     const aksesLabel = u.peran === 'Super Admin' ? 'Super Admin (Penuh)' : (u.izinkan_hapus ? 'Admin + Hapus Akun' : 'Akses Standar');
