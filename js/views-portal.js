@@ -138,6 +138,9 @@ window.Views = window.Views || {};
     }
 
     const bracketMatch = raw.match(/^\[([^\]]+)\]\s*/);
+    let rundownNama = '';
+    let rundownUrl = '';
+    let rilisWordNama = '';
     if (bracketMatch) {
       bracketMatch[1].split('|').forEach(function (part) {
         const idx = part.indexOf(':');
@@ -147,6 +150,9 @@ window.Views = window.Views || {};
         if (!k || !v) return;
         if (/^no\.?\s*surat$/i.test(k)) noSurat = v;
         else if (/^(lampiran\s*surat|surat\s*peminjaman)$/i.test(k)) lampiranNama = v;
+        else if (/^file\s*word\s*rilis\s*berita$/i.test(k)) rilisWordNama = v;
+        else if (/^(rundown\s*\/?\s*tor|pdf\s*rundown|rundown\s*acara)$/i.test(k)) rundownNama = v;
+        else if (/^link\s*rundown$/i.test(k)) rundownUrl = v;
         else details.push({ label: k, value: v });
       });
       raw = raw.replace(bracketMatch[0], '');
@@ -161,8 +167,11 @@ window.Views = window.Views || {};
     return {
       nimNip: nimNip,
       noSurat: noSurat,
-      lampiranNama: lampiranNama,
+      lampiranNama: lampiranNama || rilisWordNama,
+      isWordRilis: !!rilisWordNama || /\.(docx?|rtf)$/i.test(lampiranNama || rilisWordNama),
       lampiranUrl: String((t && t.lampiran_url) || '').trim(),
+      rundownNama: rundownNama,
+      rundownUrl: String((t && t.rundown_url) || rundownUrl || '').trim(),
       wa: wa,
       details: details,
       cleanDesc: raw.trim()
@@ -189,36 +198,65 @@ window.Views = window.Views || {};
 
     if (m.lampiranUrl || m.lampiranNama) {
       const safeUrl = m.lampiranUrl;
-      const safeName = m.lampiranNama || 'Dokumen Surat Pengajuan';
+      const isWord = m.isWordRilis || (t && t.jenis_layanan === 'Publikasi Berita');
+      const safeName = m.lampiranNama || (isWord ? 'File Word Rilis Berita' : 'Dokumen Surat Pengajuan');
+      const labelTitle = isWord ? 'FILE WORD RILIS BERITA' : 'LAMPIRAN SURAT';
       const driveIdMatch = safeUrl.match(/(?:\/d\/|[?&]id=)([A-Za-z0-9_-]{15,})/);
-      const driveThumb = driveIdMatch ? ('https://drive.google.com/thumbnail?id=' + driveIdMatch[1] + '&sz=w400') : '';
+      const driveThumb = (!isWord && driveIdMatch) ? ('https://drive.google.com/thumbnail?id=' + driveIdMatch[1] + '&sz=w400') : '';
       html += `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);margin-bottom:12px;flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;${safeUrl ? 'cursor:pointer;' : ''}" ${safeUrl ? `onclick="Views.openSuratPreview('${esc(safeUrl)}','${esc(safeName)}')"` : ''}>
             ${driveThumb
-              ? `<img src="${esc(driveThumb)}" alt="Preview Surat" onerror="this.style.display='none'" style="width:44px;height:54px;object-fit:cover;border-radius:6px;border:1px solid var(--border);flex-shrink:0;background:#fff;" />`
-              : `<span class="drop-ico bg-gold-soft" style="flex-shrink:0;">${icon('file-text')}</span>`}
+              ? `<img src="${esc(driveThumb)}" alt="Preview Dokumen" onerror="this.style.display='none'" style="width:44px;height:54px;object-fit:cover;border-radius:6px;border:1px solid var(--border);flex-shrink:0;background:#fff;" />`
+              : `<span class="drop-ico ${isWord ? 'bg-blue-soft' : 'bg-gold-soft'}" style="flex-shrink:0;">${icon('file-text')}</span>`}
             <div style="min-width:0;">
-              <small style="display:block;color:var(--text-muted);font-size:11px;font-weight:700;letter-spacing:0.03em;">LAMPIRAN SURAT</small>
+              <small style="display:block;color:var(--text-muted);font-size:11px;font-weight:700;letter-spacing:0.03em;">${labelTitle}</small>
               <strong style="display:block;font-size:13.5px;word-break:break-word;">${esc(safeName)}</strong>
-              ${safeUrl ? `<small style="color:var(--navy);font-weight:600;font-size:11.5px;">Klik untuk lihat pratinjau surat</small>` : ''}
+              ${safeUrl ? `<small style="color:var(--navy);font-weight:600;font-size:11.5px;">Klik untuk pratinjau / unduh dokumen</small>` : ''}
             </div>
           </div>
           ${safeUrl
             ? `<div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;">
-                 <button type="button" class="btn btn-gold btn-sm" onclick="Views.openSuratPreview('${esc(safeUrl)}','${esc(safeName)}')">${icon('eye')} Preview Surat</button>
-                 <a href="${esc(safeUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" title="Buka di tab baru">${icon('external-link')}</a>
+                 <button type="button" class="btn btn-gold btn-sm" onclick="Views.openSuratPreview('${esc(safeUrl)}','${esc(safeName)}')">${icon('eye')} ${isWord ? 'Preview Word' : 'Preview Surat'}</button>
+                 <a href="${esc(safeUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" title="Buka / Unduh di tab baru">${icon('external-link')}</a>
                </div>`
             : `<div style="display:flex;gap:8px;align-items:center;flex-shrink:0;flex-wrap:wrap;">
                  <span class="pill pill-muted" title="File fisik belum tersimpan di Drive">Belum ada file Drive</span>
                  ${(() => {
                    const u = Store.user;
                    const isOwner = !!(u && t && ((t.email_pemohon && u.email && t.email_pemohon.toLowerCase() === u.email.toLowerCase()) || (t.pemohon && u.nama && t.pemohon.trim().toLowerCase() === u.nama.trim().toLowerCase())));
-                   return (Store.isInternal() || isOwner) && t && t.no_tiket
+                   return (Store.isInternal() || isOwner) && t && t.no_tiket && !isWord
                      ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.uploadLampiranTiket('${esc(t.no_tiket)}')">${icon('upload')} Upload Ulang PDF</button>`
                      : '';
                  })()}
                </div>`}
+        </div>
+      `;
+    }
+
+    if (m.rundownUrl || m.rundownNama) {
+      const rUrl = m.rundownUrl;
+      const rName = m.rundownNama || 'Rundown / TOR Kegiatan (PDF)';
+      const rDriveMatch = rUrl.match(/(?:\/d\/|[?&]id=)([A-Za-z0-9_-]{15,})/);
+      const rThumb = rDriveMatch ? ('https://drive.google.com/thumbnail?id=' + rDriveMatch[1] + '&sz=w400') : '';
+      html += `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);margin-bottom:12px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;${rUrl ? 'cursor:pointer;' : ''}" ${rUrl ? `onclick="Views.openSuratPreview('${esc(rUrl)}','${esc(rName)}')"` : ''}>
+            ${rThumb
+              ? `<img src="${esc(rThumb)}" alt="Preview Rundown" onerror="this.style.display='none'" style="width:44px;height:54px;object-fit:cover;border-radius:6px;border:1px solid var(--border);flex-shrink:0;background:#fff;" />`
+              : `<span class="drop-ico bg-teal-soft" style="flex-shrink:0;">${icon('file-text')}</span>`}
+            <div style="min-width:0;">
+              <small style="display:block;color:var(--text-muted);font-size:11px;font-weight:700;letter-spacing:0.03em;">RUNDOWN / TOR KEGIATAN (PDF)</small>
+              <strong style="display:block;font-size:13.5px;word-break:break-word;">${esc(rName)}</strong>
+              ${rUrl ? `<small style="color:var(--navy);font-weight:600;font-size:11.5px;">Klik untuk pratinjau PDF rundown / TOR</small>` : ''}
+            </div>
+          </div>
+          ${rUrl
+            ? `<div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;">
+                 <button type="button" class="btn btn-gold btn-sm" onclick="Views.openSuratPreview('${esc(rUrl)}','${esc(rName)}')">${icon('eye')} Preview PDF</button>
+                 <a href="${esc(rUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" title="Buka di tab baru">${icon('external-link')}</a>
+               </div>`
+            : `<span class="pill pill-muted">Lampiran Tercatat</span>`}
         </div>
       `;
     }
@@ -289,12 +327,29 @@ window.Views = window.Views || {};
     const isPdf = /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf';
     if (!isPdf) {
       inp.value = '';
-      App.toast('Format surat wajib PDF (.pdf). Selain file PDF tidak dapat diunggah.', 'err');
+      App.toast('Format dokumen wajib PDF (.pdf). Selain file PDF tidak dapat diunggah.', 'err');
       return;
     }
     if (f.size > 10 * 1024 * 1024) {
       inp.value = '';
       App.toast('Ukuran file PDF maksimal 10 MB.', 'err');
+    }
+  };
+
+  window.Views.validateWordDoc = function (inp) {
+    const f = inp && inp.files && inp.files[0];
+    if (!f) return;
+    const isWord = /\.(docx?)$/i.test(f.name || '') ||
+      f.type === 'application/msword' ||
+      f.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    if (!isWord) {
+      inp.value = '';
+      App.toast('Format rilis berita wajib file Word (.doc atau .docx).', 'err');
+      return;
+    }
+    if (f.size > 10 * 1024 * 1024) {
+      inp.value = '';
+      App.toast('Ukuran file Word maksimal 10 MB.', 'err');
     }
   };
 
@@ -348,7 +403,7 @@ window.Views = window.Views || {};
       : driveIdMatch
         ? `<iframe src="https://drive.google.com/file/d/${esc(driveIdMatch[1])}/preview" style="width:100%;height:70vh;border:1px solid var(--border);border-radius:10px;background:#fff;" allow="autoplay"></iframe>`
         : `<iframe src="${esc(url)}" style="width:100%;height:70vh;border:1px solid var(--border);border-radius:10px;background:#fff;"></iframe>`;
-    App.openModal('Preview Lampiran Surat — ' + (nama || 'Dokumen'), previewHtml, `
+    App.openModal('Preview Dokumen — ' + (nama || 'Dokumen'), previewHtml, `
       <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
       <a href="${esc(url)}" target="_blank" rel="noopener" class="btn btn-gold btn-sm">${icon('external-link')} Buka / Unduh di Tab Baru</a>
     `);
@@ -737,6 +792,9 @@ window.Views = window.Views || {};
               <small style="display:block;color:var(--text-muted);font-size:12px;">💡 Hanya menerima file <strong>PDF (.pdf)</strong> maks. 10 MB. Upload bersifat opsional, namun lebih baik langsung diunggah agar pengajuan lebih cepat diproses.</small>
             </div>
 
+            <!-- Upload Dokumen Tambahan Dinamis (PDF Rundown / Word Rilis Berita / PDF TOR) -->
+            <div id="tkExtraDocSection" style="display:none;background:var(--bg-subtle);padding:14px 16px;border-radius:12px;margin-bottom:14px;border:1px solid var(--border-light);"></div>
+
             <div class="form-group" id="tkDeskGroup">
               <label class="form-label" id="tkDeskLabel">Rincian Kebutuhan / Deskripsi Lengkap *</label>
               <textarea class="textarea" id="tkDesk" required placeholder="Jelaskan detail kegiatan, jumlah peserta, peralatan tambahan, atau spesifikasi layanan yang dibutuhkan..."></textarea>
@@ -775,14 +833,20 @@ window.Views = window.Views || {};
     },
     'Publikasi Berita': {
       judulPh: 'Contoh: Rilis Berita Mahasiswa Raih Juara 1 Nasional',
-      deskLabel: 'Ringkasan Berita (5W+1H) / Draf Naskah *',
-      deskPh: 'Tuliskan poin utama berita (Apa, Siapa, Kapan, Di mana, Mengapa, Bagaimana) atau draf naskah...'
+      deskLabel: 'Catatan Tambahan (Opsional)',
+      deskPh: 'Catatan tambahan...'
     },
     'Dokumentasi/Kerjasama Kegiatan': {
       judulPh: 'Contoh: Liputan Seminar / Kunjungan Studi Banding SMAN 1',
-      deskLabel: 'Susunan Acara & Kebutuhan Tim Humas *',
-      deskPh: 'Jelaskan rundown singkat, jumlah tamu/peserta, serta kebutuhan fotografer/videografer/protokoler...'
+      deskLabel: 'Catatan Lain (Opsional)',
+      deskPh: 'Tuliskan catatan tambahan atau kebutuhan khusus untuk tim Humas (opsional)...'
     }
+  };
+
+  window.Views.getSelectedRooms = function () {
+    return Array.from(document.querySelectorAll('input[name="tkRuangChk"]:checked')).map(function (el) {
+      return el.value;
+    });
   };
 
   window.Views.onFormJenisChange = function () {
@@ -794,15 +858,53 @@ window.Views = window.Views || {};
     const lblDesk = document.getElementById('tkDeskLabel');
     const inpDesk = document.getElementById('tkDesk');
     const grpDesk = document.getElementById('tkDeskGroup');
+    const secExtraDoc = document.getElementById('tkExtraDocSection');
+    const hideDesk = (jenis === 'Laporan Kerusakan' || jenis === 'Peminjaman Ruangan' || jenis === 'Publikasi Berita');
+    const optionalDesk = (jenis === 'Dokumentasi/Kerjasama Kegiatan');
     if (inpJudul) inpJudul.placeholder = cfg.judulPh;
-    if (lblDesk) lblDesk.textContent = jenis === 'Peminjaman Ruangan' ? 'Susunan Acara Singkat *' : cfg.deskLabel;
+    if (lblDesk) lblDesk.textContent = cfg.deskLabel;
     if (inpDesk) {
-      inpDesk.placeholder = jenis === 'Peminjaman Ruangan' ? 'Tuliskan susunan acara singkat dari pembukaan hingga selesai...' : cfg.deskPh;
-      inpDesk.required = jenis !== 'Laporan Kerusakan';
+      inpDesk.placeholder = cfg.deskPh;
+      inpDesk.required = !hideDesk && !optionalDesk;
+      if (hideDesk) inpDesk.value = '';
     }
-    if (grpDesk) grpDesk.style.display = jenis === 'Laporan Kerusakan' ? 'none' : '';
+    if (grpDesk) grpDesk.style.display = hideDesk ? 'none' : '';
     const secSurat = document.getElementById('tkSuratSection');
     if (secSurat) secSurat.style.display = (jenis === 'Publikasi Berita' || jenis === 'Laporan Kerusakan') ? 'none' : '';
+
+    if (secExtraDoc) {
+      if (jenis === 'Peminjaman Ruangan') {
+        secExtraDoc.style.display = '';
+        secExtraDoc.innerHTML = `
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Upload PDF Rundown Acara (Opsional)</label>
+            <input type="file" class="input" id="tkRundownFile" accept=".pdf,application/pdf" onchange="Views.validateSuratPdf(this)" style="padding:7px 10px;" />
+            <small style="display:block;margin-top:5px;color:var(--text-muted);font-size:12px;">💡 Unggah susunan acara / rundown dalam format <strong>PDF (.pdf)</strong> maks. 10 MB (bersifat opsional).</small>
+          </div>
+        `;
+      } else if (jenis === 'Publikasi Berita') {
+        secExtraDoc.style.display = '';
+        secExtraDoc.innerHTML = `
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Upload File Word Rilis Berita (.doc / .docx) *</label>
+            <input type="file" class="input" id="tkWordRilisFile" accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required onchange="Views.validateWordDoc(this)" style="padding:7px 10px;" />
+            <small style="display:block;margin-top:5px;color:var(--text-muted);font-size:12px;">📝 Unggah naskah rilis berita dalam format <strong>Microsoft Word (.doc / .docx)</strong> maks. 10 MB agar mudah disunting dan diterbitkan tim Humas.</small>
+          </div>
+        `;
+      } else if (jenis === 'Dokumentasi/Kerjasama Kegiatan') {
+        secExtraDoc.style.display = '';
+        secExtraDoc.innerHTML = `
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Upload PDF Rundown Kegiatan / TOR Kegiatan (Opsional)</label>
+            <input type="file" class="input" id="tkRundownFile" accept=".pdf,application/pdf" onchange="Views.validateSuratPdf(this)" style="padding:7px 10px;" />
+            <small style="display:block;margin-top:5px;color:var(--text-muted);font-size:12px;">💡 Unggah file <strong>PDF (.pdf)</strong> Rundown atau TOR Kegiatan maks. 10 MB (opsional) untuk memudahkan koordinasi tim liputan &amp; humas.</small>
+          </div>
+        `;
+      } else {
+        secExtraDoc.style.display = 'none';
+        secExtraDoc.innerHTML = '';
+      }
+    }
 
     const besok = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
     const lusa = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
@@ -811,23 +913,31 @@ window.Views = window.Views || {};
 
     if (jenis === 'Peminjaman Ruangan') {
       box.innerHTML = `
-        <div class="grid grid-2">
-          <div class="form-group" style="margin-bottom:8px;">
-            <label class="form-label">Pilih Ruangan *</label>
-            <select class="select" id="tkRuangSelect" required onchange="Views.liveCheckRoom()">
-              ${ruangList.map(r => `<option value="${esc(r.nama)}">${esc(r.nama)} (Kap. ${r.kapasitas})</option>`).join('')}
-            </select>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label class="form-label">Pilih Ruangan * <small style="font-weight:500;color:var(--text-muted);">(Centang satu atau lebih ruangan sesuai kebutuhan)</small></label>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:6px;">
+            ${ruangList.map((r, idx) => `
+              <label style="display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-surface);cursor:pointer;font-size:13px;transition:border-color .15s;">
+                <input type="checkbox" name="tkRuangChk" value="${esc(r.nama)}" ${idx === 0 ? 'checked' : ''} onchange="Views.liveCheckRoom()" style="width:16px;height:16px;accent-color:var(--navy);flex-shrink:0;cursor:pointer;" />
+                <span style="min-width:0;line-height:1.3;">
+                  <strong style="display:block;color:var(--text-primary);">${esc(r.nama)}</strong>
+                  <small style="color:var(--text-muted);font-size:11.5px;">Kap. ${esc(r.kapasitas)} orang</small>
+                </span>
+              </label>
+            `).join('')}
           </div>
+        </div>
+        <div class="grid grid-2" style="margin-bottom:4px;">
           <div class="form-group" style="margin-bottom:8px;">
             <label class="form-label">Estimasi Jumlah Peserta *</label>
             <input type="number" min="1" class="input" id="tkExtra1" data-label="Jumlah Peserta" required placeholder="Contoh: 80" />
           </div>
-        </div>
-        <div class="grid grid-3">
           <div class="form-group" style="margin-bottom:8px;">
             <label class="form-label">Tanggal Pemakaian *</label>
             <input type="date" class="input" id="tkTarget" value="${besok}" required onchange="Views.liveCheckRoom()" />
           </div>
+        </div>
+        <div class="grid grid-2">
           <div class="form-group" style="margin-bottom:8px;">
             <label class="form-label">Jam Mulai (WIB) *</label>
             <select class="select" id="tkJamMulai" required onchange="Views.liveCheckRoom()">
@@ -1045,7 +1155,8 @@ window.Views = window.Views || {};
 
     const bHit = (Store.data.booking || []).find(function (b) {
       if (['Dibatalkan', 'Ditolak'].includes(String(b.status || ''))) return false;
-      if (String(b.fasilitas || '').trim().toLowerCase() !== rLow) return false;
+      const bRooms = String(b.fasilitas || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+      if (bRooms.indexOf(rLow) === -1) return false;
       if (String(b.tanggal || '').slice(0, 10) !== dStr) return false;
       return overlap(b.slot_jam);
     });
@@ -1063,10 +1174,10 @@ window.Views = window.Views || {};
       if (t.jenis_layanan !== 'Peminjaman Ruangan') return false;
       if (['Dibatalkan', 'Ditolak', 'Selesai'].includes(String(t.status || ''))) return false;
       const rawLok = String(t.lokasi || '');
-      const tRuang = rawLok.split('•')[0].trim().toLowerCase();
+      const tRooms = rawLok.split('•')[0].split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
       const tglM = rawLok.match(/(\d{4}-\d{2}-\d{2})/);
       const tTgl = tglM ? tglM[1] : String(t.target_selesai || '').slice(0, 10);
-      if (tRuang !== rLow || tTgl !== dStr) return false;
+      if (tRooms.indexOf(rLow) === -1 || tTgl !== dStr) return false;
       const slotM = rawLok.match(/(\d{1,2}[:.]\d{2}\s*[-–]\s*\d{1,2}[:.]\d{2})/);
       return overlap(slotM ? slotM[1] : '');
     });
@@ -1085,18 +1196,25 @@ window.Views = window.Views || {};
 
   window.Views.liveCheckRoom = function () {
     const box = document.getElementById('roomAvailabilityAlert');
-    const ruang = document.getElementById('tkRuangSelect')?.value || '';
+    const selectedRooms = Views.getSelectedRooms ? Views.getSelectedRooms() : [];
     const tgl = document.getElementById('tkTarget')?.value || '';
     const jmMulai = document.getElementById('tkJamMulai')?.value || '';
     const jmSelesai = document.getElementById('tkJamSelesai')?.value || '';
     const slot = (jmMulai && jmSelesai) ? (jmMulai + ' - ' + jmSelesai) : (document.getElementById('tkSlotJam')?.value || '');
     if (!box) return;
-    if (!ruang) { box.innerHTML = ''; return; }
-    const conflict = Views.findRoomConflict(ruang, tgl, jmMulai, jmSelesai);
-    if (conflict) {
-      box.innerHTML = `<div style="background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);padding:10px 12px;border-radius:8px;border:1px solid #fca5a5;">⛔ <strong>Tidak Tersedia:</strong> ${esc(ruang)} pada ${esc(tgl)} (${esc(conflict.slot)} WIB) sudah diajukan/dipakai oleh <strong>${esc(conflict.pemohon)}</strong>${conflict.unit ? ' (' + esc(conflict.unit) + ')' : ''} — Status: ${esc(conflict.status)}. Silakan pilih tanggal, jam, atau ruangan lain.</div>`;
+    if (!selectedRooms.length) {
+      box.innerHTML = `<div style="background:var(--warn-bg,#fef9c3);color:var(--warn-text,#854d0e);padding:8px 12px;border-radius:8px;border:1px solid #fde047;">ℹ️ Pilih minimal 1 ruangan di atas untuk mengecek ketersediaan jadwal.</div>`;
+      return;
+    }
+    const conflicts = [];
+    selectedRooms.forEach(function (r) {
+      const c = Views.findRoomConflict(r, tgl, jmMulai, jmSelesai);
+      if (c) conflicts.push({ ruang: r, info: c });
+    });
+    if (conflicts.length) {
+      box.innerHTML = `<div style="background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);padding:10px 12px;border-radius:8px;border:1px solid #fca5a5;">⛔ <strong>Tidak Tersedia:</strong><ul style="margin:6px 0 0 18px;padding:0;">${conflicts.map(x => `<li><strong>${esc(x.ruang)}</strong> pada ${esc(tgl)} (${esc(x.info.slot)} WIB) sudah diajukan/dipakai oleh <strong>${esc(x.info.pemohon)}</strong>${x.info.unit ? ' (' + esc(x.info.unit) + ')' : ''} — Status: ${esc(x.info.status)}.</li>`).join('')}</ul></div>`;
     } else {
-      box.innerHTML = `<div style="background:var(--ok-bg,#dcfce7);color:var(--ok-text,#166534);padding:8px 12px;border-radius:8px;border:1px solid #86efac;">✅ <strong>Tersedia:</strong> ${esc(ruang)} pada ${esc(tgl)} (${esc(slot)} WIB) belum ada pengajuan.</div>`;
+      box.innerHTML = `<div style="background:var(--ok-bg,#dcfce7);color:var(--ok-text,#166534);padding:8px 12px;border-radius:8px;border:1px solid #86efac;">✅ <strong>Tersedia (${selectedRooms.length} ruang):</strong> ${esc(selectedRooms.join(', '))} pada ${esc(tgl)} (${esc(slot)} WIB) belum ada pengajuan.</div>`;
     }
     return;
   };
@@ -1112,7 +1230,8 @@ window.Views = window.Views || {};
     const hp = document.getElementById('tkHp').value.trim();
     const email = Store.user ? Store.user.email : (document.getElementById('tkEmailPub')?.value.trim() || '');
     const judul = document.getElementById('tkJudul').value.trim();
-    const ruang = document.getElementById('tkRuangSelect')?.value || '';
+    const selectedRooms = jenis === 'Peminjaman Ruangan' ? (Views.getSelectedRooms ? Views.getSelectedRooms() : []) : [];
+    const ruang = selectedRooms.join(', ');
     const lokasiManual = document.getElementById('tkLokasiManual')?.value.trim() || '';
     const tgl = document.getElementById('tkTarget')?.value || '';
     const jmMulai = document.getElementById('tkJamMulai')?.value || '';
@@ -1120,16 +1239,27 @@ window.Views = window.Views || {};
     const slot = (jmMulai && jmSelesai) ? (jmMulai + ' - ' + jmSelesai) : (document.getElementById('tkSlotJam')?.value || '');
     const noSurat = document.getElementById('tkNoSurat')?.value.trim() || '';
     const suratFile = document.getElementById('tkSuratFile')?.files?.[0];
+    const rundownFile = document.getElementById('tkRundownFile')?.files?.[0];
+    const wordRilisFile = document.getElementById('tkWordRilisFile')?.files?.[0];
     const deskripsiRaw = document.getElementById('tkDesk')?.value.trim() || '';
 
-    if (jenis === 'Peminjaman Ruangan' && ruang) {
+    if (jenis === 'Peminjaman Ruangan') {
+      if (!selectedRooms.length) {
+        return App.toast('Pilih minimal 1 ruangan terlebih dahulu.', 'warn');
+      }
       if (jmMulai && jmSelesai && jmSelesai <= jmMulai) {
         return App.toast('Jam Selesai harus lebih besar dari Jam Mulai.', 'warn');
       }
-      const conflict = Views.findRoomConflict(ruang, tgl, jmMulai, jmSelesai);
-      if (conflict) {
-        return App.toast('Tidak bisa diajukan! ' + ruang + ' pada ' + tgl + ' (' + conflict.slot + ') sudah dipakai/diajukan oleh ' + conflict.pemohon + '.', 'err');
+      for (const r of selectedRooms) {
+        const conflict = Views.findRoomConflict(r, tgl, jmMulai, jmSelesai);
+        if (conflict) {
+          return App.toast('Tidak bisa diajukan! ' + r + ' pada ' + tgl + ' (' + conflict.slot + ') sudah dipakai/diajukan oleh ' + conflict.pemohon + '.', 'err');
+        }
       }
+    }
+
+    if (jenis === 'Publikasi Berita' && !wordRilisFile) {
+      return App.toast('Mohon unggah file Word (.doc / .docx) rilis berita terlebih dahulu.', 'warn');
     }
 
     const extras = ['tkExtra1', 'tkExtra2', 'tkExtra3']
@@ -1141,6 +1271,8 @@ window.Views = window.Views || {};
       .filter(Boolean);
     if (noSurat) extras.push('No. Surat: ' + noSurat);
     if (suratFile) extras.push('Lampiran Surat: ' + suratFile.name);
+    if (wordRilisFile) extras.push('File Word Rilis Berita: ' + wordRilisFile.name);
+    if (rundownFile) extras.push('Rundown/TOR: ' + rundownFile.name);
     const deskripsi = (nimNip && nimNip !== '-' ? '[NIM/NIP: ' + nimNip + '] ' : '') + (extras.length ? '[' + extras.join(' | ') + ']\n' : '') + deskripsiRaw;
 
     // Pengajuan ruang langsung masuk ke antrean verifikasi Staf Sarpras / Admin
@@ -1177,34 +1309,70 @@ window.Views = window.Views || {};
     const origBtnHtml = btnSubmit ? btnSubmit.innerHTML : '';
     if (btnSubmit) { btnSubmit.disabled = true; btnSubmit.innerHTML = 'Mengirim ke server...'; }
 
-    // Baca file surat (jika ada — wajib PDF) ke base64 agar tersimpan ke Google Drive dan bisa dibuka petugas
+    function readFileAsBase64(file) {
+      return new Promise(function (resolve, reject) {
+        const reader = new FileReader();
+        reader.onload = function () { resolve(String(reader.result || '')); };
+        reader.onerror = function () { reject(new Error('Gagal membaca file.')); };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // 1. Baca file utama: Surat (PDF) atau File Word Rilis Berita (.doc/.docx)
     let fileBase64 = '', fileName = '', fileMime = '';
-    if (suratFile) {
-      const isPdf = /\.pdf$/i.test(suratFile.name || '') || suratFile.type === 'application/pdf';
-      if (!isPdf) {
-        if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
-        return App.toast('Format file surat wajib PDF (.pdf). Selain PDF tidak diterima.', 'err');
+    const primaryFile = (jenis === 'Publikasi Berita') ? wordRilisFile : suratFile;
+    if (primaryFile) {
+      if (jenis === 'Publikasi Berita') {
+        const isWord = /\.(docx?)$/i.test(primaryFile.name || '') || primaryFile.type === 'application/msword' || primaryFile.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        if (!isWord) {
+          if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
+          return App.toast('Format rilis berita wajib Word (.doc / .docx).', 'err');
+        }
+      } else {
+        const isPdf = /\.pdf$/i.test(primaryFile.name || '') || primaryFile.type === 'application/pdf';
+        if (!isPdf) {
+          if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
+          return App.toast('Format file surat wajib PDF (.pdf). Selain PDF tidak diterima.', 'err');
+        }
       }
-      if (suratFile.size > 10 * 1024 * 1024) {
+      if (primaryFile.size > 10 * 1024 * 1024) {
         if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
-        return App.toast('Ukuran file surat maksimal 10 MB.', 'err');
+        return App.toast('Ukuran file maksimal 10 MB.', 'err');
       }
-      if (btnSubmit) btnSubmit.innerHTML = 'Mengunggah surat...';
+      if (btnSubmit) btnSubmit.innerHTML = jenis === 'Publikasi Berita' ? 'Mengunggah file Word...' : 'Mengunggah surat...';
       try {
-        fileBase64 = await new Promise(function (resolve, reject) {
-          const reader = new FileReader();
-          reader.onload = function () { resolve(String(reader.result || '')); };
-          reader.onerror = function () { reject(new Error('Gagal membaca file surat.')); };
-          reader.readAsDataURL(suratFile);
-        });
-        fileName = suratFile.name;
-        fileMime = suratFile.type || 'application/octet-stream';
+        fileBase64 = await readFileAsBase64(primaryFile);
+        fileName = primaryFile.name;
+        fileMime = primaryFile.type || (jenis === 'Publikasi Berita' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/pdf');
       } catch (err) {
         if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
-        return App.toast('Gagal membaca file lampiran surat.', 'err');
+        return App.toast('Gagal membaca file lampiran utama.', 'err');
       }
-      if (btnSubmit) btnSubmit.innerHTML = 'Mengirim ke server...';
     }
+
+    // 2. Baca file PDF Rundown / TOR Kegiatan (opsional pada Peminjaman Ruangan & Dokumentasi/Kerjasama)
+    let rundownBase64 = '', rundownName = '', rundownMime = '';
+    if (rundownFile) {
+      const isPdfR = /\.pdf$/i.test(rundownFile.name || '') || rundownFile.type === 'application/pdf';
+      if (!isPdfR) {
+        if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
+        return App.toast('Format file Rundown / TOR wajib PDF (.pdf).', 'err');
+      }
+      if (rundownFile.size > 10 * 1024 * 1024) {
+        if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
+        return App.toast('Ukuran file Rundown / TOR maksimal 10 MB.', 'err');
+      }
+      if (btnSubmit) btnSubmit.innerHTML = 'Mengunggah PDF Rundown/TOR...';
+      try {
+        rundownBase64 = await readFileAsBase64(rundownFile);
+        rundownName = rundownFile.name;
+        rundownMime = 'application/pdf';
+      } catch (err) {
+        if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
+        return App.toast('Gagal membaca file Rundown / TOR.', 'err');
+      }
+    }
+    if (btnSubmit) btnSubmit.innerHTML = 'Mengirim ke server...';
 
     // Kirim ke server GAS terlebih dahulu agar tersimpan pasti & WA otomatis langsung terkirim
     const apiAction = Store.token ? 'tiket.create' : 'public.createTiket';
@@ -1225,7 +1393,10 @@ window.Views = window.Views || {};
           deskripsi: newTiket.deskripsi,
           fileBase64: fileBase64,
           fileName: fileName,
-          fileMime: fileMime
+          fileMime: fileMime,
+          rundownBase64: rundownBase64,
+          rundownName: rundownName,
+          rundownMime: rundownMime
         });
         if (!res || !res.success) {
           if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
@@ -1235,6 +1406,7 @@ window.Views = window.Views || {};
           newTiket.no_tiket = res.data.no_tiket;
           newTiket.no_agenda = res.data.no_agenda || newTiket.no_agenda;
           if (res.data.lampiran_url) newTiket.lampiran_url = res.data.lampiran_url;
+          if (res.data.deskripsi) newTiket.deskripsi = res.data.deskripsi;
         }
       }
     } catch (err) {
@@ -1242,23 +1414,25 @@ window.Views = window.Views || {};
       return App.toast('Gagal terhubung ke server GAS: ' + (err && err.message ? err.message : 'Coba lagi'), 'err');
     }
 
-    // Simpan ke memori lokal & antrean booking jika pakai ruang
+    // Simpan ke memori lokal & antrean booking untuk setiap ruang yang dipilih
     Store.mutate(function (s) {
       s.tiket.unshift(newTiket);
-      if (ruang) {
+      if (selectedRooms.length) {
         const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
         const dt = new Date(tgl + 'T08:00:00');
-        s.booking.push({
-          id: 'BKG-' + seq,
-          no_agenda: newTiket.no_agenda,
-          fasilitas: ruang,
-          hari: !isNaN(dt.getTime()) ? dayNames[dt.getDay()] : 'Senin',
-          tanggal: tgl,
-          slot_jam: slot,
-          pemohon: pemohon,
-          unit: rawUnit,
-          keperluan: judul,
-          status: 'Menunggu'
+        selectedRooms.forEach(function (rm, rIdx) {
+          s.booking.push({
+            id: 'BKG-' + seq + (selectedRooms.length > 1 ? '-' + (rIdx + 1) : ''),
+            no_agenda: newTiket.no_agenda,
+            fasilitas: rm,
+            hari: !isNaN(dt.getTime()) ? dayNames[dt.getDay()] : 'Senin',
+            tanggal: tgl,
+            slot_jam: slot,
+            pemohon: pemohon,
+            unit: rawUnit,
+            keperluan: judul,
+            status: 'Menunggu'
+          });
         });
       }
       if (jenis === 'Laporan Kerusakan') {

@@ -988,26 +988,29 @@ window.Views = window.Views || {};
       if (t.jenis_layanan !== 'Peminjaman Ruangan') return;
       if (['Dibatalkan', 'Ditolak', 'Selesai'].includes(String(t.status || ''))) return;
       const rawLok = String(t.lokasi || '');
-      const tRuang = rawLok.split('•')[0].trim();
-      if (!tRuang) return;
-      if (ruangFilter !== 'Semua Ruangan' && tRuang.toLowerCase() !== ruangFilter.toLowerCase()) return;
+      const tRooms = rawLok.split('•')[0].split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      if (!tRooms.length) return;
       const tglM = rawLok.match(/(\d{4}-\d{2}-\d{2})/);
       const tgl = tglM ? tglM[1] : String(t.target_selesai || '').slice(0, 10);
       if (!tgl) return;
       const slotM = rawLok.match(/(\d{1,2}[:.]\d{2}\s*[-–]\s*\d{1,2}[:.]\d{2})/);
       const slot = slotM ? slotM[1] : '-';
-      const key = tRuang.toLowerCase() + '|' + tgl + '|' + slot;
-      if (seen[key]) return;
-      out.push({
-        id: t.no_tiket || '',
-        source: 'tiket',
-        tgl: tgl,
-        ruang: tRuang,
-        slot: slot,
-        judul: t.judul || 'Peminjaman Ruangan',
-        pemohon: t.pemohon || '-',
-        unit: t.unit || '',
-        status: t.status || 'Diproses'
+      tRooms.forEach(function (tRuang) {
+        if (ruangFilter !== 'Semua Ruangan' && tRuang.toLowerCase() !== ruangFilter.toLowerCase()) return;
+        const key = tRuang.toLowerCase() + '|' + tgl + '|' + slot;
+        if (seen[key]) return;
+        seen[key] = true;
+        out.push({
+          id: t.no_tiket || '',
+          source: 'tiket',
+          tgl: tgl,
+          ruang: tRuang,
+          slot: slot,
+          judul: t.judul || 'Peminjaman Ruangan',
+          pemohon: t.pemohon || '-',
+          unit: t.unit || '',
+          status: t.status || 'Diproses'
+        });
       });
     });
     return out;
