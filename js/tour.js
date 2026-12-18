@@ -182,6 +182,53 @@
           body: 'Scan QR Tiket peminjaman, QR Kartu Civitas, maupun QR KIR pintu ruangan langsung menggunakan kamera HP Anda.'
         }
       ]
+    },
+    pimpinan: {
+      id: 'pimpinan',
+      requireUnderstandCheck: true,
+      steps: [
+        {
+          selector: null,
+          title: 'Selamat Datang, Pimpinan Kampus! 🏛️',
+          body: 'Anda memiliki akses penuh untuk memantau seluruh layanan, media, aset, dan laporan SIM-HUMAS. Secara default akun Pimpinan berada dalam Mode Baca-Saja (Read-Only) agar data tetap aman, dan dapat diaktifkan ke akses penuh oleh Admin Darurat.'
+        },
+        {
+          selector: '#adminSidebar a[href="#/admin-dashboard"], #mobileDrawerLinks a[href="#/admin-dashboard"], .mb-item[data-nav="admin-dashboard"]',
+          openDrawerOnMobile: true,
+          title: '1. Pusat Pantau Eksekutif 📊',
+          body: 'Lihat ringkasan seluruh permohonan masuk (Mahasiswa, Dosen/Tendik, Tamu Eksternal) serta pintasan cepat ke seluruh modul kerja unit.'
+        },
+        {
+          selector: '#adminSidebar a[href="#/dasbor"], #mobileDrawerLinks a[href="#/dasbor"], .mb-item[data-nav="dasbor"]',
+          openDrawerOnMobile: true,
+          title: '2. Ruang Keputusan & Antrean Tiket 🎫',
+          body: 'Pantau pengajuan peminjaman ruangan, persetujuan kegiatan, status verifikasi tiket, dan progres tindak lanjut staf.'
+        },
+        {
+          selector: '#adminSidebar a[href="#/media"], #mobileDrawerLinks a[href="#/media"]',
+          openDrawerOnMobile: true,
+          title: '3. Media Center & Humas 📣',
+          body: 'Awasi progres konten publikasi, jadwal kalender editorial, bank ide kreatif, rilis berita kampus, dan analitik performa media.'
+        },
+        {
+          selector: '#adminSidebar a[href="#/inventaris"], #mobileDrawerLinks a[href="#/inventaris"]',
+          openDrawerOnMobile: true,
+          title: '4. Inventaris Aset & Fasilitas 🏢',
+          body: 'Pantau total nilai aset kampus, kondisi barang (Baik, Rusak Ringan, Rusak Berat), daftar ruangan per lantai, dan kalender jadwal ruangan.'
+        },
+        {
+          selector: '#adminSidebar a[href="#/laporan"], #mobileDrawerLinks a[href="#/laporan"]',
+          openDrawerOnMobile: true,
+          title: '5. Laporan Eksekutif & Ekspor PDF 📄',
+          body: 'Unduh laporan eksekutif lengkap dalam format PDF profesional atau Excel kapan saja untuk bahan rapat pimpinan dan audit lembaga.'
+        },
+        {
+          selector: '#adminSidebar a[href="#/arsip"], #mobileDrawerLinks a[href="#/arsip"]',
+          openDrawerOnMobile: true,
+          title: '6. E-Arsip, KPI & Tugas Unit 📁',
+          body: 'Tinjau arsip dokumen resmi, capaian KPI tim, serta daftar tugas prioritas dan pekerjaan mendesak yang sedang berjalan.'
+        }
+      ]
     }
   };
 
@@ -356,6 +403,7 @@
 
     detectRoleTour: function () {
       const role = (window.Store && Store.role) || '';
+      if (role === 'Pimpinan' || role === 'Pimpinan Kampus') return 'pimpinan';
       if (role === 'Staf Media' || role === 'Staf Humas' || role === 'Koordinator Media') return 'media';
       if (role === 'Staf Sarpras') return 'sarpras';
       return 'public';
@@ -412,6 +460,12 @@
         if (localStorage.getItem(getStaffStorageKey('sarpras')) === '1') return;
         if (sessionStorage.getItem('simhumas_tour_seen_sess_sarpras') === '1') return;
         setTimeout(() => this.start('sarpras'), 650);
+        return;
+      }
+      if (role === 'Pimpinan' || role === 'Pimpinan Kampus') {
+        if (localStorage.getItem(getStaffStorageKey('pimpinan')) === '1') return;
+        if (sessionStorage.getItem('simhumas_tour_seen_sess_pimpinan') === '1') return;
+        setTimeout(() => this.start('pimpinan'), 650);
         return;
       }
       if (!Store.isInternal()) {
