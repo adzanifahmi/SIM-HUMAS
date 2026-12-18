@@ -237,6 +237,12 @@
     call: async function (action, data, opts) {
       const isRead = /^(public\.bootstrap|public\.version|public\.trackTiket|public\.cekTiket|auth\.config|app\.|get|list|read|admin\.secrets|admin\.logs|admin\.verifyKartu|migrasi\.scan)/i.test(action);
       const silentBg = Boolean((opts && opts.silent) || action === 'media.aiGenerate');
+      if (!isRead && action !== 'auth.pingVisit' && !/^auth\./i.test(action) && window.Store && Store.isReadOnlyPimpinan && Store.isReadOnlyPimpinan()) {
+        if (window.App && typeof window.App.toast === 'function') {
+          window.App.toast('Mode Pimpinan (Baca-Saja): Perubahan tidak dapat disimpan. Hubungi Admin Darurat untuk mengaktifkan hak akses penuh.', 'warn');
+        }
+        return { success: false, message: 'Mode Baca-Saja (Pimpinan).' };
+      }
       if (!isLive) return localHandler(action, data || {});
 
       if (!isRead) {

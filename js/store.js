@@ -15,6 +15,7 @@
 
   const ROLES_LIST = [
     'Kepala Unit',
+    'Pimpinan',
     'Koordinator Media',
     'Staf Media',
     'Staf Sarpras',
@@ -26,6 +27,8 @@
   const INTERNAL_ROLES = [
     'Super Admin',
     'Kepala Unit',
+    'Pimpinan',
+    'Pimpinan Kampus',
     'Koordinator Media',
     'Staf Media',
     'Staf Sarpras'
@@ -50,6 +53,8 @@
     'Dosen & Tendik':    PUBLIC_FOUR_ROUTES,
     'Super Admin':       ['*'],
     'Kepala Unit':       ['*'],
+    'Pimpinan':          ['*'],
+    'Pimpinan Kampus':   ['*'],
     'Koordinator Media': PUBLIC_FOUR_ROUTES.concat(MEDIA_ONLY_ROUTES, ['dasbor', 'tiket']),
     'Staf Media':        PUBLIC_FOUR_ROUTES.concat(MEDIA_ONLY_ROUTES),
     'Staf Sarpras':      PUBLIC_FOUR_ROUTES.concat(['inventaris', 'kelola-fasilitas', 'maintenance', 'procurement', 'tiket', 'verifikasi'])
@@ -375,13 +380,21 @@
       return INTERNAL_ROLES.indexOf(this.role) > -1;
     },
 
+    isPimpinan: function () {
+      return this.role === 'Pimpinan' || this.role === 'Pimpinan Kampus';
+    },
+
+    isReadOnlyPimpinan: function () {
+      return this.isPimpinan() && String((_state.settings && _state.settings.PIMPINAN_FULL_ACCESS) || 'false') !== 'true';
+    },
+
     usesAdminShell: function (route) {
       return this.isInternal() && ADMIN_SHELL_ROUTES.indexOf(route) > -1;
     },
 
     getHomeRoute: function () {
       if (this.isInternal()) {
-        if (this.role === 'Super Admin' || this.role === 'Kepala Unit') return 'admin-dashboard';
+        if (this.role === 'Super Admin' || this.role === 'Kepala Unit' || this.isPimpinan()) return 'admin-dashboard';
         if (this.role === 'Koordinator Media' || this.role === 'Staf Media') return 'media';
         if (this.role === 'Staf Sarpras') return 'inventaris';
         return 'admin-dashboard';
@@ -390,8 +403,9 @@
     },
 
     canDelete: function () {
+      if (this.isReadOnlyPimpinan()) return false;
       if (this.role === 'Koordinator Media') return false;
-      return this.role === 'Super Admin' || this.role === 'Kepala Unit' || this.role === 'Staf Sarpras';
+      return this.role === 'Super Admin' || this.role === 'Kepala Unit' || this.isPimpinan() || this.role === 'Staf Sarpras';
     },
 
     canAccess: function (route) {

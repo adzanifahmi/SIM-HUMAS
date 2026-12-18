@@ -162,7 +162,7 @@
 
     if (roleInd) {
       roleInd.textContent = u
-        ? (isInternal ? '🛡️ Workspace Internal: ' + u.role : '👤 Akun ' + u.role)
+        ? (isInternal ? ('🛡️ Workspace Internal: ' + u.role + (Store.isPimpinan && Store.isPimpinan() ? (Store.isReadOnlyPimpinan() ? ' (Mode Baca-Saja)' : ' (Akses Penuh)') : '')) : '👤 Akun ' + u.role)
         : 'Portal Layanan 3-in-1 (Mahasiswa • Dosen • Eksternal)';
     }
     if (brandLink) brandLink.setAttribute('href', '#/' + (isInternal ? Store.getHomeRoute() : 'servicedesk'));
@@ -426,6 +426,7 @@
 
     const useShell = Store.usesAdminShell(route);
     document.body.classList.toggle('mode-admin-shell', useShell);
+    document.body.classList.toggle('pimpinan-readonly', !!(Store.isReadOnlyPimpinan && Store.isReadOnlyPimpinan()));
 
     renderNavigationForRole();
 

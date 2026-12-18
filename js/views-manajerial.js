@@ -1074,6 +1074,8 @@ window.Views = window.Views || {};
 
         ${_adminTab === 'users' ? (() => {
           const desainAktif = String(d.settings?.LAYANAN_DESAIN_AKTIF || 'true') !== 'false';
+          const pimpinanFull = String(d.settings?.PIMPINAN_FULL_ACCESS || 'false') === 'true';
+          const isSuper = Store.role === 'Super Admin' || !!(Store.user && Store.user.darurat);
           return `
           <div class="card mb-20" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 20px;">
             <div>
@@ -1088,6 +1090,22 @@ window.Views = window.Views || {};
               <span class="adm-switch-slider"></span>
             </label>
           </div>
+
+          ${isSuper ? `
+          <div class="card mb-20" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 20px;border-left:4px solid var(--gold);">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:15px;">Hak Akses Peran "Pimpinan" (Khusus Admin Darurat)</strong>
+                <span class="pill ${pimpinanFull ? 'pill-green' : 'pill-warn'}">${pimpinanFull ? 'Akses Penuh (Setara Kepala Unit)' : 'Mode Baca-Saja (Read-Only)'}</span>
+              </div>
+              <div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">Secara default, peran <b>Pimpinan</b> dapat melihat seluruh modul tanpa bisa mengubah data. Aktifkan sakelar ini jika ingin memberikan hak penuh setara <b>Kepala Unit</b>.</div>
+            </div>
+            <label class="adm-switch" title="Aktifkan/nonaktifkan akses penuh Kepala Unit untuk peran Pimpinan">
+              <input type="checkbox" ${pimpinanFull ? 'checked' : ''} onchange="Views.togglePimpinanAccess(this.checked)"/>
+              <span class="adm-switch-slider"></span>
+            </label>
+          </div>
+          ` : ''}
 
           <div class="card">
             <div class="sec-head">
@@ -1524,6 +1542,19 @@ window.Views = window.Views || {};
       if (err && err.message) App.toast(err.message, 'err');
     });
   };
+  window.Views.togglePimpinanAccess = function (enabled) {
+    const val = enabled ? 'true' : 'false';
+    Store.mutate(function (s) {
+      if (!s.settings) s.settings = {};
+      s.settings.PIMPINAN_FULL_ACCESS = val;
+    });
+    App.rerenderActive();
+    App.toast(enabled ? 'Peran Pimpinan kini memiliki akses penuh setara Kepala Unit.' : 'Peran Pimpinan dikembalikan ke Mode Baca-Saja (Read-Only).', 'ok');
+    API.call('admin.savePublicSettings', { PIMPINAN_FULL_ACCESS: val }).catch(function (err) {
+      if (err && err.message) App.toast('Gagal menyimpan ke server: ' + err.message, 'err');
+    });
+  };
+
   window.Views.toggleDesainService = function (isActive) {
     const val = isActive ? 'true' : 'false';
     Store.mutate(function (s) {

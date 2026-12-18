@@ -2216,3 +2216,27 @@ html[data-theme="dark"] .brand-logo-img {
   cursor: pointer;
 }
 .sim-tour-btn-pri:hover { filter: brightness(1.06); }
+
+/* ============================================================================
+   MODE BACA-SAJA (PERAN PIMPINAN — READ-ONLY)
+   ============================================================================ */
+body.pimpinan-readonly #appRoot .adm-btn-danger,
+body.pimpinan-readonly #appRoot .btn-danger-outline,
+body.pimpinan-readonly #appRoot .btn-danger,
+body.pimpinan-readonly #appRoot button[type="submit"],
+body.pimpinan-readonly #appRoot .btn-gold[onclick*="openAdd"],
+body.pimpinan-readonly #appRoot .btn-gold[onclick*="openNew"],
+body.pimpinan-readonly #appRoot .btn-gold[onclick*="openContentModal"],
+body.pimpinan-readonly #appRoot .btn-gold[onclick*="execute"],
+body.pimpinan-readonly #appRoot .btn-gold[onclick*="save"],
+body.pimpinan-readonly #appRoot .btn-navy[onclick*="StockOpname"],
+body.pimpinan-readonly #appRoot .btn-navy[onclick*="openAdd"],
+body.pimpinan-readonly #appRoot .adm-switch {
+  display: none !important;
+}
+body.pimpinan-readonly .modal-card button[type="submit"],
+body.pimpinan-readonly .modal-card .btn-gold[onclick*="requestSubmit"],
+body.pimpinan-readonly .modal-card .btn-gold[onclick*="save"],
+body.pimpinan-readonly .modal-card .btn-danger-outline {
+  display: none !important;
+}
