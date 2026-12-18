@@ -188,6 +188,7 @@ window.Views = window.Views || {};
             <p class="page-sub">Pendataan aset terpusat, kode inventaris otomatis, label QR Code, kondisi barang, dan stock opname.</p>
           </div>
           <div class="page-actions">
+            ${Store.canDelete() ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.resetAllAset()" title="Hapus semua data inventaris untuk impor ulang">${icon('trash')} Reset Aset</button>` : ''}
             <button type="button" class="btn btn-outline btn-sm" onclick="Views.openImportAsetModal()">${icon('upload')} Impor Excel / CSV</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="App.exportCSV('inventaris-aset.csv', Store.data.inventaris)">${icon('download')} Ekspor Excel / CSV</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="if(window.SimTour)SimTour.start('sarpras')">${icon('sparkles')} Tur Panduan</button>
@@ -199,8 +200,9 @@ window.Views = window.Views || {};
 
         <div class="grid grid-5 mb-24">
           <div class="card card-navy stat-card">
-            <span class="stat-label" style="color:rgba(255,255,255,0.75);">Total Aset</span>
-            <div class="stat-val tabular">${total} <small style="font-size:14px;">Unit</small></div>
+            <span class="stat-label" style="color:rgba(255,255,255,0.75);">Total Aset (${list.length} Baris)</span>
+            <div class="stat-val tabular">${list.length} <small style="font-size:14px;">Entri</small></div>
+            <small style="color:rgba(255,255,255,0.8);display:block;">Total Fisik: <strong>${total} Unit</strong></small>
             <small style="color:var(--gold);">Total Nilai: ${rp(totalNilai)}</small>
           </div>
           <div class="card stat-card"><div class="stat-top"><span class="stat-label">Baik</span><span class="pill pill-ok">${pBaik}%</span></div><div class="stat-val tabular">${baik}</div><div class="prog-track"><div class="prog-fill" style="width:${pBaik}%;background:#15803D;"></div></div></div>
@@ -1105,13 +1107,89 @@ window.Views = window.Views || {};
           }
         });
       });
+      await Views.syncRoomsFromInventaris(true);
       _importAsetParsed = [];
       App.closeModal();
       App.rerenderActive();
-      App.toast('Berhasil mengimpor ' + totalIns + ' aset' + (totalSkip ? ' (' + totalSkip + ' duplikat dilewati)' : '') + '!', 'ok');
+      App.toast('Berhasil mengimpor ' + totalIns + ' aset & menyinkronkan ruangan!' + (totalSkip ? ' (' + totalSkip + ' duplikat dilewati)' : ''), 'ok');
     } catch (err) {
       if (btn) { btn.disabled = false; btn.innerHTML = 'Coba Sinkronkan Lagi'; }
       App.toast('Impor terhenti: ' + (err && err.message ? err.message : 'Coba lagi'), 'err');
+    }
+  };
+
+  window.Views.resetAllAset = async function () {
+    if (!Store.canDelete()) return App.toast('Hanya Admin Darurat / Kepala Unit yang dapat mereset seluruh data aset.', 'err');
+    if (!confirm('Reset SEMUA data aset inventaris (' + (Store.data.inventaris || []).length + ' entri)?\n\nData di tabel Inventaris akan dikosongkan agar Anda bisa mengulang impor Excel dari awal.')) return;
+    if (!confirm('Konfirmasi sekali lagi: Yakin hapus permanen seluruh data inventaris saat ini?')) return;
+    try {
+      if (API.isLive) {
+        await API.call('aset.resetAll', {});
+      }
+      Store.mutate(function (s) { s.inventaris = []; });
+      _asetPage = 1;
+      _recapPage = 1;
+      App.rerenderActive();
+      App.toast('Seluruh data inventaris berhasil direset! Silakan impor ulang Excel.', 'ok');
+    } catch (err) {
+      App.toast('Gagal mereset inventaris: ' + (err && err.message ? err.message : 'Coba lagi'), 'err');
+    }
+  };
+
+  window.Views.syncRoomsFromInventaris = async function (silentMode) {
+    const inv = Store.data.inventaris || [];
+    if (!inv.length) {
+      if (!silentMode) App.toast('Belum ada data aset inventaris untuk disinkronkan.', 'warn');
+      return;
+    }
+    try {
+      let added = 0;
+      if (API.isLive) {
+        const res = await API.call('fasilitas.syncFromInventaris', {}, { silent: !!silentMode });
+        if (res && res.success && res.data) {
+          added = Number(res.data.added || 0);
+          if (Array.isArray(res.data.items) && res.data.items.length) {
+            Store.mutate(function (s) {
+              const exist = {};
+              (s.fasilitas || []).forEach(f => { exist[String(f.nama || '').trim().toLowerCase()] = true; });
+              res.data.items.forEach(it => {
+                if (!exist[String(it.nama || '').trim().toLowerCase()]) {
+                  s.fasilitas.push(it);
+                  exist[String(it.nama || '').trim().toLowerCase()] = true;
+                }
+              });
+            });
+          }
+        }
+      } else {
+        Store.mutate(function (s) {
+          const exist = {};
+          (s.fasilitas || []).forEach(f => { exist[String(f.nama || '').trim().toLowerCase()] = true; });
+          inv.forEach(a => {
+            const lok = String(a.lokasi || '').trim();
+            if (!lok || lok === '-' || exist[lok.toLowerCase()]) return;
+            exist[lok.toLowerCase()] = true;
+            added++;
+            const mKls = lok.match(/(?:kelas|kls|ruang)\s*(\d)/i);
+            s.fasilitas.push({
+              id: 'FAS-' + (s.fasilitas.length + 1),
+              nama: lok,
+              jenis: 'Ruangan',
+              kapasitas: 30,
+              jumlah_unit: 1,
+              lokasi: mKls ? ('Gedung Kampus Lt. ' + mKls[1]) : 'Gedung Kampus',
+              status: 'Aktif',
+              jeda_menit: 30
+            });
+          });
+        });
+      }
+      if (!silentMode) {
+        App.rerenderActive();
+        App.toast(added > 0 ? (added + ' ruangan baru berhasil disinkronkan dari Inventaris!') : 'Semua ruangan dari Inventaris sudah terdaftar di Kelola Fasilitas.', 'ok');
+      }
+    } catch (err) {
+      if (!silentMode) App.toast('Gagal sinkron ruangan: ' + (err && err.message ? err.message : 'Coba lagi'), 'err');
     }
   };
 
@@ -1716,6 +1794,7 @@ window.Views = window.Views || {};
                 <option value="2" ${window._kfFloorFilter === '2' ? 'selected' : ''}>Lantai 2</option>
                 <option value="3" ${window._kfFloorFilter === '3' ? 'selected' : ''}>Lantai 3</option>
               </select>
+              <button type="button" class="btn btn-outline btn-sm" onclick="Views.syncRoomsFromInventaris(false)">${icon('refresh')} Sinkron Ruang dari Aset</button>
               <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddFasilitasModal('Ruangan')">${icon('plus')} Tambah Ruangan</button>
             </div>
           </div>
@@ -1724,9 +1803,14 @@ window.Views = window.Views || {};
             const shownRooms = fl
               ? ruangList.filter(r => new RegExp('(lantai|lt\\.?)[\\s\\.]*' + fl + '\\b', 'i').test(String(r.lokasi || '')))
               : ruangList;
-            return shownRooms.length ? `
+            const KF_PER_PAGE = 6;
+            const kfTotalPages = Math.max(1, Math.ceil(shownRooms.length / KF_PER_PAGE));
+            const kfPage = Math.min(kfTotalPages, Math.max(1, Number(window._kfRoomPage || 1)));
+            const kfStart = (kfPage - 1) * KF_PER_PAGE;
+            const pagedRooms = shownRooms.slice(kfStart, kfStart + KF_PER_PAGE);
+            return pagedRooms.length ? `
             <div class="grid grid-2" style="gap:14px;">
-              ${shownRooms.map(r => {
+              ${pagedRooms.map(r => {
                 const itemsInRoom = (d.inventaris || []).filter(a => String(a.lokasi || '').trim().toLowerCase() === String(r.nama || '').trim().toLowerCase());
                 const totalUnitRoom = itemsInRoom.reduce((s, a) => s + Math.max(1, Number(a.jumlah || 1)), 0);
                 const totalNilaiRoom = itemsInRoom.reduce((s, a) => s + (Number(a.harga || 0) * Math.max(1, Number(a.jumlah || 1))), 0);
@@ -1769,6 +1853,12 @@ window.Views = window.Views || {};
                 `;
               }).join('')}
             </div>
+            ${shownRooms.length > KF_PER_PAGE ? `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:10px;border-top:1px solid var(--border-light);">
+                <small style="color:var(--text-muted);">Halaman ${kfPage} dari ${kfTotalPages} (${shownRooms.length} ruangan)</small>
+                ${buildPaginationHtml(kfPage, kfTotalPages, 'Views.setKfRoomPage')}
+              </div>
+            ` : ''}
           ` : '<div style="text-align:center;padding:28px;color:var(--text-muted);font-size:13px;">Belum ada ruangan pada filter lantai ini.</div>';
           })()}
         </div>
@@ -1912,7 +2002,8 @@ window.Views = window.Views || {};
     `, 'modal-lg');
   };
 
-  window.Views.setFloorFilter = function (f) { window._kfFloorFilter = f || ''; App.rerenderActive(); };
+  window.Views.setFloorFilter = function (f) { window._kfFloorFilter = f || ''; window._kfRoomPage = 1; App.rerenderActive(); };
+  window.Views.setKfRoomPage = function (p) { window._kfRoomPage = Math.max(1, Number(p) || 1); App.rerenderActive(); };
 
   window.Views.openAddFasilitasModal = function (defaultJenis) {
     const j = defaultJenis || 'Ruangan';
