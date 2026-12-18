@@ -198,7 +198,7 @@
         { kode_aset: 'INV-2026-001', nama: 'Laptop Dell Latitude 5440', kategori: 'Elektronik & IT', lokasi: 'Gedung Rektorat Lt. 2', tahun: 2025, harga: 18500000, kondisi: 'Baik', penanggung_jawab: 'Budi Santoso, S.Kom', qr_aktif: true },
         { kode_aset: 'INV-2026-002', nama: 'Proyektor Laser Epson EB-L630U', kategori: 'Audio Visual', lokasi: 'Aula Utama Kampus', tahun: 2024, harga: 32000000, kondisi: 'Baik', penanggung_jawab: 'Rina Kusuma, M.M.', qr_aktif: true },
         { kode_aset: 'INV-2026-003', nama: 'Kamera Mirrorless Sony A7 IV', kategori: 'Audio Visual', lokasi: 'Studio Humas & Media', tahun: 2023, harga: 36500000, kondisi: 'Rusak Ringan', penanggung_jawab: 'Dimas Pratama', qr_aktif: true },
-        { kode_aset: 'INV-2026-004', nama: 'AC Split Daikin Inverter 2 PK', kategori: 'Pendingin Ruangan', lokasi: 'Lab Komputer Terpadu', tahun: 2022, harga: 9200000, kondisi: 'Rusak Sedang', penanggung_jawab: 'Hendra Wijaya', qr_aktif: true },
+        { kode_aset: 'INV-2026-004', nama: 'AC Split Daikin Inverter 2 PK', kategori: 'Pendingin Ruangan', lokasi: 'Lab Komputer Terpadu', tahun: 2022, harga: 9200000, kondisi: 'Rusak Ringan', penanggung_jawab: 'Hendra Wijaya', qr_aktif: true },
         { kode_aset: 'INV-2026-005', nama: 'Kursi Kerja Ergonomis Stramm', kategori: 'Furnitur Kantor', lokasi: 'Gedung Kuliah Bersama', tahun: 2020, harga: 2750000, kondisi: 'Rusak Berat', penanggung_jawab: 'Siti Aminah, S.E.', qr_aktif: true },
         { kode_aset: 'INV-2026-006', nama: 'PC All-in-One HP ProOne 440', kategori: 'Elektronik & IT', lokasi: 'Lab Komputer Terpadu', tahun: 2025, harga: 14800000, kondisi: 'Baik', penanggung_jawab: 'Budi Santoso, S.Kom', qr_aktif: true }
       ],

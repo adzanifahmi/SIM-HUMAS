@@ -213,8 +213,7 @@ window.Views = window.Views || {};
     const total = list.reduce(function (s, a) { return s + qtyOf(a); }, 0);
     const totalNilai = list.reduce(function (sum, a) { return sum + (Number(a.harga || 0) * qtyOf(a)); }, 0);
     const baik = list.filter(a => a.kondisi === 'Baik').reduce((s, a) => s + qtyOf(a), 0);
-    const ringan = list.filter(a => a.kondisi === 'Rusak Ringan').reduce((s, a) => s + qtyOf(a), 0);
-    const sedang = list.filter(a => a.kondisi === 'Rusak Sedang').reduce((s, a) => s + qtyOf(a), 0);
+    const ringan = list.filter(a => a.kondisi === 'Rusak Ringan' || a.kondisi === 'Rusak Sedang').reduce((s, a) => s + qtyOf(a), 0);
     const berat = list.filter(a => a.kondisi === 'Rusak Berat').reduce((s, a) => s + qtyOf(a), 0);
 
     const recapMap = {};
@@ -224,11 +223,10 @@ window.Views = window.Views || {};
     });
     const recapCount = Object.keys(recapMap).length;
     const pct = function (n) { return total ? Math.round((n / total) * 100) : 0; };
-    const pBaik = pct(baik), pRingan = pct(ringan), pSedang = pct(sedang), pBerat = pct(berat);
+    const pBaik = pct(baik), pRingan = pct(ringan), pBerat = pct(berat);
     const circ = 289;
     const dBaik = total ? (baik / total) * circ : 0;
     const dRingan = total ? (ringan / total) * circ : 0;
-    const dSedang = total ? (sedang / total) * circ : 0;
     const dBerat = total ? (berat / total) * circ : 0;
 
     return `
@@ -250,7 +248,7 @@ window.Views = window.Views || {};
           </div>
         </div>
 
-        <div class="grid grid-5 mb-24">
+        <div class="grid grid-4 mb-24">
           <div class="card card-navy stat-card">
             <span class="stat-label" style="color:rgba(255,255,255,0.75);">Total Aset (${list.length} Baris)</span>
             <div class="stat-val tabular">${list.length} <small style="font-size:14px;">Entri</small></div>
@@ -259,7 +257,6 @@ window.Views = window.Views || {};
           </div>
           <div class="card stat-card"><div class="stat-top"><span class="stat-label">Baik</span><span class="pill pill-ok">${pBaik}%</span></div><div class="stat-val tabular">${baik}</div><div class="prog-track"><div class="prog-fill" style="width:${pBaik}%;background:#15803D;"></div></div></div>
           <div class="card stat-card"><div class="stat-top"><span class="stat-label">Rusak Ringan</span><span class="pill pill-warn">${pRingan}%</span></div><div class="stat-val tabular">${ringan}</div><div class="prog-track"><div class="prog-fill" style="width:${pRingan}%;background:#D97706;"></div></div></div>
-          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Rusak Sedang</span><span class="pill pill-warn">${pSedang}%</span></div><div class="stat-val tabular">${sedang}</div><div class="prog-track"><div class="prog-fill" style="width:${pSedang}%;background:#EA580C;"></div></div></div>
           <div class="card stat-card"><div class="stat-top"><span class="stat-label">Rusak Berat</span><span class="pill pill-err">${pBerat}%</span></div><div class="stat-val tabular">${berat}</div><div class="prog-track"><div class="prog-fill" style="width:${pBerat}%;background:#B42318;"></div></div></div>
         </div>
 
@@ -272,8 +269,7 @@ window.Views = window.Views || {};
                 ${total ? `
                   <circle cx="60" cy="60" r="46" fill="none" stroke="#166534" stroke-width="16" stroke-dasharray="${dBaik} ${circ}" transform="rotate(-90 60 60)"/>
                   <circle cx="60" cy="60" r="46" fill="none" stroke="#CA8A04" stroke-width="16" stroke-dasharray="${dRingan} ${circ}" stroke-dashoffset="${-dBaik}" transform="rotate(-90 60 60)"/>
-                  <circle cx="60" cy="60" r="46" fill="none" stroke="#C2410C" stroke-width="16" stroke-dasharray="${dSedang} ${circ}" stroke-dashoffset="${-(dBaik + dRingan)}" transform="rotate(-90 60 60)"/>
-                  <circle cx="60" cy="60" r="46" fill="none" stroke="#B42318" stroke-width="16" stroke-dasharray="${dBerat} ${circ}" stroke-dashoffset="${-(dBaik + dRingan + dSedang)}" transform="rotate(-90 60 60)"/>
+                  <circle cx="60" cy="60" r="46" fill="none" stroke="#B42318" stroke-width="16" stroke-dasharray="${dBerat} ${circ}" stroke-dashoffset="${-(dBaik + dRingan)}" transform="rotate(-90 60 60)"/>
                 ` : ''}
                 <text x="60" y="58" text-anchor="middle" font-size="20" font-weight="800" fill="currentColor">${total}</text>
                 <text x="60" y="73" text-anchor="middle" font-size="10" fill="var(--text-muted)">Total Unit</text>
@@ -281,7 +277,6 @@ window.Views = window.Views || {};
               <div style="flex:1;display:flex;flex-direction:column;gap:8px;min-width:210px;">
                 <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Baik</span><strong>${baik} Unit (${pBaik}%)</strong></div>
                 <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Rusak Ringan</span><strong>${ringan} Unit (${pRingan}%)</strong></div>
-                <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Rusak Sedang</span><strong>${sedang} Unit (${pSedang}%)</strong></div>
                 <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Rusak Berat</span><strong>${berat} Unit (${pBerat}%)</strong></div>
               </div>
             </div>
@@ -333,7 +328,7 @@ window.Views = window.Views || {};
           <input type="search" class="input" id="asetSearch" placeholder="Cari kode, nama barang, atau lokasi..." oninput="Views.renderAsetRows(true)" />
           <select class="select" id="asetKondisiFilter" onchange="Views.renderAsetRows(true)">
             <option value="">Semua Kondisi</option>
-            <option>Baik</option><option>Rusak Ringan</option><option>Rusak Sedang</option><option>Rusak Berat</option>
+            <option>Baik</option><option>Rusak Ringan</option><option>Rusak Berat</option>
           </select>
         </div>
 
@@ -361,7 +356,7 @@ window.Views = window.Views || {};
     const q = (document.getElementById('asetSearch')?.value || '').toLowerCase();
     const knd = document.getElementById('asetKondisiFilter')?.value || '';
     const rows = Store.data.inventaris.filter(a => {
-      if (knd && a.kondisi !== knd) return false;
+      if (knd && (knd === 'Rusak Ringan' ? (a.kondisi !== 'Rusak Ringan' && a.kondisi !== 'Rusak Sedang') : a.kondisi !== knd)) return false;
       if (q && !(a.kode_aset + ' ' + a.nama + ' ' + a.lokasi + ' ' + a.penanggung_jawab).toLowerCase().includes(q)) return false;
       return true;
     });
@@ -445,7 +440,7 @@ window.Views = window.Views || {};
               </select>
             ` : `<input class="input" id="edAsLok" required value="${esc(a.lokasi)}" />`}
           </div>
-          <div class="form-group"><label class="form-label">Kondisi Fisik *</label><select class="select" id="edAsKond">${['Baik', 'Rusak Ringan', 'Rusak Sedang', 'Rusak Berat'].map(k => `<option ${a.kondisi === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Kondisi Fisik *</label><select class="select" id="edAsKond">${['Baik', 'Rusak Ringan', 'Rusak Berat'].map(k => `<option ${(a.kondisi === 'Rusak Sedang' ? 'Rusak Ringan' : a.kondisi) === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
         </div>
         <div class="grid grid-3">
           <div class="form-group"><label class="form-label">Jumlah Unit (Qty) *</label><input type="number" class="input" id="edAsQty" required min="1" value="${Math.max(1, Number(a.jumlah || 1))}" /></div>
@@ -752,7 +747,7 @@ window.Views = window.Views || {};
             <div style="display:flex;gap:6px;align-items:center;">
               <input type="number" min="0" class="input so-qty-inp" data-kode="${esc(a.kode_aset)}" value="${qty}" title="Jumlah Fisik Real" style="width:76px;height:34px;font-size:12.5px;text-align:center;" />
               <select class="select so-kondisi-sel" data-kode="${esc(a.kode_aset)}" style="width:150px;height:34px;font-size:12.5px;">
-                ${['Baik', 'Rusak Ringan', 'Rusak Sedang', 'Rusak Berat'].map(k => `<option ${k === a.kondisi ? 'selected' : ''}>${k}</option>`).join('')}
+                ${['Baik', 'Rusak Ringan', 'Rusak Berat'].map(k => `<option ${k === (a.kondisi === 'Rusak Sedang' ? 'Rusak Ringan' : a.kondisi) ? 'selected' : ''}>${k}</option>`).join('')}
               </select>
             </div>
           </div>`;
@@ -798,7 +793,7 @@ window.Views = window.Views || {};
     const list = Store.data.inventaris || [];
     if (!list.length) return App.toast('Belum ada data aset yang dapat diusulkan penghapusannya.', 'warn');
     const sorted = list.slice().sort(function (a, b) {
-      const w = function (k) { return k === 'Rusak Berat' ? 0 : (k === 'Rusak Sedang' ? 1 : 2); };
+      const w = function (k) { return k === 'Rusak Berat' ? 0 : ((k === 'Rusak Ringan' || k === 'Rusak Sedang') ? 1 : 2); };
       return w(a.kondisi) - w(b.kondisi);
     });
     App.openModal('Usulan Penghapusan Barang (Berita Acara)', `
@@ -882,7 +877,7 @@ window.Views = window.Views || {};
         </div>
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Kategori *</label><select class="select" id="asKat">${katOpts.map(k => `<option ${ai.kategori === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label">Kondisi Fisik *</label><select class="select" id="asKond"><option>Baik</option><option>Rusak Ringan</option><option>Rusak Sedang</option><option>Rusak Berat</option></select></div>
+          <div class="form-group"><label class="form-label">Kondisi Fisik *</label><select class="select" id="asKond"><option>Baik</option><option>Rusak Ringan</option><option>Rusak Berat</option></select></div>
         </div>
         <div class="grid grid-2">
           <div class="form-group">
@@ -1064,8 +1059,7 @@ window.Views = window.Views || {};
 
         let kondisi = 'Baik';
         if (/rusak\s*berat|rusak$/i.test(kualRaw)) kondisi = 'Rusak Berat';
-        else if (/rusak\s*sedang/i.test(kualRaw)) kondisi = 'Rusak Sedang';
-        else if (/rusak\s*ringan|rekondisi/i.test(kualRaw)) kondisi = 'Rusak Ringan';
+        else if (/rusak\s*(ringan|sedang)|rekondisi/i.test(kualRaw)) kondisi = 'Rusak Ringan';
 
         const kategori = detectKatFromName(nama, katRaw);
         if (kode && convertPrefix) {
