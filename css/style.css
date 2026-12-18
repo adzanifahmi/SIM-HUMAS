@@ -1265,6 +1265,7 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   box-shadow: var(--shadow-lg);
 }
 .mobile-drawer.open { left: 0; }
+.mobile-drawer.tour-instant { transition: none !important; }
 .drawer-header {
   height: 60px;
   flex-shrink: 0;

@@ -211,13 +211,13 @@
           body: 'Akses cepat ke seluruh modul kerja unit (Tiket, Media Center, Humas, Inventaris, Kalender Ruangan, Laporan PDF, hingga KPI Staf) langsung dari halaman utama.'
         },
         {
-          selector: '#adminSidebar a[href="#/admin-dashboard"], #mobileDrawerLinks a[href="#/admin-dashboard"], .mb-item[data-nav="admin-dashboard"]',
+          selector: '#adminSidebar a[href="#/admin-dashboard"], #mobileDrawerLinks a[href="#/admin-dashboard"]',
           openDrawerOnMobile: true,
           title: '4. Sidebar: Pusat Pantau Eksekutif 📌',
           body: 'Menu sidebar di kiri (atau ikon menu di HP) selalu tersedia untuk berpindah antar modul dengan cepat.'
         },
         {
-          selector: '#adminSidebar a[href="#/dasbor"], #mobileDrawerLinks a[href="#/dasbor"], .mb-item[data-nav="dasbor"]',
+          selector: '#adminSidebar a[href="#/dasbor"], #mobileDrawerLinks a[href="#/dasbor"]',
           openDrawerOnMobile: true,
           title: '5. Sidebar: Ruang Keputusan & Tiket 🎫',
           body: 'Pantau seluruh pengajuan peminjaman ruangan, persetujuan kegiatan, status verifikasi tiket, dan progres tindak lanjut staf.'
@@ -367,9 +367,11 @@
     const drawer = document.getElementById('mobileDrawer');
     if (!drawer) return;
     if (window.innerWidth <= 1024 && step && step.openDrawerOnMobile) {
+      drawer.classList.add('tour-instant');
       drawer.classList.add('open');
     } else {
       drawer.classList.remove('open');
+      drawer.classList.remove('tour-instant');
     }
   }
 
@@ -381,10 +383,14 @@
     const step = steps[_stepIdx];
     syncMobileDrawerForStep(step);
 
-    const target = findVisibleTarget(step.selector);
-    if (target && typeof target.scrollIntoView === 'function') {
-      try { target.scrollIntoView({ behavior: 'auto', block: 'center', inline: 'nearest' }); } catch (e) {}
-    }
+    const scrollToTarget = function () {
+      const target = findVisibleTarget(step.selector);
+      if (target && typeof target.scrollIntoView === 'function') {
+        try { target.scrollIntoView({ behavior: 'auto', block: 'center', inline: 'nearest' }); } catch (e) {}
+      }
+      positionCurrentStep();
+    };
+    scrollToTarget();
 
     document.getElementById('simTourStepLbl').textContent = 'LANGKAH ' + (_stepIdx + 1) + ' DARI ' + steps.length;
     document.getElementById('simTourDots').innerHTML = steps.map((_, idx) =>
@@ -402,7 +408,7 @@
     prevBtn.style.display = _stepIdx === 0 ? 'none' : 'inline-flex';
     nextBtn.textContent = _stepIdx === 0 ? 'Mulai Tur' : (_stepIdx === steps.length - 1 ? 'Selesai ✓' : 'Lanjut →');
 
-    setTimeout(positionCurrentStep, 40);
+    setTimeout(scrollToTarget, 50);
     setTimeout(positionCurrentStep, 260);
   }
 
@@ -460,7 +466,10 @@
       }
       _activeTour = null;
       const drawer = document.getElementById('mobileDrawer');
-      if (drawer) drawer.classList.remove('open');
+      if (drawer) {
+        drawer.classList.remove('open');
+        drawer.classList.remove('tour-instant');
+      }
       const drawerBd = document.getElementById('mobileDrawerBackdrop');
       if (drawerBd) drawerBd.classList.remove('open');
       const root = document.getElementById('simTourOverlay');
