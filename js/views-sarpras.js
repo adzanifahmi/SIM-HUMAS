@@ -137,13 +137,13 @@ window.Views = window.Views || {};
       const extraRooms = rKeys.length > 3 ? ` <strong style="color:var(--navy);">+${rKeys.length - 3} ruang</strong>` : '';
       const allRoomsTitle = rKeys.map(r => r + ' (' + rc.rooms[r] + ')').join(', ');
       return `
-        <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:10px;padding:10px 12px;">
+        <div onclick="Views.openRecapDetailModal('${esc(rc.nama)}')" title="Klik untuk melihat rincian semua ruangan" style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:10px;padding:10px 12px;cursor:pointer;transition:border-color .15s;">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
             <strong style="font-size:13.5px;line-height:1.3;">${esc(rc.nama)}</strong>
             <span class="pill pill-info tabular" style="font-size:11px;flex-shrink:0;">${rc.total} Unit</span>
           </div>
           <small style="display:block;color:var(--text-muted);margin-top:2px;">Baik: ${rc.baik} • Rusak: ${rc.rusak}</small>
-          <small title="${esc(allRoomsTitle)}" style="display:block;color:var(--text-secondary);margin-top:4px;font-size:11px;line-height:1.35;">Lokasi: ${shownRooms}${extraRooms}</small>
+          <small title="${esc(allRoomsTitle)}" style="display:block;color:var(--text-secondary);margin-top:4px;font-size:11px;line-height:1.35;">Lokasi: ${shownRooms}${extraRooms} <span style="color:var(--gold);font-weight:600;">(Klik detail)</span></small>
         </div>
       `;
     }).join('') : '<div style="grid-column:1/-1;padding:12px;color:var(--text-muted);font-size:13px;">Tidak ada jenis barang yang cocok.</div>';
@@ -153,6 +153,53 @@ window.Views = window.Views || {};
         ? `<small style="color:var(--text-muted);">Halaman ${_recapPage} dari ${totalPages} (${filtered.length} jenis barang)</small>${buildPaginationHtml(_recapPage, totalPages, 'Views.setRecapPage')}`
         : `<small style="color:var(--text-muted);">Menampilkan ${filtered.length} jenis barang</small>`;
     }
+  };
+
+  window.Views.openRecapDetailModal = function (namaBarang) {
+    const key = String(namaBarang || '').trim().toLowerCase();
+    const items = (Store.data.inventaris || []).filter(a => String(a.nama || '').trim().toLowerCase() === key);
+    if (!items.length) return;
+    const roomMap = {};
+    let totalUnit = 0, totalNilai = 0;
+    items.forEach(function (a) {
+      const rm = String(a.lokasi || '-').trim();
+      const q = Math.max(1, Number(a.jumlah || 1));
+      const val = Number(a.harga || 0) * q;
+      totalUnit += q;
+      totalNilai += val;
+      if (!roomMap[rm]) roomMap[rm] = { ruang: rm, unit: 0, baik: 0, rusak: 0, nilai: 0, kodes: [] };
+      roomMap[rm].unit += q;
+      if (a.kondisi === 'Baik') roomMap[rm].baik += q;
+      else roomMap[rm].rusak += q;
+      roomMap[rm].nilai += val;
+      roomMap[rm].kodes.push(a.kode_aset);
+    });
+    const roomRows = Object.keys(roomMap).map(k => roomMap[k]).sort((a, b) => b.unit - a.unit);
+    App.openModal('Rincian Sebaran Ruangan — ' + (items[0].nama || namaBarang), `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:var(--bg-subtle);margin-bottom:12px;flex-wrap:wrap;">
+        <div><strong>Total: ${totalUnit} Unit</strong> (${roomRows.length} ruangan)</div>
+        <div style="color:var(--gold);font-weight:700;">Total Nilai: ${rp(totalNilai)}</div>
+      </div>
+      <div style="max-height:55vh;overflow-y:auto;border:1px solid var(--border);border-radius:10px;">
+        <table class="data-table" style="font-size:12.5px;">
+          <thead><tr><th>Ruangan / Lokasi</th><th>Jumlah</th><th>Baik / Rusak</th><th>Nilai Aset</th><th>Kode Aset</th></tr></thead>
+          <tbody>
+            ${roomRows.map(r => `
+              <tr>
+                <td><strong>${esc(r.ruang)}</strong></td>
+                <td class="tabular"><span class="pill pill-info">${r.unit} Unit</span></td>
+                <td><span style="color:var(--ok-text,#15803D);">${r.baik} Baik</span>${r.rusak ? ` • <span style="color:var(--err-text,#B42318);">${r.rusak} Rusak</span>` : ''}</td>
+                <td class="tabular">${rp(r.nilai)}</td>
+                <td><small style="color:var(--text-muted);">${esc(r.kodes.slice(0, 3).join(', '))}${r.kodes.length > 3 ? ' +' + (r.kodes.length - 3) : ''}</small></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `, `
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal();var s=document.getElementById('asetSearch');if(s){s.value='${esc(items[0].nama || namaBarang)}';Views.renderAsetRows(true);s.scrollIntoView({behavior:'smooth'});}">Filter di Daftar Aset</button>
+    `);
   };
 
   window.Views.inventaris = function () {
@@ -1120,17 +1167,21 @@ window.Views = window.Views || {};
 
   window.Views.resetAllAset = async function () {
     if (!Store.canDelete()) return App.toast('Hanya Admin Darurat / Kepala Unit yang dapat mereset seluruh data aset.', 'err');
-    if (!confirm('Reset SEMUA data aset inventaris (' + (Store.data.inventaris || []).length + ' entri)?\n\nData di tabel Inventaris akan dikosongkan agar Anda bisa mengulang impor Excel dari awal.')) return;
-    if (!confirm('Konfirmasi sekali lagi: Yakin hapus permanen seluruh data inventaris saat ini?')) return;
+    if (!confirm('Reset SEMUA data aset inventaris (' + (Store.data.inventaris || []).length + ' entri) beserta ruangan hasil sinkronisasi?\n\nData Inventaris & Master Ruangan akan dikosongkan agar Anda bisa mengulang impor Excel dari awal.')) return;
+    if (!confirm('Konfirmasi sekali lagi: Yakin hapus permanen seluruh data inventaris & ruangan terkait saat ini?')) return;
     try {
       if (API.isLive) {
         await API.call('aset.resetAll', {});
       }
-      Store.mutate(function (s) { s.inventaris = []; });
+      Store.mutate(function (s) {
+        s.inventaris = [];
+        s.fasilitas = (s.fasilitas || []).filter(function (f) { return f.jenis !== 'Ruangan'; });
+      });
       _asetPage = 1;
       _recapPage = 1;
+      window._kfRoomPage = 1;
       App.rerenderActive();
-      App.toast('Seluruh data inventaris berhasil direset! Silakan impor ulang Excel.', 'ok');
+      App.toast('Seluruh data inventaris & ruangan berhasil direset! Silakan impor ulang Excel.', 'ok');
     } catch (err) {
       App.toast('Gagal mereset inventaris: ' + (err && err.message ? err.message : 'Coba lagi'), 'err');
     }
@@ -1788,27 +1839,42 @@ window.Views = window.Views || {};
               <small style="color:var(--text-muted);">Ruangan ini menjadi acuan pilihan lokasi saat menambah aset inventaris, lengkap dengan kondisi barang di dalamnya.</small>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <select class="select" style="height:34px;font-size:12.5px;" onchange="Views.setFloorFilter(this.value)">
-                <option value="" ${!window._kfFloorFilter ? 'selected' : ''}>Semua Lantai (${ruangList.length})</option>
-                <option value="1" ${window._kfFloorFilter === '1' ? 'selected' : ''}>Lantai 1</option>
-                <option value="2" ${window._kfFloorFilter === '2' ? 'selected' : ''}>Lantai 2</option>
-                <option value="3" ${window._kfFloorFilter === '3' ? 'selected' : ''}>Lantai 3</option>
-              </select>
               <button type="button" class="btn btn-outline btn-sm" onclick="Views.syncRoomsFromInventaris(false)">${icon('refresh')} Sinkron Ruang dari Aset</button>
               <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddFasilitasModal('Ruangan')">${icon('plus')} Tambah Ruangan</button>
             </div>
           </div>
           ${(() => {
+            const detectFloor = function (r) {
+              const txt = String(r.lokasi || '') + ' ' + String(r.nama || '');
+              const mLt = txt.match(/(?:lantai|lt\.?)[\s\.]*([123])\b/i);
+              if (mLt) return mLt[1];
+              const mKls = String(r.nama || '').match(/\b([123])\d{2}\b/);
+              if (mKls) return mKls[1];
+              return 'lain';
+            };
             const fl = window._kfFloorFilter || '';
+            const cAll = ruangList.length;
+            const c1 = ruangList.filter(r => detectFloor(r) === '1').length;
+            const c2 = ruangList.filter(r => detectFloor(r) === '2').length;
+            const c3 = ruangList.filter(r => detectFloor(r) === '3').length;
+            const cLain = ruangList.filter(r => detectFloor(r) === 'lain').length;
             const shownRooms = fl
-              ? ruangList.filter(r => new RegExp('(lantai|lt\\.?)[\\s\\.]*' + fl + '\\b', 'i').test(String(r.lokasi || '')))
+              ? ruangList.filter(r => detectFloor(r) === fl)
               : ruangList;
             const KF_PER_PAGE = 6;
             const kfTotalPages = Math.max(1, Math.ceil(shownRooms.length / KF_PER_PAGE));
             const kfPage = Math.min(kfTotalPages, Math.max(1, Number(window._kfRoomPage || 1)));
             const kfStart = (kfPage - 1) * KF_PER_PAGE;
             const pagedRooms = shownRooms.slice(kfStart, kfStart + KF_PER_PAGE);
-            return pagedRooms.length ? `
+            return `
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
+              <button type="button" class="btn ${!fl ? 'btn-gold' : 'btn-outline'} btn-xs" onclick="Views.setFloorFilter('')">Semua Lantai (${cAll})</button>
+              <button type="button" class="btn ${fl === '1' ? 'btn-gold' : 'btn-outline'} btn-xs" onclick="Views.setFloorFilter('1')">Lantai 1 (${c1})</button>
+              <button type="button" class="btn ${fl === '2' ? 'btn-gold' : 'btn-outline'} btn-xs" onclick="Views.setFloorFilter('2')">Lantai 2 (${c2})</button>
+              <button type="button" class="btn ${fl === '3' ? 'btn-gold' : 'btn-outline'} btn-xs" onclick="Views.setFloorFilter('3')">Lantai 3 (${c3})</button>
+              <button type="button" class="btn ${fl === 'lain' ? 'btn-gold' : 'btn-outline'} btn-xs" onclick="Views.setFloorFilter('lain')">Umum / Non-Lantai (${cLain})</button>
+            </div>
+            ` + (pagedRooms.length ? `
             <div class="grid grid-2" style="gap:14px;">
               ${pagedRooms.map(r => {
                 const itemsInRoom = (d.inventaris || []).filter(a => String(a.lokasi || '').trim().toLowerCase() === String(r.nama || '').trim().toLowerCase());
@@ -1859,7 +1925,7 @@ window.Views = window.Views || {};
                 ${buildPaginationHtml(kfPage, kfTotalPages, 'Views.setKfRoomPage')}
               </div>
             ` : ''}
-          ` : '<div style="text-align:center;padding:28px;color:var(--text-muted);font-size:13px;">Belum ada ruangan pada filter lantai ini.</div>';
+            ` : '<div style="text-align:center;padding:28px;color:var(--text-muted);font-size:13px;">Belum ada ruangan pada filter lantai ini.</div>');
           })()}
         </div>
       </div>
