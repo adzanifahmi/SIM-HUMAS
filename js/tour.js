@@ -189,62 +189,62 @@
       steps: [
         {
           selector: null,
-          title: 'Selamat Datang, Pimpinan Kampus! 🏛️',
-          body: 'Anda memiliki akses penuh untuk memantau seluruh layanan, media, aset, dan laporan SIM-HUMAS. Secara default akun Pimpinan berada dalam Mode Baca-Saja (Read-Only) agar data tetap aman, dan dapat diaktifkan ke akses penuh oleh Admin Darurat. Tur ini akan terus muncul saat login sampai Anda mencentang kotak paham di bawah.'
+          title: 'Selamat Datang di Dashboard Pimpinan! 🏛️',
+          body: 'Anda memiliki akses penuh memantau seluruh layanan, media, aset, dan laporan SIM-HUMAS (default Mode Baca-Saja agar data aman, dan dapat dibuka penuh oleh Admin Darurat). Mari kenali fitur Dashboard dan seluruh menu Sidebar.'
+        },
+        {
+          selector: '#admPintuGrid',
+          openDrawerOnMobile: false,
+          title: '1. Kartu Pantau 3-in-1 & SLA 📊',
+          body: 'Pantau jumlah permohonan aktif dari 3 pintu (Mahasiswa, Dosen/Tendik, Tamu Eksternal) beserta Peringatan SLA secara real-time. Klik kartu mana saja untuk memfilter antrean.'
+        },
+        {
+          selector: '#admHeroActions',
+          openDrawerOnMobile: false,
+          title: '2. Tombol Aksi Cepat Dashboard ⚡',
+          body: 'Buka Ruang Keputusan untuk melihat antrean persetujuan, Pengaturan Sistem, atau tombol Tur Panduan ini kapan saja.'
+        },
+        {
+          selector: '#admModulGrid',
+          openDrawerOnMobile: false,
+          title: '3. Pintasan Semua Modul Wewenang 🧩',
+          body: 'Akses cepat ke seluruh modul kerja unit (Tiket, Media Center, Humas, Inventaris, Kalender Ruangan, Laporan PDF, hingga KPI Staf) langsung dari halaman utama.'
         },
         {
           selector: '#adminSidebar a[href="#/admin-dashboard"], #mobileDrawerLinks a[href="#/admin-dashboard"], .mb-item[data-nav="admin-dashboard"]',
           openDrawerOnMobile: true,
-          title: '1. Pusat Pantau Eksekutif 📊',
-          body: 'Lihat ringkasan seluruh permohonan masuk dari 3 pintu (Mahasiswa, Dosen/Tendik, Tamu Eksternal), status SLA, serta pintasan ke seluruh modul kerja.'
+          title: '4. Sidebar: Pusat Pantau Eksekutif 📌',
+          body: 'Menu sidebar di kiri (atau ikon menu di HP) selalu tersedia untuk berpindah antar modul dengan cepat.'
         },
         {
           selector: '#adminSidebar a[href="#/dasbor"], #mobileDrawerLinks a[href="#/dasbor"], .mb-item[data-nav="dasbor"]',
           openDrawerOnMobile: true,
-          title: '2. Ruang Keputusan & Semua Tiket 🎫',
-          body: 'Pantau antrean persetujuan kegiatan, pengajuan peminjaman ruangan, dan status tindak lanjut seluruh tiket layanan oleh staf.'
+          title: '5. Sidebar: Ruang Keputusan & Tiket 🎫',
+          body: 'Pantau seluruh pengajuan peminjaman ruangan, persetujuan kegiatan, status verifikasi tiket, dan progres tindak lanjut staf.'
         },
         {
           selector: '#adminSidebar a[href="#/media"], #mobileDrawerLinks a[href="#/media"]',
           openDrawerOnMobile: true,
-          title: '3. Media Center & Analytics 📣',
-          body: 'Awasi progres produksi konten media, jadwal kalender editorial, bank ide kreatif, Digital Asset Manager, serta analitik performa media.'
-        },
-        {
-          selector: '#adminSidebar a[href="#/humas"], #mobileDrawerLinks a[href="#/humas"]',
-          openDrawerOnMobile: true,
-          title: '4. Humas Center & Rilis Berita 📰',
-          body: 'Pantau agenda kehumasan, arsip rilis berita resmi kampus, serta koordinasi publikasi dengan media eksternal.'
+          title: '6. Sidebar: Media Center & Humas 📣',
+          body: 'Awasi progres produksi konten media, jadwal kalender editorial, bank ide kreatif, rilis berita resmi kampus, dan analitik performa media.'
         },
         {
           selector: '#adminSidebar a[href="#/inventaris"], #mobileDrawerLinks a[href="#/inventaris"]',
           openDrawerOnMobile: true,
-          title: '5. Inventaris Aset & QR KIR 📦',
-          body: 'Pantau total nominal nilai aset kampus, kondisi barang (Baik, Rusak Ringan, Rusak Berat), grafik tahun perolehan, dan label QR aset.'
-        },
-        {
-          selector: '#adminSidebar a[href="#/booking"], #mobileDrawerLinks a[href="#/booking"]',
-          openDrawerOnMobile: true,
-          title: '6. Kalender Jadwal & Fasilitas 🏢',
-          body: 'Lihat kalender pemakaian ruangan sebulan penuh, daftar ruangan per lantai (1/2/3), stok unit layak pakai, dan QR KIR tiap kelas.'
-        },
-        {
-          selector: '#adminSidebar a[href="#/maintenance"], #mobileDrawerLinks a[href="#/maintenance"]',
-          openDrawerOnMobile: true,
-          title: '7. Pemeliharaan & Pengadaan Barang 🔧',
-          body: 'Pantau tindak lanjut laporan kerusakan fasilitas kampus serta progres 6 tahap pengadaan barang beserta validasi surat & nota.'
+          title: '7. Sidebar: Inventaris, Kalender & Fasilitas 🏢',
+          body: 'Pantau nilai aset kampus, kondisi barang (Baik/Rusak), daftar ruangan per lantai (1/2/3), QR KIR tiap kelas, pemeliharaan, dan kalender pemakaian ruangan.'
         },
         {
           selector: '#adminSidebar a[href="#/manajemen"], #mobileDrawerLinks a[href="#/manajemen"]',
           openDrawerOnMobile: true,
-          title: '8. Tugas, Anggaran & KPI Staf ✅',
-          body: 'Tinjau capaian KPI seluruh staf, daftar pekerjaan mendesak, serta alokasi tugas dan anggaran unit.'
+          title: '8. Sidebar: Tugas, KPI & E-Arsip ✅',
+          body: 'Tinjau capaian KPI seluruh staf, daftar pekerjaan mendesak, anggaran unit, serta arsip dokumen resmi.'
         },
         {
           selector: '#adminSidebar a[href="#/laporan"], #mobileDrawerLinks a[href="#/laporan"]',
           openDrawerOnMobile: true,
-          title: '9. E-Arsip & Laporan Eksekutif PDF 📄',
-          body: 'Akses arsip surat/dokumen resmi serta unduh laporan eksekutif lengkap dalam format PDF profesional atau Excel untuk rapat pimpinan.'
+          title: '9. Sidebar: Laporan Eksekutif PDF 📄',
+          body: 'Unduh laporan eksekutif lengkap dalam format PDF profesional atau Excel kapan saja untuk bahan rapat pimpinan dan audit lembaga.'
         }
       ]
     }

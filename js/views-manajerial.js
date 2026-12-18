@@ -47,15 +47,16 @@ window.Views = window.Views || {};
               Memantau seluruh permohonan masuk dari <strong>Mahasiswa</strong>, <strong>Dosen/Tendik</strong>, dan <strong>Tamu Eksternal</strong> secara terpusat. Menu internal ini tersembunyi 100% dari web publik.
             </p>
           </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <div id="admHeroActions" style="display:flex;gap:10px;flex-wrap:wrap;">
             ${Store.canAccess('dasbor') ? `<a href="#/dasbor" class="btn btn-gold btn-sm">${icon('shield-check')} Ruang Keputusan (${pendingTickets.length})</a>` : ''}
             ${Store.canAccess('admin') ? `<a href="#/admin" class="btn btn-white btn-sm">${icon('settings')} Pengaturan Sistem</a>` : ''}
+            <button type="button" class="btn btn-white btn-sm" onclick="if(window.SimTour)SimTour.start()">${icon('sparkles')} Tur Panduan</button>
             <a href="#/servicedesk" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.08);color:#fff;border-color:rgba(255,255,255,0.25);">${icon('eye')} Lihat Web Publik (4 Menu)</a>
           </div>
         </div>
 
         <!-- 4 Kartu Pemantauan 3 Pintu Masuk + Peringatan SLA -->
-        <div class="grid grid-4 mb-24">
+        <div id="admPintuGrid" class="grid grid-4 mb-24">
           <div class="card stat-card card-hover" onclick="Views.setAdmTriageOrigin('Mahasiswa')" style="cursor:pointer;border-left:4px solid #0B2945;">
             <div class="stat-top"><span class="stat-label">Pintu 1: Mahasiswa</span><span class="drop-ico bg-navy-soft">${icon('user')}</span></div>
             <div class="stat-bot"><span class="stat-val tabular">${mhsCount}</span><span class="pill pill-muted">🎓 Kemahasiswaan</span></div>
@@ -79,7 +80,7 @@ window.Views = window.Views || {};
           <h2 class="sec-title">Modul Kerja Wewenang ${esc(u.role)} (${allowedMods.length} Modul)</h2>
           <small style="color:var(--text-muted);">Hanya muncul di akun internal</small>
         </div>
-        <div class="grid grid-4 app-tile-grid-mobile mb-24">
+        <div id="admModulGrid" class="grid grid-4 app-tile-grid-mobile mb-24">
           ${allowedMods.map(m => {
             const b = m.badgeFn ? m.badgeFn(d) : 0;
             return `
