@@ -143,7 +143,7 @@ window.Views = window.Views || {};
             <span class="pill pill-info tabular" style="font-size:11px;flex-shrink:0;">${rc.total} Unit</span>
           </div>
           <small style="display:block;color:var(--text-muted);margin-top:2px;">Baik: ${rc.baik} • Rusak: ${rc.rusak}</small>
-          <small title="${esc(allRoomsTitle)}" style="display:block;color:var(--text-secondary);margin-top:4px;font-size:11px;line-height:1.35;">Lokasi: ${shownRooms}${extraRooms} <span style="color:var(--gold);font-weight:600;">(Klik detail)</span></small>
+          <small title="${esc(allRoomsTitle)}" style="display:block;color:var(--text-secondary);margin-top:4px;font-size:11px;line-height:1.35;">Lokasi: ${shownRooms}${extraRooms} <span style="color:var(--warn-text);font-weight:700;">(Klik detail)</span></small>
         </div>
       `;
     }).join('') : '<div style="grid-column:1/-1;padding:12px;color:var(--text-muted);font-size:13px;">Tidak ada jenis barang yang cocok.</div>';
@@ -178,7 +178,7 @@ window.Views = window.Views || {};
     App.openModal('Rincian Sebaran Ruangan — ' + (items[0].nama || namaBarang), `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:var(--bg-subtle);margin-bottom:12px;flex-wrap:wrap;">
         <div><strong>Total: ${totalUnit} Unit</strong> (${roomRows.length} ruangan)</div>
-        <div style="color:var(--gold);font-weight:700;">Total Nilai: ${rp(totalNilai)}</div>
+        <div style="color:var(--warn-text);font-weight:700;">Total Nilai: ${rp(totalNilai)}</div>
       </div>
       <div style="max-height:55vh;overflow-y:auto;border:1px solid var(--border);border-radius:10px;">
         <table class="data-table" style="font-size:12.5px;">
@@ -276,7 +276,7 @@ window.Views = window.Views || {};
           <div>
             <div class="page-eyebrow">SIM-HUMAS • SARANA &amp; PRASARANA</div>
             <h1 class="page-title">Inventaris &amp; Manajemen Aset Kampus</h1>
-            <p class="page-sub">Pendataan aset terpusat, kode inventaris otomatis, label QR Code, kondisi barang, dan stock opname. <span style="color:var(--gold);font-weight:600;">• Terakhir diperbarui: ${esc(lastUpdLabel)}</span></p>
+            <p class="page-sub">Pendataan aset terpusat, kode inventaris otomatis, label QR Code, kondisi barang, dan stock opname. <span style="color:var(--warn-text);font-weight:700;">• Terakhir diperbarui: ${esc(lastUpdLabel)}</span></p>
           </div>
           <div class="page-actions">
             ${isEmergencyAdminUser() ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.resetAllAset()" title="Khusus Admin Darurat: Hapus semua data inventaris &amp; ruangan untuk impor ulang">${icon('trash')} Reset Aset</button>` : ''}
@@ -368,7 +368,7 @@ window.Views = window.Views || {};
                     <div onclick="var s=document.getElementById('asetSearch');if(s){s.value='${esc(lk.lokasi)}';Views.renderAsetRows(true);s.scrollIntoView({behavior:'smooth'});}" title="${esc(lk.lokasi)}: ${lk.entri} entri • ${lk.unit} unit • ${rp(lk.nilai)}" style="cursor:pointer;padding:6px 8px;border-radius:8px;background:var(--bg-subtle);border:1px solid transparent;" onmouseover="this.style.borderColor='var(--gold)'" onmouseout="this.style.borderColor='transparent'">
                       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;margin-bottom:4px;">
                         <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%;">${idx + 1}. ${esc(lk.lokasi)}</strong>
-                        <span class="tabular" style="color:var(--text-secondary);font-size:11.5px;"><strong>${lk.unit} unit</strong> (${lk.entri} entri) • <span style="color:var(--gold);">${rp(lk.nilai)}</span></span>
+                        <span class="tabular" style="color:var(--text-secondary);font-size:11.5px;"><strong>${lk.unit} unit</strong> (${lk.entri} entri) • <span style="color:var(--warn-text);font-weight:700;">${rp(lk.nilai)}</span></span>
                       </div>
                       <div style="height:7px;background:var(--border-light);border-radius:999px;overflow:hidden;">
                         <div style="width:${pctBar}%;height:100%;background:${col};border-radius:999px;transition:width .35s ease;"></div>
@@ -431,7 +431,7 @@ window.Views = window.Views || {};
                 </svg>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid var(--border-light);font-size:12px;">
                   <span style="color:var(--text-muted);">Puncak Pengadaan: <strong style="color:var(--text-primary);">${peakYr.tahun} (${peakYr.entri} entri • ${peakYr.unit} unit)</strong></span>
-                  <span style="color:var(--gold);font-weight:700;">Nilai ${peakYr.tahun}: ${rp(peakYr.nilai)}</span>
+                  <span style="color:var(--warn-text);font-weight:700;">Nilai ${peakYr.tahun}: ${rp(peakYr.nilai)}</span>
                 </div>
               `;
             })()}
@@ -1702,7 +1702,7 @@ window.Views = window.Views || {};
                 return `
                   <div onclick="${clickAttr}" style="height:112px;padding:8px;border-radius:10px;border:1px solid ${isToday ? 'var(--gold)' : 'var(--border-light)'};background:${isToday ? 'rgba(245,158,11,0.06)' : 'var(--bg-surface)'};cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
-                      <strong class="tabular" style="font-size:13px;${isToday ? 'color:var(--gold);' : ''}">${dayNum}</strong>
+                      <strong class="tabular" style="font-size:13px;${isToday ? 'color:var(--warn-text);' : ''}">${dayNum}</strong>
                       ${dayEvs.length ? `<span class="pill pill-info" style="font-size:10px;padding:1px 6px;">${dayEvs.length} jadwal</span>` : ''}
                     </div>
                     ${first ? `
@@ -1711,7 +1711,7 @@ window.Views = window.Views || {};
                         <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(first.judul)}</div>
                       </div>
                     ` : '<div style="font-size:10.5px;color:var(--text-muted);opacity:.7;">Tersedia</div>'}
-                    ${dayEvs.length > 1 ? `<div style="font-size:10.5px;font-weight:700;color:var(--gold);">+${dayEvs.length - 1} jadwal lainnya (klik lihat)</div>` : '<div></div>'}
+                    ${dayEvs.length > 1 ? `<div style="font-size:10.5px;font-weight:700;color:var(--warn-text);">+${dayEvs.length - 1} jadwal lainnya (klik lihat)</div>` : '<div></div>'}
                   </div>
                 `;
               }).join('')}
@@ -2021,7 +2021,7 @@ window.Views = window.Views || {};
                       <div>
                         <strong style="font-size:15px;">${esc(r.nama)}</strong>
                         <small style="display:block;color:var(--text-muted);">${esc(r.lokasi || '-')} • Kapasitas: ${esc(r.kapasitas || '-')} org${lastAudit ? ' • Audit: ' + esc(lastAudit) : ''}</small>
-                        <small style="display:block;color:var(--gold);font-weight:700;margin-top:2px;">Nilai Aset Ruangan: ${rp(totalNilaiRoom)}</small>
+                        <small style="display:block;color:var(--warn-text);font-weight:700;margin-top:2px;">Nilai Aset Ruangan: ${rp(totalNilaiRoom)}</small>
                       </div>
                       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                         ${pill(r.status || 'Tersedia')}
@@ -2075,7 +2075,7 @@ window.Views = window.Views || {};
       <div id="kirPrintArea" style="padding:12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:2px solid #0B2945;padding-bottom:12px;margin-bottom:14px;flex-wrap:wrap;">
           <div>
-            <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--gold);text-transform:uppercase;">KARTU INVENTARIS RUANGAN (KIR) RESMI</div>
+            <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--warn-text);text-transform:uppercase;">KARTU INVENTARIS RUANGAN (KIR) RESMI</div>
             <h2 style="margin:2px 0 4px;font-size:18px;">Ruangan: ${esc(roomName)}</h2>
             <small style="color:var(--text-secondary);display:block;">${esc(kampus)} • ${esc((roomObj && roomObj.lokasi) || 'Gedung Kampus')} • Kapasitas: ${esc((roomObj && roomObj.kapasitas) || '-')} org</small>
             <small style="color:var(--text-muted);display:block;">Audit Terakhir: ${esc(lastAudit)}</small>
@@ -2170,7 +2170,7 @@ window.Views = window.Views || {};
     App.openModal('Inventaris Ruangan — ' + roomName, `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-subtle);border-radius:10px;margin-bottom:12px;flex-wrap:wrap;">
         <span><strong>${items.length} Jenis Barang</strong> • ${totalUnit} Unit Fisik</span>
-        <strong style="color:var(--gold);">Total Nilai Aset: ${rp(totalNilai)}</strong>
+        <strong style="color:var(--warn-text);">Total Nilai Aset: ${rp(totalNilai)}</strong>
       </div>
       <div style="max-height:55vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
         ${items.map(a => {
