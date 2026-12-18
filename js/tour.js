@@ -420,10 +420,11 @@
     },
 
     detectRoleTour: function () {
-      const role = (window.Store && Store.role) || '';
-      if (role === 'Pimpinan' || role === 'Pimpinan Kampus') return 'pimpinan';
-      if (role === 'Staf Media' || role === 'Staf Humas' || role === 'Koordinator Media') return 'media';
-      if (role === 'Staf Sarpras') return 'sarpras';
+      if (window.Store && typeof Store.isPimpinan === 'function' && Store.isPimpinan()) return 'pimpinan';
+      const role = String((window.Store && Store.role) || '').trim().toLowerCase();
+      if (role.indexOf('pimpinan') > -1) return 'pimpinan';
+      if (role === 'staf media' || role === 'staf humas' || role === 'koordinator media') return 'media';
+      if (role === 'staf sarpras') return 'sarpras';
       return 'public';
     },
 
@@ -460,35 +461,43 @@
       _activeTour = null;
       const drawer = document.getElementById('mobileDrawer');
       if (drawer) drawer.classList.remove('open');
+      const drawerBd = document.getElementById('mobileDrawerBackdrop');
+      if (drawerBd) drawerBd.classList.remove('open');
       const root = document.getElementById('simTourOverlay');
       if (root) root.classList.remove('open');
+      if (window.__lenis && typeof window.__lenis.start === 'function') {
+        try { window.__lenis.start(); } catch (e) {}
+      }
     },
 
     autoCheck: function () {
       if (_activeTour) return;
       if (!window.Store) return;
-      const role = Store.role || '';
-      if (role === 'Staf Media' || role === 'Staf Humas' || role === 'Koordinator Media') {
+      if (this._autoTimer) { clearTimeout(this._autoTimer); this._autoTimer = null; }
+      const role = String(Store.role || '').trim().toLowerCase();
+      if (role === 'staf media' || role === 'staf humas' || role === 'koordinator media') {
         if (localStorage.getItem(getStaffStorageKey('media')) === '1') return;
         if (sessionStorage.getItem('simhumas_tour_seen_sess_media') === '1') return;
-        setTimeout(() => this.start('media'), 650);
+        this._autoTimer = setTimeout(() => { if (!_activeTour) this.start('media'); }, 650);
         return;
       }
-      if (role === 'Staf Sarpras') {
+      if (role === 'staf sarpras') {
         if (localStorage.getItem(getStaffStorageKey('sarpras')) === '1') return;
         if (sessionStorage.getItem('simhumas_tour_seen_sess_sarpras') === '1') return;
-        setTimeout(() => this.start('sarpras'), 650);
+        this._autoTimer = setTimeout(() => { if (!_activeTour) this.start('sarpras'); }, 650);
         return;
       }
-      if (role === 'Pimpinan' || role === 'Pimpinan Kampus') {
+      if ((typeof Store.isPimpinan === 'function' && Store.isPimpinan()) || role.indexOf('pimpinan') > -1) {
         if (localStorage.getItem(getStaffStorageKey('pimpinan')) === '1') return;
         if (sessionStorage.getItem('simhumas_tour_seen_sess_pimpinan') === '1') return;
-        setTimeout(() => this.start('pimpinan'), 650);
+        this._autoTimer = setTimeout(() => { if (!_activeTour) this.start('pimpinan'); }, 650);
         return;
       }
       if (!Store.isInternal()) {
         if (localStorage.getItem('simhumas_tour_public_done') === '1') return;
-        setTimeout(() => this.start('public'), 700);
+        this._autoTimer = setTimeout(() => {
+          if (!_activeTour && window.Store && !Store.isInternal()) this.start('public');
+        }, 700);
       }
     },
 

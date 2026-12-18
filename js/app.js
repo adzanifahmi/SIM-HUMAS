@@ -350,8 +350,8 @@
           <div style="padding:8px 10px;font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Portal Layanan SIM-HUMAS</div>
           ${items.map(it => `<a href="#/${it[0]}" class="drop-item" data-nav="${it[0]}">${icon(it[2])} <strong>${it[1]}</strong></a>`).join('')}
           <hr style="border:none;border-top:1px solid var(--border-light);margin:8px 0;"/>
-          <button type="button" class="drop-item" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;" onclick="document.getElementById('mobileDrawer')?.classList.remove('open');if(window.SimTour)SimTour.start('public')">${icon('sparkles')} <strong>Tur Panduan</strong></button>
-          <button type="button" class="drop-item" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;" onclick="document.getElementById('mobileDrawer')?.classList.remove('open');if(window.SimTour)SimTour.installPwa()">${icon('download')} <strong>Pasang Aplikasi di HP</strong></button>
+          <button type="button" class="drop-item" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;" onclick="document.getElementById('mobileDrawer')?.classList.remove('open');document.getElementById('mobileDrawerBackdrop')?.classList.remove('open');if(window.SimTour)SimTour.start('public')">${icon('sparkles')} <strong>Tur Panduan</strong></button>
+          <button type="button" class="drop-item" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;" onclick="document.getElementById('mobileDrawer')?.classList.remove('open');document.getElementById('mobileDrawerBackdrop')?.classList.remove('open');if(window.SimTour)SimTour.installPwa()">${icon('download')} <strong>Pasang Aplikasi di HP</strong></button>
         `;
       } else {
         const allowed = Store.getAllowedAdminModules();
@@ -359,8 +359,8 @@
           <div style="padding:8px 10px;font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Workspace ${UIHelpers.esc(u.role)}</div>
           ${allowed.map(m => `<a href="#/${m.route}" class="drop-item" data-nav="${m.route}">${icon(m.ico)} <strong>${UIHelpers.esc(m.title)}</strong></a>`).join('')}
           <hr style="border:none;border-top:1px solid var(--border-light);margin:8px 0;"/>
-          <button type="button" class="drop-item" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;" onclick="document.getElementById('mobileDrawer')?.classList.remove('open');if(window.SimTour)SimTour.start()">${icon('sparkles')} <strong>Tur Panduan</strong></button>
-          <button type="button" class="drop-item" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;" onclick="document.getElementById('mobileDrawer')?.classList.remove('open');if(window.SimTour)SimTour.installPwa()">${icon('download')} <strong>Pasang Aplikasi di HP</strong></button>
+          <button type="button" class="drop-item" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;" onclick="document.getElementById('mobileDrawer')?.classList.remove('open');document.getElementById('mobileDrawerBackdrop')?.classList.remove('open');if(window.SimTour)SimTour.start()">${icon('sparkles')} <strong>Tur Panduan</strong></button>
+          <button type="button" class="drop-item" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;" onclick="document.getElementById('mobileDrawer')?.classList.remove('open');document.getElementById('mobileDrawerBackdrop')?.classList.remove('open');if(window.SimTour)SimTour.installPwa()">${icon('download')} <strong>Pasang Aplikasi di HP</strong></button>
           <a href="#/servicedesk" class="drop-item" data-nav="servicedesk">${icon('eye')} <strong>Lihat Web Publik</strong></a>
         `;
       }
