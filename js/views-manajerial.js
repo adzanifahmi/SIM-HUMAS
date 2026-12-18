@@ -1380,30 +1380,74 @@ window.Views = window.Views || {};
     App.openModal('Tambah Pengguna SIM-HUMAS', `
       <form id="frmUser" onsubmit="Views.saveNewUser(event)">
         <div class="form-group"><label class="form-label">Nama Lengkap *</label><input class="input" id="usNama" required/></div>
+        <div class="form-group" id="usUsernameGroup" style="display:none;">
+          <label class="form-label">Username Login Pimpinan *</label>
+          <input class="input" id="usUsername" placeholder="Contoh: laily / rektor (huruf kecil tanpa spasi)"/>
+          <div style="font-size:11.5px;color:var(--slate-500);margin-top:4px;">Digunakan untuk login bersama PIN 6 digit (tanpa wajib email/WA).</div>
+        </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Email Kampus *</label><input type="email" class="input" id="usEmail" required/></div>
+          <div class="form-group"><label class="form-label" id="usEmailLabel">Email Kampus *</label><input type="email" class="input" id="usEmail" required/></div>
           <div class="form-group"><label class="form-label">NIM / NIP</label><input class="input" id="usNim"/></div>
         </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">No. WA</label><input class="input" id="usHp" placeholder="08xxxxxxxxxx"/></div>
+          <div class="form-group"><label class="form-label" id="usHpLabel">No. WA</label><input class="input" id="usHp" placeholder="08xxxxxxxxxx"/></div>
           <div class="form-group"><label class="form-label">Unit / Prodi</label><input class="input" id="usUnit" value="Unit Humas"/></div>
         </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Peran (RBAC)</label><select class="select" id="usRole">${Store.ROLES_LIST.map(r => `<option>${r}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Peran (RBAC)</label><select class="select" id="usRole" onchange="Views.onAddUserRoleChange(this.value)">${Store.ROLES_LIST.map(r => `<option>${r}</option>`).join('')}</select></div>
           <div class="form-group"><label class="form-label">PIN Awal (6 Digit)</label><input class="input" id="usPin" value="123456" maxlength="6"/></div>
         </div>
       </form>
     `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmUser').requestSubmit()">Simpan Pengguna</button>`);
+    Views.onAddUserRoleChange(document.getElementById('usRole')?.value || '');
+  };
+  window.Views.onAddUserRoleChange = function (role) {
+    const isPimpinan = role === 'Pimpinan' || role === 'Pimpinan Kampus';
+    const userGroup = document.getElementById('usUsernameGroup');
+    const userInp = document.getElementById('usUsername');
+    const emailInp = document.getElementById('usEmail');
+    const emailLbl = document.getElementById('usEmailLabel');
+    const hpLbl = document.getElementById('usHpLabel');
+    const unitInp = document.getElementById('usUnit');
+    if (userGroup) userGroup.style.display = isPimpinan ? 'block' : 'none';
+    if (userInp) userInp.required = isPimpinan;
+    if (emailInp) {
+      emailInp.required = !isPimpinan;
+      emailInp.placeholder = isPimpinan ? 'Opsional untuk Pimpinan' : '';
+    }
+    if (emailLbl) emailLbl.textContent = isPimpinan ? 'Email Kampus (Opsional)' : 'Email Kampus *';
+    if (hpLbl) hpLbl.textContent = isPimpinan ? 'No. WA (Opsional)' : 'No. WA';
+    if (unitInp) {
+      if (isPimpinan && unitInp.value.trim() === 'Unit Humas') unitInp.value = 'Pimpinan / Rektorat';
+      else if (!isPimpinan && unitInp.value.trim() === 'Pimpinan / Rektorat') unitInp.value = 'Unit Humas';
+    }
   };
   window.Views.saveNewUser = function (e) {
     e.preventDefault();
+    const peran = document.getElementById('usRole').value;
+    const isPimpinan = peran === 'Pimpinan' || peran === 'Pimpinan Kampus';
+    const username = (document.getElementById('usUsername')?.value || '').trim().toLowerCase().replace(/\s+/g, '');
+    let email = document.getElementById('usEmail').value.trim().toLowerCase();
+    let nimNip = document.getElementById('usNim').value.trim();
+    if (isPimpinan) {
+      if (!username && !email) {
+        App.toast('Username login wajib diisi untuk akun Pimpinan.', 'err');
+        return;
+      }
+      if (!email) email = username + '@pimpinan.simhumas.local';
+      if (username) nimNip = username;
+    } else if (!email) {
+      App.toast('Email Kampus wajib diisi.', 'err');
+      return;
+    }
     const u = {
       id: 'USR-' + Date.now().toString().slice(-4),
       nama: document.getElementById('usNama').value.trim(),
-      email: document.getElementById('usEmail').value.trim().toLowerCase(),
-      nim_nip: document.getElementById('usNim').value.trim(),
+      email: email,
+      username: username,
+      nim_nip: nimNip,
       hp: document.getElementById('usHp')?.value.trim() || '',
-      peran: document.getElementById('usRole').value,
+      peran: peran,
       unit: document.getElementById('usUnit').value.trim(),
       pin: document.getElementById('usPin')?.value.trim() || '123456',
       status_aktif: true,
@@ -1444,12 +1488,12 @@ window.Views = window.Views || {};
             <input class="input" id="edNama" value="${esc(u.nama)}" required/>
           </div>
           <div class="form-group">
-            <label class="form-label">NIM / NIP (untuk Login)</label>
+            <label class="form-label">Username / NIM / NIP (untuk Login)</label>
             <input class="input" id="edNim" value="${esc(u.nim_nip || '')}"/>
           </div>
           <div class="form-group">
-            <label class="form-label">Email</label>
-            <input type="email" class="input" id="edEmail" value="${esc(u.email)}" required/>
+            <label class="form-label">Email ${(u.peran === 'Pimpinan' || u.peran === 'Pimpinan Kampus') ? '(Opsional)' : ''}</label>
+            <input type="email" class="input" id="edEmail" value="${esc(u.email)}" ${(u.peran === 'Pimpinan' || u.peran === 'Pimpinan Kampus') ? '' : 'required'}/>
           </div>
           <div class="form-group">
             <label class="form-label">No. WA</label>
