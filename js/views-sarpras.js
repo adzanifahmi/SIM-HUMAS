@@ -60,6 +60,101 @@ window.Views = window.Views || {};
   // --------------------------------------------------------------------------
   // 1. INVENTARIS & MANAJEMEN ASET (Sesuai Stitch #13)
   // --------------------------------------------------------------------------
+  let _recapPage = 1;
+  let _asetPage = 1;
+  const RECAP_PER_PAGE = 8;
+  const ASET_PER_PAGE = 10;
+
+  function buildPaginationHtml(page, totalPages, onClickFn) {
+    if (totalPages <= 1) return '';
+    const btns = [];
+    const pushBtn = function (p, label, active, disabled) {
+      if (disabled) {
+        btns.push(`<button type="button" class="btn btn-outline btn-xs" disabled style="opacity:.45;cursor:not-allowed;">${label}</button>`);
+      } else if (active) {
+        btns.push(`<button type="button" class="btn btn-gold btn-xs" style="min-width:30px;font-weight:700;">${label}</button>`);
+      } else {
+        btns.push(`<button type="button" class="btn btn-outline btn-xs" style="min-width:30px;" onclick="${onClickFn}(${p})">${label}</button>`);
+      }
+    };
+    pushBtn(page - 1, '‹', false, page <= 1);
+    const pages = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (page > 3) pages.push('...');
+      for (let i = Math.max(2, page - 1); i <= Math.min(totalPages - 1, page + 1); i++) pages.push(i);
+      if (page < totalPages - 2) pages.push('...');
+      pages.push(totalPages);
+    }
+    pages.forEach(function (p) {
+      if (p === '...') btns.push(`<span style="padding:0 4px;color:var(--text-muted);font-size:12px;">...</span>`);
+      else pushBtn(p, String(p), p === page, false);
+    });
+    pushBtn(page + 1, '›', false, page >= totalPages);
+    return `<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">${btns.join('')}</div>`;
+  }
+
+  window.Views.setRecapPage = function (p) {
+    _recapPage = Math.max(1, Number(p) || 1);
+    Views.renderRecapCards();
+  };
+
+  window.Views.setAsetPage = function (p) {
+    _asetPage = Math.max(1, Number(p) || 1);
+    Views.renderAsetRows(false);
+  };
+
+  window.Views.renderRecapCards = function () {
+    const gridEl = document.getElementById('recapCardsGrid');
+    const pagEl = document.getElementById('recapPagination');
+    if (!gridEl) return;
+    const list = Store.data.inventaris || [];
+    const qtyOf = function (a) { return Math.max(1, Number(a.jumlah || 1)); };
+    const recapMap = {};
+    list.forEach(function (a) {
+      const k = String(a.nama || 'Aset').trim().toLowerCase();
+      if (!recapMap[k]) recapMap[k] = { nama: a.nama, kategori: a.kategori, total: 0, baik: 0, rusak: 0, rooms: {} };
+      const q = qtyOf(a);
+      recapMap[k].total += q;
+      if (a.kondisi === 'Baik') recapMap[k].baik += q;
+      else recapMap[k].rusak += q;
+      const rm = String(a.lokasi || '-').trim();
+      recapMap[k].rooms[rm] = (recapMap[k].rooms[rm] || 0) + q;
+    });
+    const q = (document.getElementById('recapSearch')?.value || '').trim().toLowerCase();
+    const allRecap = Object.keys(recapMap).map(k => recapMap[k]).sort((a, b) => b.total - a.total);
+    const filtered = q ? allRecap.filter(rc => rc.nama.toLowerCase().includes(q) || Object.keys(rc.rooms).some(r => r.toLowerCase().includes(q))) : allRecap;
+    const totalPages = Math.max(1, Math.ceil(filtered.length / RECAP_PER_PAGE));
+    if (_recapPage > totalPages) _recapPage = totalPages;
+    const start = (_recapPage - 1) * RECAP_PER_PAGE;
+    const slice = filtered.slice(start, start + RECAP_PER_PAGE);
+
+    gridEl.innerHTML = slice.length ? slice.map(rc => {
+      const rKeys = Object.keys(rc.rooms);
+      const shownRooms = rKeys.slice(0, 3).map(r => esc(r) + ' (' + rc.rooms[r] + ')').join(', ');
+      const extraRooms = rKeys.length > 3 ? ` <strong style="color:var(--navy);">+${rKeys.length - 3} ruang</strong>` : '';
+      const allRoomsTitle = rKeys.map(r => r + ' (' + rc.rooms[r] + ')').join(', ');
+      return `
+        <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:10px;padding:10px 12px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <strong style="font-size:13.5px;line-height:1.3;">${esc(rc.nama)}</strong>
+            <span class="pill pill-info tabular" style="font-size:11px;flex-shrink:0;">${rc.total} Unit</span>
+          </div>
+          <small style="display:block;color:var(--text-muted);margin-top:2px;">Baik: ${rc.baik} • Rusak: ${rc.rusak}</small>
+          <small title="${esc(allRoomsTitle)}" style="display:block;color:var(--text-secondary);margin-top:4px;font-size:11px;line-height:1.35;">Lokasi: ${shownRooms}${extraRooms}</small>
+        </div>
+      `;
+    }).join('') : '<div style="grid-column:1/-1;padding:12px;color:var(--text-muted);font-size:13px;">Tidak ada jenis barang yang cocok.</div>';
+
+    if (pagEl) {
+      pagEl.innerHTML = filtered.length > RECAP_PER_PAGE
+        ? `<small style="color:var(--text-muted);">Halaman ${_recapPage} dari ${totalPages} (${filtered.length} jenis barang)</small>${buildPaginationHtml(_recapPage, totalPages, 'Views.setRecapPage')}`
+        : `<small style="color:var(--text-muted);">Menampilkan ${filtered.length} jenis barang</small>`;
+    }
+  };
+
   window.Views.inventaris = function () {
     const list = Store.data.inventaris || [];
     const qtyOf = function (a) { return Math.max(1, Number(a.jumlah || 1)); };
@@ -73,15 +168,9 @@ window.Views = window.Views || {};
     const recapMap = {};
     list.forEach(function (a) {
       const k = String(a.nama || 'Aset').trim().toLowerCase();
-      if (!recapMap[k]) recapMap[k] = { nama: a.nama, kategori: a.kategori, total: 0, baik: 0, rusak: 0, rooms: {} };
-      const q = qtyOf(a);
-      recapMap[k].total += q;
-      if (a.kondisi === 'Baik') recapMap[k].baik += q;
-      else recapMap[k].rusak += q;
-      const rm = String(a.lokasi || '-').trim();
-      recapMap[k].rooms[rm] = (recapMap[k].rooms[rm] || 0) + q;
+      if (!recapMap[k]) recapMap[k] = true;
     });
-    const recapList = Object.keys(recapMap).map(k => recapMap[k]).sort((a, b) => b.total - a.total);
+    const recapCount = Object.keys(recapMap).length;
     const pct = function (n) { return total ? Math.round((n / total) * 100) : 0; };
     const pBaik = pct(baik), pRingan = pct(ringan), pSedang = pct(sedang), pBerat = pct(berat);
     const circ = 289;
@@ -170,36 +259,25 @@ window.Views = window.Views || {};
         </div>
 
         <div class="card mb-24" id="procTrackerCard">
-          <div class="sec-head">
+          <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
             <div>
-              <h2 class="sec-title">Rekap Total Aset Se-Lembaga (${recapList.length} Jenis Barang • ${total} Unit)</h2>
+              <h2 class="sec-title">Rekap Total Aset Se-Lembaga (${recapCount} Jenis Barang • ${total} Unit)</h2>
               <small style="color:var(--text-muted);">Otomatis menjumlahkan seluruh barang di semua ruangan/kelas untuk memudahkan audit lembaga.</small>
             </div>
+            <input type="search" class="input" id="recapSearch" placeholder="Cari jenis barang / ruang..." oninput="Views.setRecapPage(1)" style="width:230px;max-width:100%;height:34px;font-size:12.5px;" />
           </div>
-          ${recapList.length ? `
-            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;">
-              ${recapList.map(rc => `
-                <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:10px;padding:10px 12px;">
-                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-                    <strong style="font-size:13.5px;">${esc(rc.nama)}</strong>
-                    <span class="pill pill-info tabular" style="font-size:11px;">${rc.total} Unit</span>
-                  </div>
-                  <small style="display:block;color:var(--text-muted);margin-top:2px;">Baik: ${rc.baik} • Rusak: ${rc.rusak}</small>
-                  <small style="display:block;color:var(--text-secondary);margin-top:4px;font-size:11px;">Lokasi: ${Object.keys(rc.rooms).map(r => esc(r) + ' (' + rc.rooms[r] + ')').join(', ')}</small>
-                </div>
-              `).join('')}
-            </div>
-          ` : '<div style="padding:12px;color:var(--text-muted);font-size:13px;">Belum ada data inventaris.</div>'}
+          <div id="recapCardsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;"></div>
+          <div id="recapPagination" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-light);"></div>
         </div>
 
         <div class="sec-head">
           <h2 class="sec-title">Daftar Aset Terinventarisasi</h2>
-          <small style="color:var(--text-muted);">Menampilkan ${list.length} entri (${total} unit fisik)</small>
+          <small id="asetListCountInfo" style="color:var(--text-muted);">Total ${list.length} entri (${total} unit fisik)</small>
         </div>
 
         <div class="filter-bar">
-          <input type="search" class="input" id="asetSearch" placeholder="Cari kode, nama barang, atau lokasi..." oninput="Views.renderAsetRows()" />
-          <select class="select" id="asetKondisiFilter" onchange="Views.renderAsetRows()">
+          <input type="search" class="input" id="asetSearch" placeholder="Cari kode, nama barang, atau lokasi..." oninput="Views.renderAsetRows(true)" />
+          <select class="select" id="asetKondisiFilter" onchange="Views.renderAsetRows(true)">
             <option value="">Semua Kondisi</option>
             <option>Baik</option><option>Rusak Ringan</option><option>Rusak Sedang</option><option>Rusak Berat</option>
           </select>
@@ -213,13 +291,18 @@ window.Views = window.Views || {};
             <tbody id="asetTableBody"></tbody>
           </table>
         </div>
+        <div id="asetPagination" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;"></div>
 
       </div>
     `;
   };
 
-  window.Views.renderAsetRows = function () {
+  window.Views.renderAsetRows = function (resetPage) {
+    if (resetPage === true) _asetPage = 1;
+    if (Views.renderRecapCards) Views.renderRecapCards();
     const tbody = document.getElementById('asetTableBody');
+    const pagEl = document.getElementById('asetPagination');
+    const infoEl = document.getElementById('asetListCountInfo');
     if (!tbody) return;
     const q = (document.getElementById('asetSearch')?.value || '').toLowerCase();
     const knd = document.getElementById('asetKondisiFilter')?.value || '';
@@ -228,7 +311,18 @@ window.Views = window.Views || {};
       if (q && !(a.kode_aset + ' ' + a.nama + ' ' + a.lokasi + ' ' + a.penanggung_jawab).toLowerCase().includes(q)) return false;
       return true;
     });
-    tbody.innerHTML = rows.map(a => {
+    const totalPages = Math.max(1, Math.ceil(rows.length / ASET_PER_PAGE));
+    if (_asetPage > totalPages) _asetPage = totalPages;
+    const start = (_asetPage - 1) * ASET_PER_PAGE;
+    const pageRows = rows.slice(start, start + ASET_PER_PAGE);
+
+    if (infoEl) {
+      const shownFrom = rows.length ? start + 1 : 0;
+      const shownTo = Math.min(start + ASET_PER_PAGE, rows.length);
+      infoEl.textContent = `Menampilkan ${shownFrom}–${shownTo} dari ${rows.length} entri`;
+    }
+
+    tbody.innerHTML = pageRows.map(a => {
       const qty = Math.max(1, Number(a.jumlah || 1));
       return `
       <tr>
@@ -254,6 +348,11 @@ window.Views = window.Views || {};
         </td>
       </tr>`;
     }).join('') || '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted);">Tidak ada data aset.</td></tr>';
+    if (pagEl) {
+      pagEl.innerHTML = rows.length > ASET_PER_PAGE
+        ? `<small style="color:var(--text-muted);">Halaman ${_asetPage} dari ${totalPages}</small>${buildPaginationHtml(_asetPage, totalPages, 'Views.setAsetPage')}`
+        : '';
+    }
   };
 
   window.Views.deleteAset = async function (kode) {
@@ -912,7 +1011,7 @@ window.Views = window.Views || {};
         let kondisi = 'Baik';
         if (/rusak\s*berat|rusak$/i.test(kualRaw)) kondisi = 'Rusak Berat';
         else if (/rusak\s*sedang/i.test(kualRaw)) kondisi = 'Rusak Sedang';
-        else if (/rusak\s*ringan/i.test(kualRaw)) kondisi = 'Rusak Ringan';
+        else if (/rusak\s*ringan|rekondisi/i.test(kualRaw)) kondisi = 'Rusak Ringan';
 
         const kategori = detectKatFromName(nama, katRaw);
         if (kode && convertPrefix) {
