@@ -202,6 +202,11 @@ window.Views = window.Views || {};
     `);
   };
 
+  function isEmergencyAdminUser() {
+    const u = Store.user;
+    return !!(u && (u.darurat || u.id === 'DARURAT' || String(u.email || '').toLowerCase() === 'darurat@simhumas.local' || Store.role === 'Super Admin'));
+  }
+
   window.Views.inventaris = function () {
     const list = Store.data.inventaris || [];
     const qtyOf = function (a) { return Math.max(1, Number(a.jumlah || 1)); };
@@ -235,7 +240,7 @@ window.Views = window.Views || {};
             <p class="page-sub">Pendataan aset terpusat, kode inventaris otomatis, label QR Code, kondisi barang, dan stock opname.</p>
           </div>
           <div class="page-actions">
-            ${Store.canDelete() ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.resetAllAset()" title="Hapus semua data inventaris untuk impor ulang">${icon('trash')} Reset Aset</button>` : ''}
+            ${isEmergencyAdminUser() ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.resetAllAset()" title="Khusus Admin Darurat: Hapus semua data inventaris &amp; ruangan untuk impor ulang">${icon('trash')} Reset Aset</button>` : ''}
             <button type="button" class="btn btn-outline btn-sm" onclick="Views.openImportAsetModal()">${icon('upload')} Impor Excel / CSV</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="App.exportCSV('inventaris-aset.csv', Store.data.inventaris)">${icon('download')} Ekspor Excel / CSV</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="if(window.SimTour)SimTour.start('sarpras')">${icon('sparkles')} Tur Panduan</button>
@@ -1166,9 +1171,11 @@ window.Views = window.Views || {};
   };
 
   window.Views.resetAllAset = async function () {
-    if (!Store.canDelete()) return App.toast('Hanya Admin Darurat / Kepala Unit yang dapat mereset seluruh data aset.', 'err');
-    if (!confirm('Reset SEMUA data aset inventaris (' + (Store.data.inventaris || []).length + ' entri) beserta ruangan hasil sinkronisasi?\n\nData Inventaris & Master Ruangan akan dikosongkan agar Anda bisa mengulang impor Excel dari awal.')) return;
-    if (!confirm('Konfirmasi sekali lagi: Yakin hapus permanen seluruh data inventaris & ruangan terkait saat ini?')) return;
+    if (!isEmergencyAdminUser()) return App.toast('Hanya Admin Darurat yang dapat mereset seluruh data aset & ruangan.', 'err');
+    const invCount = (Store.data.inventaris || []).length;
+    const roomCount = (Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan').length;
+    if (!confirm('Reset SEMUA data aset inventaris (' + invCount + ' entri) beserta seluruh ruangan (' + roomCount + ' ruangan) di Kelola Fasilitas?\n\nData Inventaris & Master Ruangan akan dikosongkan agar Anda bisa mengulang impor Excel dari awal.')) return;
+    if (!confirm('Konfirmasi sekali lagi: Yakin hapus permanen seluruh data inventaris & ruangan saat ini?')) return;
     try {
       if (API.isLive) {
         await API.call('aset.resetAll', {});
@@ -1839,6 +1846,7 @@ window.Views = window.Views || {};
               <small style="color:var(--text-muted);">Ruangan ini menjadi acuan pilihan lokasi saat menambah aset inventaris, lengkap dengan kondisi barang di dalamnya.</small>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              ${isEmergencyAdminUser() && ruangList.length ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.resetAllAset()" title="Khusus Admin Darurat: Reset semua aset &amp; ruangan">${icon('trash')} Reset Ruangan</button>` : ''}
               <button type="button" class="btn btn-outline btn-sm" onclick="Views.syncRoomsFromInventaris(false)">${icon('refresh')} Sinkron Ruang dari Aset</button>
               <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddFasilitasModal('Ruangan')">${icon('plus')} Tambah Ruangan</button>
             </div>
