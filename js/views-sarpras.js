@@ -99,6 +99,7 @@ window.Views = window.Views || {};
             <p class="page-sub">Pendataan aset terpusat, kode inventaris otomatis, label QR Code, kondisi barang, dan stock opname.</p>
           </div>
           <div class="page-actions">
+            <button type="button" class="btn btn-outline btn-sm" onclick="Views.openImportAsetModal()">${icon('upload')} Impor Excel / CSV</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="App.exportCSV('inventaris-aset.csv', Store.data.inventaris)">${icon('download')} Ekspor Excel / CSV</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="if(window.SimTour)SimTour.start('sarpras')">${icon('sparkles')} Tur Panduan</button>
             <button type="button" class="btn btn-navy btn-sm" onclick="Views.openStockOpnameModal()">${icon('check-square')} Mulai Stock Opname</button>
@@ -776,20 +777,261 @@ window.Views = window.Views || {};
     }
   };
 
+  function buildIaihmAsetCode(kategori, kondisi, lokasi, list) {
+    let maxSeq = (list || []).length;
+    (list || []).forEach(function (x) {
+      const m = String(x.kode_aset || '').match(/(\d{3,4})(?:-\d+)?$/);
+      if (m) maxSeq = Math.max(maxSeq, Number(m[1]));
+    });
+    const katCode = /elektronik|audio|pendingin/i.test(String(kategori || '')) ? '01' : '02';
+    const kondCode = /rusak berat/i.test(String(kondisi || '')) ? '04' : (/rusak/i.test(String(kondisi || '')) ? '03' : '02');
+    const rmClean = String(lokasi || 'UMUM').toUpperCase().replace(/^KELAS\s*/i, 'KLS').replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'UMUM';
+    return 'IAIHM/INV/' + katCode + '/' + kondCode + '/' + rmClean + '/' + String(maxSeq + 1).padStart(4, '0');
+  }
+
+  function detectKatFromName(nama, fallbackKat) {
+    const t = String(nama || '').toLowerCase();
+    if (/\b(kursi|meja|lemari|almari|rak|papan|whiteboard|bangku|sofa|kabinet|loker|mimbar|podium|gorden|karpet|keset|tempat sampah)\b/.test(t)) return 'Furnitur Kantor';
+    if (/\b(ac|kipas|pendingin|exhaust|fan|dispenser)\b/.test(t)) return 'Pendingin Ruangan';
+    if (/\b(kamera|mic|mikrofon|speaker|audio|tripod|lensa|proyektor|lcd|sound|mixer|tv|videotron|amplifier|switcher|ptz)\b/.test(t)) return 'Audio Visual';
+    if (/\b(mobil|motor|kendaraan|sepeda)\b/.test(t)) return 'Kendaraan & Operasional';
+    if (/\b(laptop|pc|komputer|desktop|printer|scanner|router|switch|wifi|unifi|mikrotik|kabel|monitor|mouse|keyboard|cpu|ups|server)\b/.test(t)) return 'Elektronik & IT';
+    if (/elektronik/i.test(String(fallbackKat || '')) && !/non/i.test(String(fallbackKat || ''))) return 'Elektronik & IT';
+    return 'Peralatan Lainnya';
+  }
+
+  let _importAsetParsed = [];
+
+  function parseRupiahNum(val) {
+    if (typeof val === 'number') return isFinite(val) ? Math.round(val) : 0;
+    const s = String(val || '').replace(/[^\d]/g, '');
+    return s ? Number(s) : 0;
+  }
+
+  function parseExcelYear(val) {
+    if (!val) return new Date().getFullYear();
+    if (typeof val === 'number' && val > 30000 && val < 60000) {
+      const dt = new Date(Math.round((val - 25569) * 86400 * 1000));
+      return isNaN(dt.getFullYear()) ? new Date().getFullYear() : dt.getFullYear();
+    }
+    const m = String(val).match(/(20\d{2}|19\d{2})/);
+    return m ? Number(m[1]) : new Date().getFullYear();
+  }
+
+  function loadSheetJsLib() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    return new Promise(function (resolve, reject) {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+      sc.onload = function () { resolve(window.XLSX); };
+      sc.onerror = function () { reject(new Error('Gagal memuat pembaca Excel (XLSX).')); };
+      document.head.appendChild(sc);
+    });
+  }
+
+  window.Views.openImportAsetModal = function () {
+    _importAsetParsed = [];
+    App.openModal('Impor Data Aset dari Excel / CSV', `
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div style="padding:12px 14px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);font-size:13px;">
+          <strong>Format yang Didukung:</strong> File <code>.xlsx</code>, <code>.xls</code>, atau <code>.csv</code> dari web inventaris lama.<br/>
+          <small style="color:var(--text-muted);">Kolom otomatis dikenali: <em>Kode, Nama, Kategori, Kualitas/Kondisi, Lokasi, Penanggung Jawab, Qty, Harga Satuan, Total, Toko, Tgl Perolehan</em>.</small>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+          <label class="btn btn-gold btn-sm" style="cursor:pointer;">
+            ${icon('upload')} Pilih File Excel (.xlsx / .csv)
+            <input type="file" id="impAsetFile" accept=".xlsx,.xls,.csv" style="display:none;" onchange="Views.onImportAsetFile(this)"/>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+            <input type="checkbox" id="impConvertIaihm" checked onchange="if(document.getElementById('impAsetFile').files[0])Views.onImportAsetFile(document.getElementById('impAsetFile'))" />
+            <span>Konversi otomatis kode <code>STAI/INV/</code> → <strong><code>IAIHM/INV/</code></strong></span>
+          </label>
+        </div>
+        <div id="impAsetPreview" style="font-size:13px;color:var(--text-muted);">Belum ada file dipilih.</div>
+      </div>
+    `, `
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
+      <button type="button" class="btn btn-navy btn-sm" id="btnRunImportAset" disabled onclick="Views.executeImportAset()">${icon('check-circle')} Sinkronkan ke Server</button>
+    `);
+  };
+
+  window.Views.onImportAsetFile = async function (inp) {
+    const f = inp && inp.files && inp.files[0];
+    const prevEl = document.getElementById('impAsetPreview');
+    const btnRun = document.getElementById('btnRunImportAset');
+    if (!f || !prevEl) return;
+    prevEl.innerHTML = '⏳ Membaca dan memetakan isi file Excel...';
+    if (btnRun) btnRun.disabled = true;
+    try {
+      const convertPrefix = !!document.getElementById('impConvertIaihm')?.checked;
+      let rows = [];
+      if (/\.csv$/i.test(f.name)) {
+        const txt = await f.text();
+        const lines = txt.split(/\r?\n/).filter(Boolean);
+        const sep = (lines[0] || '').includes(';') ? ';' : ',';
+        const hdr = (lines[0] || '').split(sep).map(h => h.replace(/^"|"$/g, '').trim());
+        for (let i = 1; i < lines.length; i++) {
+          const cols = lines[i].split(sep).map(c => c.replace(/^"|"$/g, '').trim());
+          const obj = {};
+          hdr.forEach((h, idx) => { obj[h] = cols[idx] || ''; });
+          rows.push(obj);
+        }
+      } else {
+        const XLSX = await loadSheetJsLib();
+        const buf = await f.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+      }
+
+      const seenCodes = {};
+      (Store.data.inventaris || []).forEach(a => { if (a.kode_aset) seenCodes[String(a.kode_aset).trim()] = true; });
+      const parsed = [];
+      rows.forEach(function (r) {
+        const keys = Object.keys(r);
+        const pick = function (re) {
+          const k = keys.find(x => re.test(String(x || '').trim()));
+          return k ? r[k] : '';
+        };
+        const nama = String(pick(/^(nama|nama barang|aset)$/i) || '').trim();
+        if (!nama) return;
+        let kode = String(pick(/^(kode|kode_aset|kode aset)$/i) || '').trim();
+        const katRaw = String(pick(/^kategori$/i) || '').trim();
+        const kualRaw = String(pick(/^(kualitas|kondisi)$/i) || '').trim();
+        const lokRaw = String(pick(/^(lokasi|ruang|ruangan)$/i) || '-').trim() || '-';
+        const pjRaw = String(pick(/^(penanggung jawab|pj|penanggung_jawab)$/i) || 'Staf Sarpras').trim() || 'Staf Sarpras';
+        const qtyRaw = Number(String(pick(/^(qty|jumlah|jml)$/i) || '1').replace(/[^\d]/g, ''));
+        const qty = qtyRaw > 0 ? qtyRaw : 1;
+        let harga = parseRupiahNum(pick(/^(harga satuan|harga)$/i));
+        const totalVal = parseRupiahNum(pick(/^total$/i));
+        if (!harga && totalVal > 0) harga = Math.round(totalVal / qty);
+        const toko = String(pick(/^toko$/i) || '').trim();
+        const tglPer = pick(/^(tgl perolehan|tanggal|tahun)$/i);
+        const tahun = parseExcelYear(tglPer);
+
+        let kondisi = 'Baik';
+        if (/rusak\s*berat|rusak$/i.test(kualRaw)) kondisi = 'Rusak Berat';
+        else if (/rusak\s*sedang/i.test(kualRaw)) kondisi = 'Rusak Sedang';
+        else if (/rusak\s*ringan/i.test(kualRaw)) kondisi = 'Rusak Ringan';
+
+        const kategori = detectKatFromName(nama, katRaw);
+        if (kode && convertPrefix) {
+          kode = kode.replace(/^STAI\/INV\//i, 'IAIHM/INV/');
+        }
+        if (!kode) {
+          kode = buildIaihmAsetCode(kategori, kondisi, lokRaw, parsed.concat(Store.data.inventaris || []));
+        }
+        if (seenCodes[kode]) {
+          let sfx = 2;
+          while (seenCodes[kode + '-' + sfx]) sfx++;
+          kode = kode + '-' + sfx;
+        }
+        seenCodes[kode] = true;
+
+        const notes = [kualRaw ? 'Kualitas: ' + kualRaw : '', toko && toko !== '-' ? 'Toko: ' + toko : ''].filter(Boolean).join(' | ');
+        parsed.push({
+          kode_aset: kode,
+          nama: nama,
+          kategori: kategori,
+          lokasi: lokRaw,
+          tahun: tahun,
+          harga: harga,
+          jumlah: qty,
+          kondisi: kondisi,
+          penanggung_jawab: pjRaw,
+          foto_url: '',
+          qr_aktif: true,
+          catatan: notes
+        });
+      });
+
+      _importAsetParsed = parsed;
+      if (!parsed.length) {
+        prevEl.innerHTML = '<div style="color:var(--err-text);">Tidak ada baris aset yang valid ditemukan di file ini.</div>';
+        return;
+      }
+      const totalUnit = parsed.reduce((s, a) => s + a.jumlah, 0);
+      const totalValAll = parsed.reduce((s, a) => s + (a.harga * a.jumlah), 0);
+      prevEl.innerHTML = `
+        <div style="padding:10px 12px;border-radius:10px;background:var(--ok-bg,#dcfce7);color:var(--ok-text,#166534);margin-bottom:10px;">
+          ✅ Siap diimpor: <strong>${parsed.length} baris aset</strong> (${totalUnit} unit • Total Nilai: <strong>${rp(totalValAll)}</strong>)
+        </div>
+        <div style="max-height:240px;overflow:auto;border:1px solid var(--border);border-radius:8px;">
+          <table class="table" style="font-size:12px;">
+            <thead><tr><th>Kode Baru</th><th>Nama Barang</th><th>Ruang</th><th>Qty</th><th>Kondisi</th><th>Harga</th></tr></thead>
+            <tbody>
+              ${parsed.slice(0, 12).map(a => `<tr><td><code>${esc(a.kode_aset)}</code></td><td>${esc(a.nama)}</td><td>${esc(a.lokasi)}</td><td>${a.jumlah}</td><td>${esc(a.kondisi)}</td><td>${rp(a.harga)}</td></tr>`).join('')}
+              ${parsed.length > 12 ? `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);">... dan ${parsed.length - 12} baris lainnya ...</td></tr>` : ''}
+            </tbody>
+          </table>
+        </div>
+      `;
+      if (btnRun) btnRun.disabled = false;
+    } catch (err) {
+      prevEl.innerHTML = '<div style="color:var(--err-text);">Gagal membaca file: ' + esc(err && err.message ? err.message : 'Format tidak valid') + '</div>';
+    }
+  };
+
+  window.Views.executeImportAset = async function () {
+    if (!_importAsetParsed.length) return;
+    const btn = document.getElementById('btnRunImportAset');
+    const prevEl = document.getElementById('impAsetPreview');
+    if (btn) { btn.disabled = true; btn.innerHTML = 'Menyinkronkan...'; }
+    const total = _importAsetParsed.length;
+    let totalIns = 0, totalSkip = 0;
+    try {
+      if (API.isLive) {
+        const CHUNK = 120;
+        for (let i = 0; i < total; i += CHUNK) {
+          const part = _importAsetParsed.slice(i, i + CHUNK);
+          if (prevEl) prevEl.innerHTML = `⏳ Menyinkronkan batch ${Math.min(i + CHUNK, total)} dari ${total} aset ke Google Sheets...`;
+          const res = await API.call('aset.importBatch', { items: part });
+          if (res && res.success && res.data) {
+            totalIns += Number(res.data.inserted || 0);
+            totalSkip += Number(res.data.skipped || 0);
+          } else {
+            throw new Error((res && res.message) || 'Gagal impor batch.');
+          }
+        }
+      } else {
+        totalIns = total;
+      }
+      Store.mutate(function (s) {
+        const existMap = {};
+        (s.inventaris || []).forEach(a => { existMap[a.kode_aset] = true; });
+        _importAsetParsed.forEach(a => {
+          if (!existMap[a.kode_aset]) {
+            s.inventaris.unshift(a);
+            existMap[a.kode_aset] = true;
+          }
+        });
+      });
+      _importAsetParsed = [];
+      App.closeModal();
+      App.rerenderActive();
+      App.toast('Berhasil mengimpor ' + totalIns + ' aset' + (totalSkip ? ' (' + totalSkip + ' duplikat dilewati)' : '') + '!', 'ok');
+    } catch (err) {
+      if (btn) { btn.disabled = false; btn.innerHTML = 'Coba Sinkronkan Lagi'; }
+      App.toast('Impor terhenti: ' + (err && err.message ? err.message : 'Coba lagi'), 'err');
+    }
+  };
+
   window.Views.saveNewAset = function (e) {
     e.preventDefault();
     const yr = Number(document.getElementById('asTahun')?.value || new Date().getFullYear());
-    const kode = 'INV-' + yr + '-' + String(Store.data.inventaris.length + 1).padStart(3, '0');
+    const katVal = document.getElementById('asKat').value;
+    const kondVal = document.getElementById('asKond').value;
     const seri = document.getElementById('asSeri')?.value.trim() || '';
     const sumber = document.getElementById('asSumber')?.value || '';
     const fotoData = document.getElementById('asFotoData')?.value || '';
     const rawLok = document.getElementById('asLok').value.trim();
     const finalLok = rawLok === '__LAIN__' ? (document.getElementById('asLokCustom')?.value.trim() || '-') : rawLok;
+    const kode = buildIaihmAsetCode(katVal, kondVal, finalLok, Store.data.inventaris);
     const item = {
       kode_aset: kode,
       nama: document.getElementById('asNama').value.trim(),
-      kategori: document.getElementById('asKat').value,
-      kondisi: document.getElementById('asKond').value,
+      kategori: katVal,
+      kondisi: kondVal,
       lokasi: finalLok,
       tahun: yr,
       jumlah: Math.max(1, Number(document.getElementById('asQty')?.value || 1)),
