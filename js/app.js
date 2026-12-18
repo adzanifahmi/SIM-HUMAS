@@ -709,6 +709,31 @@
     });
     document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => applyLang(b.getAttribute('data-lang'), true)));
     document.getElementById('btnGlobalSearch')?.addEventListener('click', openGlobalSearch);
+    document.getElementById('btnManualRefresh')?.addEventListener('click', async function () {
+      const btn = this;
+      const ico = btn.querySelector('svg');
+      if (btn.disabled) return;
+      btn.disabled = true;
+      if (ico) {
+        ico.style.transition = 'transform 0.6s ease';
+        ico.style.transform = 'rotate(360deg)';
+      }
+      try {
+        if (API.isLive) {
+          await API.revalidateIfStale(true);
+        }
+        App.rerenderActive();
+        App.toast('Tampilan & data terbaru berhasil disegarkan.', 'ok');
+      } catch (e) {
+        App.rerenderActive();
+        App.toast('Gagal menyegarkan dari server, silakan coba lagi.', 'warn');
+      } finally {
+        setTimeout(function () {
+          if (ico) { ico.style.transition = ''; ico.style.transform = ''; }
+          btn.disabled = false;
+        }, 650);
+      }
+    });
     document.getElementById('modalCloseBtn')?.addEventListener('click', App.closeModal);
     document.getElementById('modalBackdrop')?.addEventListener('click', function (e) {
       if (e.target.id === 'modalBackdrop') App.closeModal();

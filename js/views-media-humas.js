@@ -33,9 +33,9 @@
           extra: {
             targets: {}, manual: [], voice: {},
             settings: {
-              accounts: ['@kampus.official'],
-              platforms: ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Threads'],
-              formats: ['Reels', 'Feed', 'Carousel', 'Story', 'Video'],
+              accounts: ['@kampus.official', 'Internal Kampus / Cetak'],
+              platforms: ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Threads', 'Desain & Cetak'],
+              formats: ['Reels', 'Feed', 'Carousel', 'Story', 'Video', 'Poster / Flyer', 'Banner / Spanduk', 'Sertifikat', 'Backdrop Panggung', 'ID Card / Lanyard', 'Desain Lainnya'],
               pillars: ['Edukasi & Info', 'Prestasi & Karya', 'Kehidupan Kampus', 'Cerita & Inspirasi', 'Interaksi & Promosi'],
               colors: ['#0B2945', '#087E85', '#D97706', '#15803D', '#B42318', '#6D28D9'],
               teams: ['Staf Media']
@@ -59,10 +59,18 @@
     if (isLegacyDefault && d.extra && d.extra.settings) {
       d.extra.settings.pillars = NEW_DEFAULT_PILLARS.slice();
     }
+    const defAccounts = s.accounts && s.accounts.length ? s.accounts.slice() : ['@kampus.official'];
+    if (defAccounts.indexOf('Internal Kampus / Cetak') === -1) defAccounts.push('Internal Kampus / Cetak');
+    const defPlatforms = s.platforms && s.platforms.length ? s.platforms.slice() : ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Threads'];
+    if (defPlatforms.indexOf('Desain & Cetak') === -1) defPlatforms.push('Desain & Cetak');
+    const defFormats = s.formats && s.formats.length ? s.formats.slice() : ['Reels', 'Feed', 'Carousel', 'Story', 'Video'];
+    ['Poster / Flyer', 'Banner / Spanduk', 'Sertifikat', 'Backdrop Panggung', 'ID Card / Lanyard', 'Desain Lainnya'].forEach(function (df) {
+      if (defFormats.indexOf(df) === -1) defFormats.push(df);
+    });
     return {
-      accounts: s.accounts && s.accounts.length ? s.accounts : ['@kampus.official'],
-      platforms: s.platforms && s.platforms.length ? s.platforms : ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Threads'],
-      formats: s.formats && s.formats.length ? s.formats : ['Reels', 'Feed', 'Carousel', 'Story', 'Video'],
+      accounts: defAccounts,
+      platforms: defPlatforms,
+      formats: defFormats,
       pillars: !isLegacyDefault ? rawPil : NEW_DEFAULT_PILLARS.slice(),
       colors: s.colors && s.colors.length ? s.colors : ['#0B2945', '#087E85', '#D97706', '#15803D', '#B42318', '#6D28D9'],
       teams: s.teams && s.teams.length ? s.teams : ['Rina Setiawati', 'Dimas Aditya', 'Bagus Pratama'],
@@ -3604,14 +3612,15 @@
     document.body.appendChild(lb);
   };
 
-  window.Views.onContentImageSelect = async function (inp) {
-    const f = inp && inp.files && inp.files[0];
+  async function handleContentImageFile(f, fromPaste) {
     if (!f) return;
     if (!/^image\//i.test(f.type)) {
-      inp.value = '';
-      return App.toast('Harap pilih file gambar (JPG/PNG/WEBP).', 'warn');
+      return App.toast('Harap pilih/tempel file gambar (JPG/PNG/WEBP).', 'warn');
     }
     const item = await compressImageFile(f);
+    if (fromPaste && (!item.name || item.name === 'image.png')) {
+      item.name = 'paste-desain-' + Date.now().toString(36) + '.png';
+    }
     _pendingContentImg = item;
     _removedContentImg = false;
     const wrap = document.getElementById('mcImgPreviewWrap');
@@ -3621,12 +3630,23 @@
           <img src="${esc(item.previewUrl)}" alt="Preview" onclick="Views.previewContentImage('${esc(item.previewUrl)}')" style="width:110px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--border-light);cursor:pointer;" title="Klik untuk perbesar"/>
           <div style="min-width:0;flex:1;">
             <strong style="display:block;font-size:12.5px;">${esc(item.name)}</strong>
-            <small style="color:var(--ok-text, #15803D);display:block;">Siap diunggah saat klik Simpan Konten • Klik gambar untuk perbesar</small>
+            <small style="color:var(--ok-text, #15803D);display:block;">${fromPaste ? '📋 Berhasil ditempel (Ctrl+V)! ' : ''}Siap diunggah saat klik Simpan Konten • Klik gambar untuk perbesar</small>
             <button type="button" class="btn btn-danger-outline btn-xs" style="margin-top:6px;" onclick="Views.removeContentImage()">Hapus Gambar</button>
           </div>
         </div>
       `;
     }
+    if (fromPaste) App.toast('Gambar desain berhasil ditempel dari clipboard!', 'ok');
+  }
+
+  window.Views.onContentImageSelect = async function (inp) {
+    const f = inp && inp.files && inp.files[0];
+    if (!f) return;
+    if (!/^image\//i.test(f.type)) {
+      inp.value = '';
+      return App.toast('Harap pilih file gambar (JPG/PNG/WEBP).', 'warn');
+    }
+    await handleContentImageFile(f, false);
   };
 
   window.Views.removeContentImage = function () {
@@ -3710,7 +3730,7 @@
           </div>
           <div class="form-group">
             <label class="form-label">Platform *</label>
-            <select class="select" id="mcPlat" required ${isNew ? `onchange="if(this.value)Views.advanceContentField('mcType')"` : ''}>
+            <select class="select" id="mcPlat" required onchange="if(this.value==='Desain & Cetak'){const acc=document.getElementById('mcAcc');if(acc&&!acc.value)acc.value='Internal Kampus / Cetak';}${isNew ? `if(this.value)Views.advanceContentField('mcType');` : ''}">
               <option value="" disabled ${!c.platform ? 'selected' : ''}>-- Pilih Platform --</option>
               ${s.platforms.map(p => `<option value="${esc(p)}" ${c.platform === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
             </select>
@@ -3773,9 +3793,9 @@
           </div>
         ` : ''}
         <div class="form-group"><label class="form-label">Brief Konten</label><textarea class="textarea" id="mcBrief" rows="2">${esc(c.brief)}</textarea></div>
-        <div class="form-group" style="background:var(--bg-subtle);padding:12px;border-radius:10px;border:1px solid var(--border-light);">
+        <div class="form-group" id="mcImgDropZone" style="background:var(--bg-subtle);padding:12px;border-radius:10px;border:1.5px dashed var(--border);">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-            <label class="form-label" style="margin:0;">Gambar / Pratinjau Desain Konten</label>
+            <label class="form-label" style="margin:0;">Gambar / Pratinjau Desain Konten ${canEditContent ? '<small style="color:var(--navy);font-weight:600;">(Bisa Ctrl+V / Paste Gambar)</small>' : ''}</label>
             ${canEditContent ? `
               <label class="btn btn-outline btn-xs" style="cursor:pointer;margin:0;">
                 ${icon('upload')} ${c.status === 'revision' ? 'Upload Ulang Gambar Revisi' : (c.thumb_url ? 'Ganti Gambar' : 'Upload Gambar')}
@@ -3789,11 +3809,11 @@
                 <img src="${esc(c.thumb_url)}" alt="Desain Konten" onclick="Views.previewContentImage('${esc(c.thumb_url)}')" style="width:110px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--border-light);cursor:pointer;background:#fff;" title="Klik untuk perbesar"/>
                 <div style="min-width:0;flex:1;">
                   <strong style="display:block;font-size:12.5px;">Gambar Desain Terlampir</strong>
-                  <small style="color:var(--text-muted);display:block;">Klik gambar untuk melihat ukuran penuh (cek Koordinator / Admin).</small>
+                  <small style="color:var(--text-muted);display:block;">Klik gambar untuk melihat ukuran penuh (atau tekan <strong>Ctrl+V</strong> untuk ganti gambar).</small>
                   ${canEditContent ? `<button type="button" class="btn btn-danger-outline btn-xs" style="margin-top:6px;" onclick="Views.removeContentImage()">Hapus Gambar</button>` : ''}
                 </div>
               </div>
-            ` : `<small style="color:var(--text-muted);">Belum ada gambar diunggah. Unggah desain/draft agar bisa langsung dicek Koordinator atau Admin Darurat.</small>`}
+            ` : `<small style="color:var(--text-muted);">Belum ada gambar diunggah. Klik <strong>Upload Gambar</strong> atau tekan <strong>Ctrl+V (Paste)</strong> langsung di jendela ini untuk menempel screenshot/desain.</small>`}
           </div>
         </div>
         <div class="grid grid-2">
@@ -3823,6 +3843,43 @@
       ${canEditContent ? `<button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmPvContent').requestSubmit()">Simpan Konten</button>` : ''}
     `);
     if (isNew) setTimeout(() => { const t = document.getElementById('mcTitle'); if (t) t.focus(); }, 80);
+    if (canEditContent) {
+      if (window._mcPasteHandler) {
+        document.removeEventListener('paste', window._mcPasteHandler);
+      }
+      window._mcPasteHandler = function (ev) {
+        const frm = document.getElementById('frmPvContent');
+        if (!frm) {
+          document.removeEventListener('paste', window._mcPasteHandler);
+          window._mcPasteHandler = null;
+          return;
+        }
+        const cd = ev.clipboardData || window.clipboardData;
+        if (!cd) return;
+        let imgFile = null;
+        if (cd.items && cd.items.length) {
+          for (let i = 0; i < cd.items.length; i++) {
+            if (cd.items[i].type && cd.items[i].type.indexOf('image/') === 0) {
+              imgFile = cd.items[i].getAsFile();
+              break;
+            }
+          }
+        }
+        if (!imgFile && cd.files && cd.files.length) {
+          for (let j = 0; j < cd.files.length; j++) {
+            if (cd.files[j].type && cd.files[j].type.indexOf('image/') === 0) {
+              imgFile = cd.files[j];
+              break;
+            }
+          }
+        }
+        if (imgFile) {
+          ev.preventDefault();
+          handleContentImageFile(imgFile, true);
+        }
+      };
+      document.addEventListener('paste', window._mcPasteHandler);
+    }
   };
 
   window.Views.calcModalEr = function () {
