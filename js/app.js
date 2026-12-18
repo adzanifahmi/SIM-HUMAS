@@ -600,6 +600,11 @@
     },
 
     doLogout: function () {
+      try {
+        ['pimpinan', 'media', 'sarpras'].forEach(function (k) {
+          sessionStorage.removeItem('simhumas_tour_seen_sess_' + k);
+        });
+      } catch (e) {}
       Store.logout();
       App.toast('Anda telah keluar dari sesi.', 'ok');
       App.go('servicedesk');

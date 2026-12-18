@@ -190,43 +190,61 @@
         {
           selector: null,
           title: 'Selamat Datang, Pimpinan Kampus! 🏛️',
-          body: 'Anda memiliki akses penuh untuk memantau seluruh layanan, media, aset, dan laporan SIM-HUMAS. Secara default akun Pimpinan berada dalam Mode Baca-Saja (Read-Only) agar data tetap aman, dan dapat diaktifkan ke akses penuh oleh Admin Darurat.'
+          body: 'Anda memiliki akses penuh untuk memantau seluruh layanan, media, aset, dan laporan SIM-HUMAS. Secara default akun Pimpinan berada dalam Mode Baca-Saja (Read-Only) agar data tetap aman, dan dapat diaktifkan ke akses penuh oleh Admin Darurat. Tur ini akan terus muncul saat login sampai Anda mencentang kotak paham di bawah.'
         },
         {
           selector: '#adminSidebar a[href="#/admin-dashboard"], #mobileDrawerLinks a[href="#/admin-dashboard"], .mb-item[data-nav="admin-dashboard"]',
           openDrawerOnMobile: true,
           title: '1. Pusat Pantau Eksekutif 📊',
-          body: 'Lihat ringkasan seluruh permohonan masuk (Mahasiswa, Dosen/Tendik, Tamu Eksternal) serta pintasan cepat ke seluruh modul kerja unit.'
+          body: 'Lihat ringkasan seluruh permohonan masuk dari 3 pintu (Mahasiswa, Dosen/Tendik, Tamu Eksternal), status SLA, serta pintasan ke seluruh modul kerja.'
         },
         {
           selector: '#adminSidebar a[href="#/dasbor"], #mobileDrawerLinks a[href="#/dasbor"], .mb-item[data-nav="dasbor"]',
           openDrawerOnMobile: true,
-          title: '2. Ruang Keputusan & Antrean Tiket 🎫',
-          body: 'Pantau pengajuan peminjaman ruangan, persetujuan kegiatan, status verifikasi tiket, dan progres tindak lanjut staf.'
+          title: '2. Ruang Keputusan & Semua Tiket 🎫',
+          body: 'Pantau antrean persetujuan kegiatan, pengajuan peminjaman ruangan, dan status tindak lanjut seluruh tiket layanan oleh staf.'
         },
         {
           selector: '#adminSidebar a[href="#/media"], #mobileDrawerLinks a[href="#/media"]',
           openDrawerOnMobile: true,
-          title: '3. Media Center & Humas 📣',
-          body: 'Awasi progres konten publikasi, jadwal kalender editorial, bank ide kreatif, rilis berita kampus, dan analitik performa media.'
+          title: '3. Media Center & Analytics 📣',
+          body: 'Awasi progres produksi konten media, jadwal kalender editorial, bank ide kreatif, Digital Asset Manager, serta analitik performa media.'
+        },
+        {
+          selector: '#adminSidebar a[href="#/humas"], #mobileDrawerLinks a[href="#/humas"]',
+          openDrawerOnMobile: true,
+          title: '4. Humas Center & Rilis Berita 📰',
+          body: 'Pantau agenda kehumasan, arsip rilis berita resmi kampus, serta koordinasi publikasi dengan media eksternal.'
         },
         {
           selector: '#adminSidebar a[href="#/inventaris"], #mobileDrawerLinks a[href="#/inventaris"]',
           openDrawerOnMobile: true,
-          title: '4. Inventaris Aset & Fasilitas 🏢',
-          body: 'Pantau total nilai aset kampus, kondisi barang (Baik, Rusak Ringan, Rusak Berat), daftar ruangan per lantai, dan kalender jadwal ruangan.'
+          title: '5. Inventaris Aset & QR KIR 📦',
+          body: 'Pantau total nominal nilai aset kampus, kondisi barang (Baik, Rusak Ringan, Rusak Berat), grafik tahun perolehan, dan label QR aset.'
+        },
+        {
+          selector: '#adminSidebar a[href="#/booking"], #mobileDrawerLinks a[href="#/booking"]',
+          openDrawerOnMobile: true,
+          title: '6. Kalender Jadwal & Fasilitas 🏢',
+          body: 'Lihat kalender pemakaian ruangan sebulan penuh, daftar ruangan per lantai (1/2/3), stok unit layak pakai, dan QR KIR tiap kelas.'
+        },
+        {
+          selector: '#adminSidebar a[href="#/maintenance"], #mobileDrawerLinks a[href="#/maintenance"]',
+          openDrawerOnMobile: true,
+          title: '7. Pemeliharaan & Pengadaan Barang 🔧',
+          body: 'Pantau tindak lanjut laporan kerusakan fasilitas kampus serta progres 6 tahap pengadaan barang beserta validasi surat & nota.'
+        },
+        {
+          selector: '#adminSidebar a[href="#/manajemen"], #mobileDrawerLinks a[href="#/manajemen"]',
+          openDrawerOnMobile: true,
+          title: '8. Tugas, Anggaran & KPI Staf ✅',
+          body: 'Tinjau capaian KPI seluruh staf, daftar pekerjaan mendesak, serta alokasi tugas dan anggaran unit.'
         },
         {
           selector: '#adminSidebar a[href="#/laporan"], #mobileDrawerLinks a[href="#/laporan"]',
           openDrawerOnMobile: true,
-          title: '5. Laporan Eksekutif & Ekspor PDF 📄',
-          body: 'Unduh laporan eksekutif lengkap dalam format PDF profesional atau Excel kapan saja untuk bahan rapat pimpinan dan audit lembaga.'
-        },
-        {
-          selector: '#adminSidebar a[href="#/arsip"], #mobileDrawerLinks a[href="#/arsip"]',
-          openDrawerOnMobile: true,
-          title: '6. E-Arsip, KPI & Tugas Unit 📁',
-          body: 'Tinjau arsip dokumen resmi, capaian KPI tim, serta daftar tugas prioritas dan pekerjaan mendesak yang sedang berjalan.'
+          title: '9. E-Arsip & Laporan Eksekutif PDF 📄',
+          body: 'Akses arsip surat/dokumen resmi serta unduh laporan eksekutif lengkap dalam format PDF profesional atau Excel untuk rapat pimpinan.'
         }
       ]
     }
