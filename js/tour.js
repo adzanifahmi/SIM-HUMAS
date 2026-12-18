@@ -383,7 +383,7 @@
 
     const target = findVisibleTarget(step.selector);
     if (target && typeof target.scrollIntoView === 'function') {
-      try { target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' }); } catch (e) {}
+      try { target.scrollIntoView({ behavior: 'auto', block: 'center', inline: 'nearest' }); } catch (e) {}
     }
 
     document.getElementById('simTourStepLbl').textContent = 'LANGKAH ' + (_stepIdx + 1) + ' DARI ' + steps.length;
@@ -471,8 +471,11 @@
     },
 
     autoCheck: function () {
-      if (_activeTour) return;
       if (!window.Store) return;
+      if (_activeTour && _activeTour.id === 'public' && Store.isInternal()) {
+        this.close(false);
+      }
+      if (_activeTour) return;
       if (this._autoTimer) { clearTimeout(this._autoTimer); this._autoTimer = null; }
       const role = String(Store.role || '').trim().toLowerCase();
       if (role === 'staf media' || role === 'staf humas' || role === 'koordinator media') {

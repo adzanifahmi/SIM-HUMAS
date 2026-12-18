@@ -313,7 +313,7 @@
               `).join('')}
             </div>
             <div class="sb-bottom-pinned">
-              <button type="button" class="sb-link" style="width:100%;background:rgba(245,196,67,0.12);border:1px solid rgba(245,196,67,0.28);cursor:pointer;justify-content:space-between;" onclick="if(window.SimTour)SimTour.start()">
+              <button type="button" class="sb-link" style="width:100%;background:rgba(245,196,67,0.12);border:1px solid rgba(245,196,67,0.28);cursor:pointer;justify-content:space-between;" onclick="if(window.SimTour)SimTour.start(Store.isPimpinan&&Store.isPimpinan()?'pimpinan':undefined)">
                 <span class="sb-link-left">${icon('sparkles')} <span>Tur Panduan</span></span>
                 <span style="font-size:10px;background:#F5C443;color:#0B2945;padding:2px 7px;border-radius:999px;font-weight:800;">Mulai</span>
               </button>
@@ -359,7 +359,7 @@
           <div style="padding:8px 10px;font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Workspace ${UIHelpers.esc(u.role)}</div>
           ${allowed.map(m => `<a href="#/${m.route}" class="drop-item" data-nav="${m.route}">${icon(m.ico)} <strong>${UIHelpers.esc(m.title)}</strong></a>`).join('')}
           <hr style="border:none;border-top:1px solid var(--border-light);margin:8px 0;"/>
-          <button type="button" class="drop-item" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;" onclick="document.getElementById('mobileDrawer')?.classList.remove('open');document.getElementById('mobileDrawerBackdrop')?.classList.remove('open');if(window.SimTour)SimTour.start()">${icon('sparkles')} <strong>Tur Panduan</strong></button>
+          <button type="button" class="drop-item" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;" onclick="document.getElementById('mobileDrawer')?.classList.remove('open');document.getElementById('mobileDrawerBackdrop')?.classList.remove('open');if(window.SimTour)SimTour.start(Store.isPimpinan&&Store.isPimpinan()?'pimpinan':undefined)">${icon('sparkles')} <strong>Tur Panduan</strong></button>
           <button type="button" class="drop-item" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;" onclick="document.getElementById('mobileDrawer')?.classList.remove('open');document.getElementById('mobileDrawerBackdrop')?.classList.remove('open');if(window.SimTour)SimTour.installPwa()">${icon('download')} <strong>Pasang Aplikasi di HP</strong></button>
           <a href="#/servicedesk" class="drop-item" data-nav="servicedesk">${icon('eye')} <strong>Lihat Web Publik</strong></a>
         `;
