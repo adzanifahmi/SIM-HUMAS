@@ -849,6 +849,21 @@ window.Views = window.Views || {};
     });
   };
 
+  window.Views.filterRoomPicker = function (q) {
+    const query = String(q || '').trim().toLowerCase();
+    document.querySelectorAll('#tkRuangListBox .tk-ruang-item').forEach(function (lbl) {
+      const nm = String(lbl.getAttribute('data-name') || '').toLowerCase();
+      lbl.style.display = (!query || nm.indexOf(query) > -1) ? 'flex' : 'none';
+    });
+  };
+
+  window.Views.uncheckRoom = function (nama) {
+    document.querySelectorAll('input[name="tkRuangChk"]').forEach(function (el) {
+      if (el.value === nama) el.checked = false;
+    });
+    Views.liveCheckRoom();
+  };
+
   window.Views.onFormJenisChange = function () {
     const jenis = document.getElementById('tkJenis')?.value || 'Peminjaman Ruangan';
     const box = document.getElementById('tkDynamicFields');
@@ -912,19 +927,24 @@ window.Views = window.Views || {};
     const barangList = Store.data.fasilitas.filter(f => f.jenis !== 'Ruangan');
 
     if (jenis === 'Peminjaman Ruangan') {
+      const sortedRuang = ruangList.slice().sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || '')));
       box.innerHTML = `
         <div class="form-group" style="margin-bottom:12px;">
-          <label class="form-label">Pilih Ruangan * <small style="font-weight:500;color:var(--text-muted);">(Centang satu atau lebih ruangan sesuai kebutuhan)</small></label>
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:6px;">
-            ${ruangList.map((r, idx) => `
-              <label style="display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-surface);cursor:pointer;font-size:13px;transition:border-color .15s;">
-                <input type="checkbox" name="tkRuangChk" value="${esc(r.nama)}" ${idx === 0 ? 'checked' : ''} onchange="Views.liveCheckRoom()" style="width:16px;height:16px;accent-color:var(--navy);flex-shrink:0;cursor:pointer;" />
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <label class="form-label" style="margin:0;">Pilih Ruangan * <small style="font-weight:500;color:var(--text-muted);">(Cari lalu centang satu atau lebih ruangan)</small></label>
+            <input type="search" class="input" id="tkRuangSearch" placeholder="Cari ruangan (mis: Aula, 102, Media)..." oninput="Views.filterRoomPicker(this.value)" style="width:240px;max-width:100%;height:34px;font-size:12.5px;" />
+          </div>
+          <div id="tkSelectedRoomsPills" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;"></div>
+          <div id="tkRuangListBox" style="max-height:175px;overflow-y:auto;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--bg-surface);display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;">
+            ${sortedRuang.map(r => `
+              <label class="tk-ruang-item" data-name="${esc(r.nama)}" style="display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-subtle);cursor:pointer;font-size:13px;">
+                <input type="checkbox" name="tkRuangChk" value="${esc(r.nama)}" onchange="Views.liveCheckRoom()" style="width:16px;height:16px;accent-color:var(--navy);flex-shrink:0;cursor:pointer;" />
                 <span style="min-width:0;line-height:1.3;">
-                  <strong style="display:block;color:var(--text-primary);">${esc(r.nama)}</strong>
-                  <small style="color:var(--text-muted);font-size:11.5px;">Kap. ${esc(r.kapasitas)} orang</small>
+                  <strong style="display:block;color:var(--text-primary);font-size:12.5px;">${esc(r.nama)}</strong>
+                  <small style="color:var(--text-muted);font-size:11px;">Kap. ${esc(r.kapasitas || 30)} org</small>
                 </span>
               </label>
-            `).join('')}
+            `).join('') || '<small style="color:var(--text-muted);padding:6px;">Belum ada ruangan terdaftar.</small>'}
           </div>
         </div>
         <div class="grid grid-2" style="margin-bottom:4px;">
@@ -1011,7 +1031,14 @@ window.Views = window.Views || {};
           </div>
           <div class="form-group" style="margin-bottom:8px;">
             <label class="form-label">Lokasi / Gedung / Ruang *</label>
-            <input class="input" id="tkLokasiManual" required placeholder="Contoh: Gedung B Ruang 204" />
+            ${ruangList.length ? `
+              <select class="select" id="tkLokasiManual" required onchange="var c=document.getElementById('tkLokasiCustom');if(c){c.style.display=this.value==='__LAIN__'?'block':'none';c.required=this.value==='__LAIN__';}">
+                <option value="">-- Pilih Ruangan / Lokasi --</option>
+                ${ruangList.slice().sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || ''))).map(r => `<option value="${esc(r.nama)}">${esc(r.nama)}${r.lokasi ? ' (' + esc(r.lokasi) + ')' : ''}</option>`).join('')}
+                <option value="__LAIN__">Lokasi Lain (Isi Manual)...</option>
+              </select>
+              <input class="input" id="tkLokasiCustom" placeholder="Tuliskan lokasi kerusakan lainnya..." style="display:none;margin-top:8px;" />
+            ` : `<input class="input" id="tkLokasiManual" required placeholder="Contoh: Gedung B Ruang 204" />`}
           </div>
         </div>
       `;
@@ -1196,7 +1223,13 @@ window.Views = window.Views || {};
 
   window.Views.liveCheckRoom = function () {
     const box = document.getElementById('roomAvailabilityAlert');
+    const pillsBox = document.getElementById('tkSelectedRoomsPills');
     const selectedRooms = Views.getSelectedRooms ? Views.getSelectedRooms() : [];
+    if (pillsBox) {
+      pillsBox.innerHTML = selectedRooms.length
+        ? selectedRooms.map(r => `<span class="pill pill-info" style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;font-size:11.5px;">${esc(r)} <button type="button" onclick="Views.uncheckRoom('${esc(r)}')" style="background:none;border:none;color:inherit;cursor:pointer;font-weight:800;padding:0;line-height:1;">×</button></span>`).join('')
+        : '<small style="color:var(--text-muted);font-size:11.5px;">Belum ada ruangan dipilih.</small>';
+    }
     const tgl = document.getElementById('tkTarget')?.value || '';
     const jmMulai = document.getElementById('tkJamMulai')?.value || '';
     const jmSelesai = document.getElementById('tkJamSelesai')?.value || '';
@@ -1232,7 +1265,8 @@ window.Views = window.Views || {};
     const judul = document.getElementById('tkJudul').value.trim();
     const selectedRooms = jenis === 'Peminjaman Ruangan' ? (Views.getSelectedRooms ? Views.getSelectedRooms() : []) : [];
     const ruang = selectedRooms.join(', ');
-    const lokasiManual = document.getElementById('tkLokasiManual')?.value.trim() || '';
+    const rawLokManual = document.getElementById('tkLokasiManual')?.value.trim() || '';
+    const lokasiManual = rawLokManual === '__LAIN__' ? (document.getElementById('tkLokasiCustom')?.value.trim() || '-') : rawLokManual;
     const tgl = document.getElementById('tkTarget')?.value || '';
     const jmMulai = document.getElementById('tkJamMulai')?.value || '';
     const jmSelesai = document.getElementById('tkJamSelesai')?.value || '';
