@@ -215,6 +215,47 @@ window.Views = window.Views || {};
     const baik = list.filter(a => a.kondisi === 'Baik').reduce((s, a) => s + qtyOf(a), 0);
     const ringan = list.filter(a => a.kondisi === 'Rusak Ringan' || a.kondisi === 'Rusak Sedang').reduce((s, a) => s + qtyOf(a), 0);
     const berat = list.filter(a => a.kondisi === 'Rusak Berat').reduce((s, a) => s + qtyOf(a), 0);
+    const nilaiBaik = list.filter(a => a.kondisi === 'Baik').reduce((s, a) => s + (Number(a.harga || 0) * qtyOf(a)), 0);
+    const nilaiRingan = list.filter(a => a.kondisi === 'Rusak Ringan' || a.kondisi === 'Rusak Sedang').reduce((s, a) => s + (Number(a.harga || 0) * qtyOf(a)), 0);
+    const nilaiBerat = list.filter(a => a.kondisi === 'Rusak Berat').reduce((s, a) => s + (Number(a.harga || 0) * qtyOf(a)), 0);
+
+    // Hitung waktu pembaruan terakhir dari updated_at aset
+    let latestMs = 0;
+    list.forEach(function (a) {
+      if (a.updated_at) {
+        const ms = new Date(a.updated_at).getTime();
+        if (!isNaN(ms) && ms > latestMs) latestMs = ms;
+      }
+    });
+    const lastUpdLabel = latestMs
+      ? new Date(latestMs).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' +
+        new Date(latestMs).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.') + ' WIB'
+      : 'Belum ada pembaruan';
+
+    // Agregasi Lokasi Aset & Tahun Perolehan untuk grafik profesional
+    const lokMap = {};
+    const yrMap = {};
+    list.forEach(function (a) {
+      const q = qtyOf(a);
+      const v = Number(a.harga || 0) * q;
+      const rm = String(a.lokasi || '-').trim() || '-';
+      if (!lokMap[rm]) lokMap[rm] = { lokasi: rm, entri: 0, unit: 0, nilai: 0 };
+      lokMap[rm].entri += 1;
+      lokMap[rm].unit += q;
+      lokMap[rm].nilai += v;
+
+      const yrNum = Number(a.tahun || 0);
+      if (yrNum >= 2000 && yrNum <= 2035) {
+        if (!yrMap[yrNum]) yrMap[yrNum] = { tahun: yrNum, entri: 0, unit: 0, nilai: 0 };
+        yrMap[yrNum].entri += 1;
+        yrMap[yrNum].unit += q;
+        yrMap[yrNum].nilai += v;
+      }
+    });
+    const lokRanked = Object.keys(lokMap).map(k => lokMap[k]).sort((a, b) => b.unit - a.unit);
+    const lokTop = window._asetLokShowAll ? lokRanked : lokRanked.slice(0, 10);
+    const maxLokUnit = lokTop.length ? Math.max.apply(null, lokTop.map(x => x.unit)) : 1;
+    const yrSeries = Object.keys(yrMap).map(k => yrMap[k]).sort((a, b) => a.tahun - b.tahun);
 
     const recapMap = {};
     list.forEach(function (a) {
@@ -235,7 +276,7 @@ window.Views = window.Views || {};
           <div>
             <div class="page-eyebrow">SIM-HUMAS • SARANA &amp; PRASARANA</div>
             <h1 class="page-title">Inventaris &amp; Manajemen Aset Kampus</h1>
-            <p class="page-sub">Pendataan aset terpusat, kode inventaris otomatis, label QR Code, kondisi barang, dan stock opname.</p>
+            <p class="page-sub">Pendataan aset terpusat, kode inventaris otomatis, label QR Code, kondisi barang, dan stock opname. <span style="color:var(--gold);font-weight:600;">• Terakhir diperbarui: ${esc(lastUpdLabel)}</span></p>
           </div>
           <div class="page-actions">
             ${isEmergencyAdminUser() ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.resetAllAset()" title="Khusus Admin Darurat: Hapus semua data inventaris &amp; ruangan untuk impor ulang">${icon('trash')} Reset Aset</button>` : ''}
@@ -255,14 +296,14 @@ window.Views = window.Views || {};
             <small style="color:rgba(255,255,255,0.8);display:block;">Total Fisik: <strong>${total} Unit</strong></small>
             <small style="color:var(--gold);">Total Nilai: ${rp(totalNilai)}</small>
           </div>
-          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Baik</span><span class="pill pill-ok">${pBaik}%</span></div><div class="stat-val tabular">${baik}</div><div class="prog-track"><div class="prog-fill" style="width:${pBaik}%;background:#15803D;"></div></div></div>
-          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Rusak Ringan</span><span class="pill pill-warn">${pRingan}%</span></div><div class="stat-val tabular">${ringan}</div><div class="prog-track"><div class="prog-fill" style="width:${pRingan}%;background:#D97706;"></div></div></div>
-          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Rusak Berat</span><span class="pill pill-err">${pBerat}%</span></div><div class="stat-val tabular">${berat}</div><div class="prog-track"><div class="prog-fill" style="width:${pBerat}%;background:#B42318;"></div></div></div>
+          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Baik</span><span class="pill pill-ok">${pBaik}%</span></div><div class="stat-val tabular">${baik} <small style="font-size:12px;font-weight:500;">Unit</small></div><small style="display:block;color:var(--text-muted);font-size:11.5px;margin-bottom:6px;">Nilai: <strong style="color:var(--ok-text,#15803D);">${rp(nilaiBaik)}</strong></small><div class="prog-track"><div class="prog-fill" style="width:${pBaik}%;background:#15803D;"></div></div></div>
+          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Rusak Ringan</span><span class="pill pill-warn">${pRingan}%</span></div><div class="stat-val tabular">${ringan} <small style="font-size:12px;font-weight:500;">Unit</small></div><small style="display:block;color:var(--text-muted);font-size:11.5px;margin-bottom:6px;">Nilai: <strong style="color:var(--warn-text,#B45309);">${rp(nilaiRingan)}</strong></small><div class="prog-track"><div class="prog-fill" style="width:${pRingan}%;background:#D97706;"></div></div></div>
+          <div class="card stat-card"><div class="stat-top"><span class="stat-label">Rusak Berat</span><span class="pill pill-err">${pBerat}%</span></div><div class="stat-val tabular">${berat} <small style="font-size:12px;font-weight:500;">Unit</small></div><small style="display:block;color:var(--text-muted);font-size:11.5px;margin-bottom:6px;">Nilai: <strong style="color:var(--err-text,#B42318);">${rp(nilaiBerat)}</strong></small><div class="prog-track"><div class="prog-fill" style="width:${pBerat}%;background:#B42318;"></div></div></div>
         </div>
 
         <div class="grid grid-3-2 mb-24">
           <div class="card">
-            <div class="sec-head"><h2 class="sec-title">Distribusi Kondisi Aset</h2><small style="color:var(--text-muted);">Pembaruan terakhir: Hari ini</small></div>
+            <div class="sec-head"><h2 class="sec-title">Distribusi Kondisi Aset</h2><small style="color:var(--text-muted);">Diperbarui: <strong>${esc(lastUpdLabel)}</strong></small></div>
             <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
               <svg width="140" height="140" viewBox="0 0 120 120">
                 <circle cx="60" cy="60" r="46" fill="none" stroke="var(--border)" stroke-width="16"/>
@@ -275,9 +316,9 @@ window.Views = window.Views || {};
                 <text x="60" y="73" text-anchor="middle" font-size="10" fill="var(--text-muted)">Total Unit</text>
               </svg>
               <div style="flex:1;display:flex;flex-direction:column;gap:8px;min-width:210px;">
-                <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Baik</span><strong>${baik} Unit (${pBaik}%)</strong></div>
-                <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Rusak Ringan</span><strong>${ringan} Unit (${pRingan}%)</strong></div>
-                <div style="display:flex;justify-content:space-between;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Rusak Berat</span><strong>${berat} Unit (${pBerat}%)</strong></div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Baik</span><span style="text-align:right;"><strong>${baik} Unit (${pBaik}%)</strong><small style="display:block;font-size:11px;color:var(--text-muted);">${rp(nilaiBaik)}</small></span></div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Rusak Ringan</span><span style="text-align:right;"><strong>${ringan} Unit (${pRingan}%)</strong><small style="display:block;font-size:11px;color:var(--text-muted);">${rp(nilaiRingan)}</small></span></div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--bg-subtle);padding:7px 12px;border-radius:8px;"><span>● Rusak Berat</span><span style="text-align:right;"><strong>${berat} Unit (${pBerat}%)</strong><small style="display:block;font-size:11px;color:var(--text-muted);">${rp(nilaiBerat)}</small></span></div>
               </div>
             </div>
           </div>
@@ -304,6 +345,96 @@ window.Views = window.Views || {};
                 <button type="button" class="btn btn-danger btn-sm" onclick="Views.openPenghapusanModal()">Buat Usulan</button>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- Matriks Lokasi Aset & Tren Tahun Perolehan (Grafik Profesional) -->
+        <div class="grid grid-2 mb-24">
+          <div class="card">
+            <div class="sec-head" style="margin-bottom:10px;">
+              <div>
+                <h2 class="sec-title">Matriks Sebaran Lokasi Aset (${lokRanked.length} Ruang)</h2>
+                <small style="color:var(--text-muted);">Klik baris ruangan untuk memfilter daftar aset di bawah.</small>
+              </div>
+              ${lokRanked.length > 10 ? `<button type="button" class="btn btn-outline btn-xs" onclick="window._asetLokShowAll=!window._asetLokShowAll;App.rerenderActive();">${window._asetLokShowAll ? 'Top 10' : 'Lihat Semua (' + lokRanked.length + ')'}</button>` : ''}
+            </div>
+            ${lokTop.length ? `
+              <div style="display:flex;flex-direction:column;gap:8px;${window._asetLokShowAll ? 'max-height:320px;overflow-y:auto;padding-right:4px;' : ''}">
+                ${lokTop.map((lk, idx) => {
+                  const pctBar = Math.max(4, Math.round((lk.unit / maxLokUnit) * 100));
+                  const barColors = ['#087E85', '#0B2945', '#D97706', '#15803D', '#2563EB'];
+                  const col = barColors[idx % barColors.length];
+                  return `
+                    <div onclick="var s=document.getElementById('asetSearch');if(s){s.value='${esc(lk.lokasi)}';Views.renderAsetRows(true);s.scrollIntoView({behavior:'smooth'});}" title="${esc(lk.lokasi)}: ${lk.entri} entri • ${lk.unit} unit • ${rp(lk.nilai)}" style="cursor:pointer;padding:6px 8px;border-radius:8px;background:var(--bg-subtle);border:1px solid transparent;" onmouseover="this.style.borderColor='var(--gold)'" onmouseout="this.style.borderColor='transparent'">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;margin-bottom:4px;">
+                        <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%;">${idx + 1}. ${esc(lk.lokasi)}</strong>
+                        <span class="tabular" style="color:var(--text-secondary);font-size:11.5px;"><strong>${lk.unit} unit</strong> (${lk.entri} entri) • <span style="color:var(--gold);">${rp(lk.nilai)}</span></span>
+                      </div>
+                      <div style="height:7px;background:var(--border-light);border-radius:999px;overflow:hidden;">
+                        <div style="width:${pctBar}%;height:100%;background:${col};border-radius:999px;transition:width .35s ease;"></div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : '<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:13px;">Belum ada data lokasi aset.</div>'}
+          </div>
+
+          <div class="card">
+            <div class="sec-head" style="margin-bottom:10px;">
+              <div>
+                <h2 class="sec-title">Grafik Tahun Perolehan Aset</h2>
+                <small style="color:var(--text-muted);">Tren jumlah aset (${yrSeries.length} tahun tercatat) berdasarkan tahun perolehan.</small>
+              </div>
+            </div>
+            ${(() => {
+              if (!yrSeries.length) return '<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:13px;">Belum ada data tahun perolehan.</div>';
+              const W = 520, H = 220, padL = 38, padR = 20, padT = 24, padB = 34;
+              const plotW = W - padL - padR;
+              const plotH = H - padT - padB;
+              const maxV = Math.max.apply(null, yrSeries.map(y => y.entri)) || 1;
+              const yMax = Math.ceil(maxV * 1.15);
+              const pts = yrSeries.map((y, i) => {
+                const x = yrSeries.length === 1 ? (padL + plotW / 2) : (padL + (i / (yrSeries.length - 1)) * plotW);
+                const cy = padT + plotH - ((y.entri / yMax) * plotH);
+                return { x: Math.round(x * 10) / 10, y: Math.round(cy * 10) / 10, d: y };
+              });
+              const linePath = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p.x + ' ' + p.y).join(' ');
+              const areaPath = linePath + ' L' + pts[pts.length - 1].x + ' ' + (padT + plotH) + ' L' + pts[0].x + ' ' + (padT + plotH) + ' Z';
+              const peakYr = yrSeries.slice().sort((a, b) => b.entri - a.entri)[0];
+              return `
+                <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;overflow:visible;">
+                  <defs>
+                    <linearGradient id="asetYrGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#D97706" stop-opacity="0.35"/>
+                      <stop offset="100%" stop-color="#D97706" stop-opacity="0.02"/>
+                    </linearGradient>
+                  </defs>
+                  ${[0, 0.25, 0.5, 0.75, 1].map(t => {
+                    const gy = Math.round(padT + plotH * (1 - t));
+                    const val = Math.round(yMax * t);
+                    return `
+                      <line x1="${padL}" y1="${gy}" x2="${W - padR}" y2="${gy}" stroke="var(--border)" stroke-dasharray="3 3" stroke-width="1"/>
+                      <text x="${padL - 6}" y="${gy + 3}" text-anchor="end" font-size="10" fill="var(--text-muted)">${val}</text>
+                    `;
+                  }).join('')}
+                  ${pts.length > 1 ? `<path d="${areaPath}" fill="url(#asetYrGrad)"/>` : ''}
+                  ${pts.length > 1 ? `<path d="${linePath}" fill="none" stroke="#D97706" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+                  ${pts.map(p => `
+                    <g>
+                      <title>Tahun ${p.d.tahun}: ${p.d.entri} entri (${p.d.unit} unit) • ${rp(p.d.nilai)}</title>
+                      <circle cx="${p.x}" cy="${p.y}" r="5" fill="#D97706" stroke="#FFFFFF" stroke-width="2"/>
+                      <text x="${p.x}" y="${p.y - 9}" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">${p.d.entri}</text>
+                      <text x="${p.x}" y="${padT + plotH + 16}" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">${p.d.tahun}</text>
+                    </g>
+                  `).join('')}
+                </svg>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid var(--border-light);font-size:12px;">
+                  <span style="color:var(--text-muted);">Puncak Pengadaan: <strong style="color:var(--text-primary);">${peakYr.tahun} (${peakYr.entri} entri • ${peakYr.unit} unit)</strong></span>
+                  <span style="color:var(--gold);font-weight:700;">Nilai ${peakYr.tahun}: ${rp(peakYr.nilai)}</span>
+                </div>
+              `;
+            })()}
           </div>
         </div>
 
