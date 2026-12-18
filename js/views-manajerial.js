@@ -576,6 +576,10 @@ window.Views = window.Views || {};
     Store.mutate(function (s) {
       const t = s.tugas.find(x => x.id === id);
       if (t) { t.status = 'Selesai'; t.progres = 100; }
+      if (s.mediaData && Array.isArray(s.mediaData.contents)) {
+        const mc = s.mediaData.contents.find(c => c.id === 'KTGS-' + id);
+        if (mc && ['draft', 'in_progress'].includes(mc.status)) mc.status = 'content_done';
+      }
     });
     App.rerenderActive();
     App.toast('Tugas ditandai selesai!', 'ok');
@@ -584,7 +588,12 @@ window.Views = window.Views || {};
   window.Views.deleteTask = function (id) {
     if (!Store.canDelete()) return App.toast('Hanya Admin Darurat / Kepala Unit yang dapat menghapus tugas.', 'err');
     if (!confirm('Hapus tugas ini?')) return;
-    Store.mutate(function (s) { s.tugas = (s.tugas || []).filter(x => x.id !== id); });
+    Store.mutate(function (s) {
+      s.tugas = (s.tugas || []).filter(x => x.id !== id);
+      if (s.mediaData && Array.isArray(s.mediaData.contents)) {
+        s.mediaData.contents = s.mediaData.contents.filter(c => c.id !== 'KTGS-' + id);
+      }
+    });
     App.rerenderActive();
     App.toast('Tugas staf dihapus.', 'ok');
     API.call('tugas.delete', { id: id }).catch(function (err) {
@@ -622,11 +631,56 @@ window.Views = window.Views || {};
       progres: 0,
       status: 'Dalam Proses'
     };
-    Store.mutate(function (s) { s.tugas.unshift(item); });
+    Store.mutate(function (s) {
+      s.tugas.unshift(item);
+      if (String(item.bidang || '').toLowerCase() === 'media' && s.mediaData && Array.isArray(s.mediaData.contents)) {
+        const jLow = String(item.judul || '').toLowerCase();
+        const isCetak = /\b(poster|flyer|banner|spanduk|sertif|sertifikat|backdrop|desain|id card|lanyard)\b/.test(jLow);
+        const fmt = /sertif/.test(jLow) ? 'Sertifikat'
+          : (/banner|spanduk/.test(jLow) ? 'Banner / Spanduk'
+          : (/backdrop/.test(jLow) ? 'Backdrop Panggung'
+          : (/poster|flyer/.test(jLow) ? 'Poster / Flyer'
+          : (/reels|video/.test(jLow) ? 'Reels'
+          : (isCetak ? 'Desain Lainnya' : 'Feed')))));
+        s.mediaData.contents.unshift({
+          id: 'KTGS-' + item.id,
+          title: item.judul.toUpperCase(),
+          campaignId: '',
+          account: isCetak ? 'Internal Kampus / Cetak' : '@kampus.official',
+          platform: isCetak ? 'Desain & Cetak' : 'Instagram',
+          type: fmt,
+          pillar: 'Interaksi & Promosi',
+          date: item.deadline,
+          time: '18:00',
+          deadline: item.deadline,
+          status: 'in_progress',
+          pic: item.pic,
+          assign: '',
+          brief: '[Tugas Mendesak • ' + item.prioritas + ' | ID: ' + item.id + '] ' + item.judul,
+          hasil: '',
+          caption: '',
+          hashtags: '',
+          publishedUrl: '',
+          thumb_url: ''
+        });
+      }
+    });
     App.closeModal();
     App.rerenderActive();
     App.toast('Tugas staf berhasil ditambahkan!', 'ok');
-    API.call('tugas.create', item).catch(function () {});
+    API.call('tugas.create', item).then(function (res) {
+      if (res && res.success && res.data && res.data.id) {
+        Store.mutate(function (s) {
+          const t = (s.tugas || []).find(x => x.id === item.id);
+          if (t) t.id = res.data.id;
+          if (s.mediaData && Array.isArray(s.mediaData.contents)) {
+            const mc = s.mediaData.contents.find(c => c.id === 'KTGS-' + item.id);
+            if (mc && res.data.mediaContent) Object.assign(mc, res.data.mediaContent);
+            else if (mc) mc.id = 'KTGS-' + res.data.id;
+          }
+        });
+      }
+    }).catch(function () {});
   };
 
   // --------------------------------------------------------------------------
