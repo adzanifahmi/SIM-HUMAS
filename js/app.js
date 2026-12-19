@@ -594,7 +594,35 @@
 
     rerenderActive: function () {
       const sx = window.scrollX, sy = window.scrollY;
+      // Simpan fokus & posisi kursor kolom ketik agar pengguna bisa mengetik berkelanjutan
+      let snap = null;
+      const ae = document.activeElement;
+      if (ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && ae.closest && ae.closest('#appRoot')) {
+        let st = null, en = null;
+        try { st = ae.selectionStart; en = ae.selectionEnd; } catch (e) {}
+        snap = {
+          id: ae.id || '', tag: ae.tagName, type: ae.getAttribute('type') || '',
+          ph: ae.getAttribute('placeholder') || '', st: st, en: en
+        };
+      }
       mountAndShow(_activeRoute, _activeParams);
+      if (snap) {
+        let el = snap.id ? document.getElementById(snap.id) : null;
+        if (!el) {
+          const root = document.getElementById('appRoot');
+          const cands = root ? root.querySelectorAll(snap.tag.toLowerCase()) : [];
+          for (let i = 0; i < cands.length; i++) {
+            const c = cands[i];
+            if ((c.getAttribute('type') || '') === snap.type && (c.getAttribute('placeholder') || '') === snap.ph && snap.ph) { el = c; break; }
+          }
+        }
+        if (el && el !== document.activeElement) {
+          try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) {} }
+        }
+        if (el && snap.st !== null) {
+          try { el.setSelectionRange(snap.st, snap.en); } catch (e) {}
+        }
+      }
       if (window.__lenis) window.__lenis.scrollTo(sy, { immediate: true, force: true });
       window.scrollTo(sx, sy);
     },

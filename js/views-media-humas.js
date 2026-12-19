@@ -2598,9 +2598,15 @@
   window.Views.analytics = function () {
     const d = md();
     const s = mSet();
+    // Karya non-sosial media (mis. Desain & Cetak: sertifikat, banner) tidak masuk Media Analytics
+    const NON_SOCIAL_PLAT = ['Desain & Cetak'];
+    const NON_SOCIAL_ACC = ['Internal Kampus / Cetak'];
+    const anPlatforms = (s.platforms || []).filter(p => NON_SOCIAL_PLAT.indexOf(p) === -1);
+    const anAccounts = (s.accounts || []).filter(a => NON_SOCIAL_ACC.indexOf(a) === -1);
     const profiles = d.profiles || [];
     const snapshots = d.snapshots || [];
     const rows = (d.contents || []).filter(c => {
+      if (NON_SOCIAL_PLAT.indexOf(c.platform) > -1 || NON_SOCIAL_ACC.indexOf(c.account) > -1) return false;
       if (_anF.camp && c.campaignId !== _anF.camp) return false;
       if (_anF.acc && c.account !== _anF.acc) return false;
       if (_anF.plat && c.platform !== _anF.plat) return false;
@@ -2619,7 +2625,7 @@
     const avgEr = totReach > 0 ? ((totEng / totReach) * 100) : 0;
 
     // Target akun
-    const targetAcc = _anF.acc || s.accounts[0];
+    const targetAcc = _anF.acc || anAccounts[0] || s.accounts[0];
     const tgt = (d.extra && d.extra.targets && d.extra.targets[targetAcc]) || { posts: 12, reach: 300000, er: 4.0 };
 
     // Tren Views
@@ -2806,8 +2812,8 @@
 
         <div class="pv-toolbar">
           <select class="select" onchange="Views.setAnFilter('camp', this.value)"><option value="">Semua campaign</option>${(d.campaigns || []).map(c => `<option value="${esc(c.id)}" ${_anF.camp === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-          <select class="select" onchange="Views.setAnFilter('acc', this.value)"><option value="">Semua akun</option>${s.accounts.map(a => `<option value="${esc(a)}" ${_anF.acc === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
-          <select class="select" onchange="Views.setAnFilter('plat', this.value)"><option value="">Semua platform</option>${s.platforms.map(p => `<option value="${esc(p)}" ${_anF.plat === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
+          <select class="select" onchange="Views.setAnFilter('acc', this.value)"><option value="">Semua akun</option>${anAccounts.map(a => `<option value="${esc(a)}" ${_anF.acc === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
+          <select class="select" onchange="Views.setAnFilter('plat', this.value)"><option value="">Semua platform</option>${anPlatforms.map(p => `<option value="${esc(p)}" ${_anF.plat === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
           <input type="date" class="input" value="${esc(_anF.from)}" onchange="Views.setAnFilter('from', this.value)" title="Dari tanggal" />
           <input type="date" class="input" value="${esc(_anF.to)}" onchange="Views.setAnFilter('to', this.value)" title="Sampai tanggal" />
           <button type="button" class="btn btn-outline btn-xs" onclick="Views.resetAnFilter()">Reset</button>
