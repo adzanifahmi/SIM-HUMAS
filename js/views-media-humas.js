@@ -1400,7 +1400,7 @@
                     <td><strong>${esc(c.title)}</strong><small style="display:block;color:var(--text-muted);">${esc(campName(c.campaignId))}</small></td>
                     <td>${esc(c.account)}<small style="display:block;color:var(--text-muted);">${esc(c.platform)} • ${esc(c.type)}</small></td>
                     <td><small>${esc(c.pillar || '-')}</small></td>
-                    <td>${statusBadgeHtml(c.status)}</td>
+                    <td>${statusBadgeHtml(c.status)}${c.status === 'published' ? `<div style="margin-top:4px;">${renderPublishCheckButtons(c, '')}</div>` : ''}</td>
                     <td>${esc(c.pic || '-')}</td>
                     <td class="tabular">${fmtNum(c.reach)} <small style="color:var(--ok-text);">(${erOf(c).toFixed(2)}%)</small></td>
                   </tr>
@@ -1429,7 +1429,7 @@
       const c = (s.mediaData.contents || []).find(x => x.id === id);
       if (c) {
         c.date = targetDate;
-        if (targetDate && !c.time) c.time = '18:00';
+        if (targetDate && !c.date) c.date = targetDate;
         if (!targetDate) c.time = '';
         moved = c;
       }
@@ -2144,7 +2144,7 @@
         type: parts[2] || fmt,
         pillar: parts[1] || pil,
         date: dt,
-        time: '18:00',
+        time: '',
         status: 'draft',
         brief: parts[4] || `Fokus ${pil} untuk tujuan: ${goal}. Format ${fmt} di ${plat}.`
       });
@@ -2675,19 +2675,24 @@
     const noUrlAll = pub.filter(c => !c.publishedUrl);
     const konsPct = scheduledAll.length ? Math.round((pub.length / scheduledAll.length) * 100) : 0;
 
-    // Heatmap waktu posting (Hari x Slot Jam)
+    // Heatmap waktu posting (Hari x Slot Jam) — hanya hitung konten dengan Jam Tayang Aktual
     const heat = {};
     const dayLbls = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    let heatFilledCount = 0;
     pub.forEach(c => {
       if (!c.date || !c.time) return;
+      const tmMatch = String(c.time).trim().match(/^(\d{1,2}):(\d{2})/);
+      if (!tmMatch) return;
+      heatFilledCount++;
       const dt = new Date(c.date + 'T08:00:00');
       const dIdx = isNaN(dt.getTime()) ? 1 : dt.getDay();
-      const hr = Number(String(c.time).split(':')[0] || 12);
+      const hr = Number(tmMatch[1]);
       const slot = hr < 11 ? 'Pagi' : hr < 15 ? 'Siang' : hr < 18 ? 'Sore' : 'Malam';
       const hk = dayLbls[dIdx] + '|' + slot;
       if (!heat[hk]) heat[hk] = { cnt: 0, erSum: 0 };
       heat[hk].cnt++; heat[hk].erSum += erOf(c);
     });
+    const heatMissingCount = Math.max(0, pub.length - heatFilledCount);
 
     const sortedByEr = pub.slice().sort((a, b) => erOf(b) - erOf(a));
     const sortedByViews = pub.slice().sort((a, b) => (Number(b.reach) || 0) - (Number(a.reach) || 0));
@@ -2968,7 +2973,7 @@
 
         <!-- Heatmap Waktu Posting Terbaik -->
         <div class="card mb-24">
-          <div class="sec-head"><h2 class="sec-title">Waktu Posting Terbaik (Heatmap ER)</h2><small style="color:var(--text-muted);">Berdasarkan jam &amp; hari tayang konten Anda</small></div>
+          <div class="sec-head"><h2 class="sec-title">Waktu Posting Terbaik (Heatmap ER)</h2><small style="color:var(--text-muted);">Berdasarkan jam tayang aktual (${heatFilledCount} konten terisi${heatMissingCount ? ' • ' + heatMissingCount + ' belum isi jam tayang' : ''})</small></div>
           <div class="table-wrap">
             <table class="data-table">
               <thead><tr><th>Slot</th>${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(d => `<th style="text-align:center;">${d}</th>`).join('')}</tr></thead>
@@ -3378,6 +3383,76 @@
     `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`);
   };
 
+  function getPublishPlatforms(c) {
+    if (!c || c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak') return [];
+    let plats = [];
+    if (Array.isArray(c.publish_platforms) && c.publish_platforms.length) plats = c.publish_platforms.slice();
+    else if (typeof c.publish_platforms === 'string' && c.publish_platforms.trim()) {
+      try { const p = JSON.parse(c.publish_platforms); if (Array.isArray(p)) plats = p; } catch (e) {}
+    }
+    if (!plats.length && c.platform) plats = [c.platform];
+    return plats.filter(Boolean);
+  }
+
+  function getPublishChecks(c) {
+    if (!c || !c.publish_checks) return {};
+    if (typeof c.publish_checks === 'string') {
+      try { const o = JSON.parse(c.publish_checks); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; }
+    }
+    return typeof c.publish_checks === 'object' ? c.publish_checks : {};
+  }
+
+  function renderPublishCheckButtons(c, refreshStatKind) {
+    const plats = getPublishPlatforms(c);
+    if (!plats.length) return '';
+    const checks = getPublishChecks(c);
+    return `
+      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:4px;" onclick="event.stopPropagation()">
+        ${plats.map(pl => {
+          const ch = checks[pl];
+          const done = !!(ch && ch.done);
+          const tip = done
+            ? ('Sudah terupload • dicek oleh ' + (ch.by || 'Tim') + (ch.at ? ' (' + ch.at + ')' : '') + ' — klik untuk batal')
+            : ('Belum dicek upload di ' + pl + ' — klik untuk tandai sudah terupload');
+          return `<button type="button" title="${esc(tip)}" onclick="event.stopPropagation();Views.togglePublishCheck('${esc(c.id)}','${esc(pl)}','${esc(refreshStatKind || '')}')" style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;cursor:pointer;border:1px ${done ? 'solid #16A34A' : 'dashed #D97706'};background:${done ? 'rgba(22,163,74,0.12)' : 'rgba(245,158,11,0.12)'};color:${done ? '#15803D' : '#B45309'};">${done ? '✓' : '○'} ${esc(pl)}</button>`;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  window.Views.togglePublishCheck = function (contentId, plat, refreshStatKind) {
+    if (Store.isReadOnlyPimpinan && Store.isReadOnlyPimpinan()) {
+      return App.toast('Akun Pimpinan dalam Mode Baca-Saja.', 'warn');
+    }
+    const stamp = new Date().toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const byName = (Store.user && Store.user.nama) || Store.role || 'Tim Media';
+    let updatedItem = null;
+    let nowDone = false;
+    Store.mutate(function (s) {
+      const idx = (s.mediaData.contents || []).findIndex(x => x.id === contentId);
+      if (idx < 0) return;
+      const cur = s.mediaData.contents[idx];
+      const checks = Object.assign({}, getPublishChecks(cur));
+      const plats = getPublishPlatforms(cur);
+      if (plats.indexOf(plat) === -1) plats.push(plat);
+      const prevDone = !!(checks[plat] && checks[plat].done);
+      nowDone = !prevDone;
+      checks[plat] = nowDone ? { done: true, by: byName, at: stamp } : { done: false, by: byName, at: stamp };
+      s.mediaData.contents[idx] = Object.assign({}, cur, {
+        publish_platforms: plats,
+        publish_checks: checks
+      });
+      updatedItem = s.mediaData.contents[idx];
+    });
+    if (!updatedItem) return;
+    App.toast(nowDone ? ('Terverifikasi: sudah upload di ' + plat + '!') : ('Tanda upload ' + plat + ' dibatalkan.'), nowDone ? 'ok' : 'warn');
+    const modalBox = document.getElementById('mcPubChecksBox');
+    if (modalBox) modalBox.innerHTML = renderPublishCheckButtons(updatedItem, refreshStatKind);
+    else if (refreshStatKind) Views.openMediaStatModal(refreshStatKind);
+    else App.rerenderActive();
+    API.call('media.saveContent', updatedItem, { silent: true }).catch(function () {});
+  };
+
   window.Views.openMediaStatModal = function (kind) {
     const contents = md().contents || [];
     const today = todayIso();
@@ -3408,7 +3483,8 @@
           <div onclick="App.closeModal();Views.openContentModal('${esc(c.id)}')" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-subtle);border-radius:10px;cursor:pointer;">
             <div style="min-width:0;flex:1;">
               <strong style="display:block;font-size:13.5px;">${esc(c.title)}</strong>
-              <small style="color:var(--text-muted);">PIC: ${esc(c.pic || '-')} • ${esc(c.platform)} • Deadline: ${esc(c.deadline || '-')}</small>
+              <small style="color:var(--text-muted);">PIC: ${esc(c.pic || '-')} • ${esc(c.platform)} • ${c.date ? 'Tayang: ' + esc(c.date) + (c.time ? ' ' + esc(c.time) : '') : 'Deadline: ' + esc(c.deadline || '-')}</small>
+              ${c.status === 'published' ? renderPublishCheckButtons(c, kind) : ''}
             </div>
             <span class="pill pill-info">${esc(STATUS_LABELS[c.status] || c.status)}</span>
           </div>
@@ -3466,6 +3542,10 @@
         </div>
 
         <form id="frmMetricUpd" onsubmit="Views.saveMetricUpdate(event, '${esc(c.id)}')">
+          <div class="grid grid-2" style="margin-bottom:8px;">
+            <div class="form-group"><label class="form-label">Tanggal Tayang Aktual</label><input type="date" class="input" id="muDate" value="${esc(c.date || '')}"/></div>
+            <div class="form-group"><label class="form-label">Jam Tayang Aktual <small style="color:var(--text-muted);font-weight:400;">(untuk Heatmap ER)</small></label><input type="time" class="input" id="muTime" value="${esc(c.time || '')}"/></div>
+          </div>
           <div class="grid grid-3">
             <div class="form-group"><label class="form-label">Views / Reach</label><input type="number" min="0" class="input" id="muReach" value="${Number(c.reach || 0)}"/></div>
             <div class="form-group"><label class="form-label">Likes</label><input type="number" min="0" class="input" id="muLikes" value="${Number(c.likes || 0)}"/></div>
@@ -3528,7 +3608,7 @@
     if (btn) { btn.disabled = true; btn.textContent = 'Menganalisis AI...'; }
     try {
       const res = await API.call('media.aiGenerate', {
-        prompt: 'Ekstrak angka metrik dari screenshot insight Instagram/sosmed ini. Kembalikan HANYA JSON valid tanpa markdown dengan key persis: {"reach":0,"likes":0,"comments":0,"shares":0,"saves":0}. Ambil Views/Reach utama sebagai reach.',
+        prompt: 'Ekstrak angka metrik dari screenshot insight Instagram/sosmed ini. Kembalikan HANYA JSON valid tanpa markdown dengan key persis: {"reach":0,"likes":0,"comments":0,"shares":0,"saves":0,"posted_time":""}. Ambil Views/Reach utama sebagai reach, dan jika ada jam posting isi posted_time format HH:MM (24 jam).',
         images: _metricImgs
       });
       if (!res || !res.success || !res.data || !res.data.text) throw new Error('AI tidak mengembalikan data.');
@@ -3540,6 +3620,11 @@
       if (parsed.comments != null) document.getElementById('muComments').value = Number(parsed.comments) || 0;
       if (parsed.shares != null) document.getElementById('muShares').value = Number(parsed.shares) || 0;
       if (parsed.saves != null) document.getElementById('muSaves').value = Number(parsed.saves) || 0;
+      if (parsed.posted_time && /^\d{1,2}:\d{2}/.test(String(parsed.posted_time))) {
+        const tm = String(parsed.posted_time).trim().padStart(5, '0').slice(0, 5);
+        const muT = document.getElementById('muTime');
+        if (muT && !muT.value) muT.value = tm;
+      }
       App.toast('Metrik berhasil diekstrak oleh AI! Periksa lalu klik Simpan Metrik.', 'ok');
     } catch (err) {
       App.toast('Analisis AI: ' + (err.message || 'Gagal membaca screenshot'), 'err');
@@ -3555,7 +3640,11 @@
     Store.mutate(function (s) {
       const idx = (s.mediaData.contents || []).findIndex(x => x.id === contentId);
       if (idx >= 0) {
+        const muD = document.getElementById('muDate')?.value || '';
+        const muT = document.getElementById('muTime')?.value || '';
         s.mediaData.contents[idx] = Object.assign({}, s.mediaData.contents[idx], {
+          date: muD || s.mediaData.contents[idx].date || '',
+          time: muT || '',
           reach: Number(document.getElementById('muReach').value || 0),
           likes: Number(document.getElementById('muLikes').value || 0),
           comments: Number(document.getElementById('muComments').value || 0),
@@ -3673,7 +3762,7 @@
     const isNew = !cur;
     const c = cur || Object.assign({
       id: '', title: '', campaignId: '', account: '', platform: '', type: '',
-      pillar: '', date: presetDate || '', time: presetDate ? '18:00' : '', deadline: '', status: '',
+      pillar: '', date: presetDate || '', time: '', deadline: '', status: '',
       pic: (Store.user && Store.user.nama) || s.teams[0], assign: '', brief: '', hasil: '', caption: '', hashtags: '',
       publishedUrl: '', reach: 0, likes: 0, comments: 0, shares: 0, saves: 0
     }, prefill || {});
@@ -3774,6 +3863,14 @@
             <input type="date" class="input" id="mcDeadline" required value="${esc(c.deadline)}" ${isNew && isLead ? `onchange="if(this.value&&!document.getElementById('mcPic').value)Views.advanceContentField('mcPic')"` : ''}/>
           </div>
           <div class="form-group">
+            <label class="form-label">Tanggal Tayang Aktual</label>
+            <input type="date" class="input" id="mcDate" value="${esc(c.date || '')}"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Jam Tayang Aktual <small style="color:var(--text-muted);font-weight:400;">(Heatmap ER)</small></label>
+            <input type="time" class="input" id="mcTime" value="${esc(c.time || '')}"/>
+          </div>
+          <div class="form-group">
             <label class="form-label">PIC / Assign Tim ${isStafMedia ? '🔒' : '*'}</label>
             ${isStafMedia
               ? `<input class="input" id="mcPic" value="${esc(fixedPic)}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);"/>`
@@ -3831,6 +3928,30 @@
           <div class="form-group"><label class="form-label">Link Hasil Konten (Drive/Canva/Figma)</label><input class="input" id="mcHasil" value="${esc(c.hasil)}" placeholder="https://..."/></div>
           <div class="form-group"><label class="form-label">Published URL</label><input class="input" id="mcPubUrl" value="${esc(c.publishedUrl)}" placeholder="https://..."/></div>
         </div>
+        ${c.platform !== 'Desain & Cetak' ? (() => {
+          const socialChoices = (s.platforms || []).filter(p => p !== 'Desain & Cetak');
+          const selPlats = getPublishPlatforms(c);
+          return `
+            <div class="form-group" style="background:var(--bg-subtle);padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);">
+              <label class="form-label" style="margin-bottom:4px;">📢 Target Upload Sosmed &amp; Cek Status Terupload</label>
+              <small style="color:var(--text-muted);display:block;margin-bottom:8px;">Pilih sosmed tujuan konten ini. Jika status sudah <strong>Published</strong>, klik tombol sosmed untuk verifikasi sudah terupload atau belum.</small>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                ${socialChoices.map(pl => `
+                  <label style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:var(--bg-surface);border:1px solid var(--border-light);font-size:12px;cursor:pointer;">
+                    <input type="checkbox" name="mcPubPlats" value="${esc(pl)}" ${selPlats.includes(pl) ? 'checked' : ''}/>
+                    <span>${esc(pl)}</span>
+                  </label>
+                `).join('')}
+              </div>
+              ${cur && c.status === 'published' ? `
+                <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border-light);">
+                  <strong style="font-size:12px;display:block;margin-bottom:4px;">Klik untuk Verifikasi Upload Sosmed:</strong>
+                  <div id="mcPubChecksBox">${renderPublishCheckButtons(c, '')}</div>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        })() : ''}
         <div class="form-group"><label class="form-label">Caption</label><textarea class="textarea" id="mcCaption" rows="2">${esc(c.caption)}</textarea></div>
         <div class="form-group"><label class="form-label">Hashtag</label><input class="input" id="mcHashtags" value="${esc(c.hashtags)}"/></div>
         </fieldset>
@@ -3936,6 +4057,9 @@
     const nextThumbUrl = pendingImg
       ? pendingImg.previewUrl
       : (_removedContentImg ? '' : String((prev && prev.thumb_url) || ''));
+    const mcDateVal = document.getElementById('mcDate') ? document.getElementById('mcDate').value : '';
+    const mcTimeVal = document.getElementById('mcTime') ? document.getElementById('mcTime').value : '';
+    const pubPlatVals = Array.prototype.slice.call(document.querySelectorAll('#frmPvContent input[name="mcPubPlats"]:checked')).map(el => el.value.trim()).filter(Boolean);
     const item = {
       id: id,
       title: document.getElementById('mcTitle').value.trim().toUpperCase(),
@@ -3945,11 +4069,13 @@
       type: typeVal,
       pillar: pillarVal,
       status: statusVal,
-      date: deadline || (prev && prev.date) || '',
-      time: (prev && prev.time) || '',
+      date: mcDateVal || deadline || (prev && prev.date) || '',
+      time: mcTimeVal || '',
       deadline: deadline,
       pic: picVal,
       assign: collabVals.join(', '),
+      publish_platforms: platVal === 'Desain & Cetak' ? [] : (pubPlatVals.length ? pubPlatVals : [platVal]),
+      publish_checks: getPublishChecks(prev),
       brief: document.getElementById('mcBrief').value.trim(),
       hasil: document.getElementById('mcHasil').value.trim(),
       publishedUrl: document.getElementById('mcPubUrl').value.trim(),
