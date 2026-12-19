@@ -3402,18 +3402,31 @@
     return typeof c.publish_checks === 'object' ? c.publish_checks : {};
   }
 
+  function canVerifyPublishUpload() {
+    if (Store.isReadOnlyPimpinan && Store.isReadOnlyPimpinan()) return false;
+    return getAllowedStatusesForUser(Store.user, Store.role).includes('published');
+  }
+
   function renderPublishCheckButtons(c, refreshStatKind) {
     const plats = getPublishPlatforms(c);
     if (!plats.length) return '';
     const checks = getPublishChecks(c);
+    const canToggle = canVerifyPublishUpload();
     return `
       <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:4px;" onclick="event.stopPropagation()">
         ${plats.map(pl => {
           const ch = checks[pl];
           const done = !!(ch && ch.done);
-          const tip = done
-            ? ('Sudah terupload • dicek oleh ' + (ch.by || 'Tim') + (ch.at ? ' (' + ch.at + ')' : '') + ' — klik untuk batal')
-            : ('Belum dicek upload di ' + pl + ' — klik untuk tandai sudah terupload');
+          const tip = canToggle
+            ? (done
+              ? ('Sudah terupload • dicek oleh ' + (ch.by || 'Tim') + (ch.at ? ' (' + ch.at + ')' : '') + ' — klik untuk batal')
+              : ('Belum dicek upload di ' + pl + ' — klik untuk tandai sudah terupload'))
+            : (done
+              ? ('Sudah terupload • dicek oleh ' + (ch.by || 'Tim') + (ch.at ? ' (' + ch.at + ')' : ''))
+              : ('Belum dicek upload di ' + pl + ' (khusus Koordinator / Admin / Staf akses Published)'));
+          if (!canToggle) {
+            return `<span title="${esc(tip)}" style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;cursor:default;border:1px ${done ? 'solid #16A34A' : 'dashed #D97706'};background:${done ? 'rgba(22,163,74,0.12)' : 'rgba(245,158,11,0.12)'};color:${done ? '#15803D' : '#B45309'};">${done ? '✓' : '○'} ${esc(pl)}</span>`;
+          }
           return `<button type="button" title="${esc(tip)}" onclick="event.stopPropagation();Views.togglePublishCheck('${esc(c.id)}','${esc(pl)}','${esc(refreshStatKind || '')}')" style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;cursor:pointer;border:1px ${done ? 'solid #16A34A' : 'dashed #D97706'};background:${done ? 'rgba(22,163,74,0.12)' : 'rgba(245,158,11,0.12)'};color:${done ? '#15803D' : '#B45309'};">${done ? '✓' : '○'} ${esc(pl)}</button>`;
         }).join('')}
       </div>
@@ -3421,8 +3434,8 @@
   }
 
   window.Views.togglePublishCheck = function (contentId, plat, refreshStatKind) {
-    if (Store.isReadOnlyPimpinan && Store.isReadOnlyPimpinan()) {
-      return App.toast('Akun Pimpinan dalam Mode Baca-Saja.', 'warn');
+    if (!canVerifyPublishUpload()) {
+      return App.toast('Hanya Koordinator Media, Admin Darurat, atau Staf dengan akses Published yang dapat mengubah status upload.', 'err');
     }
     const stamp = new Date().toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     const byName = (Store.user && Store.user.nama) || Store.role || 'Tim Media';
