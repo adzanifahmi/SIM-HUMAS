@@ -3686,7 +3686,12 @@
     const allMediaTeam = getMediaTeamNames(true);
     const stafMediaUsers = getMediaTeamNames(false);
     const picOptions = stafMediaUsers.slice();
-    if (fixedPic && !picOptions.includes(fixedPic)) picOptions.unshift(fixedPic);
+    if (isLead) {
+      allMediaTeam.forEach(nm => { if (!picOptions.some(x => x.toLowerCase() === nm.toLowerCase())) picOptions.push(nm); });
+      const meName = String((Store.user && Store.user.nama) || '').trim();
+      if (meName && !picOptions.some(x => x.toLowerCase() === meName.toLowerCase())) picOptions.push(meName);
+    }
+    if (fixedPic && !picOptions.some(x => x.toLowerCase() === String(fixedPic).toLowerCase())) picOptions.unshift(fixedPic);
     const collabCandidates = allMediaTeam.filter(nm => nm.toLowerCase() !== String(fixedPic || '').toLowerCase());
     const allowedStatuses = getAllowedStatusesForUser(Store.user, Store.role);
     const canWriteRevNote = allowedStatuses.includes('revision');
