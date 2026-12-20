@@ -1310,8 +1310,10 @@ window.Views = window.Views || {};
   Views.getEquipmentUsageForDate = function (barangNama, tglStart, tglEnd) {
     const namaLow = String(barangNama || '').trim().toLowerCase();
     const fac = (Store.data.fasilitas || []).find(f => f.jenis !== 'Ruangan' && String(f.nama || '').trim().toLowerCase() === namaLow);
-    const total = fac ? Math.max(0, Number(fac.layak_pakai ?? fac.kapasitas ?? fac.jumlah_unit ?? 1)) : 99;
-    const isMaintenance = Boolean(fac && String(fac.status || '') === 'Pemeliharaan');
+    const cap = fac ? Math.max(0, Number(fac.jumlah_unit ?? fac.kapasitas ?? 1)) : 99;
+    const maintCount = fac ? Math.min(cap, Math.max(0, Number(fac.unit_pemeliharaan ?? (String(fac.status || '') === 'Pemeliharaan' ? cap : Math.max(0, cap - Number(fac.layak_pakai ?? cap)))))) : 0;
+    const total = fac ? Math.max(0, cap - maintCount) : 99;
+    const isMaintenance = Boolean(fac && (String(fac.status || '') === 'Pemeliharaan' || total <= 0));
     const d1 = String(tglStart || '').slice(0, 10);
     const d2 = String(tglEnd || tglStart || '').slice(0, 10);
     let used = 0;
@@ -1361,7 +1363,7 @@ window.Views = window.Views || {};
       }
     });
 
-    return { total: total, used: used, remaining: isMaintenance ? 0 : Math.max(0, total - used), isMaintenance: isMaintenance, holders: holders };
+    return { total: total, cap: cap, maintCount: maintCount, used: used, remaining: isMaintenance ? 0 : Math.max(0, total - used), isMaintenance: isMaintenance, holders: holders };
   };
 
   function toolSimilarityScore(query, target) {
@@ -1451,8 +1453,10 @@ window.Views = window.Views || {};
       const already = _selectedRoomToolsState.some(x => x.nama.toLowerCase() === s.it.nama.toLowerCase());
       const disabled = info.isMaintenance || info.remaining <= 0 || already;
       const statusText = info.isMaintenance
-        ? '<span style="color:var(--err-text);font-weight:700;">🔧 Sedang Pemeliharaan (Tidak dapat dipinjam)</span>'
-        : (info.remaining > 0 ? ('Sisa: ' + info.remaining + '/' + info.total + ' unit') : ('Habis di tanggal ini (0/' + info.total + ')'));
+        ? `<span style="color:var(--err-text);font-weight:700;">🔧 Sedang Pemeliharaan (${info.maintCount}/${info.cap} unit, tidak dapat dipinjam)</span>`
+        : (info.remaining > 0
+          ? (`Sisa: ${info.remaining}/${info.total} unit` + (info.maintCount > 0 ? ` <span style="color:var(--warn-text);">(${info.maintCount} unit pemeliharaan)</span>` : ''))
+          : (`Habis di tanggal ini (0/${info.total})`));
       return `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border-light);">
           <div style="min-width:0;">
@@ -1527,11 +1531,11 @@ window.Views = window.Views || {};
     }
     const info = Views.getEquipmentUsageForDate(nama, tStart, tEnd);
     if (info.isMaintenance) {
-      box.innerHTML = `<div style="background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);padding:9px 12px;border-radius:8px;border:1px solid #fca5a5;">🔧 <strong>Sedang Pemeliharaan:</strong> ${esc(nama)} saat ini sedang dalam perbaikan/pemeliharaan dan belum dapat dipinjam.</div>`;
+      box.innerHTML = `<div style="background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);padding:9px 12px;border-radius:8px;border:1px solid #fca5a5;">🔧 <strong>Sedang Pemeliharaan:</strong> ${esc(nama)} (${info.maintCount}/${info.cap} unit) saat ini sedang dalam perbaikan/pemeliharaan dan belum dapat dipinjam.</div>`;
     } else if (info.remaining < qty) {
-      box.innerHTML = `<div style="background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);padding:9px 12px;border-radius:8px;border:1px solid #fca5a5;">⛔ <strong>Stok Tidak Mencukupi:</strong> ${esc(nama)} tersisa <strong>${info.remaining}</strong> dari ${info.total} unit pada ${esc(tStart)}${tEnd && tEnd !== tStart ? ' s/d ' + esc(tEnd) : ''} (diminta ${qty} unit).${info.holders.length ? ' Sedang dipakai: ' + esc(info.holders.join(', ')) : ''}</div>`;
+      box.innerHTML = `<div style="background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);padding:9px 12px;border-radius:8px;border:1px solid #fca5a5;">⛔ <strong>Stok Tidak Mencukupi:</strong> ${esc(nama)} tersisa <strong>${info.remaining}</strong> dari ${info.total} unit siap pinjam${info.maintCount > 0 ? ` (${info.maintCount} unit sedang pemeliharaan)` : ''} pada ${esc(tStart)}${tEnd && tEnd !== tStart ? ' s/d ' + esc(tEnd) : ''} (diminta ${qty} unit).${info.holders.length ? ' Sedang dipakai: ' + esc(info.holders.join(', ')) : ''}</div>`;
     } else {
-      box.innerHTML = `<div style="background:var(--ok-bg,#dcfce7);color:var(--ok-text,#166534);padding:8px 12px;border-radius:8px;border:1px solid #86efac;">✅ <strong>Tersedia:</strong> ${esc(nama)} tersisa <strong>${info.remaining}</strong> dari ${info.total} unit pada tanggal tersebut.</div>`;
+      box.innerHTML = `<div style="background:var(--ok-bg,#dcfce7);color:var(--ok-text,#166534);padding:8px 12px;border-radius:8px;border:1px solid #86efac;">✅ <strong>Tersedia:</strong> ${esc(nama)} tersisa <strong>${info.remaining}</strong> dari ${info.total} unit siap pinjam${info.maintCount > 0 ? ` (${info.maintCount} unit sedang pemeliharaan)` : ''} pada tanggal tersebut.</div>`;
     }
   };
 

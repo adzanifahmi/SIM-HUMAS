@@ -2188,29 +2188,39 @@ window.Views = window.Views || {};
             </div>
             <div style="display:flex;flex-direction:column;gap:12px;">
               ${alatList.map(a => {
-                const cur = Number(a.layak_pakai ?? a.jumlah_unit ?? 0);
-                const max = Number(a.jumlah_unit || 1);
+                const max = Math.max(1, Number(a.jumlah_unit || a.kapasitas || 1));
+                const maintUnits = Math.min(max, Math.max(0, Number(a.unit_pemeliharaan ?? (String(a.status || '') === 'Pemeliharaan' ? max : Math.max(0, max - Number(a.layak_pakai ?? max))))));
+                const cur = Math.max(0, max - maintUnits);
                 const pct = Math.min(100, Math.round((cur / max) * 100));
-                const isMaint = String(a.status || '') === 'Pemeliharaan';
+                const isAllMaint = cur <= 0 || String(a.status || '') === 'Pemeliharaan';
                 return `
-                  <div style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;border:1px solid ${isMaint ? '#fca5a5' : 'var(--border-light)'};display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
-                    <div style="flex:1;min-width:190px;">
-                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px;">
-                        <strong style="font-size:14.5px;">${esc(a.nama)}</strong>
-                        <span class="pill ${isMaint ? 'pill-err' : 'pill-ok'}" style="font-size:10.5px;padding:2px 8px;">${isMaint ? '🔧 Pemeliharaan' : '● Tersedia'}</span>
+                  <div style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;border:1px solid ${maintUnits > 0 ? '#fca5a5' : 'var(--border-light)'};display:flex;flex-direction:column;gap:10px;">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+                      <div style="flex:1;min-width:190px;">
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px;">
+                          <strong style="font-size:14.5px;">${esc(a.nama)}</strong>
+                          <span class="pill ${isAllMaint ? 'pill-err' : (maintUnits > 0 ? 'pill-warn' : 'pill-ok')}" style="font-size:10.5px;padding:2px 8px;">${isAllMaint ? '🔧 Semua Pemeliharaan' : (maintUnits > 0 ? ('🔧 ' + maintUnits + ' Pemeliharaan') : '● Siap Pinjam')}</span>
+                        </div>
+                        <small style="color:var(--text-secondary);display:block;margin-bottom:8px;">${esc(a.lokasi)} • Total: ${max} unit (Layak: ${cur} • Pemeliharaan: ${maintUnits})</small>
+                        <div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:${isAllMaint ? '#dc2626' : 'var(--navy)'};"></div></div>
                       </div>
-                      <small style="color:var(--text-secondary);display:block;margin-bottom:8px;">${esc(a.lokasi)} • Kapasitas Total: ${max} unit</small>
-                      <div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:${isMaint ? '#dc2626' : 'var(--navy)'};"></div></div>
+                      <div style="display:flex;align-items:center;gap:6px;">
+                        ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:5px 8px;font-size:11px;border-radius:7px;" onclick="Views.deleteFasilitas('${esc(a.id)}')" title="Hapus fasilitas">${icon('trash')}</button>` : ''}
+                      </div>
                     </div>
-                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                      <button type="button" class="btn ${isMaint ? 'btn-gold' : 'btn-outline'} btn-xs" onclick="Views.toggleAlatStatus('${esc(a.id)}')" title="${isMaint ? 'Aktifkan kembali untuk peminjaman' : 'Tandai sedang pemeliharaan'}">${isMaint ? '✅ Aktifkan' : '🔧 Pemeliharaan'}</button>
-                      <button type="button" class="icon-btn" onclick="Views.adjustAlatStok('${esc(a.id)}', -1)">−</button>
-                      <div style="min-width:40px;text-align:center;">
-                        <strong class="tabular" style="font-size:17px;display:block;">${cur}</strong>
-                        <small style="font-size:10.5px;color:var(--text-muted);">unit</small>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--border-light);">
+                      <div style="display:flex;align-items:center;gap:8px;">
+                        <small style="font-weight:700;color:var(--text-secondary);">Siap Pinjam:</small>
+                        <button type="button" class="icon-btn" style="width:28px;height:28px;" onclick="Views.adjustAlatStok('${esc(a.id)}', -1)">−</button>
+                        <strong class="tabular" style="min-width:24px;text-align:center;font-size:15px;">${cur}</strong>
+                        <button type="button" class="icon-btn" style="width:28px;height:28px;" onclick="Views.adjustAlatStok('${esc(a.id)}', 1)">+</button>
                       </div>
-                      <button type="button" class="icon-btn" onclick="Views.adjustAlatStok('${esc(a.id)}', 1)">+</button>
-                      ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:4px 8px;font-size:11px;border-radius:7px;" onclick="Views.deleteFasilitas('${esc(a.id)}')" title="Hapus fasilitas">${icon('trash')}</button>` : ''}
+                      <div style="display:flex;align-items:center;gap:8px;">
+                        <small style="font-weight:700;color:${maintUnits > 0 ? 'var(--err-text)' : 'var(--text-secondary)'};">🔧 Pemeliharaan:</small>
+                        <button type="button" class="icon-btn" style="width:28px;height:28px;" onclick="Views.adjustAlatMaint('${esc(a.id)}', -1)">−</button>
+                        <strong class="tabular" style="min-width:24px;text-align:center;font-size:15px;color:${maintUnits > 0 ? 'var(--err-text)' : 'inherit'};">${maintUnits}</strong>
+                        <button type="button" class="icon-btn" style="width:28px;height:28px;" onclick="Views.adjustAlatMaint('${esc(a.id)}', 1)">+</button>
+                      </div>
                     </div>
                   </div>
                 `;
@@ -2722,20 +2732,57 @@ window.Views = window.Views || {};
   };
 
   window.Views.setStaffBlockMode = function (m) { _staffBlockMode = m; App.rerenderActive(); };
+  function persistFasilitasFull(f) {
+    if (!f || !API.isLive) return;
+    API.call('fasilitas.update', {
+      id: f.id,
+      nama: f.nama,
+      jenis: f.jenis,
+      kapasitas: f.kapasitas,
+      jumlah_unit: f.jumlah_unit,
+      layak_pakai: f.layak_pakai,
+      unit_pemeliharaan: f.unit_pemeliharaan || 0,
+      lokasi: f.lokasi,
+      status: f.status
+    }).catch(function () {});
+  }
+
   window.Views.toggleAlatStatus = function (id) {
     let updated = null;
     Store.mutate(function (s) {
       const f = (s.fasilitas || []).find(x => x.id === id);
       if (!f) return;
-      f.status = String(f.status || '') === 'Pemeliharaan' ? 'Tersedia' : 'Pemeliharaan';
+      const max = Math.max(1, Number(f.jumlah_unit || f.kapasitas || 1));
+      const toMaint = String(f.status || '') !== 'Pemeliharaan';
+      f.status = toMaint ? 'Pemeliharaan' : 'Tersedia';
+      f.unit_pemeliharaan = toMaint ? max : 0;
+      f.layak_pakai = toMaint ? 0 : max;
       updated = Object.assign({}, f);
     });
     App.rerenderActive();
     if (updated) {
       App.toast(updated.nama + ' diubah ke status "' + updated.status + '".', updated.status === 'Pemeliharaan' ? 'warn' : 'ok');
-      if (API.isLive) {
-        API.call('fasilitas.update', { id: updated.id, status: updated.status }).catch(function () {});
-      }
+      persistFasilitasFull(updated);
+    }
+  };
+
+  window.Views.adjustAlatMaint = function (id, delta) {
+    let updated = null;
+    Store.mutate(function (s) {
+      const f = (s.fasilitas || []).find(x => x.id === id);
+      if (!f) return;
+      const max = Math.max(1, Number(f.jumlah_unit || f.kapasitas || 1));
+      const curMaint = Math.min(max, Math.max(0, Number(f.unit_pemeliharaan ?? (String(f.status || '') === 'Pemeliharaan' ? max : Math.max(0, max - Number(f.layak_pakai ?? max))))));
+      const nextMaint = Math.max(0, Math.min(max, curMaint + delta));
+      f.unit_pemeliharaan = nextMaint;
+      f.layak_pakai = max - nextMaint;
+      f.status = nextMaint >= max ? 'Pemeliharaan' : 'Tersedia';
+      updated = Object.assign({}, f);
+    });
+    App.rerenderActive();
+    if (updated) {
+      App.toast(updated.nama + ': ' + updated.unit_pemeliharaan + ' unit pemeliharaan, ' + updated.layak_pakai + ' siap pinjam.', 'ok');
+      persistFasilitasFull(updated);
     }
   };
 
@@ -2821,15 +2868,21 @@ window.Views = window.Views || {};
   };
 
   window.Views.adjustAlatStok = function (id, delta) {
+    let updated = null;
     Store.mutate(function (s) {
       const f = s.fasilitas.find(x => x.id === id);
       if (!f) return;
-      const max = Number(f.jumlah_unit || 1);
+      const max = Math.max(1, Number(f.jumlah_unit || f.kapasitas || 1));
       const cur = Number(f.layak_pakai ?? max);
-      f.layak_pakai = Math.max(0, Math.min(max, cur + delta));
+      const nextCur = Math.max(0, Math.min(max, cur + delta));
+      f.layak_pakai = nextCur;
+      f.unit_pemeliharaan = max - nextCur;
+      f.status = nextCur <= 0 ? 'Pemeliharaan' : 'Tersedia';
+      updated = Object.assign({}, f);
     });
     App.rerenderActive();
     App.toast('Stok unit layak pakai diperbarui!', 'ok');
+    persistFasilitasFull(updated);
   };
   window.Views.saveStaffBlock = function (e) {
     e.preventDefault();
