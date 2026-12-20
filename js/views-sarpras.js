@@ -2242,14 +2242,28 @@ window.Views = window.Views || {};
                     ${ruangList.map(r => `<option value="${esc(r.nama)}">${esc(r.nama)}</option>`).join('')}
                   </select>
                 </div>
+                <div class="form-group">
+                  <label class="form-label">Tanggal *</label>
+                  <input type="date" class="input" id="sbTanggal" required value="${new Date().toISOString().slice(0, 10)}" />
+                </div>
                 <div class="grid grid-2">
                   <div class="form-group">
-                    <label class="form-label">Tanggal *</label>
-                    <input type="date" class="input" id="sbTanggal" required value="${new Date().toISOString().slice(0, 10)}" />
+                    <label class="form-label">Jam Mulai (WIB) *</label>
+                    <select class="select" id="sbJamMulai" required>
+                      ${Array.from({ length: 16 }, (_, i) => {
+                        const v = String(6 + i).padStart(2, '0') + ':00';
+                        return `<option value="${v}" ${v === '08:00' ? 'selected' : ''}>${v} WIB</option>`;
+                      }).join('')}
+                    </select>
                   </div>
                   <div class="form-group">
-                    <label class="form-label">Slot Waktu</label>
-                    <select class="select" id="sbSlot"><option>08:00 - 10:00</option><option>10:30 - 12:30</option><option>13:30 - 15:30</option><option selected>16:00 - 18:00</option></select>
+                    <label class="form-label">Jam Selesai (WIB) *</label>
+                    <select class="select" id="sbJamSelesai" required>
+                      ${Array.from({ length: 16 }, (_, i) => {
+                        const v = String(7 + i).padStart(2, '0') + ':00';
+                        return `<option value="${v}" ${v === '10:00' ? 'selected' : ''}>${v} WIB</option>`;
+                      }).join('')}
+                    </select>
                   </div>
                 </div>
                 <div class="form-group">
@@ -2881,7 +2895,12 @@ window.Views = window.Views || {};
     const ruang = document.getElementById('sbRuang').value;
     const tgl = (document.getElementById('sbTanggal') && document.getElementById('sbTanggal').value) || new Date().toISOString().slice(0, 10);
     const hari = new Date(tgl + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long' });
-    const slot = document.getElementById('sbSlot').value;
+    const jmMulai = document.getElementById('sbJamMulai')?.value || '08:00';
+    const jmSelesai = document.getElementById('sbJamSelesai')?.value || '10:00';
+    if (jmSelesai <= jmMulai) {
+      return App.toast('Jam Selesai harus lebih besar dari Jam Mulai.', 'err');
+    }
+    const slot = jmMulai + ' - ' + jmSelesai;
     const alasan = document.getElementById('sbAlasan').value.trim();
     const entry = {
       id: 'BLK-' + Date.now().toString().slice(-4),
