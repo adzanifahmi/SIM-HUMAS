@@ -890,9 +890,19 @@
         const teamMembers = getContentTeam(c);
         const membersToCredit = teamMembers.length ? teamMembers : ['Belum Ditugaskan'];
         membersToCredit.forEach(memberName => {
-          const matchedKey = Object.keys(byPic).find(k => k.toLowerCase() === memberName.toLowerCase()) || memberName;
+          const mLow = String(memberName || '').trim().toLowerCase();
+          const keys = Object.keys(byPic);
+          let matchedKey = keys.find(k => k.toLowerCase() === mLow);
+          if (!matchedKey && mLow.split(/\s+/).length >= 2) {
+            const prefixMatches = keys.filter(k => {
+              const kLow = k.toLowerCase();
+              return kLow.split(/\s+/).length >= 2 && (mLow.indexOf(kLow + ' ') === 0 || kLow.indexOf(mLow + ' ') === 0);
+            });
+            if (prefixMatches.length === 1) matchedKey = prefixMatches[0];
+          }
+          if (!matchedKey) matchedKey = memberName;
           if (!byPic[matchedKey]) {
-            const usrMatch = (Store.data.users || []).find(x => String(x.nama || '').trim().toLowerCase() === memberName.toLowerCase());
+            const usrMatch = (Store.data.users || []).find(x => String(x.nama || '').trim().toLowerCase() === mLow);
             byPic[matchedKey] = { pic: memberName, role: usrMatch ? usrMatch.peran : '', email: usrMatch ? usrMatch.email : '', total: 0, prog: 0, done: 0, rev: 0, nearest: '' };
           }
           byPic[matchedKey].total++;
