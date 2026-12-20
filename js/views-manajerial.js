@@ -665,7 +665,7 @@ window.Views = window.Views || {};
     `;
   };
 
-  window.Views.downloadKpiPdf = function (mode, periodKey) {
+  window.Views.buildKpiReportData = function (mode, periodKey) {
     const d = Store.data;
     const contents = (d.mediaData && d.mediaData.contents) || [];
     const isPub = c => c.status === 'published';
@@ -747,46 +747,47 @@ window.Views = window.Views || {};
     const logoUrl = (location.origin !== 'null' ? location.origin + '/' : '') + 'assets/logo-iaihm.jpg';
     const kpiDocCode = 'KPI-' + String(periodKey || new Date().getFullYear()).toUpperCase();
     const verifyBase = location.origin !== 'null' ? (location.origin + location.pathname) : '';
-    const kpiVerifyUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent(kpiDocCode);
-    const kpiQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(kpiVerifyUrl, 84, '#0B2945') : '';
+    const kpiApproveUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent(kpiDocCode);
+    const kpiFullUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent(kpiDocCode) + '&view=full';
+    const ttdQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(kpiApproveUrl, 78, '#0B2945') : '';
+    const fullQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(kpiFullUrl, 52, '#0B2945') : '';
     const barHtml = (pctVal, col) => `<div style="width:100%;height:7px;background:#E2E8F0;border-radius:999px;overflow:hidden;margin-top:4px;"><div style="width:${pctVal}%;height:100%;background:${col};"></div></div>`;
-    const badgeHtml = (pctVal, noTarget) => noTarget
-      ? '<span style="background:#EFF6FF;color:#1D4ED8;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap;display:inline-block;">Pelaporan</span>'
-      : (pctVal >= 100
-        ? '<span style="background:#ECFDF5;color:#15803D;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap;display:inline-block;">Tercapai</span>'
-        : (pctVal >= 50
-          ? '<span style="background:#FEF3C7;color:#B45309;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap;display:inline-block;">Berjalan</span>'
-          : '<span style="background:#FEE2E2;color:#B91C1C;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap;display:inline-block;">Perlu Perhatian</span>'));
+    const pill = (txt, bg, col) => `<span style="background:${bg};color:${col};padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap;display:inline-block;">${txt}</span>`;
+    const badgeHtml = (pctVal, noTarget, emptyZero, emptyTxt) => {
+      if (emptyZero) return pill(emptyTxt || 'Aman / Nihil', '#ECFDF5', '#15803D');
+      if (noTarget) return pill('Pelaporan', '#EFF6FF', '#1D4ED8');
+      if (pctVal >= 100) return pill('Tercapai', '#ECFDF5', '#15803D');
+      if (pctVal >= 50) return pill('Berjalan', '#FEF3C7', '#B45309');
+      return pill('Perlu Perhatian', '#FEE2E2', '#B91C1C');
+    };
 
-    const w = window.open('', '_blank', 'width=940,height=760');
-    if (!w) return App.toast('Izinkan pop-up browser untuk mengunduh PDF KPI.', 'warn');
-    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>${esc(titleLabel)}</title>
-      <style>
-        *{box-sizing:border-box;}
-        @page{size:A4;margin:12mm;}
-        body{font-family:Inter,'Segoe UI',Arial,sans-serif;color:#0F2334;margin:24px;font-size:12px;line-height:1.45;background:#fff;}
-        .kop{display:flex;align-items:center;gap:14px;border-bottom:3px double #0B2945;padding-bottom:10px;margin-bottom:16px;}
-        .kop img{width:60px;height:60px;object-fit:contain;flex-shrink:0;}
-        .doc-head{text-align:center;margin-bottom:16px;}
-        .doc-head h1{font-size:15px;margin:0 0 4px;color:#0B2945;letter-spacing:0.03em;text-decoration:underline;}
-        .doc-head .sub{color:#4B5D6B;font-size:11px;}
-        .sum-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px;}
-        .sum-box{border:1px solid #CBD5E1;border-top:3px solid #0B2945;border-radius:8px;padding:9px 11px;background:#F8FAFC;}
-        .sum-lbl{font-size:10px;color:#64748B;text-transform:uppercase;font-weight:700;letter-spacing:0.04em;}
-        .sum-val{font-size:18px;font-weight:800;color:#0B2945;margin-top:2px;}
-        table{width:100%;border-collapse:collapse;margin-bottom:16px;}
-        th,td{border:1px solid #CBD5E1;padding:7px 9px;text-align:left;vertical-align:middle;}
-        th{background:#0B2945;color:#fff;font-size:11px;font-weight:700;letter-spacing:0.03em;}
-        tbody tr:nth-child(even){background:#F8FAFC;}
-        .num{text-align:center;font-weight:700;}
-        .diag-grid{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:16px;page-break-inside:avoid;}
-        .diag-card{border:1px solid #CBD5E1;border-radius:10px;padding:12px 14px;background:#fff;}
-        .diag-title{font-size:12px;font-weight:800;color:#0B2945;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
-        .foot-wrap{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:20px;page-break-inside:avoid;}
-        .qr-box{display:flex;align-items:center;gap:10px;border:1px solid #CBD5E1;border-radius:8px;padding:8px 10px;background:#F8FAFC;max-width:340px;}
-        .ttd-box{text-align:center;min-width:230px;font-size:12px;}
-        @media print{body{margin:8px;} .sum-box,th,.diag-card,.qr-box{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
-      </style></head><body>
+    const styles = `
+      .kpi-doc{font-family:Inter,'Segoe UI',Arial,sans-serif;color:#0F2334;font-size:12px;line-height:1.45;background:#fff;}
+      .kpi-doc *{box-sizing:border-box;}
+      .kpi-doc .kop{display:flex;align-items:center;gap:14px;border-bottom:3px double #0B2945;padding-bottom:10px;margin-bottom:16px;}
+      .kpi-doc .kop img{width:60px;height:60px;object-fit:contain;flex-shrink:0;}
+      .kpi-doc .doc-head{text-align:center;margin-bottom:16px;}
+      .kpi-doc .doc-head h1{font-size:15px;margin:0 0 4px;color:#0B2945;letter-spacing:0.03em;text-decoration:underline;}
+      .kpi-doc .doc-head .sub{color:#4B5D6B;font-size:11px;}
+      .kpi-doc .sum-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px;}
+      .kpi-doc .sum-box{border:1px solid #CBD5E1;border-top:3px solid #0B2945;border-radius:8px;padding:9px 11px;background:#F8FAFC;}
+      .kpi-doc .sum-lbl{font-size:10px;color:#64748B;text-transform:uppercase;font-weight:700;letter-spacing:0.04em;}
+      .kpi-doc .sum-val{font-size:18px;font-weight:800;color:#0B2945;margin-top:2px;}
+      .kpi-doc table{width:100%;border-collapse:collapse;margin-bottom:16px;}
+      .kpi-doc th,.kpi-doc td{border:1px solid #CBD5E1;padding:7px 9px;text-align:left;vertical-align:middle;}
+      .kpi-doc th{background:#0B2945;color:#fff;font-size:11px;font-weight:700;letter-spacing:0.03em;}
+      .kpi-doc tbody tr:nth-child(even){background:#F8FAFC;}
+      .kpi-doc .num{text-align:center;font-weight:700;}
+      .kpi-doc .diag-grid{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:16px;page-break-inside:avoid;}
+      .kpi-doc .diag-card{border:1px solid #CBD5E1;border-radius:10px;padding:12px 14px;background:#fff;}
+      .kpi-doc .diag-title{font-size:12px;font-weight:800;color:#0B2945;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+      .kpi-doc .foot-wrap{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:18px;page-break-inside:avoid;}
+      .kpi-doc .ttd-box{text-align:center;min-width:230px;font-size:12px;}
+      .kpi-doc .ttd-qr{margin:8px auto 6px;display:flex;justify-content:center;}
+      @media(max-width:720px){.kpi-doc .sum-grid{grid-template-columns:repeat(2,1fr);} .kpi-doc .diag-grid{grid-template-columns:1fr;} .kpi-doc table{font-size:11px;}}
+    `;
+
+    const bodyHtml = `<div class="kpi-doc">
       <div class="kop">
         <img src="${esc(logoUrl)}" onerror="this.style.display='none'"/>
         <div>
@@ -801,9 +802,9 @@ window.Views = window.Views || {};
       </div>
       <div class="sum-grid">
         <div class="sum-box"><div class="sum-lbl">Capaian Media Wajib</div><div class="sum-val">${avgMedia}%</div></div>
-        <div class="sum-box" style="border-top-color:#15803D;"><div class="sum-lbl">Layanan &amp; Tiket</div><div class="sum-val">${tkDone}/${tkPeriod.length} (${pTk}%)</div></div>
+        <div class="sum-box" style="border-top-color:#15803D;"><div class="sum-lbl">Layanan &amp; Tiket</div><div class="sum-val">${tkPeriod.length ? (tkDone + '/' + tkPeriod.length + ' (' + pTk + '%)') : '0/0 (Nihil)'}</div></div>
         <div class="sum-box" style="border-top-color:#D97706;"><div class="sum-lbl">Berita &amp; Non-Sosmed</div><div class="sum-val">${beritaCount + desainNonSosmed} Karya</div></div>
-        <div class="sum-box" style="border-top-color:#2563EB;"><div class="sum-lbl">Pemeliharaan Sarpras</div><div class="sum-val">${pbDone}/${pbPeriod.length} (${pPb}%)</div></div>
+        <div class="sum-box" style="border-top-color:#2563EB;"><div class="sum-lbl">Pemeliharaan Sarpras</div><div class="sum-val">${pbPeriod.length ? (pbDone + '/' + pbPeriod.length + ' (' + pPb + '%)') : '0/0 (Aman)'}</div></div>
       </div>
       <table>
         <thead><tr><th>Indikator Kinerja (KPI)</th><th class="num" style="width:105px;">Target / Masuk</th><th class="num" style="width:105px;">Realisasi</th><th class="num" style="width:120px;">Capaian</th><th class="num" style="width:126px;">Status</th></tr></thead>
@@ -813,8 +814,8 @@ window.Views = window.Views || {};
           <tr><td><strong>Media — Reels (IG Kampus &amp; PMB)</strong><br/><small style="color:#64748B;">Video pendek format Reels published</small></td><td class="num">${tReels}</td><td class="num">${reels}</td><td class="num">${pR}%${barHtml(pR, '#1D4ED8')}</td><td class="num">${badgeHtml(pR, false)}</td></tr>
           <tr><td><strong>Publikasi Berita Kampus</strong><br/><small style="color:#64748B;">Rilis berita resmi portal kampus</small></td><td class="num">${tkBeritaIn} Pengajuan<br/><small style="color:#64748B;font-weight:400;">Tanpa Target Wajib</small></td><td class="num">${beritaCount} Berita</td><td class="num">—</td><td class="num">${badgeHtml(100, true)}</td></tr>
           <tr><td><strong>Desain &amp; Project Non-Sosmed</strong><br/><small style="color:#64748B;">Desain cetak, sertifikat, banner &amp; tugas internal</small></td><td class="num">${tkDesainIn} Pengajuan<br/><small style="color:#64748B;font-weight:400;">Tanpa Target Wajib</small></td><td class="num">${desainNonSosmed} Project</td><td class="num">—</td><td class="num">${badgeHtml(100, true)}</td></tr>
-          <tr><td><strong>Layanan Humas &amp; Peminjaman (Tiket)</strong><br/><small style="color:#64748B;">Permohonan masuk &amp; disetujui/selesai</small></td><td class="num">${tkPeriod.length} Masuk</td><td class="num">${tkDone} Selesai</td><td class="num">${pTk}%${barHtml(pTk, '#15803D')}</td><td class="num">${badgeHtml(pTk, false)}</td></tr>
-          <tr><td><strong>Pemeliharaan &amp; Perbaikan Sarpras</strong><br/><small style="color:#64748B;">Laporan kerusakan terselesaikan</small></td><td class="num">${pbPeriod.length} Laporan</td><td class="num">${pbDone} Selesai</td><td class="num">${pPb}%${barHtml(pPb, '#D97706')}</td><td class="num">${badgeHtml(pPb, false)}</td></tr>
+          <tr><td><strong>Layanan Humas &amp; Peminjaman (Tiket)</strong><br/><small style="color:#64748B;">Permohonan masuk &amp; disetujui/selesai</small></td><td class="num">${tkPeriod.length} Masuk</td><td class="num">${tkDone} Selesai</td><td class="num">${tkPeriod.length ? (pTk + '%' + barHtml(pTk, '#15803D')) : '—'}</td><td class="num">${badgeHtml(pTk, false, tkPeriod.length === 0, 'Nihil')}</td></tr>
+          <tr><td><strong>Pemeliharaan &amp; Perbaikan Sarpras</strong><br/><small style="color:#64748B;">Laporan kerusakan terselesaikan</small></td><td class="num">${pbPeriod.length} Laporan</td><td class="num">${pbDone} Selesai</td><td class="num">${pbPeriod.length ? (pPb + '%' + barHtml(pPb, '#D97706')) : '—'}</td><td class="num">${badgeHtml(pPb, false, pbPeriod.length === 0, 'Aman / Nihil')}</td></tr>
         </tbody>
       </table>
       <div class="diag-grid">
@@ -848,21 +849,31 @@ window.Views = window.Views || {};
         ${nonSosmedItems.map(x => `<tr><td>${esc(x.title)}</td><td>${esc(x.type || '-')}</td><td>${esc(x.pic || '-')}</td><td>${esc(x.date || x.deadline || '-')}</td></tr>`).join('')}
       </tbody></table>` : ''}
       <div class="foot-wrap">
-        <div class="qr-box">
-          <div style="flex-shrink:0;">${kpiQrSvg}</div>
-          <div style="font-size:10.5px;line-height:1.4;color:#334155;">
-            <strong style="display:block;color:#0B2945;font-size:11px;">Verifikasi Dokumen Resmi</strong>
-            <div>Kode: <code style="font-weight:700;color:#0B2945;">${esc(kpiDocCode)}</code></div>
-            <div style="color:#64748B;margin-top:2px;">Scan QR ini untuk memverifikasi keaslian Laporan KPI di portal SIM-HUMAS.</div>
-          </div>
-        </div>
+        <div title="Scan QR untuk membuka laporan KPI lengkap" style="line-height:0;">${fullQrSvg}</div>
         <div class="ttd-box">
           <div>Malang, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
           <div style="margin-top:2px;font-weight:700;">Kepala Unit Media, Humas &amp; Sarpras</div>
-          <div style="height:56px;"></div>
+          <div class="ttd-qr">${ttdQrSvg}</div>
           <div style="font-weight:700;text-decoration:underline;">${esc(d.settings.KEPALA_UNIT_NAMA || 'Kepala Unit SIM-HUMAS')}</div>
         </div>
       </div>
+    </div>`;
+
+    return { titleLabel, styles, bodyHtml, kpiDocCode };
+  };
+
+  window.Views.downloadKpiPdf = function (mode, periodKey) {
+    const rep = Views.buildKpiReportData(mode, periodKey);
+    const w = window.open('', '_blank', 'width=940,height=760');
+    if (!w) return App.toast('Izinkan pop-up browser untuk mengunduh PDF KPI.', 'warn');
+    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>${esc(rep.titleLabel)}</title>
+      <style>
+        @page{size:A4;margin:12mm;}
+        body{margin:24px;background:#fff;}
+        ${rep.styles}
+        @media print{body{margin:8px;} .sum-box,th,.diag-card{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
+      </style></head><body>
+      ${rep.bodyHtml}
       <script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script>
       </body></html>`);
     w.document.close();

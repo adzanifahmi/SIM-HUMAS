@@ -3606,14 +3606,17 @@ window.Views = window.Views || {};
   // VERIFIKASI E-SIMHUMAS CARD VIA SCAN QR (KHUSUS ADMIN / PETUGAS INTERNAL)
   // ==========================================================================
   let _verifParamsKode = '';
+  let _verifParamsView = '';
 
   window.Views.verifikasi = function (params) {
     _verifParamsKode = (params && params.kode) ? String(params.kode).trim().toUpperCase() : '';
+    _verifParamsView = (params && params.view) ? String(params.view).trim().toLowerCase() : '';
 
     // Jika dibuka dari scan QR (?kode=...), tampilkan kartu Verifikasi Dokumen/Kartu Resmi publik (ala E-Sujiva)
-    if (_verifParamsKode && !Store.isInternal()) {
+    if (_verifParamsKode && (_verifParamsView === 'full' || !Store.isInternal())) {
+      const maxW = _verifParamsView === 'full' ? '960px' : '560px';
       return `
-        <div class="container" style="max-width:560px;">
+        <div class="container" style="max-width:${maxW};">
           <div id="verifResultBox">
             <div class="card" style="text-align:center;padding:36px 24px;">
               <div class="sync-logo-ring" style="width:48px;height:48px;margin:0 auto 14px;background:#0D1C1F;">
@@ -3780,6 +3783,20 @@ window.Views = window.Views || {};
       const mo = kpiMatch[2] || '';
       const periodKey = mo ? (yr + '-' + mo) : yr;
       const isYearly = !mo;
+      if (_verifParamsView === 'full' && typeof Views.buildKpiReportData === 'function') {
+        const rep = Views.buildKpiReportData(isYearly ? 'yearly' : 'monthly', periodKey);
+        box.innerHTML = `
+          <style>${rep.styles}</style>
+          <div class="card" style="padding:22px;background:#fff;overflow-x:auto;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
+              <span class="pill pill-ok" style="font-size:11px;">LAPORAN KPI RESMI &amp; TERVERIFIKASI</span>
+              <button type="button" class="btn btn-navy btn-sm" onclick="Views.downloadKpiPdf('${isYearly ? 'yearly' : 'monthly'}','${esc(periodKey)}')">${icon('printer')} Cetak / Simpan PDF</button>
+            </div>
+            ${rep.bodyHtml}
+          </div>
+        `;
+        return;
+      }
       const periodLabel = isYearly
         ? ('Tahunan — Tahun ' + yr)
         : ('Bulanan — ' + new Date(yr + '-' + mo + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }));
@@ -3795,18 +3812,20 @@ window.Views = window.Views || {};
       const avgM = Math.round((Math.min(100, Math.round((igK / (8 * mul)) * 100)) + Math.min(100, Math.round((igP / (8 * mul)) * 100)) + Math.min(100, Math.round((reels / (4 * mul)) * 100))) / 3);
       const tkPer = (Store.data.tiket || []).filter(t => fPer(t.created_at || t.target_selesai));
       const tkDone = tkPer.filter(t => ['Disetujui', 'Selesai'].includes(t.status)).length;
-      const hmacK = 'HMAC-' + kode.replace(/[^A-Z0-9]/g, '') + '-KPI';
+      const hmacK = 'HMAC-' + kode.replace(/[^A-Z0-9]/g, '') + '-APPROVED';
+      const kepalaNama = (Store.data.settings && Store.data.settings.KEPALA_UNIT_NAMA) || 'Kepala Unit SIM-HUMAS';
       box.innerHTML = `
         <div class="card" style="text-align:center;padding:30px 24px;">
           <div style="width:56px;height:56px;border-radius:999px;background:#ECFDF5;color:#059669;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 14px;">
             ${icon('check')}
           </div>
-          <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">DOKUMEN RESMI &amp; TERVERIFIKASI</span></div>
-          <h2 style="margin:12px 0 16px;font-size:21px;">Laporan Capaian Kinerja (KPI)</h2>
+          <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">DISETUJUI &amp; TERVERIFIKASI DIGITAL</span></div>
+          <h2 style="margin:12px 0 16px;font-size:21px;">Pengesahan Laporan Capaian Kinerja (KPI)</h2>
           <div style="text-align:left;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;font-size:13.5px;line-height:1.75;">
             <div><strong>Kode Dokumen:</strong> <code style="font-size:12.5px;">${esc(kode)}</code></div>
             <div><strong>Periode Laporan:</strong> ${esc(periodLabel)}</div>
-            <div><strong>Unit Penerbit:</strong> ${esc((Store.data.settings && Store.data.settings.NAMA_UNIT) || 'Unit Media, Humas & Sarana Prasarana')}</div>
+            <div><strong>Status Pengesahan:</strong> <span class="pill pill-ok">Approved / Disetujui Resmi</span></div>
+            <div><strong>Pejabat Penandatangan:</strong> ${esc(kepalaNama)} (Kepala Unit Media, Humas &amp; Sarpras)</div>
             <div><strong>Capaian Media Wajib:</strong> ${avgM}% (IG Kampus ${igK}/${8 * mul} • IG PMB ${igP}/${8 * mul} • Reels ${reels}/${4 * mul})</div>
             <div><strong>Layanan &amp; Tiket:</strong> ${tkDone}/${tkPer.length} Selesai/Disetujui</div>
             <div><strong>Tanda Tangan Digital:</strong> <code style="font-size:12px;">${esc(hmacK)}</code></div>
