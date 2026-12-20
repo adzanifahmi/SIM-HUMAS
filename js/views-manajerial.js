@@ -683,8 +683,18 @@ window.Views = window.Views || {};
     const beritaCount = (d.berita || []).filter(b => b.status === 'Terbit' && filterByPeriod(b.tanggal)).length;
     const tkPeriod = (d.tiket || []).filter(t => filterByPeriod(t.created_at || t.target_selesai));
     const tkDone = tkPeriod.filter(t => ['Disetujui', 'Selesai'].includes(t.status)).length;
+    const tkBeritaIn = tkPeriod.filter(t => t.jenis_layanan === 'Publikasi Berita').length;
+    const tkDesainIn = tkPeriod.filter(t => t.jenis_layanan === 'Permintaan Desain').length;
     const pbPeriod = (d.perbaikan || []).filter(p => filterByPeriod(p.created_at));
     const pbDone = pbPeriod.filter(p => p.status === 'Selesai').length;
+
+    const invAll = d.inventaris || [];
+    const invTotalUnit = invAll.reduce((s, a) => s + Math.max(1, Number(a.jumlah || 1)), 0);
+    const invBaikUnit = invAll.filter(a => a.kondisi === 'Baik').reduce((s, a) => s + Math.max(1, Number(a.jumlah || 1)), 0);
+    const tgPeriod = (d.tugas || []).filter(t => filterByPeriod(t.deadline || t.created_at));
+    const tgDone = tgPeriod.filter(t => t.status === 'Selesai').length;
+    const prPeriod = (d.pengadaan || []).filter(p => filterByPeriod(p.created_at || p.tanggal));
+    const prDone = prPeriod.filter(p => p.status === 'Selesai' || String(p.tahap || '').indexOf('06') === 0).length;
 
     const tgtMul = mode === 'yearly' ? 12 : 1;
     const tIgK = 8 * tgtMul, tIgP = 8 * tgtMul, tReels = 4 * tgtMul;
@@ -694,44 +704,88 @@ window.Views = window.Views || {};
     const avgMedia = Math.round((pK + pP + pR) / 3);
     const pTk = tkPeriod.length ? Math.round((tkDone / tkPeriod.length) * 100) : 0;
     const pPb = pbPeriod.length ? Math.round((pbDone / pbPeriod.length) * 100) : 0;
+    const pSarpras = (invTotalUnit + pbPeriod.length) ? Math.round(((invBaikUnit + pbDone) / (invTotalUnit + pbPeriod.length)) * 100) : 0;
+    const pTugas = (tgPeriod.length + prPeriod.length) ? Math.round(((tgDone + prDone) / (tgPeriod.length + prPeriod.length)) * 100) : 0;
+
+    const pdfBidang = [
+      {
+        bidang: `Bidang Media & Konten (Target Wajib ${mode === 'yearly' ? 'Tahunan' : 'Bulanan'})`,
+        deskripsi: `IG Kampus ${igKampus}/${tIgK} • IG PMB ${igPmb}/${tIgP} • Reels ${reels}/${tReels} • Berita ${beritaCount} (${tkBeritaIn} pengajuan) • Desain Non-Sosmed ${desainNonSosmed} (${tkDesainIn} pengajuan)`,
+        capaian: avgMedia,
+        warna: '#0B2945'
+      },
+      {
+        bidang: 'Bidang Layanan Humas & Tiket',
+        deskripsi: `${tkDone}/${tkPeriod.length} pengajuan disetujui/selesai`,
+        capaian: pTk,
+        warna: '#15803D'
+      },
+      {
+        bidang: 'Bidang Sarpras & Kelayakan Aset',
+        deskripsi: `${invBaikUnit}/${invTotalUnit} unit aset Baik • ${pbDone}/${pbPeriod.length} perbaikan selesai`,
+        capaian: pSarpras,
+        warna: '#D97706'
+      },
+      {
+        bidang: 'Bidang Tugas Staf & Pengadaan',
+        deskripsi: `${tgDone}/${tgPeriod.length} tugas staf • ${prDone}/${prPeriod.length} pengadaan tuntas`,
+        capaian: pTugas,
+        warna: '#2563EB'
+      }
+    ];
+    const activeBidang = pdfBidang.filter(b => b.capaian > 0);
+    const avgAllNum = activeBidang.length ? (activeBidang.reduce((a, b) => a + b.capaian, 0) / activeBidang.length) : 0;
+    const avgAllStr = avgAllNum.toFixed(1);
+    const donutDash = Math.round((avgAllNum / 100) * 251);
+    const donutVerdict = avgAllNum >= 80 ? 'Performa Sangat Baik' : avgAllNum >= 60 ? 'Performa Unit Baik' : avgAllNum > 0 ? 'Perlu Perhatian' : 'Belum Ada Data';
+
     const titleLabel = mode === 'yearly'
       ? ('LAPORAN CAPAIAN KINERJA (KPI) TAHUNAN — TAHUN ' + periodKey)
       : ('LAPORAN CAPAIAN KINERJA (KPI) BULANAN — ' + new Date(periodKey + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }).toUpperCase());
 
     const nonSosmedItems = mCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak');
     const logoUrl = (location.origin !== 'null' ? location.origin + '/' : '') + 'assets/logo-iaihm.jpg';
+    const kpiDocCode = 'KPI-' + String(periodKey || new Date().getFullYear()).toUpperCase();
+    const verifyBase = location.origin !== 'null' ? (location.origin + location.pathname) : '';
+    const kpiVerifyUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent(kpiDocCode);
+    const kpiQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(kpiVerifyUrl, 84, '#0B2945') : '';
     const barHtml = (pctVal, col) => `<div style="width:100%;height:7px;background:#E2E8F0;border-radius:999px;overflow:hidden;margin-top:4px;"><div style="width:${pctVal}%;height:100%;background:${col};"></div></div>`;
     const badgeHtml = (pctVal, noTarget) => noTarget
-      ? '<span style="background:#EFF6FF;color:#1D4ED8;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;">Pelaporan</span>'
+      ? '<span style="background:#EFF6FF;color:#1D4ED8;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap;display:inline-block;">Pelaporan</span>'
       : (pctVal >= 100
-        ? '<span style="background:#ECFDF5;color:#15803D;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;">Tercapai</span>'
+        ? '<span style="background:#ECFDF5;color:#15803D;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap;display:inline-block;">Tercapai</span>'
         : (pctVal >= 50
-          ? '<span style="background:#FEF3C7;color:#B45309;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;">Berjalan</span>'
-          : '<span style="background:#FEE2E2;color:#B91C1C;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;">Perlu Perhatian</span>'));
+          ? '<span style="background:#FEF3C7;color:#B45309;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap;display:inline-block;">Berjalan</span>'
+          : '<span style="background:#FEE2E2;color:#B91C1C;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap;display:inline-block;">Perlu Perhatian</span>'));
 
     const w = window.open('', '_blank', 'width=940,height=760');
     if (!w) return App.toast('Izinkan pop-up browser untuk mengunduh PDF KPI.', 'warn');
     w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>${esc(titleLabel)}</title>
       <style>
         *{box-sizing:border-box;}
-        body{font-family:Inter,'Segoe UI',Arial,sans-serif;color:#0F2334;margin:28px;font-size:12.5px;line-height:1.5;background:#fff;}
-        .kop{display:flex;align-items:center;gap:14px;border-bottom:3px double #0B2945;padding-bottom:12px;margin-bottom:18px;}
-        .kop img{width:62px;height:62px;object-fit:contain;flex-shrink:0;}
-        .doc-head{text-align:center;margin-bottom:18px;}
-        .doc-head h1{font-size:15.5px;margin:0 0 4px;color:#0B2945;letter-spacing:0.03em;text-decoration:underline;}
-        .doc-head .sub{color:#4B5D6B;font-size:11.5px;}
-        .sum-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px;}
-        .sum-box{border:1px solid #CBD5E1;border-top:3px solid #0B2945;border-radius:8px;padding:10px 12px;background:#F8FAFC;}
-        .sum-lbl{font-size:10.5px;color:#64748B;text-transform:uppercase;font-weight:700;letter-spacing:0.04em;}
-        .sum-val{font-size:19px;font-weight:800;color:#0B2945;margin-top:2px;}
-        table{width:100%;border-collapse:collapse;margin-bottom:18px;}
-        th,td{border:1px solid #CBD5E1;padding:8px 10px;text-align:left;vertical-align:middle;}
-        th{background:#0B2945;color:#fff;font-size:11.5px;font-weight:700;letter-spacing:0.03em;}
+        @page{size:A4;margin:12mm;}
+        body{font-family:Inter,'Segoe UI',Arial,sans-serif;color:#0F2334;margin:24px;font-size:12px;line-height:1.45;background:#fff;}
+        .kop{display:flex;align-items:center;gap:14px;border-bottom:3px double #0B2945;padding-bottom:10px;margin-bottom:16px;}
+        .kop img{width:60px;height:60px;object-fit:contain;flex-shrink:0;}
+        .doc-head{text-align:center;margin-bottom:16px;}
+        .doc-head h1{font-size:15px;margin:0 0 4px;color:#0B2945;letter-spacing:0.03em;text-decoration:underline;}
+        .doc-head .sub{color:#4B5D6B;font-size:11px;}
+        .sum-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px;}
+        .sum-box{border:1px solid #CBD5E1;border-top:3px solid #0B2945;border-radius:8px;padding:9px 11px;background:#F8FAFC;}
+        .sum-lbl{font-size:10px;color:#64748B;text-transform:uppercase;font-weight:700;letter-spacing:0.04em;}
+        .sum-val{font-size:18px;font-weight:800;color:#0B2945;margin-top:2px;}
+        table{width:100%;border-collapse:collapse;margin-bottom:16px;}
+        th,td{border:1px solid #CBD5E1;padding:7px 9px;text-align:left;vertical-align:middle;}
+        th{background:#0B2945;color:#fff;font-size:11px;font-weight:700;letter-spacing:0.03em;}
         tbody tr:nth-child(even){background:#F8FAFC;}
         .num{text-align:center;font-weight:700;}
-        .ttd-wrap{display:flex;justify-content:flex-end;margin-top:24px;}
-        .ttd-box{text-align:center;min-width:240px;font-size:12px;}
-        @media print{body{margin:12px;} .sum-box,th{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
+        .diag-grid{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:16px;page-break-inside:avoid;}
+        .diag-card{border:1px solid #CBD5E1;border-radius:10px;padding:12px 14px;background:#fff;}
+        .diag-title{font-size:12px;font-weight:800;color:#0B2945;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+        .foot-wrap{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:20px;page-break-inside:avoid;}
+        .qr-box{display:flex;align-items:center;gap:10px;border:1px solid #CBD5E1;border-radius:8px;padding:8px 10px;background:#F8FAFC;max-width:340px;}
+        .ttd-box{text-align:center;min-width:230px;font-size:12px;}
+        @media print{body{margin:8px;} .sum-box,th,.diag-card,.qr-box{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
       </style></head><body>
       <div class="kop">
         <img src="${esc(logoUrl)}" onerror="this.style.display='none'"/>
@@ -752,22 +806,56 @@ window.Views = window.Views || {};
         <div class="sum-box" style="border-top-color:#2563EB;"><div class="sum-lbl">Pemeliharaan Sarpras</div><div class="sum-val">${pbDone}/${pbPeriod.length} (${pPb}%)</div></div>
       </div>
       <table>
-        <thead><tr><th>Indikator Kinerja (KPI)</th><th class="num" style="width:95px;">Target</th><th class="num" style="width:105px;">Realisasi</th><th class="num" style="width:130px;">Capaian</th><th class="num" style="width:105px;">Status</th></tr></thead>
+        <thead><tr><th>Indikator Kinerja (KPI)</th><th class="num" style="width:105px;">Target / Masuk</th><th class="num" style="width:105px;">Realisasi</th><th class="num" style="width:120px;">Capaian</th><th class="num" style="width:126px;">Status</th></tr></thead>
         <tbody>
           <tr><td><strong>Media — IG Kampus</strong><br/><small style="color:#64748B;">Konten resmi published ke IG Kampus</small></td><td class="num">${tIgK}</td><td class="num">${igKampus}</td><td class="num">${pK}%${barHtml(pK, '#0B2945')}</td><td class="num">${badgeHtml(pK, false)}</td></tr>
           <tr><td><strong>Media — IG PMB</strong><br/><small style="color:#64748B;">Konten resmi published ke IG PMB</small></td><td class="num">${tIgP}</td><td class="num">${igPmb}</td><td class="num">${pP}%${barHtml(pP, '#0B2945')}</td><td class="num">${badgeHtml(pP, false)}</td></tr>
           <tr><td><strong>Media — Reels (IG Kampus &amp; PMB)</strong><br/><small style="color:#64748B;">Video pendek format Reels published</small></td><td class="num">${tReels}</td><td class="num">${reels}</td><td class="num">${pR}%${barHtml(pR, '#1D4ED8')}</td><td class="num">${badgeHtml(pR, false)}</td></tr>
-          <tr><td><strong>Publikasi Berita Kampus</strong><br/><small style="color:#64748B;">Rilis berita resmi portal kampus</small></td><td class="num">Tanpa Target</td><td class="num">${beritaCount} Berita</td><td class="num">—</td><td class="num">${badgeHtml(100, true)}</td></tr>
-          <tr><td><strong>Desain &amp; Project Non-Sosmed</strong><br/><small style="color:#64748B;">Desain cetak, sertifikat, banner &amp; tugas internal</small></td><td class="num">Tanpa Target</td><td class="num">${desainNonSosmed} Project</td><td class="num">—</td><td class="num">${badgeHtml(100, true)}</td></tr>
+          <tr><td><strong>Publikasi Berita Kampus</strong><br/><small style="color:#64748B;">Rilis berita resmi portal kampus</small></td><td class="num">${tkBeritaIn} Pengajuan<br/><small style="color:#64748B;font-weight:400;">Tanpa Target Wajib</small></td><td class="num">${beritaCount} Berita</td><td class="num">—</td><td class="num">${badgeHtml(100, true)}</td></tr>
+          <tr><td><strong>Desain &amp; Project Non-Sosmed</strong><br/><small style="color:#64748B;">Desain cetak, sertifikat, banner &amp; tugas internal</small></td><td class="num">${tkDesainIn} Pengajuan<br/><small style="color:#64748B;font-weight:400;">Tanpa Target Wajib</small></td><td class="num">${desainNonSosmed} Project</td><td class="num">—</td><td class="num">${badgeHtml(100, true)}</td></tr>
           <tr><td><strong>Layanan Humas &amp; Peminjaman (Tiket)</strong><br/><small style="color:#64748B;">Permohonan masuk &amp; disetujui/selesai</small></td><td class="num">${tkPeriod.length} Masuk</td><td class="num">${tkDone} Selesai</td><td class="num">${pTk}%${barHtml(pTk, '#15803D')}</td><td class="num">${badgeHtml(pTk, false)}</td></tr>
           <tr><td><strong>Pemeliharaan &amp; Perbaikan Sarpras</strong><br/><small style="color:#64748B;">Laporan kerusakan terselesaikan</small></td><td class="num">${pbPeriod.length} Laporan</td><td class="num">${pbDone} Selesai</td><td class="num">${pPb}%${barHtml(pPb, '#D97706')}</td><td class="num">${badgeHtml(pPb, false)}</td></tr>
         </tbody>
       </table>
-      ${nonSosmedItems.length ? `<strong style="font-size:12.5px;display:block;margin-bottom:6px;color:#0B2945;">Rincian Desain &amp; Project Non-Sosmed (${nonSosmedItems.length}):</strong>
+      <div class="diag-grid">
+        <div class="diag-card">
+          <div class="diag-title"><span>CAPAIAN PROGRAM KERJA &amp; KPI PER BIDANG</span><span style="background:#EFF6FF;color:#1D4ED8;padding:2px 8px;border-radius:999px;font-size:10px;">Target KPI: 80%</span></div>
+          <div style="display:flex;flex-direction:column;gap:9px;">
+            ${pdfBidang.map(b => `
+              <div>
+                <div style="display:flex;justify-content:space-between;gap:8px;font-size:11px;margin-bottom:3px;">
+                  <div><strong>${esc(b.bidang)}</strong> <span style="color:#64748B;font-size:10px;">• ${esc(b.deskripsi)}</span></div>
+                  <strong>${b.capaian}%</strong>
+                </div>
+                <div style="width:100%;height:8px;background:#E2E8F0;border-radius:999px;overflow:hidden;"><div style="width:${b.capaian}%;height:100%;background:${b.warna};"></div></div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+        <div class="diag-card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
+          <svg width="96" height="96" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="40" fill="none" stroke="#E2E8F0" stroke-width="10"/>
+            <circle cx="50" cy="50" r="40" fill="none" stroke="#0B2945" stroke-width="10" stroke-dasharray="${donutDash} 251" stroke-linecap="round" transform="rotate(-90 50 50)"/>
+            <text x="50" y="50" text-anchor="middle" font-size="18" font-weight="800" fill="#0B2945">${avgAllStr}%</text>
+            <text x="50" y="64" text-anchor="middle" font-size="9" fill="#64748B">Rata-rata KPI</text>
+          </svg>
+          <strong style="margin-top:6px;font-size:12px;color:#0B2945;">${donutVerdict}</strong>
+          <small style="color:#64748B;font-size:10px;margin-top:2px;">Dihitung otomatis dari capaian bidang aktif di SIM-HUMAS.</small>
+        </div>
+      </div>
+      ${nonSosmedItems.length ? `<strong style="font-size:12px;display:block;margin-bottom:6px;color:#0B2945;">Rincian Desain &amp; Project Non-Sosmed (${nonSosmedItems.length}):</strong>
       <table><thead><tr><th>Judul Project</th><th>Format</th><th>PIC</th><th>Tanggal</th></tr></thead><tbody>
         ${nonSosmedItems.map(x => `<tr><td>${esc(x.title)}</td><td>${esc(x.type || '-')}</td><td>${esc(x.pic || '-')}</td><td>${esc(x.date || x.deadline || '-')}</td></tr>`).join('')}
       </tbody></table>` : ''}
-      <div class="ttd-wrap">
+      <div class="foot-wrap">
+        <div class="qr-box">
+          <div style="flex-shrink:0;">${kpiQrSvg}</div>
+          <div style="font-size:10.5px;line-height:1.4;color:#334155;">
+            <strong style="display:block;color:#0B2945;font-size:11px;">Verifikasi Dokumen Resmi</strong>
+            <div>Kode: <code style="font-weight:700;color:#0B2945;">${esc(kpiDocCode)}</code></div>
+            <div style="color:#64748B;margin-top:2px;">Scan QR ini untuk memverifikasi keaslian Laporan KPI di portal SIM-HUMAS.</div>
+          </div>
+        </div>
         <div class="ttd-box">
           <div>Malang, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
           <div style="margin-top:2px;font-weight:700;">Kepala Unit Media, Humas &amp; Sarpras</div>

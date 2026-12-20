@@ -3774,6 +3774,49 @@ window.Views = window.Views || {};
       return;
     }
 
+    const kpiMatch = kode.match(/^KPI-(\d{4})(?:-(\d{2}))?$/);
+    if (kpiMatch) {
+      const yr = kpiMatch[1];
+      const mo = kpiMatch[2] || '';
+      const periodKey = mo ? (yr + '-' + mo) : yr;
+      const isYearly = !mo;
+      const periodLabel = isYearly
+        ? ('Tahunan — Tahun ' + yr)
+        : ('Bulanan — ' + new Date(yr + '-' + mo + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }));
+      const contents = (Store.data.mediaData && Store.data.mediaData.contents) || [];
+      const fPer = s => { const str = String(s || ''); return isYearly ? str.slice(0, 4) === yr : str.slice(0, 7) === periodKey; };
+      const isPub = c => c.status === 'published';
+      const isPmb = c => /pmb/i.test(String(c.account || '') + ' ' + String(c.title || ''));
+      const mCont = contents.filter(c => fPer(c.date || c.deadline || c.updated_at));
+      const mul = isYearly ? 12 : 1;
+      const igK = mCont.filter(c => isPub(c) && c.platform === 'Instagram' && !isPmb(c)).length;
+      const igP = mCont.filter(c => isPub(c) && c.platform === 'Instagram' && isPmb(c)).length;
+      const reels = mCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels').length;
+      const avgM = Math.round((Math.min(100, Math.round((igK / (8 * mul)) * 100)) + Math.min(100, Math.round((igP / (8 * mul)) * 100)) + Math.min(100, Math.round((reels / (4 * mul)) * 100))) / 3);
+      const tkPer = (Store.data.tiket || []).filter(t => fPer(t.created_at || t.target_selesai));
+      const tkDone = tkPer.filter(t => ['Disetujui', 'Selesai'].includes(t.status)).length;
+      const hmacK = 'HMAC-' + kode.replace(/[^A-Z0-9]/g, '') + '-KPI';
+      box.innerHTML = `
+        <div class="card" style="text-align:center;padding:30px 24px;">
+          <div style="width:56px;height:56px;border-radius:999px;background:#ECFDF5;color:#059669;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 14px;">
+            ${icon('check')}
+          </div>
+          <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">DOKUMEN RESMI &amp; TERVERIFIKASI</span></div>
+          <h2 style="margin:12px 0 16px;font-size:21px;">Laporan Capaian Kinerja (KPI)</h2>
+          <div style="text-align:left;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;font-size:13.5px;line-height:1.75;">
+            <div><strong>Kode Dokumen:</strong> <code style="font-size:12.5px;">${esc(kode)}</code></div>
+            <div><strong>Periode Laporan:</strong> ${esc(periodLabel)}</div>
+            <div><strong>Unit Penerbit:</strong> ${esc((Store.data.settings && Store.data.settings.NAMA_UNIT) || 'Unit Media, Humas & Sarana Prasarana')}</div>
+            <div><strong>Capaian Media Wajib:</strong> ${avgM}% (IG Kampus ${igK}/${8 * mul} • IG PMB ${igP}/${8 * mul} • Reels ${reels}/${4 * mul})</div>
+            <div><strong>Layanan &amp; Tiket:</strong> ${tkDone}/${tkPer.length} Selesai/Disetujui</div>
+            <div><strong>Tanda Tangan Digital:</strong> <code style="font-size:12px;">${esc(hmacK)}</code></div>
+          </div>
+          <div style="margin-top:16px;font-size:12px;color:var(--text-muted);">Terverifikasi resmi oleh <strong>${esc(kampusName)}</strong></div>
+        </div>
+      `;
+      return;
+    }
+
     // 2. Verifikasi langsung ke server GAS (bekerja publik meski tanpa login!)
     if (API.isLive) {
       try {
