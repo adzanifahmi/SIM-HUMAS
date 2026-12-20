@@ -2496,7 +2496,7 @@ window.Views = window.Views || {};
         <div class="grid grid-3">
           <div class="form-group"><label class="form-label">Gedung *</label><input class="input" id="fasGedung" list="fasGedungList" required value="Gedung Utama" placeholder="Gedung Utama"/><datalist id="fasGedungList"><option value="Gedung Utama"/><option value="Gedung Rektorat"/><option value="Gedung Kuliah A"/><option value="Gedung Kuliah B"/><option value="Pusat Mahasiswa"/></datalist></div>
           <div class="form-group"><label class="form-label">Lantai *</label><select class="select" id="fasLantai" required><option value="Lantai 1">Lantai 1</option><option value="Lantai 2">Lantai 2</option><option value="Lantai 3">Lantai 3</option><option value="Halaman / Luar Gedung">Halaman / Luar Gedung</option></select></div>
-          <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit *</label><input type="number" class="input" id="fasKap" required value="30" min="1"/></div>
+          <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit <small style="color:var(--text-muted);font-weight:400;">(Opsional)</small></label><input type="number" class="input" id="fasKap" placeholder="Opsional (mis: 30)" min="0"/></div>
         </div>
       </form>
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmFas').requestSubmit()">Simpan</button>`);
@@ -2506,14 +2506,16 @@ window.Views = window.Views || {};
     e.preventDefault();
     const gdg = document.getElementById('fasGedung').value.trim();
     const lnt = document.getElementById('fasLantai').value;
+    const rawKap = String(document.getElementById('fasKap').value || '').trim();
+    const kapVal = rawKap === '' ? 0 : Math.max(0, Number(rawKap) || 0);
     const item = {
       id: 'FAS-' + Date.now().toString().slice(-5),
       nama: document.getElementById('fasNama').value.trim(),
       jenis: document.getElementById('fasJenis').value,
       lokasi: [gdg, lnt].filter(Boolean).join(' • '),
-      kapasitas: Number(document.getElementById('fasKap').value || 1),
-      jumlah_unit: Number(document.getElementById('fasKap').value || 1),
-      layak_pakai: Number(document.getElementById('fasKap').value || 1),
+      kapasitas: kapVal,
+      jumlah_unit: kapVal,
+      layak_pakai: kapVal,
       status: document.getElementById('fasStatus').value,
       jeda_menit: 30
     };
@@ -2545,7 +2547,7 @@ window.Views = window.Views || {};
         <div class="grid grid-3">
           <div class="form-group"><label class="form-label">Gedung *</label><input class="input" id="edFasGedung" list="fasGedungList" required value="${esc(curGdg)}"/><datalist id="fasGedungList"><option value="Gedung Utama"/><option value="Gedung Rektorat"/><option value="Gedung Kuliah A"/><option value="Gedung Kuliah B"/><option value="Pusat Mahasiswa"/></datalist></div>
           <div class="form-group"><label class="form-label">Lantai *</label><select class="select" id="edFasLantai" required>${['Lantai 1', 'Lantai 2', 'Lantai 3', 'Halaman / Luar Gedung'].map(l => `<option value="${l}" ${curLnt === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit *</label><input type="number" class="input" id="edFasKap" required value="${Number(f.kapasitas || f.jumlah_unit || 1)}" min="1"/></div>
+          <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit <small style="color:var(--text-muted);font-weight:400;">(Opsional)</small></label><input type="number" class="input" id="edFasKap" placeholder="Opsional" value="${(f.kapasitas || f.jumlah_unit) ? Number(f.kapasitas || f.jumlah_unit) : ''}" min="0"/></div>
         </div>
       </form>
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmEditFas').requestSubmit()">Simpan Perubahan</button>`);
@@ -2555,7 +2557,8 @@ window.Views = window.Views || {};
     e.preventDefault();
     const oldItem = (Store.data.fasilitas || []).find(function (x) { return x.id === id; });
     const oldNama = oldItem ? oldItem.nama : '';
-    const kap = Number(document.getElementById('edFasKap').value || 1);
+    const rawEdKap = String(document.getElementById('edFasKap').value || '').trim();
+    const kap = rawEdKap === '' ? 0 : Math.max(0, Number(rawEdKap) || 0);
     const gdg = document.getElementById('edFasGedung').value.trim();
     const lnt = document.getElementById('edFasLantai').value;
     const patch = {
