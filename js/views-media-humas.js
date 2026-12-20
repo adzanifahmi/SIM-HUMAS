@@ -2756,6 +2756,9 @@
       if (lateAll.length > 0) recs.push(`Ada ${lateAll.length} konten melewati jadwal tayang — tinjau ulang alur persetujuan di Kalender Konten.`);
       if (!recs.length) recs.push('Pertahankan konsistensi jam tayang & tingkatkan CTA save/share untuk menaikkan ER.');
     }
+    if (API.isLive && Store.isInternal() && profiles.length) {
+      setTimeout(function () { if (typeof Views.autoSyncProfilesIfNeeded === 'function') Views.autoSyncProfilesIfNeeded(); }, 60);
+    }
 
     return `
       <div class="container">
@@ -2801,7 +2804,10 @@
                     <span class="pill pill-ok">${esc(pr.status || 'Aktif')}</span>
                   </div>
                   <h3 style="margin:0 0 2px;font-size:16px;">${esc(pr.handle)}</h3>
-                  <small style="color:var(--text-muted);display:block;margin-bottom:8px;">${esc(pr.nama_akun || pr.handle)}</small>
+                  <small style="color:var(--text-muted);display:block;margin-bottom:6px;">${esc(pr.nama_akun || pr.handle)}</small>
+                  ${(pr.platform === 'Instagram' || pr.platform === 'Facebook') ? (pr.meta_id
+                    ? `<small style="display:inline-block;background:var(--bg-subtle);padding:2px 7px;border-radius:6px;font-size:10.5px;color:var(--text-secondary);margin-bottom:6px;">Meta ID: <code>${esc(pr.meta_id)}</code></small><br/>`
+                    : `<small style="display:inline-block;background:var(--err-bg);color:var(--err-text);padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:700;margin-bottom:6px;">⚠ Meta ID belum diisi — klik Edit</small><br/>`) : ''}
                   <a href="${esc(pr.url)}" target="_blank" rel="noopener" style="font-size:12px;color:var(--navy);text-decoration:underline;word-break:break-all;">${esc(pr.url)}</a>
                   <div class="grid grid-2" style="margin-top:12px;padding:10px;background:var(--bg-subtle);border-radius:8px;">
                     <div><small style="color:var(--text-muted);display:block;">Followers</small><strong class="tabular">${fmtNum(pr.followers)}</strong></div>
@@ -2810,6 +2816,7 @@
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--border-light);">
                   <button type="button" class="btn btn-navy btn-xs" onclick="Views.syncSocialProfile('${esc(pr.id)}')">${icon('refresh')} Sinkron</button>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="Views.openSocialProfileModal('${esc(pr.id)}')">Edit</button>
                   <label class="btn btn-outline btn-xs" style="cursor:pointer;margin:0;">
                     📥 Import CSV
                     <input type="file" accept=".csv" hidden onchange="Views.importSocialCsv('${esc(pr.id)}', this)" />
@@ -3114,26 +3121,27 @@
   window.Views.setAnGran = function (g) { _anGran = g; App.rerenderActive(); };
   window.Views.setAnTab = function (t) { _anTab = t; App.rerenderActive(); };
 
-  window.Views.openSocialProfileModal = function () {
+  window.Views.openSocialProfileModal = function (editId) {
     const s = mSet();
-    App.openModal('Daftarkan Link Profil Sosmed', `
-      <form id="frmSocProf" onsubmit="Views.saveSocialProfile(event)">
+    const existing = editId ? (md().profiles || []).find(x => x.id === editId) : null;
+    App.openModal(existing ? ('Edit Profil Sosmed — ' + existing.handle) : 'Daftarkan Link Profil Sosmed', `
+      <form id="frmSocProf" onsubmit="Views.saveSocialProfile(event, '${esc(editId || '')}')">
         <div class="form-group">
           <label class="form-label">Link Profil Media Sosial *</label>
-          <input type="url" class="input" id="spUrl" required placeholder="https://instagram.com/kampus.official atau https://tiktok.com/@pmb.kampus" oninput="Views.autoDetectSocialUrl(this.value)" />
+          <input type="url" class="input" id="spUrl" required value="${esc(existing ? existing.url : '')}" placeholder="https://instagram.com/kampus.official atau https://youtube.com/@IAIHMTV" oninput="Views.autoDetectSocialUrl(this.value)" />
           <small style="color:var(--text-muted);font-size:11.5px;">Platform &amp; @username akan terdeteksi otomatis dari link.</small>
         </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Platform</label><select class="select" id="spPlat">${s.platforms.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label">Username / Handle *</label><input class="input" id="spHandle" required placeholder="@kampus.official"/></div>
+          <div class="form-group"><label class="form-label">Platform</label><select class="select" id="spPlat">${s.platforms.map(p => `<option value="${esc(p)}" ${existing && existing.platform === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Username / Handle *</label><input class="input" id="spHandle" required value="${esc(existing ? existing.handle : '')}" placeholder="@kampus.official"/></div>
         </div>
         <div class="grid grid-2">
-          <div class="card" style="padding:12px;"><label class="form-label">Nama Tampilan Akun</label><input class="input" id="spName" placeholder="Mis. Instagram Resmi Kampus"/></div>
-          <div class="card" style="padding:12px;"><label class="form-label">Followers / Subscribers Saat Ini</label><input type="number" min="0" class="input" id="spFollowers" value="0"/></div>
+          <div class="card" style="padding:12px;"><label class="form-label">Nama Tampilan Akun</label><input class="input" id="spName" value="${esc(existing ? (existing.nama_akun || '') : '')}" placeholder="Mis. Instagram Resmi Kampus"/></div>
+          <div class="card" style="padding:12px;"><label class="form-label">Followers / Subscribers Saat Ini</label><input type="number" min="0" class="input" id="spFollowers" value="${existing ? Number(existing.followers || 0) : 0}"/></div>
         </div>
         <div class="form-group" style="margin-top:8px;">
-          <label class="form-label">Meta IG Business ID / FB Page ID (Opsional untuk Sinkron Realtime)</label>
-          <input class="input" id="spMetaId" placeholder="Contoh: 17841400000000000 (isi META_GRAPH_TOKEN di Super Admin)"/>
+          <label class="form-label">Meta IG Business ID / FB Page ID (Wajib untuk Sinkron Realtime Instagram)</label>
+          <input class="input" id="spMetaId" value="${esc(existing ? (existing.meta_id || '') : '')}" placeholder="Contoh: 17841418550568523 (isi META_GRAPH_TOKEN di Super Admin)"/>
         </div>
       </form>
     `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmSocProf').requestSubmit()">Simpan &amp; Pantau</button>`);
@@ -3155,29 +3163,75 @@
     }
   };
 
-  window.Views.saveSocialProfile = async function (e) {
+  window.Views.saveSocialProfile = async function (e, editId) {
     e.preventDefault();
+    const prev = editId ? (md().profiles || []).find(x => x.id === editId) : null;
     const item = {
-      id: 'PRF' + Date.now().toString(36).toUpperCase(),
+      id: (prev && prev.id) || ('PRF' + Date.now().toString(36).toUpperCase()),
       url: document.getElementById('spUrl').value.trim(),
       platform: document.getElementById('spPlat').value,
       handle: document.getElementById('spHandle').value.trim(),
       nama_akun: document.getElementById('spName').value.trim() || document.getElementById('spHandle').value.trim(),
       followers: Number(document.getElementById('spFollowers').value || 0),
       meta_id: document.getElementById('spMetaId')?.value.trim() || '',
-      total_views: 0,
-      auto_mode: 'Rekap Otomatis Tgl 1 + CSV',
+      total_views: prev ? Number(prev.total_views || 0) : 0,
+      auto_mode: 'Rekap Otomatis & Realtime',
       status: 'Aktif'
     };
     Store.mutate(function (s) {
       if (!s.mediaData.profiles) s.mediaData.profiles = [];
-      s.mediaData.profiles.unshift(item);
+      const idx = s.mediaData.profiles.findIndex(x => x.id === item.id);
+      if (idx >= 0) s.mediaData.profiles[idx] = Object.assign({}, s.mediaData.profiles[idx], item);
+      else s.mediaData.profiles.unshift(item);
     });
     _anTab = 'profiles';
     App.closeModal();
     App.rerenderActive();
-    App.toast('Profil ' + item.handle + ' berhasil didaftarkan untuk pantauan bulanan!', 'ok');
-    API.call('media.saveProfile', item).catch(function () {});
+    App.toast('Profil ' + item.handle + ' berhasil disimpan! Memulai sinkronisasi...', 'ok');
+    try {
+      await API.call('media.saveProfile', item);
+      if ((item.platform === 'YouTube') || ((item.platform === 'Instagram' || item.platform === 'Facebook') && item.meta_id)) {
+        Views.syncSocialProfile(item.id);
+      }
+    } catch (err) {}
+  };
+
+  let _autoSyncingProfiles = false;
+  window.Views.autoSyncProfilesIfNeeded = async function () {
+    if (_autoSyncingProfiles || !API.isLive || !Store.isInternal()) return;
+    const list = (md().profiles || []).filter(p => p.status !== 'Nonaktif' && (p.platform === 'YouTube' || ((p.platform === 'Instagram' || p.platform === 'Facebook') && p.meta_id)));
+    if (!list.length) return;
+    try {
+      const last = Number(localStorage.getItem('simhumas:analytics_autosync_at') || '0');
+      if (last && (Date.now() - last) < 10 * 60 * 1000) return;
+      localStorage.setItem('simhumas:analytics_autosync_at', String(Date.now()));
+    } catch (e) {}
+    _autoSyncingProfiles = true;
+    try {
+      const ym = todayIso().slice(0, 7);
+      for (const p of list) {
+        try {
+          const res = await API.call('media.syncProfileNow', { id: p.id, bulan: ym }, { silent: true });
+          if (res && res.success && res.data) {
+            Store.mutate(function (s) {
+              if (!s.mediaData.snapshots) s.mediaData.snapshots = [];
+              const idx = s.mediaData.snapshots.findIndex(x => x.id === res.data.id);
+              if (idx >= 0) s.mediaData.snapshots[idx] = res.data;
+              else s.mediaData.snapshots.unshift(res.data);
+              const pr = (s.mediaData.profiles || []).find(x => x.id === p.id);
+              if (pr) {
+                if (res.data.followers) pr.followers = res.data.followers;
+                if (res.data.reach) pr.total_views = res.data.reach;
+              }
+            });
+          }
+        } catch (e) {}
+      }
+      if (typeof API.revalidateIfStale === 'function') API.revalidateIfStale(true);
+      App.rerenderActive();
+    } finally {
+      _autoSyncingProfiles = false;
+    }
   };
 
   window.Views.deleteSocialProfile = function (id) {
