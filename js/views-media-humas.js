@@ -924,6 +924,7 @@
             <p class="page-sub">${new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
           </div>
           <div class="page-actions">
+            <button type="button" class="btn btn-outline btn-sm" onclick="Views.downloadSopInternalPdf()">${icon('file-text')} SOP Internal</button>
             <a href="#/media-kalender" class="btn btn-outline btn-sm">${icon('calendar')} Buka Kalender</a>
             <button type="button" class="btn btn-navy btn-sm" onclick="Views.openIdeaModal()">${icon('sparkles')} Tambah Idea</button>
             <button type="button" class="btn btn-gold btn-sm" onclick="Views.openContentModal()">${icon('plus')} Tulis Konten</button>

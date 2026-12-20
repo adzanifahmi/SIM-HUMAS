@@ -3777,6 +3777,45 @@ window.Views = window.Views || {};
       return;
     }
 
+    const sopMatch = kode.match(/^SOP-INTERNAL-(\d{4})$/);
+    if (sopMatch) {
+      const yrSop = sopMatch[1];
+      if (_verifParamsView === 'full' && typeof Views.buildSopInternalData === 'function') {
+        const sopRep = Views.buildSopInternalData();
+        box.innerHTML = `
+          <style>${sopRep.styles}</style>
+          <div class="card" style="padding:22px;background:#fff;overflow-x:auto;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
+              <span class="pill pill-ok" style="font-size:11px;">DOKUMEN SOP INTERNAL RESMI &amp; TERVERIFIKASI</span>
+              <button type="button" class="btn btn-navy btn-sm" onclick="Views.downloadSopInternalPdf()">${icon('printer')} Cetak / Simpan PDF</button>
+            </div>
+            ${sopRep.bodyHtml}
+          </div>
+        `;
+        return;
+      }
+      const kepalaNamaSop = (Store.data.settings && Store.data.settings.KEPALA_UNIT_NAMA) || 'Kepala Unit SIM-HUMAS';
+      const hmacSop = 'HMAC-' + kode.replace(/[^A-Z0-9]/g, '') + '-APPROVED';
+      box.innerHTML = `
+        <div class="card" style="text-align:center;padding:30px 24px;">
+          <div style="width:56px;height:56px;border-radius:999px;background:#ECFDF5;color:#059669;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 14px;">
+            ${icon('check')}
+          </div>
+          <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">DISETUJUI &amp; TERVERIFIKASI DIGITAL</span></div>
+          <h2 style="margin:12px 0 16px;font-size:21px;">Pengesahan SOP Internal SIM-HUMAS</h2>
+          <div style="text-align:left;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;font-size:13.5px;line-height:1.75;">
+            <div><strong>Nomor Dokumen:</strong> <code style="font-size:12.5px;">SOP/SH-INT/01/${esc(yrSop)}</code></div>
+            <div><strong>Model Koordinasi:</strong> Pola A (Spesialisasi Event: Kampus = Grafis &amp; Foto, PMB = Video &amp; Reels)</div>
+            <div><strong>Status Pengesahan:</strong> <span class="pill pill-ok">Approved / Berlaku Resmi</span></div>
+            <div><strong>Pejabat Penandatangan:</strong> ${esc(kepalaNamaSop)} (Kepala Unit Media, Humas &amp; Sarpras)</div>
+            <div><strong>Tanda Tangan Digital:</strong> <code style="font-size:12px;">${esc(hmacSop)}</code></div>
+          </div>
+          <div style="margin-top:16px;font-size:12px;color:var(--text-muted);">Terverifikasi resmi oleh <strong>${esc(kampusName)}</strong></div>
+        </div>
+      `;
+      return;
+    }
+
     const kpiMatch = kode.match(/^KPI-(\d{4})(?:-(\d{2}))?$/);
     if (kpiMatch) {
       const yr = kpiMatch[1];

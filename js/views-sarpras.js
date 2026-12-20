@@ -335,6 +335,7 @@ window.Views = window.Views || {};
             <button type="button" class="btn btn-outline btn-sm" onclick="Views.openImportAsetModal()">${icon('upload')} Impor Excel / CSV</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="Views.exportAsetExcelWithQr()">${icon('download')} Ekspor Excel + QR</button>
             <button type="button" class="btn btn-navy btn-sm" onclick="Views.exportInventarisPdf()">${icon('printer')} Ekspor Laporan PDF</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="Views.downloadSopInternalPdf()">${icon('file-text')} SOP Internal</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="if(window.SimTour)SimTour.start('sarpras')">${icon('sparkles')} Tur Panduan</button>
             <button type="button" class="btn btn-navy btn-sm" onclick="Views.openStockOpnameModal()">${icon('check-square')} Mulai Stock Opname</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="Views.openCameraAddAsetModal()">${icon('camera')} Input via Kamera</button>
