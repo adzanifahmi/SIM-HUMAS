@@ -441,7 +441,11 @@
     isProfileIncomplete: function () {
       const u = this.user;
       if (!u || this.isInternal()) return false;
-      return !u.unit || !u.hp || !u.profil_lengkap;
+      const unitClean = String(u.unit || '').trim();
+      const hpClean = String(u.hp || '').trim();
+      const hasCompleteFields = Boolean(unitClean && unitClean !== '-' && unitClean !== 'Belum Diisi' && hpClean && hpClean !== '-');
+      if (hasCompleteFields || u.profil_lengkap === true) return false;
+      return true;
     },
 
     updateProfileLocal: function (patch) {
@@ -454,7 +458,10 @@
           jabatan: _session.user.jabatan || '',
           alamat: _session.user.alamat || '',
           ttl: _session.user.ttl || '',
-          keanggotaan: _session.user.keanggotaan || ''
+          keanggotaan: _session.user.keanggotaan || '',
+          hp: _session.user.hp || '',
+          unit: _session.user.unit || '',
+          profil_lengkap: Boolean(_session.user.profil_lengkap)
         };
         try { localStorage.setItem('simhumas:profile_extra:' + _session.user.email.toLowerCase(), JSON.stringify(extra)); } catch (e) {}
       }
@@ -573,12 +580,21 @@
     setSession: function (sess) {
       if (sess && sess.user && sess.user.email) {
         const extra = this.getProfileExtra(sess.user.email);
+        const mergedUnit = (sess.user.unit && sess.user.unit !== 'Belum Diisi') ? sess.user.unit : (extra.unit || sess.user.unit || '');
+        const mergedHp = sess.user.hp || extra.hp || '';
+        const hasFields = Boolean(String(mergedUnit || '').trim() && mergedUnit !== '-' && mergedUnit !== 'Belum Diisi' && String(mergedHp || '').trim() && mergedHp !== '-');
+        const resolvedComplete = sess.user.profil_lengkap === false && !hasFields
+          ? false
+          : Boolean(sess.user.profil_lengkap || extra.profil_lengkap || hasFields);
         sess.user = Object.assign({}, extra, sess.user, {
+          unit: mergedUnit,
+          hp: mergedHp,
           foto_profil: sess.user.foto_profil || extra.foto_profil || '',
           jabatan: sess.user.jabatan || extra.jabatan || '',
           alamat: sess.user.alamat || extra.alamat || '',
           ttl: sess.user.ttl || extra.ttl || '',
-          keanggotaan: sess.user.keanggotaan || extra.keanggotaan || ''
+          keanggotaan: sess.user.keanggotaan || extra.keanggotaan || '',
+          profil_lengkap: resolvedComplete
         });
       }
       _session = sess;

@@ -2191,7 +2191,7 @@ window.Views = window.Views || {};
       Store.setSession({ token: res.data.token, user: res.data.user });
       if (res.data.bootstrap) Store.mergeBootstrap(res.data.bootstrap);
       App.toast(res.message || 'Berhasil masuk dengan akun Google!', 'ok');
-      if (res.data.isNew || !res.data.user.profil_lengkap) {
+      if (Store.isProfileIncomplete()) {
         App.go('profil');
       } else {
         App.go(Store.getHomeRoute());
