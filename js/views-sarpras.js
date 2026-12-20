@@ -182,19 +182,19 @@ window.Views = window.Views || {};
         <div><strong>Total: ${totalUnit} Unit</strong> (${roomRows.length} ruangan)</div>
         <div style="color:var(--warn-text);font-weight:700;">Total Nilai: ${rp(totalNilai)}</div>
       </div>
-      <div style="display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;margin-bottom:12px;background:var(--bg-surface);">
-        <div style="display:flex;align-items:flex-start;gap:12px;">
+      <div style="display:block;width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:10px;margin-bottom:12px;background:var(--bg-surface);">
+        <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:10px;">
           ${sharedPhoto ? `<img id="recapSharedImg" src="${esc(sharedPhoto)}" alt="${esc(displayNama)}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;"/>` : `<div id="recapSharedPlaceholder" style="width:56px;height:56px;border-radius:8px;background:var(--bg-subtle);display:flex;align-items:center;justify-content:center;color:var(--text-muted);flex-shrink:0;">${icon('box')}</div>`}
           <div style="min-width:0;flex:1;">
             <strong style="font-size:13.5px;display:block;line-height:1.35;">Foto Resmi Barang (Sinkron Semua Ruangan)</strong>
             <small style="color:var(--text-muted);display:block;margin-top:3px;line-height:1.45;">Sekali unggah, seluruh <b>${esc(displayNama)}</b> di semua ruangan memakai foto ini &amp; tampil saat QR discan.</small>
           </div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;width:100%;">
           <input type="file" id="recapPhotoFile" accept="image/*" style="display:none;" onchange="Views.onSharedAsetPhotoFile(this, '${esc(displayNama)}')"/>
           <input type="file" id="recapPhotoCam" accept="image/*" capture="environment" style="display:none;" onchange="Views.onSharedAsetPhotoFile(this, '${esc(displayNama)}')"/>
-          <button type="button" class="btn btn-outline btn-xs" style="flex:1;min-width:130px;justify-content:center;" onclick="document.getElementById('recapPhotoFile').click()">${icon('upload')} Upload Gambar</button>
-          <button type="button" class="btn btn-navy btn-xs" style="flex:1;min-width:130px;justify-content:center;" onclick="document.getElementById('recapPhotoCam').click()">${icon('camera')} Input Kamera</button>
+          <button type="button" class="btn btn-outline btn-xs" style="flex:1;min-width:120px;justify-content:center;" onclick="document.getElementById('recapPhotoFile').click()">${icon('upload')} Upload Gambar</button>
+          <button type="button" class="btn btn-navy btn-xs" style="flex:1;min-width:120px;justify-content:center;" onclick="document.getElementById('recapPhotoCam').click()">${icon('camera')} Input Kamera</button>
         </div>
       </div>
       <div style="max-height:48vh;overflow-y:auto;border:1px solid var(--border);border-radius:10px;">
@@ -2492,7 +2492,7 @@ window.Views = window.Views || {};
           <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="fasJenis" required><option value="Ruangan" ${j === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${j === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
           <div class="form-group"><label class="form-label">Status *</label><select class="select" id="fasStatus"><option value="Tersedia">Tersedia</option><option value="Pemeliharaan">Pemeliharaan</option></select></div>
         </div>
-        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas *</label><input class="input" id="fasNama" required placeholder="Contoh: Ruang Kelas 102 / Mikrofon Nirkabel"/></div>
+        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas * <small style="color:var(--text-muted);font-weight:400;">(Otomatis HURUF BESAR)</small></label><input class="input" id="fasNama" required placeholder="Contoh: RUANG KELAS 102 / MIKROFON NIRKABEL" style="text-transform:uppercase;"/></div>
         <div class="grid grid-3">
           <div class="form-group"><label class="form-label">Gedung *</label><input class="input" id="fasGedung" list="fasGedungList" required value="Gedung Utama" placeholder="Gedung Utama"/><datalist id="fasGedungList"><option value="Gedung Utama"/><option value="Gedung Rektorat"/><option value="Gedung Kuliah A"/><option value="Gedung Kuliah B"/><option value="Pusat Mahasiswa"/></datalist></div>
           <div class="form-group"><label class="form-label">Lantai *</label><select class="select" id="fasLantai" required><option value="Lantai 1">Lantai 1</option><option value="Lantai 2">Lantai 2</option><option value="Lantai 3">Lantai 3</option><option value="Halaman / Luar Gedung">Halaman / Luar Gedung</option></select></div>
@@ -2510,7 +2510,7 @@ window.Views = window.Views || {};
     const kapVal = rawKap === '' ? 0 : Math.max(0, Number(rawKap) || 0);
     const item = {
       id: 'FAS-' + Date.now().toString().slice(-5),
-      nama: document.getElementById('fasNama').value.trim(),
+      nama: document.getElementById('fasNama').value.trim().toUpperCase(),
       jenis: document.getElementById('fasJenis').value,
       lokasi: [gdg, lnt].filter(Boolean).join(' • '),
       kapasitas: kapVal,
@@ -2543,7 +2543,7 @@ window.Views = window.Views || {};
           <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="edFasJenis" required><option value="Ruangan" ${f.jenis === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${f.jenis === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
           <div class="form-group"><label class="form-label">Status *</label><select class="select" id="edFasStatus"><option value="Tersedia" ${f.status === 'Tersedia' || f.status === 'Aktif' ? 'selected' : ''}>Tersedia</option><option value="Pemeliharaan" ${f.status === 'Pemeliharaan' ? 'selected' : ''}>Pemeliharaan</option></select></div>
         </div>
-        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas *</label><input class="input" id="edFasNama" required value="${esc(f.nama)}"/></div>
+        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas * <small style="color:var(--text-muted);font-weight:400;">(Otomatis HURUF BESAR)</small></label><input class="input" id="edFasNama" required value="${esc(String(f.nama || '').toUpperCase())}" style="text-transform:uppercase;"/></div>
         <div class="grid grid-3">
           <div class="form-group"><label class="form-label">Gedung *</label><input class="input" id="edFasGedung" list="fasGedungList" required value="${esc(curGdg)}"/><datalist id="fasGedungList"><option value="Gedung Utama"/><option value="Gedung Rektorat"/><option value="Gedung Kuliah A"/><option value="Gedung Kuliah B"/><option value="Pusat Mahasiswa"/></datalist></div>
           <div class="form-group"><label class="form-label">Lantai *</label><select class="select" id="edFasLantai" required>${['Lantai 1', 'Lantai 2', 'Lantai 3', 'Halaman / Luar Gedung'].map(l => `<option value="${l}" ${curLnt === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -2563,7 +2563,7 @@ window.Views = window.Views || {};
     const lnt = document.getElementById('edFasLantai').value;
     const patch = {
       id: id,
-      nama: document.getElementById('edFasNama').value.trim(),
+      nama: document.getElementById('edFasNama').value.trim().toUpperCase(),
       jenis: document.getElementById('edFasJenis').value,
       lokasi: [gdg, lnt].filter(Boolean).join(' • '),
       kapasitas: kap,
