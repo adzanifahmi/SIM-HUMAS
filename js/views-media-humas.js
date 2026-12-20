@@ -3204,7 +3204,8 @@
             else s.mediaData.snapshots.unshift(res.data);
           });
           App.rerenderActive();
-          App.toast(res.message || 'Snapshot diperbarui!', 'ok');
+          if (typeof API.revalidateIfStale === 'function') API.revalidateIfStale(true);
+          App.toast(res.message || 'Snapshot & statistik konten diperbarui!', 'ok');
           return;
         }
       } catch (err) {
