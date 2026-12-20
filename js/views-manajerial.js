@@ -1291,13 +1291,15 @@ window.Views = window.Views || {};
       <div class="sign-wrap">
         <div class="sign-cols">
           <div class="ttd-box">
+            <div>&nbsp;</div>
             <div>Ditetapkan oleh,</div>
             <div style="margin-top:2px;font-weight:700;">Kepala Unit Media, Humas &amp; Sarpras</div>
             <div class="ttd-qr">${ttdQrSvg}</div>
             <div style="font-weight:700;text-decoration:underline;">${esc(kepalaNama)}</div>
           </div>
           <div class="ttd-box">
-            <div>Malang, ${esc(tglCetak)} • Mengetahui,</div>
+            <div>Malang, ${esc(tglCetak)}</div>
+            <div>Mengetahui,</div>
             <div style="margin-top:2px;font-weight:700;">Wakil Rektor II</div>
             <div class="ttd-qr">${warekQrSvg}</div>
             <div style="font-weight:700;text-decoration:underline;">Edy Hayatullah, S.P., M.M.</div>
@@ -1988,13 +1990,15 @@ window.Views = window.Views || {};
         <div class="sign-wrap">
           <div class="sign-cols">
             <div class="ttd-box">
+              <div>&nbsp;</div>
               <div>Ditetapkan oleh,</div>
               <div style="margin-top:2px;font-weight:700;">Kepala Unit Media, Humas &amp; Sarpras</div>
               <div class="ttd-qr">${ttdQrSvg}</div>
               <div style="font-weight:700;text-decoration:underline;">${esc(kepalaNama)}</div>
             </div>
             <div class="ttd-box">
-              <div>Malang, ${esc(tglCetak)} • Mengetahui,</div>
+              <div>Malang, ${esc(tglCetak)}</div>
+              <div>Mengetahui,</div>
               <div style="margin-top:2px;font-weight:700;">Wakil Rektor II</div>
               <div class="ttd-qr">${warekQrSvg}</div>
               <div style="font-weight:700;text-decoration:underline;">Edy Hayatullah, S.P., M.M.</div>
