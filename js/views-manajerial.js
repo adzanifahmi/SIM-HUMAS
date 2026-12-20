@@ -1637,14 +1637,15 @@ window.Views = window.Views || {};
       .ped-doc .diagram-box{border:1px solid #CBD5E1;border-radius:10px;padding:12px;background:#F8FAFC;margin-bottom:13px;page-break-inside:avoid;}
       .ped-doc .diagram-cap{text-align:center;font-size:10.2px;color:#475569;margin-top:6px;font-weight:600;}
       .ped-doc .note-box{border:1px solid #BFDBFE;background:#EFF6FF;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:10.8px;color:#1E3A8A;page-break-inside:avoid;}
-      .ped-doc .faq-item{border:1px solid #CBD5E1;border-left:4px solid #D97706;border-radius:8px;padding:8px 11px;background:#fff;margin-bottom:8px;page-break-inside:avoid;}
-      .ped-doc .faq-item strong{display:block;color:#0B2945;font-size:11.2px;margin-bottom:2px;}
-      .ped-doc .faq-item p{margin:0;font-size:10.6px;color:#334155;}
-      .ped-doc .pb{page-break-before:always;padding-top:4px;}
-      .ped-doc .sign-wrap{display:block;width:100%;margin-top:18px;page-break-inside:avoid;}
+      .ped-doc .faq-item{border:1px solid #CBD5E1;border-left:4px solid #D97706;border-radius:8px;padding:6.5px 10px;background:#fff;margin-bottom:6px;page-break-inside:avoid;}
+      .ped-doc .faq-item > strong{display:block;color:#0B2945;font-size:11px;margin-bottom:2px;}
+      .ped-doc .faq-item p{margin:0;font-size:10.4px;color:#334155;line-height:1.42;}
+      .ped-doc .pb{page-break-before:always;padding-top:2px;}
+      .ped-doc .sign-block{page-break-inside:avoid;margin-top:8px;}
+      .ped-doc .sign-wrap{display:block;width:100%;margin-top:12px;page-break-inside:avoid;}
       .ped-doc .sign-cols{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:24px;align-items:end;}
-      .ped-doc .ttd-box{text-align:center;width:100%;font-size:11.5px;}
-      .ped-doc .ttd-qr{margin:7px auto 5px;display:flex;justify-content:center;}
+      .ped-doc .ttd-box{text-align:center;width:100%;font-size:11.2px;}
+      .ped-doc .ttd-qr{margin:5px auto 4px;display:flex;justify-content:center;}
       @media(max-width:760px){.ped-doc .grid-3,.ped-doc .grid-2{grid-template-columns:1fr;}}
     `;
 
@@ -1908,9 +1909,9 @@ window.Views = window.Views || {};
 
       <!-- HALAMAN 4: KETENTUAN, FAQ & PENGESAHAN -->
       <div class="pb"></div>
-      <div class="sec-h" style="margin-top:0;"><span class="sec-num">06</span><h2>Ketentuan Waktu Pengajuan &amp; Tata Tertib Pemohon</h2></div>
-      <div class="info-card" style="border-top-color:#0B2945;margin-bottom:13px;">
-        <ol style="margin:0;padding-left:18px;font-size:10.8px;color:#1E293B;line-height:1.55;">
+      <div class="sec-h" style="margin-top:0;margin-bottom:7px;"><span class="sec-num">06</span><h2>Ketentuan Waktu Pengajuan &amp; Tata Tertib Pemohon</h2></div>
+      <div class="info-card" style="border-top-color:#0B2945;margin-bottom:10px;padding:8px 11px;">
+        <ol style="margin:0;padding-left:18px;font-size:10.4px;color:#1E293B;line-height:1.45;">
           <li><strong>Batas Waktu Pengajuan:</strong> Pengajuan <em>Peminjaman Ruangan, Peminjaman Barang, Dokumentasi/Kerjasama</em> dianjurkan dikirim minimal <strong>H-3</strong>, sedangkan <em>Permintaan Desain</em> minimal <strong>H-7</strong> sebelum kegiatan dilaksanakan.</li>
           <li><strong>Keaktifan Nomor WhatsApp:</strong> Pemohon wajib memastikan nomor WhatsApp yang terdaftar di profil selalu aktif untuk menerima pemberitahuan persetujuan maupun catatan revisi.</li>
           <li><strong>Tanggung Jawab Fasilitas:</strong> Peminjam ruangan dan barang (HMPS, UKM, DEMA, unit kampus, maupun mitra eksternal) wajib menjaga kebersihan, keamanan, dan mengembalikan sarana prasarana dalam kondisi utuh serta rapi setelah acara selesai.</li>
@@ -1918,7 +1919,7 @@ window.Views = window.Views || {};
         </ol>
       </div>
 
-      <div class="sec-h"><span class="sec-num">07</span><h2>Tanya Jawab Singkat (FAQ Pemohon)</h2></div>
+      <div class="sec-h" style="margin:10px 0 7px;"><span class="sec-num">07</span><h2>Tanya Jawab Singkat (FAQ Pemohon)</h2></div>
       <div class="faq-item">
         <strong>1. Bagaimana jika status pengajuan saya berubah menjadi "Revisi"?</strong>
         <p>Buka menu <strong>Lacak Tiket / Pengajuan Saya</strong>, baca catatan dari petugas pada tiket terkait, lalu unggah file PDF perbaikan langsung pada tiket yang sama. Anda tidak perlu membuat pengajuan baru.</p>
@@ -1932,22 +1933,24 @@ window.Views = window.Views || {};
         <p>Masuk ke akun Anda lalu buka menu <strong>Pengajuan Saya</strong> — seluruh daftar pengajuan beserta status terbarunya tersimpan otomatis di sana, atau cek kembali pesan WhatsApp konfirmasi dari SIM-HUMAS.</p>
       </div>
 
-      <div class="sec-h"><span class="sec-num">08</span><h2>Lembar Pengesahan Pedoman Publik</h2></div>
-      <p style="margin:0 0 12px;color:#334155;font-size:11px;">Pedoman Penggunaan Portal Layanan Publik SIM-HUMAS ini ditetapkan sebagai acuan resmi bagi seluruh sivitas akademika dan mitra eksternal ${esc(kampusNama)} dalam memanfaatkan layanan Unit Media, Humas &amp; Sarana Prasarana.</p>
+      <div class="sign-block">
+        <div class="sec-h" style="margin:10px 0 6px;"><span class="sec-num">08</span><h2>Lembar Pengesahan Pedoman Publik</h2></div>
+        <p style="margin:0 0 8px;color:#334155;font-size:10.6px;line-height:1.42;">Pedoman Penggunaan Portal Layanan Publik SIM-HUMAS ini ditetapkan sebagai acuan resmi bagi seluruh sivitas akademika dan mitra eksternal ${esc(kampusNama)} dalam memanfaatkan layanan Unit Media, Humas &amp; Sarana Prasarana.</p>
 
-      <div class="sign-wrap">
-        <div class="sign-cols">
-          <div class="ttd-box">
-            <div>Ditetapkan oleh,</div>
-            <div style="margin-top:2px;font-weight:700;">Kepala Unit Media, Humas &amp; Sarpras</div>
-            <div class="ttd-qr">${ttdQrSvg}</div>
-            <div style="font-weight:700;text-decoration:underline;">${esc(kepalaNama)}</div>
-          </div>
-          <div class="ttd-box">
-            <div>Malang, ${esc(tglCetak)} • Mengetahui,</div>
-            <div style="margin-top:2px;font-weight:700;">Wakil Rektor II</div>
-            <div class="ttd-qr">${warekQrSvg}</div>
-            <div style="font-weight:700;text-decoration:underline;">Edy Hayatullah, S.P., M.M.</div>
+        <div class="sign-wrap">
+          <div class="sign-cols">
+            <div class="ttd-box">
+              <div>Ditetapkan oleh,</div>
+              <div style="margin-top:2px;font-weight:700;">Kepala Unit Media, Humas &amp; Sarpras</div>
+              <div class="ttd-qr">${ttdQrSvg}</div>
+              <div style="font-weight:700;text-decoration:underline;">${esc(kepalaNama)}</div>
+            </div>
+            <div class="ttd-box">
+              <div>Malang, ${esc(tglCetak)} • Mengetahui,</div>
+              <div style="margin-top:2px;font-weight:700;">Wakil Rektor II</div>
+              <div class="ttd-qr">${warekQrSvg}</div>
+              <div style="font-weight:700;text-decoration:underline;">Edy Hayatullah, S.P., M.M.</div>
+            </div>
           </div>
         </div>
       </div>
