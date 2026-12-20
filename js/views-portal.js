@@ -3777,9 +3777,10 @@ window.Views = window.Views || {};
       return;
     }
 
-    const sopMatch = kode.match(/^SOP-INTERNAL-(\d{4})$/);
+    const sopMatch = kode.match(/^SOP-INTERNAL-(\d{4})(?:-(WAREK2))?$/);
     if (sopMatch) {
       const yrSop = sopMatch[1];
+      const isWarek = Boolean(sopMatch[2]);
       if (_verifParamsView === 'full' && typeof Views.buildSopInternalData === 'function') {
         const sopRep = Views.buildSopInternalData();
         box.innerHTML = `
@@ -3795,6 +3796,9 @@ window.Views = window.Views || {};
         return;
       }
       const kepalaNamaSop = (Store.data.settings && Store.data.settings.KEPALA_UNIT_NAMA) || 'Kepala Unit SIM-HUMAS';
+      const signerText = isWarek
+        ? 'Edy Hayatullah, S.P., M.M. (Wakil Rektor II)'
+        : (kepalaNamaSop + ' (Kepala Unit Media, Humas & Sarpras)');
       const hmacSop = 'HMAC-' + kode.replace(/[^A-Z0-9]/g, '') + '-APPROVED';
       box.innerHTML = `
         <div class="card" style="text-align:center;padding:30px 24px;">
@@ -3807,7 +3811,7 @@ window.Views = window.Views || {};
             <div><strong>Nomor Dokumen:</strong> <code style="font-size:12.5px;">SOP/SH-INT/01/${esc(yrSop)}</code></div>
             <div><strong>Model Koordinasi:</strong> Pola A (Spesialisasi Event: Kampus = Grafis &amp; Foto, PMB = Video &amp; Reels)</div>
             <div><strong>Status Pengesahan:</strong> <span class="pill pill-ok">Approved / Berlaku Resmi</span></div>
-            <div><strong>Pejabat Penandatangan:</strong> ${esc(kepalaNamaSop)} (Kepala Unit Media, Humas &amp; Sarpras)</div>
+            <div><strong>Pejabat Penandatangan:</strong> ${esc(signerText)}</div>
             <div><strong>Tanda Tangan Digital:</strong> <code style="font-size:12px;">${esc(hmacSop)}</code></div>
           </div>
           <div style="margin-top:16px;font-size:12px;color:var(--text-muted);">Terverifikasi resmi oleh <strong>${esc(kampusName)}</strong></div>

@@ -896,8 +896,10 @@ window.Views = window.Views || {};
     const logoUrl = (location.origin !== 'null' ? location.origin + '/' : '') + 'assets/logo-iaihm.jpg';
     const verifyBase = location.origin !== 'null' ? (location.origin + location.pathname) : '';
     const sopApproveUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent(sopCode);
+    const sopWarekUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent(sopCode + '-WAREK2');
     const sopFullUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent(sopCode) + '&view=full';
     const ttdQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(sopApproveUrl, 76, '#0B2945') : '';
+    const warekQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(sopWarekUrl, 76, '#0B2945') : '';
     const fullQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(sopFullUrl, 46, '#0B2945') : '';
     const pjRows = (typeof Views.getSopPjSosmedList === 'function') ? Views.getSopPjSosmedList() : [];
 
@@ -958,9 +960,9 @@ window.Views = window.Views || {};
             <path d="M 0 1 L 10 5 L 0 9 z" fill="#0B2945"/>
           </marker>
         </defs>
-        <!-- Level 1: Pimpinan -->
+        <!-- Level 1: Pimpinan (Wakil Rektor II) -->
         <rect x="285" y="8" width="250" height="44" rx="8" fill="#1E293B"/>
-        <text x="410" y="27" text-anchor="middle" fill="#F5C443" font-size="11.5" font-weight="800">PIMPINAN KAMPUS (REKTORAT)</text>
+        <text x="410" y="27" text-anchor="middle" fill="#F5C443" font-size="11.5" font-weight="800">WAKIL REKTOR II</text>
         <text x="410" y="42" text-anchor="middle" fill="#CBD5E1" font-size="9.5">Arahan Strategis &amp; Monitoring Ekosistem</text>
         <line x1="410" y1="52" x2="410" y2="74" stroke="#0B2945" stroke-width="2" marker-end="url(#arrNavy)"/>
 
@@ -1300,16 +1302,16 @@ window.Views = window.Views || {};
       <div class="sign-wrap">
         <div class="sign-cols">
           <div class="ttd-box">
-            <div>Mengetahui,</div>
-            <div style="margin-top:2px;font-weight:700;">Pimpinan ${esc(kampusNama)}</div>
-            <div style="height:82px;"></div>
-            <div style="font-weight:700;">( ________________________________ )</div>
-          </div>
-          <div class="ttd-box">
-            <div>Malang, ${esc(tglCetak)}</div>
+            <div>Ditetapkan oleh,</div>
             <div style="margin-top:2px;font-weight:700;">Kepala Unit Media, Humas &amp; Sarpras</div>
             <div class="ttd-qr">${ttdQrSvg}</div>
             <div style="font-weight:700;text-decoration:underline;">${esc(kepalaNama)}</div>
+          </div>
+          <div class="ttd-box">
+            <div>Malang, ${esc(tglCetak)} • Mengetahui,</div>
+            <div style="margin-top:2px;font-weight:700;">Wakil Rektor II</div>
+            <div class="ttd-qr">${warekQrSvg}</div>
+            <div style="font-weight:700;text-decoration:underline;">Edy Hayatullah, S.P., M.M.</div>
           </div>
         </div>
       </div>
