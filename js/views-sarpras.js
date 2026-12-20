@@ -2042,7 +2042,7 @@ window.Views = window.Views || {};
           <div class="form-group"><label class="form-label">Kategori Pemohon</label><select class="select" id="bkKatPemohon"><option ${Store.role==='Mahasiswa'?'selected':''}>Mahasiswa</option><option ${Store.role==='Dosen & Tendik'?'selected':''}>Dosen &amp; Tendik</option><option ${!u?'selected':''}>Eksternal</option></select></div>
         </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Organisasi / Unit / Instansi *</label><input class="input" id="bkUnit" value="${esc(u ? String(u.unit || '').replace(/^\[[^\]]+\]\s*/, '') : '')}" required placeholder="Contoh: BEM FT / SMA Negeri 1"/></div>
+          <div class="form-group"><label class="form-label">Organisasi / Unit / Instansi *</label><input class="input" id="bkUnit" value="${esc(u ? String(u.unit || '').replace(/^\[[^\]]+\]\s*/, '') : '')}" required placeholder="Contoh: DEMA / HMPS / SMA Negeri 1"/></div>
           <div class="form-group"><label class="form-label">No. WhatsApp Pemohon *</label><input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="bkHp" required placeholder="081234567890"/></div>
         </div>
         <div class="form-group"><label class="form-label">Keperluan Kegiatan *</label><input class="input" id="bkKep" required placeholder="Contoh: Seminar / Rapat Kerja"/></div>

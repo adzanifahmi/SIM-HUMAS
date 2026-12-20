@@ -489,6 +489,7 @@ window.Views = window.Views || {};
               ? `<button type="button" class="btn btn-gold" onclick="Views.scrollToServices()">${icon('chevron-down')} Pilih Layanan</button>`
               : `<a href="#/login" class="btn btn-gold">${icon('log-in')} Masuk / Daftar Akun</a>`}
             <a href="#/lacak-tiket" class="btn btn-white">${icon('ticket')} Lacak Status Tiket ${(() => { const actCnt = u && !isInternal ? Store.getMyTickets().filter(t => ['Disetujui', 'Selesai', 'Dibatalkan', 'Ditolak'].indexOf(t.status) === -1).length : 0; return actCnt ? '(' + actCnt + ')' : ''; })()}</a>
+            <button type="button" class="btn btn-white" onclick="Views.downloadPedomanPublikPdf()">${icon('file-text')} Pedoman Publik (PDF)</button>
             ${isInternal ? `<a href="#/${Store.getHomeRoute()}" class="btn btn-gold">${icon('shield-check')} Kembali ke Dashboard ${esc(u.role)}</a>` : ''}
           </div>
         </div>
@@ -849,7 +850,7 @@ window.Views = window.Views || {};
       deskPh: 'Tuliskan rincian acara, kebutuhan kursi/meja, atau perlengkapan tambahan...'
     },
     'Peminjaman Barang': {
-      judulPh: 'Contoh: Peminjaman Proyektor & Mikrofon untuk Rapat BEM',
+      judulPh: 'Contoh: Peminjaman Proyektor & Mikrofon untuk Rapat DEMA / HMPS',
       deskLabel: 'Daftar Barang Tambahan & Penanggung Jawab *',
       deskPh: 'Sebutkan daftar barang jika lebih dari satu, rencana pengambilan & pengembalian...'
     },
@@ -3774,6 +3775,49 @@ window.Views = window.Views || {};
     if (localAset) {
       const hmacA = 'HMAC-' + String(localAset.kode_aset || kode).replace(/[^A-Z0-9]/g, '') + '-ASET';
       renderAsetCard(localAset, hmacA);
+      return;
+    }
+
+    const pedMatch = kode.match(/^PED-PUBLIK-(\d{4})(?:-(WAREK2))?$/);
+    if (pedMatch) {
+      const yrPed = pedMatch[1];
+      const isWarekPed = Boolean(pedMatch[2]);
+      if (_verifParamsView === 'full' && typeof Views.buildPedomanPublikData === 'function') {
+        const pedRep = Views.buildPedomanPublikData();
+        box.innerHTML = `
+          <style>${pedRep.styles}</style>
+          <div class="card" style="padding:22px;background:#fff;overflow-x:auto;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
+              <span class="pill pill-ok" style="font-size:11px;">PEDOMAN PUBLIK RESMI &amp; TERVERIFIKASI</span>
+              <button type="button" class="btn btn-navy btn-sm" onclick="Views.downloadPedomanPublikPdf()">${icon('printer')} Cetak / Simpan PDF</button>
+            </div>
+            ${pedRep.bodyHtml}
+          </div>
+        `;
+        return;
+      }
+      const kepalaNamaPed = (Store.data.settings && Store.data.settings.KEPALA_UNIT_NAMA) || 'Fahmi Rahmatulloh Adzani, S.Pd.';
+      const signerPed = isWarekPed
+        ? 'Edy Hayatullah, S.P., M.M. (Wakil Rektor II)'
+        : (kepalaNamaPed + ' (Kepala Unit Media, Humas & Sarpras)');
+      const hmacPed = 'HMAC-' + kode.replace(/[^A-Z0-9]/g, '') + '-APPROVED';
+      box.innerHTML = `
+        <div class="card" style="text-align:center;padding:30px 24px;">
+          <div style="width:56px;height:56px;border-radius:999px;background:#ECFDF5;color:#059669;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 14px;">
+            ${icon('check')}
+          </div>
+          <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">DISETUJUI &amp; TERVERIFIKASI DIGITAL</span></div>
+          <h2 style="margin:12px 0 16px;font-size:21px;">Pengesahan Pedoman Layanan Publik SIM-HUMAS</h2>
+          <div style="text-align:left;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;font-size:13.5px;line-height:1.75;">
+            <div><strong>Nomor Pedoman:</strong> <code style="font-size:12.5px;">PED/SH-PUB/01/${esc(yrPed)}</code></div>
+            <div><strong>Sasaran:</strong> Mahasiswa (HMPS / UKM / DEMA), Dosen &amp; Tendik, serta Mitra Eksternal</div>
+            <div><strong>Status Pengesahan:</strong> <span class="pill pill-ok">Approved / Berlaku Resmi</span></div>
+            <div><strong>Pejabat Penandatangan:</strong> ${esc(signerPed)}</div>
+            <div><strong>Tanda Tangan Digital:</strong> <code style="font-size:12px;">${esc(hmacPed)}</code></div>
+          </div>
+          <div style="margin-top:16px;font-size:12px;color:var(--text-muted);">Terverifikasi resmi oleh <strong>${esc(kampusName)}</strong></div>
+        </div>
+      `;
       return;
     }
 

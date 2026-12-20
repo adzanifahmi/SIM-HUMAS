@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * SIM-HUMAS — Views: Dasbor Kepala Unit (Ruang Kerja Keputusan),
  *             Manajemen Tugas/Anggaran/KPI, E-Arsip, Laporan, & Super Admin
@@ -538,6 +538,7 @@ window.Views = window.Views || {};
           <div class="page-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
             ${(Store.role === 'Super Admin' || (Store.user && Store.user.darurat)) ? `<button type="button" class="btn btn-outline btn-sm" onclick="Views.openSopPjModal()">${icon('users')} Atur PJ Sosmed</button>` : ''}
             <button type="button" class="btn btn-navy btn-sm" onclick="Views.downloadSopInternalPdf()">${icon('file-text')} SOP Internal (PDF)</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="Views.downloadPedomanPublikPdf()">${icon('file-text')} Pedoman Publik (PDF)</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="Views.downloadKpiPdf('monthly', '${curYm}')">${icon('download')} KPI Bulanan</button>
             <button type="button" class="btn btn-gold btn-sm" onclick="Views.downloadKpiPdf('yearly', '${curYear}')">${icon('download')} KPI Tahunan (${curYear})</button>
           </div>
@@ -1429,6 +1430,412 @@ window.Views = window.Views || {};
       <div class="print-fixed-qr" title="Scan QR untuk membuka SOP Internal lengkap">
         ${rep.fullQrSvg}
         <span><strong style="color:#0B2945;display:block;">${esc(rep.sopNomor)}</strong>Scan QR untuk salinan digital</span>
+      </div>
+      <table class="print-shell">
+        <thead><tr><td></td></tr></thead>
+        <tfoot><tr><td></td></tr></tfoot>
+        <tbody><tr><td class="print-body">${rep.bodyHtml}</td></tr></tbody>
+      </table>
+      <script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script>
+      </body></html>`);
+    w.document.close();
+  };
+
+  window.Views.buildPedomanPublikData = function () {
+    const d = Store.data || {};
+    const settings = d.settings || {};
+    const kampusNama = (settings.NAMA_KAMPUS && settings.NAMA_KAMPUS !== 'Universitas Negeri Nusantara')
+      ? settings.NAMA_KAMPUS
+      : 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
+    const unitNama = settings.NAMA_UNIT || 'Unit Media, Humas & Sarana Prasarana';
+    const kepalaNama = settings.KEPALA_UNIT_NAMA || 'Fahmi Rahmatulloh Adzani, S.Pd.';
+    const jamLayanan = settings.JAM_LAYANAN || 'Senin - Jumat, 08:00 - 16:00 WIB';
+    const yr = String(new Date().getFullYear());
+    const tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    const pedCode = 'PED-PUBLIK-' + yr;
+    const pedNomor = 'PED/SH-PUB/01/' + yr;
+    const logoUrl = (location.origin !== 'null' ? location.origin + '/' : '') + 'assets/logo-iaihm.jpg';
+    const verifyBase = location.origin !== 'null' ? (location.origin + location.pathname) : '';
+    const pedApproveUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent(pedCode);
+    const pedWarekUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent(pedCode + '-WAREK2');
+    const pedFullUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent(pedCode) + '&view=full';
+    const ttdQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(pedApproveUrl, 76, '#0B2945') : '';
+    const warekQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(pedWarekUrl, 76, '#0B2945') : '';
+    const fullQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(pedFullUrl, 46, '#0B2945') : '';
+
+    const styles = `
+      .ped-doc{font-family:Inter,'Segoe UI',Arial,sans-serif;color:#0F2334;font-size:11.5px;line-height:1.5;background:#fff;}
+      .ped-doc *{box-sizing:border-box;}
+      .ped-doc .kop{display:flex;align-items:center;gap:14px;border-bottom:3px double #0B2945;padding-bottom:10px;margin-bottom:14px;}
+      .ped-doc .kop img{width:62px;height:62px;object-fit:contain;flex-shrink:0;}
+      .ped-doc .hero-banner{background:linear-gradient(135deg,#0B2945 0%,#153E6C 100%);color:#fff;border-radius:12px;padding:18px 20px;margin-bottom:14px;border-left:6px solid #F5C443;}
+      .ped-doc .hero-eyebrow{font-size:10px;font-weight:800;letter-spacing:0.12em;color:#F5C443;text-transform:uppercase;margin-bottom:4px;}
+      .ped-doc .hero-banner h1{margin:0 0 4px;font-size:18px;letter-spacing:0.02em;color:#fff;}
+      .ped-doc .hero-banner p{margin:0;font-size:11.5px;color:#E2E8F0;}
+      .ped-doc .meta-table{width:100%;border-collapse:collapse;margin-bottom:14px;font-size:11px;}
+      .ped-doc .meta-table td{border:1px solid #CBD5E1;padding:6px 10px;}
+      .ped-doc .meta-table td.lbl{background:#F1F5F9;font-weight:700;color:#0B2945;width:18%;}
+      .ped-doc .sec-h{display:flex;align-items:center;gap:8px;margin:15px 0 9px;padding-bottom:5px;border-bottom:2px solid #0B2945;}
+      .ped-doc .sec-num{background:#0B2945;color:#F5C443;font-weight:800;font-size:11px;padding:2px 8px;border-radius:6px;}
+      .ped-doc .sec-h h2{margin:0;font-size:13.2px;color:#0B2945;text-transform:uppercase;letter-spacing:0.03em;}
+      .ped-doc .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px;page-break-inside:avoid;}
+      .ped-doc .grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px;page-break-inside:avoid;}
+      .ped-doc .info-card{border:1px solid #CBD5E1;border-top:4px solid #0B2945;border-radius:9px;padding:10px 12px;background:#F8FAFC;}
+      .ped-doc .info-card strong{display:block;color:#0B2945;font-size:12px;margin-bottom:4px;}
+      .ped-doc .info-card p,.ped-doc .info-card ul{margin:0;font-size:10.6px;color:#334155;}
+      .ped-doc .info-card ul{padding-left:16px;}
+      .ped-doc .info-card li{margin-bottom:2px;}
+      .ped-doc table.std{width:100%;border-collapse:collapse;margin-bottom:13px;font-size:10.8px;}
+      .ped-doc table.std th,.ped-doc table.std td{border:1px solid #CBD5E1;padding:6.5px 8px;text-align:left;vertical-align:top;}
+      .ped-doc table.std th{background:#0B2945;color:#fff;font-size:10.5px;font-weight:700;}
+      .ped-doc table.std tbody tr:nth-child(even){background:#F8FAFC;}
+      .ped-doc .c{text-align:center;}
+      .ped-doc .pill-ok{background:#ECFDF5;color:#15803D;padding:2px 7px;border-radius:999px;font-size:9.8px;font-weight:700;display:inline-block;white-space:nowrap;}
+      .ped-doc .pill-blue{background:#EFF6FF;color:#1D4ED8;padding:2px 7px;border-radius:999px;font-size:9.8px;font-weight:700;display:inline-block;white-space:nowrap;}
+      .ped-doc .pill-gold{background:#FEF3C7;color:#B45309;padding:2px 7px;border-radius:999px;font-size:9.8px;font-weight:700;display:inline-block;white-space:nowrap;}
+      .ped-doc .diagram-box{border:1px solid #CBD5E1;border-radius:10px;padding:12px;background:#F8FAFC;margin-bottom:13px;page-break-inside:avoid;}
+      .ped-doc .diagram-cap{text-align:center;font-size:10.2px;color:#475569;margin-top:6px;font-weight:600;}
+      .ped-doc .note-box{border:1px solid #BFDBFE;background:#EFF6FF;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:10.8px;color:#1E3A8A;page-break-inside:avoid;}
+      .ped-doc .faq-item{border:1px solid #CBD5E1;border-left:4px solid #D97706;border-radius:8px;padding:8px 11px;background:#fff;margin-bottom:8px;page-break-inside:avoid;}
+      .ped-doc .faq-item strong{display:block;color:#0B2945;font-size:11.2px;margin-bottom:2px;}
+      .ped-doc .faq-item p{margin:0;font-size:10.6px;color:#334155;}
+      .ped-doc .pb{page-break-before:always;padding-top:4px;}
+      .ped-doc .sign-wrap{display:block;width:100%;margin-top:18px;page-break-inside:avoid;}
+      .ped-doc .sign-cols{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:24px;align-items:end;}
+      .ped-doc .ttd-box{text-align:center;width:100%;font-size:11.5px;}
+      .ped-doc .ttd-qr{margin:7px auto 5px;display:flex;justify-content:center;}
+      @media(max-width:760px){.ped-doc .grid-3,.ped-doc .grid-2{grid-template-columns:1fr;}}
+    `;
+
+    const pubFlowSvg = `
+      <svg viewBox="0 0 820 185" width="100%" style="display:block;max-height:180px;" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrPub" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#0B2945"/>
+          </marker>
+        </defs>
+        <!-- Step 1 -->
+        <rect x="6" y="10" width="146" height="136" rx="9" fill="#F8FAFC" stroke="#0B2945" stroke-width="1.6"/>
+        <rect x="6" y="10" width="146" height="26" rx="8" fill="#0B2945"/>
+        <text x="79" y="27" text-anchor="middle" fill="#F5C443" font-size="10" font-weight="800">LANGKAH 1</text>
+        <text x="79" y="50" text-anchor="middle" fill="#0B2945" font-size="10.2" font-weight="800">Masuk &amp; Cek Jadwal</text>
+        <text x="79" y="67" text-anchor="middle" fill="#334155" font-size="8.8">Login Google / akun,</text>
+        <text x="79" y="80" text-anchor="middle" fill="#334155" font-size="8.8">lengkapi profil &amp; No. WA.</text>
+        <text x="79" y="96" text-anchor="middle" fill="#1D4ED8" font-size="8.8" font-weight="700">Cek Kalender Ruang</text>
+        <text x="79" y="109" text-anchor="middle" fill="#334155" font-size="8.8">&amp; siapkan berkas PDF /</text>
+        <text x="79" y="122" text-anchor="middle" fill="#334155" font-size="8.8">Word (.docx) &amp; foto.</text>
+
+        <line x1="152" y1="78" x2="170" y2="78" stroke="#0B2945" stroke-width="2" marker-end="url(#arrPub)"/>
+
+        <!-- Step 2 -->
+        <rect x="172" y="10" width="146" height="136" rx="9" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.6"/>
+        <rect x="172" y="10" width="146" height="26" rx="8" fill="#1D4ED8"/>
+        <text x="245" y="27" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="800">LANGKAH 2</text>
+        <text x="245" y="50" text-anchor="middle" fill="#1E3A8A" font-size="10.2" font-weight="800">Ajukan Layanan</text>
+        <text x="245" y="67" text-anchor="middle" fill="#334155" font-size="8.8">Pilih jenis layanan di</text>
+        <text x="245" y="80" text-anchor="middle" fill="#334155" font-size="8.8">Portal, unggah lampiran,</text>
+        <text x="245" y="93" text-anchor="middle" fill="#334155" font-size="8.8">lalu klik Kirim.</text>
+        <text x="245" y="110" text-anchor="middle" fill="#15803D" font-size="8.7" font-weight="700">Terbit Nomor Tiket +</text>
+        <text x="245" y="123" text-anchor="middle" fill="#15803D" font-size="8.7" font-weight="700">WA Konfirmasi Masuk</text>
+
+        <line x1="318" y1="78" x2="336" y2="78" stroke="#0B2945" stroke-width="2" marker-end="url(#arrPub)"/>
+
+        <!-- Step 3 -->
+        <rect x="338" y="10" width="146" height="136" rx="9" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/>
+        <rect x="338" y="10" width="146" height="26" rx="8" fill="#D97706"/>
+        <text x="411" y="27" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="800">LANGKAH 3</text>
+        <text x="411" y="50" text-anchor="middle" fill="#92400E" font-size="10.2" font-weight="800">Verifikasi Petugas</text>
+        <text x="411" y="67" text-anchor="middle" fill="#334155" font-size="8.8">Kepala Unit &amp; tim</text>
+        <text x="411" y="80" text-anchor="middle" fill="#334155" font-size="8.8">memeriksa kelengkapan</text>
+        <text x="411" y="93" text-anchor="middle" fill="#334155" font-size="8.8">berkas &amp; jadwal ruang,</text>
+        <text x="411" y="109" text-anchor="middle" fill="#0B2945" font-size="8.8" font-weight="700">lalu menetapkan PIC</text>
+        <text x="411" y="122" text-anchor="middle" fill="#334155" font-size="8.8">&amp; keputusan layanan.</text>
+
+        <line x1="484" y1="78" x2="502" y2="78" stroke="#0B2945" stroke-width="2" marker-end="url(#arrPub)"/>
+
+        <!-- Step 4 -->
+        <rect x="504" y="10" width="146" height="136" rx="9" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.6"/>
+        <rect x="504" y="10" width="146" height="26" rx="8" fill="#0F766E"/>
+        <text x="577" y="27" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="800">LANGKAH 4</text>
+        <text x="577" y="50" text-anchor="middle" fill="#115E59" font-size="10.2" font-weight="800">Update WA &amp; Revisi</text>
+        <text x="577" y="67" text-anchor="middle" fill="#334155" font-size="8.8">Pemohon menerima WA</text>
+        <text x="577" y="80" text-anchor="middle" fill="#334155" font-size="8.8">status (Disetujui/Revisi).</text>
+        <text x="577" y="96" text-anchor="middle" fill="#B45309" font-size="8.7" font-weight="700">Jika Revisi: unggah PDF</text>
+        <text x="577" y="109" text-anchor="middle" fill="#334155" font-size="8.7">perbaikan di tiket yang</text>
+        <text x="577" y="122" text-anchor="middle" fill="#334155" font-size="8.7">sama via Lacak Tiket.</text>
+
+        <line x1="650" y1="78" x2="668" y2="78" stroke="#0B2945" stroke-width="2" marker-end="url(#arrPub)"/>
+
+        <!-- Step 5 -->
+        <rect x="670" y="10" width="144" height="136" rx="9" fill="#ECFDF5" stroke="#15803D" stroke-width="1.6"/>
+        <rect x="670" y="10" width="144" height="26" rx="8" fill="#15803D"/>
+        <text x="742" y="27" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="800">LANGKAH 5</text>
+        <text x="742" y="50" text-anchor="middle" fill="#14532D" font-size="10.2" font-weight="800">Unduh Surat &amp; Selesai</text>
+        <text x="742" y="67" text-anchor="middle" fill="#334155" font-size="8.8">Unduh Surat Persetujuan</text>
+        <text x="742" y="80" text-anchor="middle" fill="#334155" font-size="8.8">&amp; QR Tiket di portal.</text>
+        <text x="742" y="96" text-anchor="middle" fill="#15803D" font-size="8.7" font-weight="700">Tunjukkan QR saat</text>
+        <text x="742" y="109" text-anchor="middle" fill="#334155" font-size="8.8">pakai ruang/alat. Selesai</text>
+        <text x="742" y="122" text-anchor="middle" fill="#15803D" font-size="8.7" font-weight="700">→ WA Notifikasi Tuntas</text>
+
+        <!-- Bottom bar -->
+        <rect x="6" y="154" width="808" height="24" rx="6" fill="#0B2945"/>
+        <text x="410" y="170" text-anchor="middle" fill="#FDE68A" font-size="9.3" font-weight="700">FORMAT NOMOR TIKET RESMI: 0001/SH-KODE/ROMAWI/TAHUN — Seluruh proses 100% digital, transparan, dan dapat dipantau real-time.</text>
+      </svg>
+    `;
+
+    const bodyHtml = `<div class="ped-doc">
+      <!-- HALAMAN 1: KOP, IDENTITAS, 3 PINTU & AKSES AKUN / PWA -->
+      <div class="kop">
+        <img src="${esc(logoUrl)}" onerror="this.style.display='none'"/>
+        <div>
+          <strong style="font-size:16px;display:block;color:#0B2945;">${esc(kampusNama)}</strong>
+          <div style="font-size:12.5px;font-weight:700;color:#1E3A5F;">${esc(unitNama)}</div>
+          <div style="font-size:10.8px;color:#4B5D6B;">Jl. Cengger Ayam No. 24 Tulusrejo, Lowokwaru, Kota Malang</div>
+        </div>
+      </div>
+
+      <div class="hero-banner">
+        <div class="hero-eyebrow">PANDUAN RESMI LAYANAN SATU PINTU • SIM-HUMAS IAIHM</div>
+        <h1>PEDOMAN PENGGUNAAN PORTAL LAYANAN PUBLIK</h1>
+        <p>Panduan Lengkap Penggunaan Web SIM-HUMAS bagi Mahasiswa (HMPS, UKM, DEMA), Dosen/Tendik, dan Mitra Eksternal</p>
+      </div>
+
+      <table class="meta-table">
+        <tr>
+          <td class="lbl">Nomor Pedoman</td><td><strong>${esc(pedNomor)}</strong></td>
+          <td class="lbl">Tanggal Terbit</td><td>${esc(tglCetak)}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Sasaran Pengguna</td><td>Mahasiswa (HMPS / UKM / DEMA / Pribadi), Dosen &amp; Tendik, serta Mitra Eksternal</td>
+          <td class="lbl">Jam Layanan</td><td>${esc(jamLayanan)}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Fungsi Portal</td><td colspan="3">Menyediakan akses pengajuan peminjaman ruang &amp; barang, publikasi berita kampus, permintaan desain, dokumentasi/kerjasama kegiatan, pelaporan kerusakan fasilitas, pelacakan status tiket, serta verifikasi QR dokumen secara paperless dan real-time.</td>
+        </tr>
+      </table>
+
+      <div class="sec-h"><span class="sec-num">01</span><h2>Kategori Pengguna &amp; Hak Akses Layanan (3 Pintu Pemohon)</h2></div>
+      <div class="grid-3">
+        <div class="info-card" style="border-top-color:#1D4ED8;">
+          <strong>1. Mahasiswa (HMPS / UKM / DEMA / Pribadi)</strong>
+          <ul>
+            <li>Peminjaman Ruangan &amp; Barang</li>
+            <li>Publikasi Berita Kegiatan</li>
+            <li>Laporan Kerusakan Fasilitas</li>
+            <li>Permintaan Desain &amp; Dokumentasi</li>
+            <li>Lacak Tiket &amp; Unduh Surat Ber-QR</li>
+          </ul>
+        </div>
+        <div class="info-card" style="border-top-color:#0F766E;">
+          <strong>2. Dosen &amp; Tendik (Prodi / Fakultas / Unit)</strong>
+          <ul>
+            <li>Seluruh 6 Layanan Resmi Kampus</li>
+            <li>Peminjaman Ruang &amp; Alat Akademik</li>
+            <li>Publikasi Berita Prodi / Lembaga</li>
+            <li>Laporan Kerusakan Ruang Kerja</li>
+            <li>Dokumentasi / Kerjasama Kegiatan</li>
+          </ul>
+        </div>
+        <div class="info-card" style="border-top-color:#D97706;">
+          <strong>3. Eksternal / Mitra / Tamu</strong>
+          <ul>
+            <li>Peminjaman Ruangan Kampus</li>
+            <li>Peminjaman Barang / Perlengkapan</li>
+            <li>Dokumentasi / Kerjasama Kegiatan</li>
+            <li>Permintaan Desain <em>(sesuai status aktif)</em></li>
+            <li>Verifikasi QR &amp; Kotak Masukan</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="sec-h"><span class="sec-num">02</span><h2>Panduan Akun, Keamanan &amp; Pemasangan di Ponsel (HUMAS IAIHM)</h2></div>
+      <div class="grid-2">
+        <div class="info-card" style="border-top-color:#0B2945;">
+          <strong>A. Registrasi, Login &amp; Kelengkapan Profil</strong>
+          <ul>
+            <li>Buka web SIM-HUMAS lalu klik <strong>Masuk / Daftar Akun</strong> (mendukung login instan menggunakan <strong>Akun Google</strong>).</li>
+            <li>Pengguna baru melengkapi profil 1 kali: <strong>Status Pemohon</strong>, <strong>Organisasi / Prodi / Instansi</strong>, dan <strong>Nomor WhatsApp aktif</strong>.</li>
+            <li>Setelah tersimpan, Anda langsung masuk ke <strong>Portal Publik</strong> (tersedia <em>Tur Panduan</em> interaktif di layar).</li>
+            <li><strong>Keamanan Otomatis:</strong> Akun akan keluar otomatis (<em>auto-logout</em>) apabila tidak ada aktivitas selama <strong>15 menit</strong>.</li>
+          </ul>
+        </div>
+        <div class="info-card" style="border-top-color:#15803D;">
+          <strong>B. Pasang Sebagai Aplikasi di Layar HP (Android &amp; iOS)</strong>
+          <ul>
+            <li><strong>Android (Chrome / Edge):</strong> Buka web SIM-HUMAS → ketuk menu titik tiga (⋮) di kanan atas → pilih <strong>Tambahkan ke Layar Utama / Install App</strong>.</li>
+            <li><strong>iPhone / iPad (Safari):</strong> Buka web SIM-HUMAS → ketuk ikon <strong>Bagikan (Share)</strong> di bawah → pilih <strong>Tambah ke Layar Utama</strong>.</li>
+            <li>Ikon biru-putih <strong>HUMAS IAIHM</strong> akan tampil di beranda HP dan memperbarui data secara otomatis.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- HALAMAN 2: KATALOG LAYANAN & MATRIKS PERSYARATAN BERKAS -->
+      <div class="pb"></div>
+      <div class="sec-h" style="margin-top:0;"><span class="sec-num">03</span><h2>Katalog Layanan &amp; Matriks Persyaratan Berkas</h2></div>
+      <p style="margin:0 0 10px;color:#475569;font-size:11px;">Siapkan kelengkapan dokumen di bawah ini sebelum mengisi formulir pada menu <strong>Ajukan Layanan</strong> agar proses verifikasi berlangsung cepat:</p>
+      <table class="std">
+        <thead>
+          <tr>
+            <th class="c" style="width:5%;">No</th>
+            <th style="width:20%;">Jenis Layanan</th>
+            <th style="width:16%;">Akses Pemohon</th>
+            <th style="width:31%;">Persyaratan Dokumen / File</th>
+            <th style="width:28%;">Ketentuan &amp; Catatan Penting</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="c">1</td>
+            <td><strong>Peminjaman Ruangan</strong></td>
+            <td><span class="pill-ok">Semua Pintu</span></td>
+            <td><strong>Wajib:</strong> Surat Permohonan (<code>.pdf</code>)<br/><strong>Opsional:</strong> Rundown Acara (<code>.pdf</code>)</td>
+            <td>Dapat memilih <strong>lebih dari 1 ruangan</strong> sekaligus. Periksa <em>Kalender Ruang</em> dulu agar jadwal bebas bentrok.</td>
+          </tr>
+          <tr>
+            <td class="c">2</td>
+            <td><strong>Peminjaman Barang</strong></td>
+            <td><span class="pill-ok">Semua Pintu</span></td>
+            <td><strong>Wajib:</strong> Surat Permohonan (<code>.pdf</code>) berisi rincian barang &amp; jumlah unit</td>
+            <td>Cantumkan tanggal pinjam, tanggal kembali, serta penanggung jawab peralatan selama kegiatan berlangsung.</td>
+          </tr>
+          <tr>
+            <td class="c">3</td>
+            <td><strong>Laporan Kerusakan</strong></td>
+            <td><span class="pill-blue">Mahasiswa &amp; Dosen/Tendik</span></td>
+            <td><strong>Tanpa Surat Resmi</strong><br/>Pilih lokasi dari daftar ruangan kampus + unggah foto kondisi kerusakan</td>
+            <td>Laporan langsung masuk ke antrean papan perbaikan tim Sarpras untuk ditindaklanjuti secara terukur.</td>
+          </tr>
+          <tr>
+            <td class="c">4</td>
+            <td><strong>Permintaan Desain</strong></td>
+            <td><span class="pill-gold">Semua Pintu*</span><br/><small style="color:#64748B;">*sesuai status layanan</small></td>
+            <td><strong>Wajib:</strong> Surat Permohonan (<code>.pdf</code>) &amp; materi teks/spesifikasi ukuran desain</td>
+            <td>Ajukan minimal <strong>H-7</strong> sebelum tanggal pakai/publikasi agar tim Media memiliki waktu produksi &amp; revisi.</td>
+          </tr>
+          <tr>
+            <td class="c">5</td>
+            <td><strong>Publikasi Berita</strong></td>
+            <td><span class="pill-blue">Mahasiswa &amp; Dosen/Tendik</span></td>
+            <td><strong>Tanpa Surat Resmi</strong><br/><strong>Wajib:</strong> File Word rilis berita (<code>.docx</code>) + <strong>3 s.d. 5 foto kegiatan</strong><br/><strong>Opsional:</strong> PDF Rundown/TOR &amp; catatan</td>
+            <td>Pilih kanal publikasi (<em>Website / Instagram</em>). Draf disunting Kepala Unit sebelum tayang resmi di portal kampus.</td>
+          </tr>
+          <tr>
+            <td class="c">6</td>
+            <td><strong>Dokumentasi / Kerjasama Kegiatan</strong></td>
+            <td><span class="pill-ok">Semua Pintu</span></td>
+            <td><strong>Wajib:</strong> Surat Permohonan (<code>.pdf</code>) &amp; jadwal/rundown kegiatan</td>
+            <td>Isi waktu mulai–selesai dengan format <strong>24 jam</strong> (WIB) serta lokasi kegiatan secara tepat.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="note-box">
+        <strong>Ketentuan Unggah File &amp; Nomor Tiket:</strong>
+        <ul style="margin:4px 0 0;padding-left:18px;">
+          <li>Dokumen surat resmi dan rundown wajib berformat <strong>PDF (<code>.pdf</code>)</strong>, draf berita berformat <strong>Word (<code>.docx</code>)</strong>, dan foto berita berupa file gambar (<code>.jpg / .png</code>) sebanyak <strong>3 hingga 5 foto</strong> berkualitas jelas.</li>
+          <li>Setiap pengajuan yang berhasil dikirim otomatis memperoleh nomor tiket/registrasi resmi dengan format <code>0001/SH-KODE/ROMAWI/TAHUN</code> (contoh: <code>0001/SH-RNG/XII/${esc(yr)}</code> untuk Peminjaman Ruangan atau <code>0001/SH-BRT/XII/${esc(yr)}</code> untuk Publikasi Berita).</li>
+        </ul>
+      </div>
+
+      <!-- HALAMAN 3: BAGAN ALUR PENGAJUAN & FITUR PORTAL PUBLIK -->
+      <div class="pb"></div>
+      <div class="sec-h" style="margin-top:0;"><span class="sec-num">04</span><h2>Bagan Alur Pengajuan Layanan &amp; Notifikasi WhatsApp Otomatis</h2></div>
+      <div class="diagram-box">
+        ${pubFlowSvg}
+        <div class="diagram-cap">Gambar 1. Alur Layanan Satu Pintu Pemohon SIM-HUMAS dari Registrasi hingga Selesai</div>
+      </div>
+
+      <div class="sec-h"><span class="sec-num">05</span><h2>Panduan Menu Utama pada Portal Publik</h2></div>
+      <div class="grid-2">
+        <div class="info-card" style="border-top-color:#0B2945;">
+          <strong>1. Kalender Ruang &amp; Ketersediaan</strong>
+          <p>Menampilkan jadwal pemakaian ruangan kampus secara langsung. Gunakan menu ini sebelum mengajukan <em>Peminjaman Ruangan</em> agar slot hari &amp; jam yang dipilih dipastikan tersedia.</p>
+        </div>
+        <div class="info-card" style="border-top-color:#1D4ED8;">
+          <strong>2. Lacak Tiket &amp; Pengajuan Saya</strong>
+          <p>Menampilkan seluruh riwayat pengajuan akun Anda, tahapan progres, catatan keputusan petugas, tombol <strong>Unggah Revisi PDF</strong> (jika diminta revisi), serta tombol <strong>Unduh Surat Persetujuan Ber-QR</strong> saat sudah disetujui.</p>
+        </div>
+        <div class="info-card" style="border-top-color:#0F766E;">
+          <strong>3. Verifikasi QR Dokumen &amp; Inventaris</strong>
+          <p>Memindai QR Code pada Surat Persetujuan Layanan, Kartu Identitas Staf, Laporan KPI/SOP, maupun QR Ruangan (KIR) / Aset untuk memastikan keaslian dokumen resmi ${esc(kampusNama)}.</p>
+        </div>
+        <div class="info-card" style="border-top-color:#D97706;">
+          <strong>4. Kotak Masukan &amp; Notifikasi WA Otomatis</strong>
+          <p>Sampaikan saran, apresiasi, atau evaluasi melalui menu <em>Kotak Masukan</em>. Seluruh pembaruan status tiket (<strong>Diterima, Disetujui, Revisi, Dibatalkan, Selesai</strong>) otomatis dikirim ke WhatsApp Anda lengkap dengan tautan langsung.</p>
+        </div>
+      </div>
+
+      <!-- HALAMAN 4: KETENTUAN, FAQ & PENGESAHAN -->
+      <div class="pb"></div>
+      <div class="sec-h" style="margin-top:0;"><span class="sec-num">06</span><h2>Ketentuan Waktu Pengajuan &amp; Tata Tertib Pemohon</h2></div>
+      <div class="info-card" style="border-top-color:#0B2945;margin-bottom:13px;">
+        <ol style="margin:0;padding-left:18px;font-size:10.8px;color:#1E293B;line-height:1.55;">
+          <li><strong>Batas Waktu Pengajuan:</strong> Pengajuan <em>Peminjaman Ruangan, Peminjaman Barang, Dokumentasi/Kerjasama</em> dianjurkan dikirim minimal <strong>H-3</strong>, sedangkan <em>Permintaan Desain</em> minimal <strong>H-7</strong> sebelum kegiatan dilaksanakan.</li>
+          <li><strong>Keaktifan Nomor WhatsApp:</strong> Pemohon wajib memastikan nomor WhatsApp yang terdaftar di profil selalu aktif untuk menerima pemberitahuan persetujuan maupun catatan revisi.</li>
+          <li><strong>Tanggung Jawab Fasilitas:</strong> Peminjam ruangan dan barang (HMPS, UKM, DEMA, unit kampus, maupun mitra eksternal) wajib menjaga kebersihan, keamanan, dan mengembalikan sarana prasarana dalam kondisi utuh serta rapi setelah acara selesai.</li>
+          <li><strong>Pengiriman Materi Berita:</strong> Untuk pengajuan <em>Publikasi Berita</em> pasca-kegiatan, naskah Word (<code>.docx</code>) dan 3–5 foto asli diharapkan dikirim maksimal <strong>H+1 pagi</strong> agar dapat segera disunting dan diterbitkan.</li>
+        </ol>
+      </div>
+
+      <div class="sec-h"><span class="sec-num">07</span><h2>Tanya Jawab Singkat (FAQ Pemohon)</h2></div>
+      <div class="faq-item">
+        <strong>1. Bagaimana jika status pengajuan saya berubah menjadi "Revisi"?</strong>
+        <p>Buka menu <strong>Lacak Tiket / Pengajuan Saya</strong>, baca catatan dari petugas pada tiket terkait, lalu unggah file PDF perbaikan langsung pada tiket yang sama. Anda tidak perlu membuat pengajuan baru.</p>
+      </div>
+      <div class="faq-item">
+        <strong>2. Apakah saya perlu mencetak atau membawa surat fisik ke kantor?</strong>
+        <p>Tidak perlu. Setelah status berubah menjadi <strong>Disetujui</strong>, cukup unduh dan tunjukkan <strong>Surat Persetujuan Digital / QR Tiket</strong> dari ponsel Anda saat akan menggunakan ruangan atau mengambil peralatan.</p>
+      </div>
+      <div class="faq-item">
+        <strong>3. Bagaimana jika saya lupa nomor tiket pengajuan saya?</strong>
+        <p>Masuk ke akun Anda lalu buka menu <strong>Pengajuan Saya</strong> — seluruh daftar pengajuan beserta status terbarunya tersimpan otomatis di sana, atau cek kembali pesan WhatsApp konfirmasi dari SIM-HUMAS.</p>
+      </div>
+
+      <div class="sec-h"><span class="sec-num">08</span><h2>Lembar Pengesahan Pedoman Publik</h2></div>
+      <p style="margin:0 0 12px;color:#334155;font-size:11px;">Pedoman Penggunaan Portal Layanan Publik SIM-HUMAS ini ditetapkan sebagai acuan resmi bagi seluruh sivitas akademika dan mitra eksternal ${esc(kampusNama)} dalam memanfaatkan layanan Unit Media, Humas &amp; Sarana Prasarana.</p>
+
+      <div class="sign-wrap">
+        <div class="sign-cols">
+          <div class="ttd-box">
+            <div>Ditetapkan oleh,</div>
+            <div style="margin-top:2px;font-weight:700;">Kepala Unit Media, Humas &amp; Sarpras</div>
+            <div class="ttd-qr">${ttdQrSvg}</div>
+            <div style="font-weight:700;text-decoration:underline;">${esc(kepalaNama)}</div>
+          </div>
+          <div class="ttd-box">
+            <div>Malang, ${esc(tglCetak)} • Mengetahui,</div>
+            <div style="margin-top:2px;font-weight:700;">Wakil Rektor II</div>
+            <div class="ttd-qr">${warekQrSvg}</div>
+            <div style="font-weight:700;text-decoration:underline;">Edy Hayatullah, S.P., M.M.</div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+    return { titleLabel: 'PEDOMAN PENGGUNAAN PORTAL PUBLIK SIM-HUMAS — ' + kampusNama, styles, bodyHtml, pedCode, pedNomor, fullQrSvg };
+  };
+
+  window.Views.downloadPedomanPublikPdf = function () {
+    const rep = Views.buildPedomanPublikData();
+    const w = window.open('', '_blank', 'width=980,height=780');
+    if (!w) return App.toast('Izinkan pop-up browser untuk mengunduh PDF Pedoman Publik.', 'warn');
+    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>${esc(rep.titleLabel)}</title>
+      <style>
+        @page{size:A4 portrait;margin:0;}
+        html,body{margin:0;padding:0;background:#fff;}
+        .print-shell{width:100%;border-collapse:collapse;}
+        .print-shell thead td{height:10mm;padding:0;border:none;}
+        .print-shell tfoot td{height:21mm;padding:0;border:none;}
+        .print-shell tbody td.print-body{padding:0 13mm;border:none;vertical-align:top;}
+        .print-fixed-qr{position:fixed;bottom:6mm;left:13mm;z-index:99;display:flex;align-items:center;gap:6px;background:#fff;}
+        .print-fixed-qr span{font-size:8.5px;color:#475569;font-family:Inter,Arial,sans-serif;line-height:1.25;}
+        ${rep.styles}
+        @media screen{body{padding:12px 0;} .print-fixed-qr{display:none;}}
+        @media print{.print-fixed-qr{display:flex;} .hero-banner,.sec-num,.pill-ok,.pill-blue,.pill-gold,.info-card,.note-box,.diagram-box,.faq-item,table.std th,table.meta-table td.lbl{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
+      </style></head><body>
+      <div class="print-fixed-qr" title="Scan QR untuk membuka Pedoman Publik lengkap">
+        ${rep.fullQrSvg}
+        <span><strong style="color:#0B2945;display:block;">${esc(rep.pedNomor)}</strong>Scan QR untuk salinan digital</span>
       </div>
       <table class="print-shell">
         <thead><tr><td></td></tr></thead>
