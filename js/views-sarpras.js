@@ -2511,34 +2511,74 @@ window.Views = window.Views || {};
     }, 0);
   };
 
+  function getAvailableLokasiOptions(currentVal) {
+    const set = {};
+    const out = [];
+    function pushLoc(v) {
+      const s = String(v || '').trim();
+      if (!s) return;
+      const k = s.toLowerCase();
+      if (!set[k]) { set[k] = true; out.push(s); }
+    }
+    (Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan').forEach(r => pushLoc(r.nama));
+    (Store.data.inventaris || []).forEach(a => pushLoc(a.lokasi));
+    pushLoc('Kantor Sarpras');
+    if (currentVal) pushLoc(currentVal);
+    return out;
+  }
+
+  window.Views.syncFasilitasModalFields = function (prefix, currentLokasi) {
+    const jEl = document.getElementById(prefix + 'Jenis');
+    const lntWrap = document.getElementById(prefix + 'LantaiWrap');
+    const lntEl = document.getElementById(prefix + 'Lantai');
+    const gdgSlot = document.getElementById(prefix + 'GedungSlot');
+    const gdgLbl = document.getElementById(prefix + 'GedungLbl');
+    if (!jEl || !gdgSlot) return;
+    const isPeralatan = jEl.value !== 'Ruangan';
+    if (lntWrap) lntWrap.style.display = isPeralatan ? 'none' : '';
+    if (lntEl) lntEl.required = !isPeralatan;
+    if (gdgLbl) gdgLbl.textContent = isPeralatan ? 'Lokasi / Ruangan Penempatan *' : 'Gedung *';
+    const curEl = document.getElementById(prefix + 'Gedung');
+    const curVal = currentLokasi !== undefined ? currentLokasi : (curEl ? curEl.value : '');
+    if (isPeralatan) {
+      const opts = getAvailableLokasiOptions(curVal);
+      gdgSlot.innerHTML = `<select class="select" id="${prefix}Gedung" required>${opts.map(o => `<option value="${esc(o)}" ${o === curVal ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+    } else {
+      const val = curVal || 'Gedung Utama';
+      gdgSlot.innerHTML = `<input class="input" id="${prefix}Gedung" list="fasGedungList" required value="${esc(val)}" placeholder="Gedung Utama"/><datalist id="fasGedungList"><option value="Gedung Utama"/><option value="Gedung Rektorat"/><option value="Gedung Kuliah A"/><option value="Gedung Kuliah B"/><option value="Pusat Mahasiswa"/></datalist>`;
+    }
+  };
+
   window.Views.openAddFasilitasModal = function (defaultJenis) {
     const j = defaultJenis || 'Ruangan';
     App.openModal('Tambah Ruangan / Fasilitas Baru', `
       <form id="frmFas" onsubmit="Views.saveNewFasilitas(event)">
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="fasJenis" required><option value="Ruangan" ${j === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${j === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
+          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="fasJenis" required onchange="Views.syncFasilitasModalFields('fas')"><option value="Ruangan" ${j === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${j === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
           <div class="form-group"><label class="form-label">Status *</label><select class="select" id="fasStatus"><option value="Tersedia">Tersedia</option><option value="Pemeliharaan">Pemeliharaan</option></select></div>
         </div>
         <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas * <small style="color:var(--text-muted);font-weight:400;">(Otomatis HURUF BESAR)</small></label><input class="input" id="fasNama" required placeholder="Contoh: RUANG KELAS 102 / MIKROFON NIRKABEL" style="text-transform:uppercase;"/></div>
         <div class="grid grid-3">
-          <div class="form-group"><label class="form-label">Gedung *</label><input class="input" id="fasGedung" list="fasGedungList" required value="Gedung Utama" placeholder="Gedung Utama"/><datalist id="fasGedungList"><option value="Gedung Utama"/><option value="Gedung Rektorat"/><option value="Gedung Kuliah A"/><option value="Gedung Kuliah B"/><option value="Pusat Mahasiswa"/></datalist></div>
-          <div class="form-group"><label class="form-label">Lantai *</label><select class="select" id="fasLantai" required><option value="Lantai 1">Lantai 1</option><option value="Lantai 2">Lantai 2</option><option value="Lantai 3">Lantai 3</option><option value="Halaman / Luar Gedung">Halaman / Luar Gedung</option></select></div>
+          <div class="form-group"><label class="form-label" id="fasGedungLbl">Gedung *</label><div id="fasGedungSlot"></div></div>
+          <div class="form-group" id="fasLantaiWrap"><label class="form-label">Lantai *</label><select class="select" id="fasLantai" required><option value="Lantai 1">Lantai 1</option><option value="Lantai 2">Lantai 2</option><option value="Lantai 3">Lantai 3</option><option value="Halaman / Luar Gedung">Halaman / Luar Gedung</option></select></div>
           <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit <small style="color:var(--text-muted);font-weight:400;">(Opsional)</small></label><input type="number" class="input" id="fasKap" placeholder="Opsional (mis: 30)" min="0"/></div>
         </div>
       </form>
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmFas').requestSubmit()">Simpan</button>`);
+    Views.syncFasilitasModalFields('fas', j === 'Ruangan' ? 'Gedung Utama' : '');
   };
 
   window.Views.saveNewFasilitas = function (e) {
     e.preventDefault();
+    const jenis = document.getElementById('fasJenis').value;
     const gdg = document.getElementById('fasGedung').value.trim();
-    const lnt = document.getElementById('fasLantai').value;
+    const lnt = jenis === 'Ruangan' ? document.getElementById('fasLantai').value : '';
     const rawKap = String(document.getElementById('fasKap').value || '').trim();
     const kapVal = rawKap === '' ? 0 : Math.max(0, Number(rawKap) || 0);
     const item = {
       id: 'FAS-' + Date.now().toString().slice(-5),
       nama: document.getElementById('fasNama').value.trim().toUpperCase(),
-      jenis: document.getElementById('fasJenis').value,
+      jenis: jenis,
       lokasi: [gdg, lnt].filter(Boolean).join(' • '),
       kapasitas: kapVal,
       jumlah_unit: kapVal,
@@ -2563,35 +2603,39 @@ window.Views = window.Views || {};
     const rawLok = String(f.lokasi || '');
     const lntMatch = rawLok.match(/(?:lantai|lt\.?)\s*([123])/i);
     const curLnt = lntMatch ? ('Lantai ' + lntMatch[1]) : (/halaman|luar/i.test(rawLok) ? 'Halaman / Luar Gedung' : 'Lantai 1');
-    const curGdg = rawLok.replace(/\s*[•\-]?\s*(?:lantai|lt\.?)\s*[123]/i, '').replace(/\s*[•\-]?\s*Halaman \/ Luar Gedung/i, '').trim() || 'Gedung Utama';
+    const curGdg = f.jenis === 'Ruangan'
+      ? (rawLok.replace(/\s*[•\-]?\s*(?:lantai|lt\.?)\s*[123]/i, '').replace(/\s*[•\-]?\s*Halaman \/ Luar Gedung/i, '').trim() || 'Gedung Utama')
+      : rawLok.trim();
     App.openModal('Edit Ruangan / Fasilitas — ' + f.nama, `
       <form id="frmEditFas" onsubmit="Views.saveEditedFasilitas(event, '${esc(f.id)}')">
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="edFasJenis" required><option value="Ruangan" ${f.jenis === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${f.jenis === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
+          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="edFasJenis" required onchange="Views.syncFasilitasModalFields('edFas')"><option value="Ruangan" ${f.jenis === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${f.jenis !== 'Ruangan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
           <div class="form-group"><label class="form-label">Status *</label><select class="select" id="edFasStatus"><option value="Tersedia" ${f.status === 'Tersedia' || f.status === 'Aktif' ? 'selected' : ''}>Tersedia</option><option value="Pemeliharaan" ${f.status === 'Pemeliharaan' ? 'selected' : ''}>Pemeliharaan</option></select></div>
         </div>
         <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas * <small style="color:var(--text-muted);font-weight:400;">(Otomatis HURUF BESAR)</small></label><input class="input" id="edFasNama" required value="${esc(String(f.nama || '').toUpperCase())}" style="text-transform:uppercase;"/></div>
         <div class="grid grid-3">
-          <div class="form-group"><label class="form-label">Gedung *</label><input class="input" id="edFasGedung" list="fasGedungList" required value="${esc(curGdg)}"/><datalist id="fasGedungList"><option value="Gedung Utama"/><option value="Gedung Rektorat"/><option value="Gedung Kuliah A"/><option value="Gedung Kuliah B"/><option value="Pusat Mahasiswa"/></datalist></div>
-          <div class="form-group"><label class="form-label">Lantai *</label><select class="select" id="edFasLantai" required>${['Lantai 1', 'Lantai 2', 'Lantai 3', 'Halaman / Luar Gedung'].map(l => `<option value="${l}" ${curLnt === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label" id="edFasGedungLbl">Gedung *</label><div id="edFasGedungSlot"></div></div>
+          <div class="form-group" id="edFasLantaiWrap"><label class="form-label">Lantai *</label><select class="select" id="edFasLantai" required>${['Lantai 1', 'Lantai 2', 'Lantai 3', 'Halaman / Luar Gedung'].map(l => `<option value="${l}" ${curLnt === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
           <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit <small style="color:var(--text-muted);font-weight:400;">(Opsional)</small></label><input type="number" class="input" id="edFasKap" placeholder="Opsional" value="${(f.kapasitas || f.jumlah_unit) ? Number(f.kapasitas || f.jumlah_unit) : ''}" min="0"/></div>
         </div>
       </form>
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmEditFas').requestSubmit()">Simpan Perubahan</button>`);
+    Views.syncFasilitasModalFields('edFas', curGdg);
   };
 
   window.Views.saveEditedFasilitas = function (e, id) {
     e.preventDefault();
     const oldItem = (Store.data.fasilitas || []).find(function (x) { return x.id === id; });
     const oldNama = oldItem ? oldItem.nama : '';
+    const jenis = document.getElementById('edFasJenis').value;
     const rawEdKap = String(document.getElementById('edFasKap').value || '').trim();
     const kap = rawEdKap === '' ? 0 : Math.max(0, Number(rawEdKap) || 0);
     const gdg = document.getElementById('edFasGedung').value.trim();
-    const lnt = document.getElementById('edFasLantai').value;
+    const lnt = jenis === 'Ruangan' ? document.getElementById('edFasLantai').value : '';
     const patch = {
       id: id,
       nama: document.getElementById('edFasNama').value.trim().toUpperCase(),
-      jenis: document.getElementById('edFasJenis').value,
+      jenis: jenis,
       lokasi: [gdg, lnt].filter(Boolean).join(' • '),
       kapasitas: kap,
       jumlah_unit: kap,

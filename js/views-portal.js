@@ -959,6 +959,7 @@ window.Views = window.Views || {};
       }
     }
 
+    _selectedRoomToolsState = [];
     const besok = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
     const lusa = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
     const ruangList = Store.data.fasilitas.filter(f => f.jenis === 'Ruangan');
@@ -1024,23 +1025,12 @@ window.Views = window.Views || {};
         </div>
         <div id="roomAvailabilityAlert" style="font-size:12.5px;font-weight:600;margin-top:4px;"></div>
         <div class="form-group" style="margin-top:12px;margin-bottom:4px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-            <label class="form-label" style="margin:0;">Tambahan Peminjaman Alat (Opsional) <small style="font-weight:500;color:var(--text-muted);">(Sekaligus pinjam alat tanpa buat tiket terpisah)</small></label>
+          <label class="form-label" style="margin-bottom:6px;">Tambahan Peminjaman Alat (Opsional) <small style="font-weight:500;color:var(--text-muted);">(Ketik nama alat, nanti muncul pilihan yang mirip)</small></label>
+          <div style="position:relative;">
+            <input type="search" class="input" id="tkToolSearch" placeholder="Ketik nama alat (mis: kamera, proyektor, mic, sound)..." oninput="Views.onToolSearchInput()" onfocus="Views.onToolSearchInput()" autocomplete="off" />
+            <div id="tkToolSuggestions" style="display:none;margin-top:6px;max-height:190px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;background:var(--bg-surface);box-shadow:var(--shadow-sm);"></div>
           </div>
-          <div id="tkRoomToolsBox" style="max-height:170px;overflow-y:auto;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--bg-surface);display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;">
-            ${barangList.map(b => `
-              <div class="tk-tool-item" data-tool="${esc(b.nama)}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-subtle);font-size:12.5px;">
-                <label style="display:flex;align-items:center;gap:8px;min-width:0;cursor:pointer;flex:1;">
-                  <input type="checkbox" name="tkToolChk" value="${esc(b.nama)}" onchange="Views.liveCheckRoom()" style="width:15px;height:15px;accent-color:var(--navy);flex-shrink:0;cursor:pointer;" />
-                  <span style="min-width:0;line-height:1.25;">
-                    <strong style="display:block;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(b.nama)}</strong>
-                    <small class="tk-tool-stock" style="color:var(--text-muted);font-size:11px;">Stok: ${esc(b.layak_pakai ?? b.kapasitas ?? 1)}</small>
-                  </span>
-                </label>
-                <input type="number" min="1" max="${Math.max(1, Number(b.layak_pakai ?? b.kapasitas ?? 1))}" value="1" class="input tk-tool-qty" onchange="Views.liveCheckRoom()" style="width:54px;height:30px;padding:0 6px;font-size:12px;text-align:center;" title="Jumlah unit" />
-              </div>
-            `).join('') || '<small style="color:var(--text-muted);padding:6px;">Belum ada daftar peralatan.</small>'}
-          </div>
+          <div id="tkSelectedToolsList" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;"></div>
         </div>
       `;
       Views.liveCheckRoom();
@@ -1373,16 +1363,149 @@ window.Views = window.Views || {};
     return { total: total, used: used, remaining: Math.max(0, total - used), holders: holders };
   };
 
-  Views.getSelectedRoomTools = function () {
-    const out = [];
-    document.querySelectorAll('#tkRoomToolsBox .tk-tool-item').forEach(function (row) {
-      const chk = row.querySelector('input[name="tkToolChk"]');
-      const qtyEl = row.querySelector('.tk-tool-qty');
-      if (chk && chk.checked) {
-        out.push({ nama: chk.value, qty: Math.max(1, Number(qtyEl ? qtyEl.value : 1) || 1) });
+  function toolSimilarityScore(query, target) {
+    const q = String(query || '').trim().toLowerCase();
+    const t = String(target || '').trim().toLowerCase();
+    if (!q) return 0.5;
+    if (t === q) return 100;
+    if (t.indexOf(q) === 0) return 90;
+    if (t.indexOf(q) > -1) return 80;
+    const qWords = q.split(/\s+/).filter(Boolean);
+    const tWords = t.split(/\s+/).filter(Boolean);
+    let wordHits = 0;
+    qWords.forEach(qw => { if (tWords.some(tw => tw.indexOf(qw) > -1 || qw.indexOf(tw) > -1)) wordHits++; });
+    if (wordHits > 0) return 60 + (wordHits / qWords.length) * 15;
+    // Character bigram (Dice) similarity for typos/partial similarity
+    function bigrams(s) {
+      const arr = [];
+      for (let i = 0; i < s.length - 1; i++) arr.push(s.slice(i, i + 2));
+      return arr;
+    }
+    function wordDice(a, b) {
+      const ba = bigrams(a), bb = bigrams(b);
+      if (!ba.length || !bb.length) return 0;
+      let m = 0;
+      const used = {};
+      ba.forEach(bg => {
+        for (let j = 0; j < bb.length; j++) {
+          if (!used[j] && bb[j] === bg) { used[j] = true; m++; break; }
+        }
+      });
+      return (2 * m) / (ba.length + bb.length);
+    }
+    let bestDice = wordDice(q, t);
+    tWords.forEach(tw => {
+      qWords.forEach(qw => {
+        const d = wordDice(qw, tw);
+        if (d > bestDice) bestDice = d;
+      });
+    });
+    return bestDice >= 0.25 ? Math.round(bestDice * 55) : 0;
+  }
+
+  function getAllToolCatalog() {
+    const map = {};
+    (Store.data.fasilitas || []).filter(f => f.jenis !== 'Ruangan').forEach(f => {
+      const key = String(f.nama || '').trim().toLowerCase();
+      if (!key) return;
+      map[key] = { nama: f.nama, lokasi: f.lokasi || 'Sarpras', total: Math.max(0, Number(f.layak_pakai ?? f.kapasitas ?? f.jumlah_unit ?? 1)) };
+    });
+    (Store.data.inventaris || []).forEach(a => {
+      const nm = String(a.nama || '').trim();
+      const key = nm.toLowerCase();
+      if (!key || /rusak berat/i.test(a.kondisi || '')) return;
+      if (!map[key]) {
+        map[key] = { nama: nm, lokasi: a.lokasi || 'Inventaris', total: Math.max(1, Number(a.jumlah || 1)) };
       }
     });
-    return out;
+    return Object.keys(map).map(k => map[k]);
+  }
+
+  let _selectedRoomToolsState = [];
+
+  Views.onToolSearchInput = function () {
+    const inp = document.getElementById('tkToolSearch');
+    const sugBox = document.getElementById('tkToolSuggestions');
+    if (!inp || !sugBox) return;
+    const q = inp.value.trim();
+    const tgl = document.getElementById('tkTarget')?.value || new Date().toISOString().slice(0, 10);
+    const catalog = getAllToolCatalog();
+    if (!q && !catalog.length) { sugBox.style.display = 'none'; return; }
+    const scored = catalog.map(it => ({
+      it: it,
+      score: q ? toolSimilarityScore(q, it.nama + ' ' + it.lokasi) : 1
+    })).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 8);
+
+    if (!scored.length) {
+      sugBox.style.display = 'block';
+      sugBox.innerHTML = `<div style="padding:10px 12px;font-size:12.5px;color:var(--text-muted);">Tidak ditemukan alat yang mirip dengan "<strong>${esc(q)}</strong>".</div>`;
+      return;
+    }
+    sugBox.style.display = 'block';
+    sugBox.innerHTML = scored.map(s => {
+      const info = Views.getEquipmentUsageForDate(s.it.nama, tgl, tgl);
+      const already = _selectedRoomToolsState.some(x => x.nama.toLowerCase() === s.it.nama.toLowerCase());
+      const disabled = info.remaining <= 0 || already;
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border-light);">
+          <div style="min-width:0;">
+            <strong style="display:block;font-size:13px;color:var(--text-primary);">${esc(s.it.nama)}</strong>
+            <small style="color:${info.remaining > 0 ? 'var(--text-muted)' : 'var(--err-text)'};font-size:11.5px;">${esc(s.it.lokasi)} • ${info.remaining > 0 ? ('Sisa: ' + info.remaining + '/' + info.total + ' unit') : ('Habis di tanggal ini (0/' + info.total + ')')}</small>
+          </div>
+          <button type="button" class="btn ${already ? 'btn-outline' : 'btn-navy'} btn-xs" ${disabled ? 'disabled' : ''} onclick="Views.addRoomTool('${esc(s.it.nama)}')">${already ? 'Dipilih' : (info.remaining <= 0 ? 'Habis' : '+ Pilih')}</button>
+        </div>
+      `;
+    }).join('');
+  };
+
+  Views.addRoomTool = function (nama) {
+    if (!_selectedRoomToolsState.some(x => x.nama.toLowerCase() === String(nama).toLowerCase())) {
+      _selectedRoomToolsState.push({ nama: nama, qty: 1 });
+    }
+    const inp = document.getElementById('tkToolSearch');
+    const sugBox = document.getElementById('tkToolSuggestions');
+    if (inp) inp.value = '';
+    if (sugBox) sugBox.style.display = 'none';
+    Views.renderSelectedRoomTools();
+    Views.liveCheckRoom();
+  };
+
+  Views.removeRoomTool = function (nama) {
+    _selectedRoomToolsState = _selectedRoomToolsState.filter(x => x.nama !== nama);
+    Views.renderSelectedRoomTools();
+    Views.liveCheckRoom();
+  };
+
+  Views.setRoomToolQty = function (nama, qty) {
+    const it = _selectedRoomToolsState.find(x => x.nama === nama);
+    if (it) it.qty = Math.max(1, Number(qty) || 1);
+    Views.liveCheckRoom();
+  };
+
+  Views.renderSelectedRoomTools = function () {
+    const listEl = document.getElementById('tkSelectedToolsList');
+    if (!listEl) return;
+    const tgl = document.getElementById('tkTarget')?.value || '';
+    listEl.innerHTML = _selectedRoomToolsState.map(tl => {
+      const info = Views.getEquipmentUsageForDate(tl.nama, tgl, tgl);
+      const over = tl.qty > info.remaining;
+      return `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;border:1px solid ${over ? '#fca5a5' : 'var(--border-light)'};background:${over ? 'var(--err-bg,#fee2e2)' : 'var(--bg-subtle)'};">
+          <div style="min-width:0;flex:1;">
+            <strong style="display:block;font-size:12.5px;color:var(--text-primary);">${esc(tl.nama)}</strong>
+            <small style="font-size:11px;color:${over ? 'var(--err-text)' : 'var(--text-muted)'};">${over ? ('Melebihi sisa stok! Tersedia ' + info.remaining + ' unit') : ('Sisa tersedia: ' + info.remaining + '/' + info.total + ' unit')}</small>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <input type="number" min="1" max="${Math.max(1, info.remaining)}" value="${tl.qty}" class="input" onchange="Views.setRoomToolQty('${esc(tl.nama)}', this.value)" style="width:58px;height:30px;padding:0 6px;font-size:12px;text-align:center;" />
+            <button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.removeRoomTool('${esc(tl.nama)}')">×</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  };
+
+  Views.getSelectedRoomTools = function () {
+    return _selectedRoomToolsState.slice();
   };
 
   Views.liveCheckBarang = function () {
@@ -1417,32 +1540,19 @@ window.Views = window.Views || {};
     const jmSelesai = document.getElementById('tkJamSelesai')?.value || '';
     const slot = (jmMulai && jmSelesai) ? (jmMulai + ' - ' + jmSelesai) : (document.getElementById('tkSlotJam')?.value || '');
 
-    // Update live stock badge for optional bundled equipment on the selected date
+    // Update live stock badge for selected bundled equipment on the selected date
     const toolConflicts = [];
-    document.querySelectorAll('#tkRoomToolsBox .tk-tool-item').forEach(function (row) {
-      const nama = row.getAttribute('data-tool') || '';
-      const chk = row.querySelector('input[name="tkToolChk"]');
-      const qtyEl = row.querySelector('.tk-tool-qty');
-      const stEl = row.querySelector('.tk-tool-stock');
-      const info = Views.getEquipmentUsageForDate(nama, tgl, tgl);
-      if (qtyEl) qtyEl.max = Math.max(1, info.remaining);
-      if (stEl) {
-        stEl.innerHTML = info.remaining > 0
-          ? `Sisa: <strong>${info.remaining}</strong>/${info.total} unit`
-          : `<span style="color:var(--err-text);font-weight:700;">Habis di tgl ini (0/${info.total})</span>`;
-      }
-      if (chk) {
-        if (info.remaining <= 0) {
-          chk.checked = false;
-          chk.disabled = true;
-        } else {
-          chk.disabled = false;
-          if (chk.checked && Number(qtyEl?.value || 1) > info.remaining) {
-            toolConflicts.push(nama + ' (sisa ' + info.remaining + ' unit)');
-          }
+    if (document.getElementById('tkSelectedToolsList')) {
+      Views.renderSelectedRoomTools();
+      _selectedRoomToolsState.forEach(function (tl) {
+        const info = Views.getEquipmentUsageForDate(tl.nama, tgl, tgl);
+        if (info.remaining < tl.qty) {
+          toolConflicts.push(tl.nama + ' (sisa ' + info.remaining + ' unit)');
         }
-      }
-    });
+      });
+    }
+    const sugBox = document.getElementById('tkToolSuggestions');
+    if (sugBox && sugBox.style.display !== 'none') Views.onToolSearchInput();
 
     if (!box) return;
     if (!selectedRooms.length) {
