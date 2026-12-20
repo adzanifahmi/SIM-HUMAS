@@ -5054,12 +5054,16 @@
   // 9. HUMAS CENTER DASHBOARD (Tetap Utuh)
   // ==========================================================================
   let _humasTab = 'berita';
+  let _humasBeritaPage = 1;
 
   window.Views.humas = function () {
     const d = Store.data;
     const beritaList = d.berita || [];
     const terbitCnt = beritaList.filter(b => b.status === 'Terbit').length;
     const drafCnt = beritaList.filter(b => b.status !== 'Terbit').length;
+    const curYm = new Date().toISOString().slice(0, 7);
+    const curMonthLbl = new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    const terbitBulanIni = beritaList.filter(b => b.status === 'Terbit' && String(resolveBeritaDate(b)).startsWith(curYm)).length;
     const tiketList = d.tiket || [];
     const pubTiket = tiketList.filter(t => /Publikasi|Berita/i.test(t.jenis_layanan || ''));
     const pubDone = pubTiket.filter(t => t.status === 'Disetujui' || t.status === 'Selesai').length;
@@ -5088,7 +5092,7 @@
 
         <div class="grid grid-4 mb-24">
           <div class="card stat-card"><span class="stat-label">Monitoring Pemberitaan</span><div class="stat-val tabular">${beritaList.length}</div><span class="pill ${beritaList.length ? 'pill-ok' : 'pill-info'}">${terbitCnt} Terbit • ${drafCnt} Draf</span></div>
-          <div class="card stat-card"><span class="stat-label">Press Release Terbit</span><div class="stat-val tabular">${terbitCnt}</div><span class="pill pill-info">${drafCnt} Menunggu Terbit</span></div>
+          <div class="card stat-card"><span class="stat-label">Terbit Bulan Ini</span><div class="stat-val tabular">${terbitBulanIni}</div><span class="pill ${drafCnt ? 'pill-warn' : 'pill-info'}">${drafCnt ? (drafCnt + ' Draf Menunggu') : esc(curMonthLbl)}</span></div>
           <div class="card stat-card"><span class="stat-label">Permintaan Publikasi</span><div class="stat-val tabular">${pubTiket.length}</div><span class="pill ${pubWait ? 'pill-warn' : (pubDone ? 'pill-ok' : 'pill-info')}">${pubDone} Selesai • ${pubWait} Menunggu</span></div>
           <div class="card stat-card"><span class="stat-label">Dokumentasi &amp; Mitra</span><div class="stat-val tabular">${docTiket.length}</div><span class="pill ${docWait ? 'pill-warn' : (docDone ? 'pill-ok' : 'pill-info')}">${docDone} Selesai • ${docWait} Menunggu</span></div>
         </div>
@@ -5186,26 +5190,48 @@
               </div>
             </div>
           ` : ''}
-          <div class="grid grid-3">
-            ${d.berita.slice().sort((a, b) => String(resolveBeritaDate(b)).localeCompare(String(resolveBeritaDate(a)))).map(b => `
-              <div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
-                <div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                    ${pill(b.status)}
-                    <div style="display:flex;align-items:center;gap:6px;"><small style="color:var(--text-muted);">${esc(resolveBeritaDate(b))}</small>${Store.canDelete() ? `<button type="button" class="btn btn-danger-outline btn-xs" style="padding:2px 7px;line-height:1;" title="Hapus Berita" onclick="Views.deleteBerita('${esc(b.id)}')">×</button>` : ''}</div>
+          ${(() => {
+            const sortedBerita = (d.berita || []).slice().sort((a, b) => String(resolveBeritaDate(b)).localeCompare(String(resolveBeritaDate(a))));
+            const perPage = 6;
+            const totalPages = Math.max(1, Math.ceil(sortedBerita.length / perPage));
+            const curPage = Math.min(totalPages, Math.max(1, _humasBeritaPage));
+            const pagedBerita = sortedBerita.slice((curPage - 1) * perPage, curPage * perPage);
+            return `
+              <div class="grid grid-3">
+                ${pagedBerita.map(b => `
+                  <div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+                    <div>
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                        ${pill(b.status)}
+                        <div style="display:flex;align-items:center;gap:6px;"><small style="color:var(--text-muted);">${esc(resolveBeritaDate(b))}</small>${Store.canDelete() ? `<button type="button" class="btn btn-danger-outline btn-xs" style="padding:2px 7px;line-height:1;" title="Hapus Berita" onclick="Views.deleteBerita('${esc(b.id)}')">×</button>` : ''}</div>
+                      </div>
+                      <h3 style="margin:0 0 8px;font-size:15.5px;line-height:1.35;">${esc(b.judul)}</h3>
+                      <p style="margin:0;font-size:13px;color:var(--text-secondary);line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">${esc(b.ringkasan)}</p>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
+                      <small style="color:var(--text-muted);">${b.media_mengutip ? b.media_mengutip + ' Media Mengutip' : 'Unit: ' + esc(b.unit)}</small>
+                      ${b.status !== 'Terbit'
+                        ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.publishBerita('${esc(b.id)}')">Tinjau &amp; Terbitkan</button>`
+                        : `<span class="pill pill-ok">Sudah Terbit</span>`}
+                    </div>
                   </div>
-                  <h3 style="margin:0 0 8px;font-size:16px;">${esc(b.judul)}</h3>
-                  <p style="margin:0;font-size:13px;color:var(--text-secondary);">${esc(b.ringkasan)}</p>
-                </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
-                  <small style="color:var(--text-muted);">${b.media_mengutip ? b.media_mengutip + ' Media Mengutip' : 'Unit: ' + esc(b.unit)}</small>
-                  ${b.status !== 'Terbit'
-                    ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.publishBerita('${esc(b.id)}')">Tinjau &amp; Terbitkan</button>`
-                    : `<span class="pill pill-ok">Sudah Terbit</span>`}
-                </div>
+                `).join('') || '<div class="card" style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:24px;">Belum ada berita atau press release.</div>'}
               </div>
-            `).join('')}
-          </div>
+              ${totalPages > 1 ? `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;">
+                  <small style="color:var(--text-muted);">Menampilkan ${(curPage - 1) * perPage + 1}–${Math.min(curPage * perPage, sortedBerita.length)} dari ${sortedBerita.length} berita</small>
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                    <button type="button" class="btn btn-outline btn-xs" ${curPage <= 1 ? 'disabled' : ''} onclick="Views.setHumasBeritaPage(${curPage - 1})">‹</button>
+                    ${Array.from({ length: totalPages }, (_, idx) => {
+                      const p = idx + 1;
+                      return `<button type="button" class="btn ${p === curPage ? 'btn-navy' : 'btn-outline'} btn-xs" onclick="Views.setHumasBeritaPage(${p})">${p}</button>`;
+                    }).join('')}
+                    <button type="button" class="btn btn-outline btn-xs" ${curPage >= totalPages ? 'disabled' : ''} onclick="Views.setHumasBeritaPage(${curPage + 1})">›</button>
+                  </div>
+                </div>
+              ` : ''}
+            `;
+          })()}
         ` : _humasTab === 'kontak' ? `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
             <strong style="font-size:14px;">Daftar Kontak Media, Jurnalis &amp; Mitra</strong>
@@ -5257,6 +5283,7 @@
   };
 
   window.Views.setHumasTab = function (t) { _humasTab = t; App.rerenderActive(); };
+  window.Views.setHumasBeritaPage = function (p) { _humasBeritaPage = Math.max(1, Number(p) || 1); App.rerenderActive(); };
   window.Views.markBeritaTiketDone = function (noTiket) {
     const cat = 'Berita telah selesai dipublikasikan oleh tim Humas & Media.';
     Store.mutate(function (s) {
@@ -5359,11 +5386,14 @@
           <input type="url" class="input" id="brUrl" required placeholder="https://kampus.ac.id/berita/..."/>
           <small style="color:var(--text-muted);display:block;margin-top:4px;">Masukkan link berita — gambar thumbnail, judul, dan ringkasan akan diambil otomatis.</small>
         </div>
-        <div class="form-group"><label class="form-label">Kategori</label><select class="select" id="brKat"><option>Press Release</option><option>Berita Kampus</option><option>Kerja Sama</option><option>Pengumuman</option></select></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Kategori</label><select class="select" id="brKat"><option>Press Release</option><option>Berita Kampus</option><option>Kerja Sama</option><option>Pengumuman</option></select></div>
+          <div class="form-group"><label class="form-label">Status Publikasi</label><select class="select" id="brStatus"><option value="Terbit">Terbit (Langsung Tayang)</option><option value="Draf">Draf (Simpan Sementara)</option></select></div>
+        </div>
         <div class="form-group"><label class="form-label">Judul Rilis (Opsional, otomatis dari link)</label><input class="input" id="brJudul" placeholder="Kosongkan untuk ambil otomatis dari link"/></div>
         <div class="form-group"><label class="form-label">Ringkasan (Opsional, otomatis dari link)</label><textarea class="textarea" id="brRing" rows="2" placeholder="Kosongkan untuk ambil otomatis dari link..."></textarea></div>
       </form>
-    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" id="btnSaveBerita" onclick="document.getElementById('frmBerita').requestSubmit()">Simpan &amp; Terbitkan</button>`);
+    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" id="btnSaveBerita" onclick="document.getElementById('frmBerita').requestSubmit()">Simpan Rilis</button>`);
   };
   window.Views.saveNewBerita = async function (e) {
     e.preventDefault();
@@ -5377,7 +5407,7 @@
       kategori: document.getElementById('brKat').value,
       ringkasan: document.getElementById('brRing').value.trim(),
       unit: (Store.user && Store.user.unit) || 'Humas',
-      status: 'Terbit'
+      status: document.getElementById('brStatus')?.value || 'Terbit'
     };
     try {
       const res = await API.call('berita.create', payload);
