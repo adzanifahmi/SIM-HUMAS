@@ -37,8 +37,8 @@
         },
         {
           selector: '#serviceCardsGrid, #layananTersediaSec, .hero-actions',
-          title: '5 Layanan Utama Kampus 🏛️',
-          body: 'Pilih langsung layanan yang Anda butuhkan: Peminjaman Ruangan, Peminjaman Barang, Permintaan Desain, Laporan Kerusakan, atau Publikasi Berita.'
+          title: 'Layanan Utama Kampus 🏛️',
+          body: 'Pilih langsung layanan yang Anda butuhkan: Peminjaman Ruangan, Peminjaman Barang, Pengajuan Barang (Dosen/Tendik), Laporan Kerusakan, Publikasi Berita, atau Dokumentasi/Kerjasama.'
         },
         {
           selector: '#desktopNav .nav-drop-btn, .mb-item[data-nav="ajukan"], .hero-actions a[href="#/ajukan"]',
@@ -54,6 +54,11 @@
           selector: '#authArea a, #authArea button, .mb-item[data-nav="login"], .mb-item[data-nav="profil"]',
           title: 'Masuk / Daftar Akun Civitas 👤',
           body: 'Login menggunakan Email atau Google untuk menyimpan riwayat pengajuan Anda. Dosen/Tendik diverifikasi admin, sedangkan Mahasiswa & Eksternal langsung aktif.'
+        },
+        {
+          selector: '#btnPedomanPublikHero',
+          title: 'Baca Pedoman Publik Sebelum Menggunakan Layanan 📖',
+          body: 'Klik tombol "Pedoman Publik (PDF)" untuk membaca alur lengkap, syarat berkas, hak akses (Mahasiswa/ORMAWA, Dosen/Tendik, Eksternal), dan cara pemasangan di HP sebelum mengajukan layanan.'
         },
         {
           selector: null,

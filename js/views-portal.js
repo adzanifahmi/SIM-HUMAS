@@ -484,7 +484,7 @@ window.Views = window.Views || {};
               ? `<button type="button" class="btn btn-gold" onclick="Views.scrollToServices()">${icon('chevron-down')} Pilih Layanan</button>`
               : `<a href="#/login" class="btn btn-gold">${icon('log-in')} Masuk / Daftar Akun</a>`}
             <a href="#/lacak-tiket" class="btn btn-white">${icon('ticket')} Lacak Status Tiket ${(() => { const actCnt = u && !isInternal ? Store.getMyTickets().filter(t => ['Disetujui', 'Selesai', 'Dibatalkan', 'Ditolak'].indexOf(t.status) === -1).length : 0; return actCnt ? '(' + actCnt + ')' : ''; })()}</a>
-            <button type="button" class="btn btn-white" onclick="Views.downloadPedomanPublikPdf()">${icon('file-text')} Pedoman Publik (PDF)</button>
+            <button type="button" id="btnPedomanPublikHero" class="btn btn-white" onclick="Views.downloadPedomanPublikPdf()">${icon('file-text')} Pedoman Publik (PDF)</button>
             ${isInternal ? `<a href="#/${Store.getHomeRoute()}" class="btn btn-gold">${icon('shield-check')} Kembali ke Dashboard ${esc(u.role)}</a>` : ''}
           </div>
         </div>
