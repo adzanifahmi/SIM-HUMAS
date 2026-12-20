@@ -2191,17 +2191,22 @@ window.Views = window.Views || {};
                 const cur = Number(a.layak_pakai ?? a.jumlah_unit ?? 0);
                 const max = Number(a.jumlah_unit || 1);
                 const pct = Math.min(100, Math.round((cur / max) * 100));
+                const isMaint = String(a.status || '') === 'Pemeliharaan';
                 return `
-                  <div style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:16px;">
-                    <div style="flex:1;">
-                      <strong style="font-size:14.5px;display:block;">${esc(a.nama)}</strong>
+                  <div style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;border:1px solid ${isMaint ? '#fca5a5' : 'var(--border-light)'};display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
+                    <div style="flex:1;min-width:190px;">
+                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px;">
+                        <strong style="font-size:14.5px;">${esc(a.nama)}</strong>
+                        <span class="pill ${isMaint ? 'pill-err' : 'pill-ok'}" style="font-size:10.5px;padding:2px 8px;">${isMaint ? '🔧 Pemeliharaan' : '● Tersedia'}</span>
+                      </div>
                       <small style="color:var(--text-secondary);display:block;margin-bottom:8px;">${esc(a.lokasi)} • Kapasitas Total: ${max} unit</small>
-                      <div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:var(--navy);"></div></div>
+                      <div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:${isMaint ? '#dc2626' : 'var(--navy)'};"></div></div>
                     </div>
-                    <div style="display:flex;align-items:center;gap:10px;">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <button type="button" class="btn ${isMaint ? 'btn-gold' : 'btn-outline'} btn-xs" onclick="Views.toggleAlatStatus('${esc(a.id)}')" title="${isMaint ? 'Aktifkan kembali untuk peminjaman' : 'Tandai sedang pemeliharaan'}">${isMaint ? '✅ Aktifkan' : '🔧 Pemeliharaan'}</button>
                       <button type="button" class="icon-btn" onclick="Views.adjustAlatStok('${esc(a.id)}', -1)">−</button>
-                      <div style="min-width:44px;text-align:center;">
-                        <strong class="tabular" style="font-size:18px;display:block;">${cur}</strong>
+                      <div style="min-width:40px;text-align:center;">
+                        <strong class="tabular" style="font-size:17px;display:block;">${cur}</strong>
                         <small style="font-size:10.5px;color:var(--text-muted);">unit</small>
                       </div>
                       <button type="button" class="icon-btn" onclick="Views.adjustAlatStok('${esc(a.id)}', 1)">+</button>
@@ -2253,6 +2258,42 @@ window.Views = window.Views || {};
             </div>
           </div>
         </div>
+
+        <!-- Pengecekan Pengembalian Barang / Alat -->
+        ${(() => {
+          const activeLoans = (d.tiket || []).filter(t =>
+            t.status === 'Disetujui' && (
+              t.jenis_layanan === 'Peminjaman Barang' ||
+              (t.jenis_layanan === 'Peminjaman Ruangan' && /Peralatan Tambahan:/i.test(t.deskripsi || ''))
+            )
+          );
+          return `
+            <div class="card mt-24" style="margin-top:24px;">
+              <div class="sec-head">
+                <div>
+                  <h2 class="sec-title">Pengecekan Pengembalian Barang &amp; Alat (${activeLoans.length})</h2>
+                  <small style="color:var(--text-muted);">Periksa kelengkapan &amp; kondisi barang saat peminjam mengembalikan alat agar stok kembali tersedia atau ditandai pemeliharaan.</small>
+                </div>
+              </div>
+              ${activeLoans.length ? `
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                  ${activeLoans.map(t => `
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);">
+                      <div style="min-width:220px;flex:1;">
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                          <strong style="font-size:13.5px;">${esc(t.judul)}</strong>
+                          <span class="pill pill-info" style="font-size:10.5px;">${esc(t.no_tiket)}</span>
+                        </div>
+                        <small style="color:var(--text-secondary);display:block;margin-top:3px;">Pemohon: <strong>${esc(t.pemohon)}</strong> • Lokasi: ${esc(t.lokasi || '-')} • Tgl: ${esc(t.target_selesai || '-')}</small>
+                      </div>
+                      <button type="button" class="btn btn-gold btn-sm" onclick="Views.openReturnCheckModal('${esc(t.no_tiket)}')">📦 Cek Pengembalian</button>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : '<div style="text-align:center;padding:18px;color:var(--text-muted);font-size:13px;">Tidak ada peminjaman barang/alat aktif yang menunggu pengecekan pengembalian.</div>'}
+            </div>
+          `;
+        })()}
 
         <!-- Daftar Ruangan & Barang yang Ditempatkan (Acuan Lokasi Inventaris) -->
         <div class="card mt-24" style="margin-top:24px;">
@@ -2681,6 +2722,104 @@ window.Views = window.Views || {};
   };
 
   window.Views.setStaffBlockMode = function (m) { _staffBlockMode = m; App.rerenderActive(); };
+  window.Views.toggleAlatStatus = function (id) {
+    let updated = null;
+    Store.mutate(function (s) {
+      const f = (s.fasilitas || []).find(x => x.id === id);
+      if (!f) return;
+      f.status = String(f.status || '') === 'Pemeliharaan' ? 'Tersedia' : 'Pemeliharaan';
+      updated = Object.assign({}, f);
+    });
+    App.rerenderActive();
+    if (updated) {
+      App.toast(updated.nama + ' diubah ke status "' + updated.status + '".', updated.status === 'Pemeliharaan' ? 'warn' : 'ok');
+      if (API.isLive) {
+        API.call('fasilitas.update', { id: updated.id, status: updated.status }).catch(function () {});
+      }
+    }
+  };
+
+  window.Views.openReturnCheckModal = function (noTiket) {
+    const t = (Store.data.tiket || []).find(x => x.no_tiket === noTiket);
+    if (!t) return;
+    const desk = String(t.deskripsi || '');
+    const bm = desk.match(/Barang Dipinjam:\s*([^|\]]+)/i);
+    const qm = desk.match(/Jumlah Unit:\s*(\d+)/i);
+    const pm = desk.match(/Peralatan Tambahan:\s*([^|\]]+)/i);
+    const itemLabel = bm ? bm[1].trim() : (pm ? pm[1].trim() : t.judul);
+    const qtyDefault = qm ? Math.max(1, Number(qm[1]) || 1) : 1;
+    App.openModal('Pengecekan Pengembalian — ' + t.no_tiket, `
+      <form id="frmReturnCheck" onsubmit="Views.saveReturnCheck(event, '${esc(t.no_tiket)}')">
+        <div style="background:var(--bg-subtle);padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);margin-bottom:14px;font-size:12.5px;">
+          <div><strong>Pemohon:</strong> ${esc(t.pemohon)} (${esc(t.unit || '-')})</div>
+          <div style="margin-top:3px;"><strong>Barang / Alat:</strong> ${esc(itemLabel)}</div>
+          <div style="margin-top:3px;"><strong>Keperluan:</strong> ${esc(t.judul)}</div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label class="form-label">Kondisi Barang Saat Kembali *</label>
+            <select class="select" id="rcKondisi" required>
+              <option value="Baik & Lengkap">Baik &amp; Lengkap (Siap Dipinjam Kembali)</option>
+              <option value="Rusak Ringan (Pemeliharaan)">Rusak Ringan — Tandai Pemeliharaan</option>
+              <option value="Rusak Berat / Hilang">Rusak Berat / Ada Komponen Hilang</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Jumlah Unit Kembali *</label>
+            <input type="number" min="0" class="input" id="rcQty" value="${qtyDefault}" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Catatan Pemeriksaan Petugas</label>
+          <textarea class="textarea" id="rcCatatan" placeholder="Contoh: Kondisi lengkap, baterai & kabel aman, fungsi normal."></textarea>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmReturnCheck').requestSubmit()">${icon('check-circle')} Selesaikan &amp; Simpan Cek</button>`);
+  };
+
+  window.Views.saveReturnCheck = function (e, noTiket) {
+    e.preventDefault();
+    const kondisi = document.getElementById('rcKondisi').value;
+    const qty = document.getElementById('rcQty').value;
+    const catatan = document.getElementById('rcCatatan').value.trim();
+    const tglCek = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    const checker = (Store.user && Store.user.nama) || 'Staf Sarpras';
+    const summaryNote = '[Cek Pengembalian ' + tglCek + ' oleh ' + checker + ': ' + kondisi + ', ' + qty + ' unit' + (catatan ? ' — ' + catatan : '') + ']';
+
+    let finalNote = summaryNote;
+    const updatedTools = [];
+    Store.mutate(function (s) {
+      const t = (s.tiket || []).find(x => x.no_tiket === noTiket);
+      if (t) {
+        t.status = 'Selesai';
+        finalNote = [t.catatan_keputusan, summaryNote].filter(Boolean).join('\n');
+        t.catatan_keputusan = finalNote;
+        if (Store.syncBookingWithTicket) Store.syncBookingWithTicket(s, t, false);
+        if (/Pemeliharaan/i.test(kondisi)) {
+          const desk = String(t.deskripsi || '');
+          const bm = desk.match(/Barang Dipinjam:\s*([^|\]]+)/i);
+          const pm = desk.match(/Peralatan Tambahan:\s*([^|\]]+)/i);
+          const names = [];
+          if (bm) names.push(bm[1].trim().toLowerCase());
+          if (pm) pm[1].split(',').forEach(p => { const nm = p.trim().replace(/\s*x\s*\d+$/i, '').trim().toLowerCase(); if (nm) names.push(nm); });
+          (s.fasilitas || []).forEach(f => {
+            if (f.jenis !== 'Ruangan' && names.indexOf(String(f.nama || '').trim().toLowerCase()) > -1) {
+              f.status = 'Pemeliharaan';
+              updatedTools.push({ id: f.id, status: 'Pemeliharaan' });
+            }
+          });
+        }
+      }
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Pengecekan pengembalian ' + noTiket + ' tersimpan (Status: Selesai).' + (updatedTools.length ? ' Alat ditandai Pemeliharaan.' : ''), 'ok');
+    if (API.isLive) {
+      API.call('tiket.updateStatus', { no_tiket: noTiket, status: 'Selesai', catatan_keputusan: finalNote }).catch(function () {});
+      updatedTools.forEach(u => API.call('fasilitas.update', u).catch(function () {}));
+    }
+  };
+
   window.Views.adjustAlatStok = function (id, delta) {
     Store.mutate(function (s) {
       const f = s.fasilitas.find(x => x.id === id);

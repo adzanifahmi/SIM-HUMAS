@@ -1026,8 +1026,8 @@ window.Views = window.Views || {};
         <div id="roomAvailabilityAlert" style="font-size:12.5px;font-weight:600;margin-top:4px;"></div>
         <div class="form-group" style="margin-top:12px;margin-bottom:4px;">
           <label class="form-label" style="margin-bottom:6px;">Tambahan Peminjaman Alat (Opsional) <small style="font-weight:500;color:var(--text-muted);">(Ketik nama alat, nanti muncul pilihan yang mirip)</small></label>
-          <div style="position:relative;">
-            <input type="search" class="input" id="tkToolSearch" placeholder="Ketik nama alat (mis: kamera, proyektor, mic, sound)..." oninput="Views.onToolSearchInput()" onfocus="Views.onToolSearchInput()" autocomplete="off" />
+          <div id="tkToolSearchWrap" style="position:relative;">
+            <input type="search" class="input" id="tkToolSearch" placeholder="Ketik nama alat (mis: kamera, proyektor, mic, sound)..." oninput="Views.onToolSearchInput()" onfocus="Views.onToolSearchInput()" onkeydown="if(event.key==='Escape'){var sb=document.getElementById('tkToolSuggestions');if(sb)sb.style.display='none';}" autocomplete="off" />
             <div id="tkToolSuggestions" style="display:none;margin-top:6px;max-height:190px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;background:var(--bg-surface);box-shadow:var(--shadow-sm);"></div>
           </div>
           <div id="tkSelectedToolsList" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;"></div>
@@ -1040,7 +1040,7 @@ window.Views = window.Views || {};
           <div class="form-group" style="margin-bottom:8px;">
             <label class="form-label">Barang / Peralatan Utama *</label>
             <select class="select" id="tkExtra1" data-label="Barang Dipinjam" required onchange="Views.liveCheckBarang()">
-              ${barangList.map(b => `<option value="${esc(b.nama)}">${esc(b.nama)} (Stok: ${b.layak_pakai ?? b.kapasitas ?? 1})</option>`).join('')}
+              ${barangList.map(b => `<option value="${esc(b.nama)}">${esc(b.nama)} ${String(b.status || '') === 'Pemeliharaan' ? '(🔧 Sedang Pemeliharaan)' : '(Stok: ' + (b.layak_pakai ?? b.kapasitas ?? 1) + ')'}</option>`).join('')}
               <option value="Peralatan Lainnya">Peralatan Lainnya (tulis di rincian)</option>
             </select>
           </div>
@@ -1311,6 +1311,7 @@ window.Views = window.Views || {};
     const namaLow = String(barangNama || '').trim().toLowerCase();
     const fac = (Store.data.fasilitas || []).find(f => f.jenis !== 'Ruangan' && String(f.nama || '').trim().toLowerCase() === namaLow);
     const total = fac ? Math.max(0, Number(fac.layak_pakai ?? fac.kapasitas ?? fac.jumlah_unit ?? 1)) : 99;
+    const isMaintenance = Boolean(fac && String(fac.status || '') === 'Pemeliharaan');
     const d1 = String(tglStart || '').slice(0, 10);
     const d2 = String(tglEnd || tglStart || '').slice(0, 10);
     let used = 0;
@@ -1360,7 +1361,7 @@ window.Views = window.Views || {};
       }
     });
 
-    return { total: total, used: used, remaining: Math.max(0, total - used), holders: holders };
+    return { total: total, used: used, remaining: isMaintenance ? 0 : Math.max(0, total - used), isMaintenance: isMaintenance, holders: holders };
   };
 
   function toolSimilarityScore(query, target) {
@@ -1410,15 +1411,18 @@ window.Views = window.Views || {};
       if (!key) return;
       map[key] = { nama: f.nama, lokasi: f.lokasi || 'Sarpras', total: Math.max(0, Number(f.layak_pakai ?? f.kapasitas ?? f.jumlah_unit ?? 1)) };
     });
-    (Store.data.inventaris || []).forEach(a => {
-      const nm = String(a.nama || '').trim();
-      const key = nm.toLowerCase();
-      if (!key || /rusak berat/i.test(a.kondisi || '')) return;
-      if (!map[key]) {
-        map[key] = { nama: nm, lokasi: a.lokasi || 'Inventaris', total: Math.max(1, Number(a.jumlah || 1)) };
+    return Object.keys(map).map(k => map[k]);
+  }
+
+  if (!window.__tkToolOutsideClickBound) {
+    window.__tkToolOutsideClickBound = true;
+    document.addEventListener('click', function (ev) {
+      const wrap = document.getElementById('tkToolSearchWrap');
+      const sugBox = document.getElementById('tkToolSuggestions');
+      if (sugBox && wrap && !wrap.contains(ev.target)) {
+        sugBox.style.display = 'none';
       }
     });
-    return Object.keys(map).map(k => map[k]);
   }
 
   let _selectedRoomToolsState = [];
@@ -1445,14 +1449,17 @@ window.Views = window.Views || {};
     sugBox.innerHTML = scored.map(s => {
       const info = Views.getEquipmentUsageForDate(s.it.nama, tgl, tgl);
       const already = _selectedRoomToolsState.some(x => x.nama.toLowerCase() === s.it.nama.toLowerCase());
-      const disabled = info.remaining <= 0 || already;
+      const disabled = info.isMaintenance || info.remaining <= 0 || already;
+      const statusText = info.isMaintenance
+        ? '<span style="color:var(--err-text);font-weight:700;">🔧 Sedang Pemeliharaan (Tidak dapat dipinjam)</span>'
+        : (info.remaining > 0 ? ('Sisa: ' + info.remaining + '/' + info.total + ' unit') : ('Habis di tanggal ini (0/' + info.total + ')'));
       return `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border-light);">
           <div style="min-width:0;">
             <strong style="display:block;font-size:13px;color:var(--text-primary);">${esc(s.it.nama)}</strong>
-            <small style="color:${info.remaining > 0 ? 'var(--text-muted)' : 'var(--err-text)'};font-size:11.5px;">${esc(s.it.lokasi)} • ${info.remaining > 0 ? ('Sisa: ' + info.remaining + '/' + info.total + ' unit') : ('Habis di tanggal ini (0/' + info.total + ')')}</small>
+            <small style="color:var(--text-muted);font-size:11.5px;">${esc(s.it.lokasi)} • ${statusText}</small>
           </div>
-          <button type="button" class="btn ${already ? 'btn-outline' : 'btn-navy'} btn-xs" ${disabled ? 'disabled' : ''} onclick="Views.addRoomTool('${esc(s.it.nama)}')">${already ? 'Dipilih' : (info.remaining <= 0 ? 'Habis' : '+ Pilih')}</button>
+          <button type="button" class="btn ${already ? 'btn-outline' : 'btn-navy'} btn-xs" ${disabled ? 'disabled' : ''} onclick="Views.addRoomTool('${esc(s.it.nama)}')">${already ? 'Dipilih' : (info.isMaintenance ? 'Pemeliharaan' : (info.remaining <= 0 ? 'Habis' : '+ Pilih'))}</button>
         </div>
       `;
     }).join('');
@@ -1519,7 +1526,9 @@ window.Views = window.Views || {};
       return;
     }
     const info = Views.getEquipmentUsageForDate(nama, tStart, tEnd);
-    if (info.remaining < qty) {
+    if (info.isMaintenance) {
+      box.innerHTML = `<div style="background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);padding:9px 12px;border-radius:8px;border:1px solid #fca5a5;">🔧 <strong>Sedang Pemeliharaan:</strong> ${esc(nama)} saat ini sedang dalam perbaikan/pemeliharaan dan belum dapat dipinjam.</div>`;
+    } else if (info.remaining < qty) {
       box.innerHTML = `<div style="background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);padding:9px 12px;border-radius:8px;border:1px solid #fca5a5;">⛔ <strong>Stok Tidak Mencukupi:</strong> ${esc(nama)} tersisa <strong>${info.remaining}</strong> dari ${info.total} unit pada ${esc(tStart)}${tEnd && tEnd !== tStart ? ' s/d ' + esc(tEnd) : ''} (diminta ${qty} unit).${info.holders.length ? ' Sedang dipakai: ' + esc(info.holders.join(', ')) : ''}</div>`;
     } else {
       box.innerHTML = `<div style="background:var(--ok-bg,#dcfce7);color:var(--ok-text,#166534);padding:8px 12px;border-radius:8px;border:1px solid #86efac;">✅ <strong>Tersedia:</strong> ${esc(nama)} tersisa <strong>${info.remaining}</strong> dari ${info.total} unit pada tanggal tersebut.</div>`;
@@ -1630,6 +1639,9 @@ window.Views = window.Views || {};
       const bEnd = document.getElementById('tkExtra3')?.value || tgl;
       if (bNama && bNama !== 'Peralatan Lainnya') {
         const info = Views.getEquipmentUsageForDate(bNama, tgl, bEnd);
+        if (info.isMaintenance) {
+          return App.toast('"' + bNama + '" sedang dalam status Pemeliharaan dan belum dapat dipinjam.', 'err');
+        }
         if (info.remaining < bQty) {
           return App.toast('Stok "' + bNama + '" tidak mencukupi pada ' + tgl + ' (tersisa ' + info.remaining + ' dari ' + info.total + ' unit).', 'err');
         }
@@ -3775,6 +3787,7 @@ window.Views = window.Views || {};
                 <button type="button" class="btn btn-outline btn-xs" style="${isCancel ? 'border-color:#DC2626;color:#DC2626;background:rgba(220,38,38,0.08);' : ''}padding:5px 10px;border-radius:8px;" onclick="Views.quickStatusTiket('${esc(t.no_tiket)}','Dibatalkan')">Dibatalkan</button>
               ` : ''}
               ${isOk ? `<button type="button" class="btn btn-gold btn-xs" style="padding:5px 10px;border-radius:8px;" onclick="Views.openApprovalLetter('${esc(t.no_tiket)}')" title="Lihat / Unduh QR Tiket">${icon('qr')} QR Tiket</button>` : ''}
+              ${isOk && (t.jenis_layanan === 'Peminjaman Barang' || (t.jenis_layanan === 'Peminjaman Ruangan' && /Peralatan Tambahan:/i.test(t.deskripsi || ''))) && Views.openReturnCheckModal ? `<button type="button" class="btn btn-outline btn-xs" style="padding:5px 10px;border-radius:8px;border-color:#087E85;color:#087E85;" onclick="Views.openReturnCheckModal('${esc(t.no_tiket)}')" title="Pengecekan kondisi barang saat kembali">📦 Cek Kembali</button>` : ''}
               <button type="button" class="btn btn-outline btn-xs" style="padding:5px 9px;border-radius:8px;" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')" title="Lihat detail & lampiran surat">${icon('eye')}</button>
               ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:5px 10px;font-size:11.5px;border-radius:8px;" onclick="Views.deleteTicket('${esc(t.no_tiket)}')" title="Hapus tiket permanen">${icon('trash')} Hapus</button>` : ''}
             </div>
