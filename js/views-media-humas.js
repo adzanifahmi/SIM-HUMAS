@@ -1931,7 +1931,7 @@
           </div>
           <div style="display:flex;flex-direction:column;">
             ${filtered.map(it => `
-              <div style="display:grid;grid-template-columns:210px 1fr;gap:16px;padding:12px 4px;border-bottom:1px solid var(--border-light);align-items:start;">
+              <div class="kamus-row">
                 <strong style="font-size:13.5px;color:var(--text-primary);">${esc(it.term)}</strong>
                 <span style="font-size:13.5px;color:var(--text-secondary);line-height:1.5;">${esc(it.def)}</span>
               </div>
