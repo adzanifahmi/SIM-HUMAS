@@ -1887,7 +1887,8 @@ window.Views = window.Views || {};
             <img src="assets/logo-iaihm.jpg" alt="Logo IAIHM" style="width:52px;height:52px;object-fit:contain;flex-shrink:0;" onerror="this.style.display='none'"/>
             <div style="min-width:0;">
               <strong style="font-size:15px;display:block;color:#0B2945;">${esc(Store.data.settings.NAMA_KAMPUS)}</strong>
-              <small style="color:#4B5D6B;">${esc(Store.data.settings.NAMA_UNIT)}</small>
+              <small style="color:#4B5D6B;display:block;">${esc(Store.data.settings.NAMA_UNIT)}</small>
+              <small style="color:#64748B;font-size:11px;display:block;">Jl. Cengger Ayam No. 24 Tulusrejo, Lowokwaru, Kota Malang</small>
             </div>
           </div>
           <span class="pill pill-ok" style="flex-shrink:0;">DISETUJUI RESMI</span>
@@ -3734,11 +3735,41 @@ window.Views = window.Views || {};
       `;
     };
 
+    const renderAsetCard = function (aset, hmac) {
+      const okKondisi = String(aset.kondisi || 'Baik') === 'Baik';
+      box.innerHTML = `
+        <div class="card" style="text-align:center;padding:28px 22px;">
+          <div style="width:54px;height:54px;border-radius:999px;background:#ECFDF5;color:#059669;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 12px;">
+            ${icon('box')}
+          </div>
+          <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">ASET INVENTARIS RESMI &amp; TERVERIFIKASI</span></div>
+          <h2 style="margin:10px 0 14px;font-size:21px;">${esc(aset.nama || 'Barang Inventaris')}</h2>
+          ${aset.foto_url ? `<div style="margin:0 auto 16px;max-width:340px;"><img src="${esc(aset.foto_url)}" alt="${esc(aset.nama)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:12px;border:1px solid var(--border);box-shadow:0 4px 12px rgba(0,0,0,0.08);"/></div>` : ''}
+          <div style="text-align:left;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;font-size:13.5px;line-height:1.75;">
+            <div><strong>Kode Aset:</strong> <span class="tabular">${esc(aset.kode_aset)}</span></div>
+            <div><strong>Nama Barang:</strong> ${esc(aset.nama || '-')}</div>
+            <div><strong>Kategori:</strong> ${esc(aset.kategori || '-')}</div>
+            <div><strong>Lokasi / Ruangan:</strong> ${esc(aset.lokasi || '-')}</div>
+            <div><strong>Jumlah:</strong> ${Number(aset.jumlah || 1)} Unit • <strong>Tahun:</strong> ${esc(aset.tahun_perolehan || '-')}</div>
+            <div><strong>Kondisi:</strong> <span class="pill ${okKondisi ? 'pill-ok' : 'pill-warn'}">${esc(aset.kondisi || 'Baik')}</span></div>
+            <div><strong>Tanda Tangan Digital:</strong> <code style="font-size:12px;">${esc(hmac)}</code></div>
+          </div>
+          <div style="margin-top:14px;font-size:12px;color:var(--text-muted);">Terverifikasi resmi oleh <strong>${esc(kampusName)}</strong></div>
+        </div>
+      `;
+    };
+
     // 1. Cek cepat di cache lokal terlebih dulu (instan jika sudah ada)
     const localTiket = (Store.data.tiket || []).find(t => String(t.no_tiket || '').toUpperCase() === kode || String(t.no_agenda || '').toUpperCase() === kode);
     if (localTiket) {
       const hmac = 'HMAC-' + String(localTiket.no_tiket || kode).replace(/[^A-Z0-9]/g, '') + '-OK';
       renderDocCard(localTiket, hmac);
+      return;
+    }
+    const localAset = (Store.data.inventaris || []).find(a => String(a.kode_aset || '').trim().toUpperCase() === kode);
+    if (localAset) {
+      const hmacA = 'HMAC-' + String(localAset.kode_aset || kode).replace(/[^A-Z0-9]/g, '') + '-ASET';
+      renderAsetCard(localAset, hmacA);
       return;
     }
 
@@ -3753,6 +3784,10 @@ window.Views = window.Views || {};
           }
           if (res.data.type === 'kartu') {
             renderCardValid(res.data.data, res.data.hmac);
+            return;
+          }
+          if (res.data.type === 'aset') {
+            renderAsetCard(res.data.data, res.data.hmac);
             return;
           }
         }

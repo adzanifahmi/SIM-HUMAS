@@ -175,12 +175,29 @@ window.Views = window.Views || {};
       roomMap[rm].kodes.push(a.kode_aset);
     });
     const roomRows = Object.keys(roomMap).map(k => roomMap[k]).sort((a, b) => b.unit - a.unit);
-    App.openModal('Rincian Sebaran Ruangan — ' + (items[0].nama || namaBarang), `
+    const displayNama = items[0].nama || namaBarang;
+    const sharedPhoto = (items.find(x => x.foto_url) || {}).foto_url || '';
+    App.openModal('Rincian Sebaran Ruangan — ' + displayNama, `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:var(--bg-subtle);margin-bottom:12px;flex-wrap:wrap;">
         <div><strong>Total: ${totalUnit} Unit</strong> (${roomRows.length} ruangan)</div>
         <div style="color:var(--warn-text);font-weight:700;">Total Nilai: ${rp(totalNilai)}</div>
       </div>
-      <div style="max-height:55vh;overflow-y:auto;border:1px solid var(--border);border-radius:10px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;margin-bottom:12px;flex-wrap:wrap;background:var(--bg-surface);">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+          ${sharedPhoto ? `<img id="recapSharedImg" src="${esc(sharedPhoto)}" alt="${esc(displayNama)}" style="width:54px;height:54px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;"/>` : `<div id="recapSharedPlaceholder" style="width:54px;height:54px;border-radius:8px;background:var(--bg-subtle);display:flex;align-items:center;justify-content:center;color:var(--text-muted);flex-shrink:0;">${icon('box')}</div>`}
+          <div style="min-width:0;">
+            <strong style="font-size:13px;display:block;">Foto Resmi Barang (Sinkron Semua Ruangan)</strong>
+            <small style="color:var(--text-muted);">Sekali unggah, seluruh <b>${esc(displayNama)}</b> di semua ruangan memakai foto ini &amp; tampil saat QR discan.</small>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <input type="file" id="recapPhotoFile" accept="image/*" style="display:none;" onchange="Views.onSharedAsetPhotoFile(this, '${esc(displayNama)}')"/>
+          <input type="file" id="recapPhotoCam" accept="image/*" capture="environment" style="display:none;" onchange="Views.onSharedAsetPhotoFile(this, '${esc(displayNama)}')"/>
+          <button type="button" class="btn btn-outline btn-xs" onclick="document.getElementById('recapPhotoFile').click()">${icon('upload')} Upload Gambar</button>
+          <button type="button" class="btn btn-navy btn-xs" onclick="document.getElementById('recapPhotoCam').click()">${icon('camera')} Input Kamera</button>
+        </div>
+      </div>
+      <div style="max-height:48vh;overflow-y:auto;border:1px solid var(--border);border-radius:10px;">
         <table class="data-table" style="font-size:12.5px;">
           <thead><tr><th>Ruangan / Lokasi</th><th>Jumlah</th><th>Baik / Rusak</th><th>Nilai Aset</th><th>Kode Aset</th></tr></thead>
           <tbody>
@@ -198,8 +215,43 @@ window.Views = window.Views || {};
       </div>
     `, `
       <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
-      <button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal();var s=document.getElementById('asetSearch');if(s){s.value='${esc(items[0].nama || namaBarang)}';Views.renderAsetRows(true);s.scrollIntoView({behavior:'smooth'});}">Filter di Daftar Aset</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal();var s=document.getElementById('asetSearch');if(s){s.value='${esc(displayNama)}';Views.renderAsetRows(true);s.scrollIntoView({behavior:'smooth'});}">Filter di Daftar Aset</button>
     `);
+  };
+
+  window.Views.onSharedAsetPhotoFile = function (inp, namaBarang) {
+    const file = inp && inp.files && inp.files[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) return App.toast('Ukuran gambar maksimal 5 MB.', 'err');
+    const reader = new FileReader();
+    reader.onload = async function () {
+      const dataUrl = String(reader.result || '');
+      const key = String(namaBarang || '').trim().toLowerCase();
+      Store.mutate(function (s) {
+        (s.inventaris || []).forEach(function (a) {
+          if (String(a.nama || '').trim().toLowerCase() === key) a.foto_url = dataUrl;
+        });
+      });
+      App.toast('Foto untuk semua "' + namaBarang + '" disimpan! Mengunggah ke Drive...', 'ok');
+      Views.openRecapDetailModal(namaBarang);
+      App.rerenderActive();
+      try {
+        const res = await API.call('aset.setPhotoByName', {
+          nama: namaBarang,
+          fileBase64: dataUrl,
+          fileName: 'aset-' + key.replace(/[^a-z0-9]/g, '_') + '.jpg',
+          fileMime: file.type || 'image/jpeg'
+        }, { silent: true });
+        if (res && res.success && res.data && res.data.foto_url) {
+          Store.mutate(function (s) {
+            (s.inventaris || []).forEach(function (a) {
+              if (String(a.nama || '').trim().toLowerCase() === key) a.foto_url = res.data.foto_url;
+            });
+          });
+        }
+      } catch (e) {}
+    };
+    reader.readAsDataURL(file);
   };
 
   function isEmergencyAdminUser() {
@@ -746,15 +798,18 @@ window.Views = window.Views || {};
   window.Views.openAsetQR = function (kode) {
     const a = Store.data.inventaris.find(x => x.kode_aset === kode);
     if (!a) return;
+    const baseHref = (location.origin && location.origin !== 'null') ? (location.origin + location.pathname) : 'https://simhumas.vercel.app/';
+    const verifyUrl = baseHref + '#/verifikasi?kode=' + encodeURIComponent(a.kode_aset);
     App.openModal('Label QR Inventaris — ' + a.kode_aset, `
       <div style="text-align:center;">
-        ${makeQrSvg(a.kode_aset)}
+        ${makeQrSvg(verifyUrl)}
         <h3 style="margin:12px 0 4px;">${esc(a.nama)}</h3>
         <div class="tabular" style="font-weight:800;color:var(--navy);margin-bottom:6px;">${esc(a.kode_aset)}</div>
-        <small style="color:var(--text-secondary);display:block;margin-bottom:12px;">${esc(a.lokasi)} • PJ: ${esc(a.penanggung_jawab)}</small>
+        <small style="color:var(--text-secondary);display:block;margin-bottom:10px;">${esc(a.lokasi)} • ${Number(a.jumlah || 1)} Unit</small>
+        ${a.foto_url ? `<div style="margin:8px auto 10px;max-width:220px;"><img src="${esc(a.foto_url)}" alt="${esc(a.nama)}" style="width:100%;max-height:130px;object-fit:cover;border-radius:8px;border:1px solid var(--border);"/></div>` : ''}
         ${pill(a.kondisi)}
       </div>
-    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button><button class="btn btn-gold btn-sm" onclick="window.print()">${icon('printer')} Cetak Label QR</button>`);
+    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button><a class="btn btn-outline btn-sm" href="#/verifikasi?kode=${encodeURIComponent(a.kode_aset)}" onclick="App.closeModal()">Uji Halaman Verifikasi</a><button class="btn btn-gold btn-sm" onclick="window.print()">${icon('printer')} Cetak Label QR</button>`);
   };
 
   let _camStream = null;
