@@ -1475,7 +1475,7 @@ window.Views = window.Views || {};
     const fullQrSvg = opts.fullQrSvg || '';
     const styles = opts.styles || '';
     const bodyHtml = opts.bodyHtml || '';
-    const extraPrintBg = opts.extraPrintBg || '.hero-banner,.sec-num,.pill-ok,.pill-blue,.pill-gold,.info-card,.note-box,.diagram-box,.faq-item,.role-tag,.b-r,.b-a,.b-s,.rule-card,.kpi-pill,.sum-box,.diag-card,table th,table.meta-table td.lbl';
+    const extraPrintBg = opts.extraPrintBg || '.hero-banner,.sec-num,.pill-ok,.pill-blue,.pill-gold,.info-card,.note-box,.diagram-box,.faq-item,.step-tile,.step-badge,.install-card,.install-ico,.install-step,.role-tag,.b-r,.b-a,.b-s,.rule-card,.kpi-pill,.sum-box,.diag-card,table th,table.meta-table td.lbl';
     const isMobileOrPwa = (window.innerWidth <= 900) ||
       (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
       Boolean(window.navigator && window.navigator.standalone) ||
@@ -1503,7 +1503,7 @@ window.Views = window.Views || {};
           #simPrintOverlay .hero-banner h1{font-size:14.5px !important;line-height:1.3;}
           #simPrintOverlay .hero-banner p{font-size:10.8px;}
           #simPrintOverlay .sec-h h2{font-size:12px;}
-          #simPrintOverlay .grid-3,#simPrintOverlay .grid-2,#simPrintOverlay .rule-grid,#simPrintOverlay .kpi-strip,#simPrintOverlay .sum-grid,#simPrintOverlay .diag-grid{grid-template-columns:1fr !important;gap:8px !important;}
+          #simPrintOverlay .grid-3,#simPrintOverlay .grid-2,#simPrintOverlay .step-grid-4,#simPrintOverlay .install-steps,#simPrintOverlay .rule-grid,#simPrintOverlay .kpi-strip,#simPrintOverlay .sum-grid,#simPrintOverlay .diag-grid{grid-template-columns:1fr !important;gap:8px !important;}
           #simPrintOverlay table.std,#simPrintOverlay table.meta-table,#simPrintOverlay .kpi-doc table{display:block;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;font-size:10.5px;}
           #simPrintOverlay .diagram-box{padding:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;}
           #simPrintOverlay .diagram-box svg{min-width:560px;height:auto;}
@@ -1622,10 +1622,23 @@ window.Views = window.Views || {};
       .ped-doc .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px;page-break-inside:avoid;}
       .ped-doc .grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px;page-break-inside:avoid;}
       .ped-doc .info-card{border:1px solid #CBD5E1;border-top:4px solid #0B2945;border-radius:9px;padding:10px 12px;background:#F8FAFC;}
-      .ped-doc .info-card strong{display:block;color:#0B2945;font-size:12px;margin-bottom:4px;}
+      .ped-doc .info-card > strong{display:block;color:#0B2945;font-size:12px;margin-bottom:5px;}
       .ped-doc .info-card p,.ped-doc .info-card ul{margin:0;font-size:10.6px;color:#334155;}
       .ped-doc .info-card ul{padding-left:16px;}
-      .ped-doc .info-card li{margin-bottom:2px;}
+      .ped-doc .info-card li{margin-bottom:3px;}
+      .ped-doc .step-grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:11px;page-break-inside:avoid;}
+      .ped-doc .step-tile{border:1px solid #CBD5E1;border-radius:9px;padding:9px 10px;background:#fff;border-top:3px solid #0B2945;}
+      .ped-doc .step-badge{display:inline-block;background:#0B2945;color:#F5C443;font-size:9.5px;font-weight:800;padding:1px 7px;border-radius:999px;margin-bottom:4px;}
+      .ped-doc .step-tile b{display:block;font-size:11px;color:#0B2945;margin-bottom:2px;}
+      .ped-doc .step-tile span{font-size:10px;color:#475569;line-height:1.35;display:block;}
+      .ped-doc .install-card{border:1px solid #CBD5E1;border-radius:10px;padding:11px 12px;background:#F8FAFC;}
+      .ped-doc .install-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+      .ped-doc .install-ico{width:28px;height:28px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;color:#fff;flex-shrink:0;}
+      .ped-doc .install-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;}
+      .ped-doc .install-step{background:#fff;border:1px solid #E2E8F0;border-radius:8px;padding:7px 8px;text-align:center;}
+      .ped-doc .install-step .num{display:inline-flex;width:18px;height:18px;border-radius:999px;align-items:center;justify-content:center;font-size:9.5px;font-weight:800;color:#fff;margin-bottom:3px;}
+      .ped-doc .install-step b{display:block;font-size:10px;color:#0B2945;margin-bottom:1px;}
+      .ped-doc .install-step small{font-size:9.2px;color:#475569;line-height:1.25;display:block;}
       .ped-doc table.std{width:100%;border-collapse:collapse;margin-bottom:13px;font-size:10.8px;}
       .ped-doc table.std th,.ped-doc table.std td{border:1px solid #CBD5E1;padding:6.5px 8px;text-align:left;vertical-align:top;}
       .ped-doc table.std th{background:#0B2945;color:#fff;font-size:10.5px;font-weight:700;}
@@ -1764,7 +1777,7 @@ window.Views = window.Views || {};
             <li>Peminjaman Ruangan &amp; Barang</li>
             <li>Publikasi Berita Kegiatan</li>
             <li>Laporan Kerusakan Fasilitas</li>
-            <li>Permintaan Desain &amp; Dokumentasi</li>
+            <li>Dokumentasi / Kerjasama Kegiatan</li>
             <li>Lacak Tiket &amp; Unduh Surat Ber-QR</li>
           </ul>
         </div>
@@ -1772,9 +1785,9 @@ window.Views = window.Views || {};
           <strong>2. Dosen &amp; Tendik (Prodi / Fakultas / Unit)</strong>
           <ul>
             <li>Seluruh 6 Layanan Resmi Kampus</li>
+            <li><strong>Pengajuan Barang</strong> (Khusus Dosen &amp; Tendik)</li>
             <li>Peminjaman Ruang &amp; Alat Akademik</li>
-            <li>Publikasi Berita Prodi / Lembaga</li>
-            <li>Laporan Kerusakan Ruang Kerja</li>
+            <li>Publikasi Berita &amp; Laporan Kerusakan</li>
             <li>Dokumentasi / Kerjasama Kegiatan</li>
           </ul>
         </div>
@@ -1784,30 +1797,64 @@ window.Views = window.Views || {};
             <li>Peminjaman Ruangan Kampus</li>
             <li>Peminjaman Barang / Perlengkapan</li>
             <li>Dokumentasi / Kerjasama Kegiatan</li>
-            <li>Permintaan Desain <em>(sesuai status aktif)</em></li>
+            <li>Lacak Tiket &amp; Unduh Surat Ber-QR</li>
             <li>Verifikasi QR &amp; Kotak Masukan</li>
           </ul>
         </div>
       </div>
 
-      <div class="sec-h"><span class="sec-num">02</span><h2>Panduan Akun, Keamanan &amp; Pemasangan di Ponsel (HUMAS IAIHM)</h2></div>
-      <div class="grid-2">
-        <div class="info-card" style="border-top-color:#0B2945;">
-          <strong>A. Registrasi, Login &amp; Kelengkapan Profil</strong>
-          <ul>
-            <li>Buka web SIM-HUMAS lalu klik <strong>Masuk / Daftar Akun</strong> (mendukung login instan menggunakan <strong>Akun Google</strong>).</li>
-            <li>Pengguna baru melengkapi profil 1 kali: <strong>Status Pemohon</strong>, <strong>Organisasi / Prodi / Instansi</strong>, dan <strong>Nomor WhatsApp aktif</strong>.</li>
-            <li>Setelah tersimpan, Anda langsung masuk ke <strong>Portal Publik</strong> (tersedia <em>Tur Panduan</em> interaktif di layar).</li>
-            <li><strong>Keamanan Otomatis:</strong> Akun akan keluar otomatis (<em>auto-logout</em>) apabila tidak ada aktivitas selama <strong>15 menit</strong>.</li>
-          </ul>
+      <div class="sec-h"><span class="sec-num">02</span><h2>Alur Mulai &amp; Pasang Aplikasi &ldquo;HUMAS IAIHM&rdquo; di Ponsel</h2></div>
+      <div class="step-grid-4">
+        <div class="step-tile" style="border-top-color:#0B2945;">
+          <span class="step-badge">1. MASUK</span>
+          <b>Login / Akun Google</b>
+          <span>Klik <em>Masuk / Daftar</em> atau login instan via Akun Google Anda.</span>
         </div>
-        <div class="info-card" style="border-top-color:#15803D;">
-          <strong>B. Pasang Sebagai Aplikasi di Layar HP (Android &amp; iOS)</strong>
-          <ul>
-            <li><strong>Android (Chrome / Edge):</strong> Buka web SIM-HUMAS → ketuk menu titik tiga (⋮) di kanan atas → pilih <strong>Tambahkan ke Layar Utama / Install App</strong>.</li>
-            <li><strong>iPhone / iPad (Safari):</strong> Buka web SIM-HUMAS → ketuk ikon <strong>Bagikan (Share)</strong> di bawah → pilih <strong>Tambah ke Layar Utama</strong>.</li>
-            <li>Ikon biru-putih <strong>HUMAS IAIHM</strong> akan tampil di beranda HP dan memperbarui data secara otomatis.</li>
-          </ul>
+        <div class="step-tile" style="border-top-color:#1D4ED8;">
+          <span class="step-badge" style="background:#1D4ED8;color:#fff;">2. PROFIL 1×</span>
+          <b>Lengkapi Identitas</b>
+          <span>Isi Status, Prodi/Unit/Instansi, dan No. WhatsApp aktif (cukup 1 kali).</span>
+        </div>
+        <div class="step-tile" style="border-top-color:#0F766E;">
+          <span class="step-badge" style="background:#0F766E;color:#fff;">3. LAYANAN</span>
+          <b>Pilih Menu Layanan</b>
+          <span>Otomatis masuk Portal Publik &amp; bebas ajukan layanan sesuai hak akses.</span>
+        </div>
+        <div class="step-tile" style="border-top-color:#D97706;">
+          <span class="step-badge" style="background:#D97706;color:#fff;">4. AMAN</span>
+          <b>Auto-Logout 15 Menit</b>
+          <span>Sesi keluar otomatis jika tidak ada aktivitas selama 15 menit.</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="install-card" style="border-top:4px solid #15803D;">
+          <div class="install-head">
+            <span class="install-ico" style="background:#15803D;">AND</span>
+            <div>
+              <strong style="display:block;font-size:11.5px;color:#0B2945;">Pasang di Android (Chrome / Edge)</strong>
+              <small style="font-size:9.8px;color:#475569;">Tampil di layar beranda seperti aplikasi native</small>
+            </div>
+          </div>
+          <div class="install-steps">
+            <div class="install-step"><span class="num" style="background:#15803D;">1</span><b>Buka Web</b><small>Akses portal via Chrome / Edge</small></div>
+            <div class="install-step"><span class="num" style="background:#15803D;">2</span><b>Ketuk Menu (⋮)</b><small>Pojok kanan atas browser</small></div>
+            <div class="install-step"><span class="num" style="background:#15803D;">3</span><b>Install App</b><small>Pilih <em>Tambahkan ke Layar Utama</em></small></div>
+          </div>
+        </div>
+        <div class="install-card" style="border-top:4px solid #0B2945;">
+          <div class="install-head">
+            <span class="install-ico" style="background:#0B2945;">iOS</span>
+            <div>
+              <strong style="display:block;font-size:11.5px;color:#0B2945;">Pasang di iPhone / iPad (Safari)</strong>
+              <small style="font-size:9.8px;color:#475569;">Ikon biru-putih <b>HUMAS IAIHM</b> langsung siap pakai</small>
+            </div>
+          </div>
+          <div class="install-steps">
+            <div class="install-step"><span class="num" style="background:#0B2945;">1</span><b>Buka Safari</b><small>Kunjungi web SIM-HUMAS</small></div>
+            <div class="install-step"><span class="num" style="background:#0B2945;">2</span><b>Ketuk Share (↑)</b><small>Ikon bagikan di bilah bawah</small></div>
+            <div class="install-step"><span class="num" style="background:#0B2945;">3</span><b>Add to Home</b><small>Pilih <em>Tambah ke Layar Utama</em></small></div>
+          </div>
         </div>
       </div>
 
@@ -1849,10 +1896,10 @@ window.Views = window.Views || {};
           </tr>
           <tr>
             <td class="c">4</td>
-            <td><strong>Permintaan Desain</strong></td>
-            <td><span class="pill-gold">Semua Pintu*</span><br/><small style="color:#64748B;">*sesuai status layanan</small></td>
-            <td><strong>Wajib:</strong> Surat Permohonan (<code>.pdf</code>) &amp; materi teks/spesifikasi ukuran desain</td>
-            <td>Ajukan minimal <strong>H-7</strong> sebelum tanggal pakai/publikasi agar tim Media memiliki waktu produksi &amp; revisi.</td>
+            <td><strong>Pengajuan Barang</strong></td>
+            <td><span class="pill-gold">Khusus Dosen &amp; Tendik</span></td>
+            <td><strong>Tanpa Surat Resmi</strong><br/>Isi nama barang, jumlah/satuan, tanggal butuh, lokasi unit, &amp; alasan</td>
+            <td>Dosen/Tendik cukup mengajukan permohonan; sistem otomatis mengirim WA ke <strong>Staf Sarpras</strong> untuk ditindaklanjuti.</td>
           </tr>
           <tr>
             <td class="c">5</td>
@@ -1912,7 +1959,7 @@ window.Views = window.Views || {};
       <div class="sec-h" style="margin-top:0;margin-bottom:7px;"><span class="sec-num">06</span><h2>Ketentuan Waktu Pengajuan &amp; Tata Tertib Pemohon</h2></div>
       <div class="info-card" style="border-top-color:#0B2945;margin-bottom:10px;padding:8px 11px;">
         <ol style="margin:0;padding-left:18px;font-size:10.4px;color:#1E293B;line-height:1.45;">
-          <li><strong>Batas Waktu Pengajuan:</strong> Pengajuan <em>Peminjaman Ruangan, Peminjaman Barang, Dokumentasi/Kerjasama</em> dianjurkan dikirim minimal <strong>H-3</strong>, sedangkan <em>Permintaan Desain</em> minimal <strong>H-7</strong> sebelum kegiatan dilaksanakan.</li>
+          <li><strong>Batas Waktu Pengajuan:</strong> Pengajuan <em>Peminjaman Ruangan, Peminjaman Barang, Dokumentasi/Kerjasama</em>, dan <em>Pengajuan Barang</em> dianjurkan dikirim minimal <strong>H-3</strong> sebelum kegiatan atau kebutuhan operasional berlangsung.</li>
           <li><strong>Keaktifan Nomor WhatsApp:</strong> Pemohon wajib memastikan nomor WhatsApp yang terdaftar di profil selalu aktif untuk menerima pemberitahuan persetujuan maupun catatan revisi.</li>
           <li><strong>Tanggung Jawab Fasilitas:</strong> Peminjam ruangan dan barang (HMPS, UKM, DEMA, unit kampus, maupun mitra eksternal) wajib menjaga kebersihan, keamanan, dan mengembalikan sarana prasarana dalam kondisi utuh serta rapi setelah acara selesai.</li>
           <li><strong>Pengiriman Materi Berita:</strong> Untuk pengajuan <em>Publikasi Berita</em> pasca-kegiatan, naskah Word (<code>.docx</code>) dan 3–5 foto asli diharapkan dikirim maksimal <strong>H+1 pagi</strong> agar dapat segera disunting dan diterbitkan.</li>
