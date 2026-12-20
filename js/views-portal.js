@@ -444,6 +444,7 @@ window.Views = window.Views || {};
   const SERVICE_META = {
     'Peminjaman Ruangan':             { ico: 'building', bg: 'bg-green-soft', desc: 'Reservasi aula utama, ruang sidang, ruang rapat & laboratorium.' },
     'Peminjaman Barang':              { ico: 'box', bg: 'bg-blue-soft', desc: 'Proyektor, mikrofon nirkabel, kamera, sound system & perlengkapan acara.' },
+    'Pengajuan Barang':               { ico: 'shopping-bag', bg: 'bg-gold-soft', desc: 'Permohonan pengajuan / pengadaan barang kebutuhan unit kerja (khusus Dosen & Tendik).' },
     'Laporan Kerusakan':              { ico: 'wrench', bg: 'bg-rose-soft', desc: 'Lapor kendala AC, proyektor, listrik, jaringan WiFi & sanitasi.' },
     'Permintaan Desain':              { ico: 'palette', bg: 'bg-blue-soft', desc: 'Desain poster, banner, backdrop panggung, flyer & materi publikasi.' },
     'Publikasi Berita':               { ico: 'megaphone', bg: 'bg-gold-soft', desc: 'Rilis berita ke portal kampus, press release & media sosial resmi.' },
@@ -854,6 +855,11 @@ window.Views = window.Views || {};
       deskLabel: 'Daftar Barang Tambahan & Penanggung Jawab *',
       deskPh: 'Sebutkan daftar barang jika lebih dari satu, rencana pengambilan & pengembalian...'
     },
+    'Pengajuan Barang': {
+      judulPh: 'Contoh: Pengajuan Spidol Boardmarker, Tinta Printer & Kursi Ruang Dosen',
+      deskLabel: 'Rincian Spesifikasi Barang & Alasan Kebutuhan *',
+      deskPh: 'Tuliskan rincian spesifikasi/merek barang yang diajukan, alasan kebutuhan, dan catatan untuk Staf Sarpras...'
+    },
     'Laporan Kerusakan': {
       judulPh: 'Contoh: AC Ruang 204 Mati Total / Proyektor Tidak Menyala',
       deskLabel: 'Kronologi & Kondisi Kerusakan *',
@@ -918,7 +924,7 @@ window.Views = window.Views || {};
     }
     if (grpDesk) grpDesk.style.display = hideDesk ? 'none' : '';
     const secSurat = document.getElementById('tkSuratSection');
-    if (secSurat) secSurat.style.display = (jenis === 'Publikasi Berita' || jenis === 'Laporan Kerusakan') ? 'none' : '';
+    if (secSurat) secSurat.style.display = (jenis === 'Publikasi Berita' || jenis === 'Laporan Kerusakan' || jenis === 'Pengajuan Barang') ? 'none' : '';
 
     if (secExtraDoc) {
       if (jenis === 'Peminjaman Ruangan') {
@@ -1045,6 +1051,32 @@ window.Views = window.Views || {};
             <label class="form-label">Lokasi Penggunaan *</label>
             <input class="input" id="tkLokasiManual" required placeholder="Contoh: Ruang Sidang B-101" />
           </div>
+        </div>
+      `;
+    } else if (jenis === 'Pengajuan Barang') {
+      box.innerHTML = `
+        <div class="grid grid-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Nama Barang yang Diajukan *</label>
+            <input class="input" id="tkExtra1" data-label="Barang Diajukan" required placeholder="Contoh: Tinta Printer Epson 003 / Kursi Kerja" />
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Jumlah &amp; Satuan *</label>
+            <input class="input" id="tkExtra2" data-label="Jumlah & Satuan" required placeholder="Contoh: 2 Unit / 5 Pack" />
+          </div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Tanggal Dibutuhkan *</label>
+            <input type="date" class="input" id="tkTarget" value="${lusa}" required />
+          </div>
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Lokasi / Unit Penempatan *</label>
+            <input class="input" id="tkLokasiManual" required placeholder="Contoh: Ruang Prodi / Kantor Unit" />
+          </div>
+        </div>
+        <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:10px;padding:9px 12px;margin-top:8px;font-size:12px;color:var(--text-secondary);">
+          ℹ️ Permohonan pengajuan barang akan langsung diteruskan melalui WhatsApp ke <strong>Staf Sarpras</strong> untuk ditindaklanjuti.
         </div>
       `;
     } else if (jenis === 'Laporan Kerusakan') {
@@ -1355,7 +1387,7 @@ window.Views = window.Views || {};
 
     // Pengajuan ruang langsung masuk ke antrean verifikasi Staf Sarpras / Admin
 
-    const kodeMap = { 'Peminjaman Ruangan': 'PR', 'Peminjaman Barang': 'PB', 'Laporan Kerusakan': 'LK', 'Permintaan Desain': 'PD', 'Publikasi Berita': 'BR', 'Dokumentasi/Kerjasama Kegiatan': 'DK' };
+    const kodeMap = { 'Peminjaman Ruangan': 'PR', 'Peminjaman Barang': 'PB', 'Pengajuan Barang': 'PG', 'Laporan Kerusakan': 'LK', 'Permintaan Desain': 'PD', 'Publikasi Berita': 'BR', 'Dokumentasi/Kerjasama Kegiatan': 'DK' };
     const kodeLayanan = kodeMap[jenis] || 'KS';
     const nowDt = new Date();
     const romawiBln = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][nowDt.getMonth()];

@@ -185,6 +185,7 @@
         const svcIcons = {
           'Peminjaman Ruangan': 'building',
           'Peminjaman Barang': 'box',
+          'Pengajuan Barang': 'shopping-bag',
           'Laporan Kerusakan': 'wrench',
           'Publikasi Berita': 'megaphone',
           'Dokumentasi/Kerjasama Kegiatan': 'video',

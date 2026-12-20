@@ -65,6 +65,7 @@
   const SERVICES_ALL = [
     'Peminjaman Ruangan',
     'Peminjaman Barang',
+    'Pengajuan Barang',
     'Laporan Kerusakan',
     'Permintaan Desain',
     'Publikasi Berita',
@@ -420,10 +421,13 @@
 
     getServices: function () {
       const desainOn = !(_state.settings && String(_state.settings.LAYANAN_DESAIN_AKTIF) === 'false');
-      const isEksternal = !!(this.user && this.user.role === 'Eksternal');
+      const r = this.user ? String(this.user.role || '') : '';
+      const isEksternal = (r === 'Eksternal' || r === 'Tamu');
+      const canPengajuanBarang = (r === 'Dosen & Tendik' || this.isInternal());
       return SERVICES_ALL.filter(s => {
         if (!desainOn && s === 'Permintaan Desain') return false;
         if (isEksternal && (s === 'Laporan Kerusakan' || s === 'Publikasi Berita')) return false;
+        if (s === 'Pengajuan Barang' && !canPengajuanBarang) return false;
         return true;
       });
     },
@@ -432,7 +436,7 @@
 
     // Layanan dirutekan otomatis ke bidang yang menangani
     kategoriForService: function (jenis) {
-      if (/Kerusakan|Peminjaman/.test(jenis)) return 'Sarpras';
+      if (/Kerusakan|Peminjaman|Pengajuan Barang/.test(jenis)) return 'Sarpras';
       if (/Desain/.test(jenis)) return 'Media';
       return 'Humas';
     },
