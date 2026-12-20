@@ -217,7 +217,7 @@
     return { nama: nama, email: email };
   }
 
-  window.Views.openAttendanceModal = function () {
+  window.Views.openAttendanceModal = function (editId) {
     if (!['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role)) {
       return App.toast('Hanya Koordinator Media atau Admin Darurat yang dapat mencatat presensi.', 'err');
     }
@@ -234,25 +234,28 @@
         members.push({ nama: nama, email: email, role: u.peran });
       });
     const sessions = (mSet().attendance || []).slice().sort((a, b) => String(b.tanggal || '').localeCompare(String(a.tanggal || '')));
+    const editSes = editId ? sessions.find(x => x.id === editId) : null;
     const canDel = (Store.role === 'Super Admin' || Store.role === 'Kepala Unit');
+    const canEditAtt = ['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role);
     const todayStr = window.UIHelpers ? window.UIHelpers.getLocalTodayStr() : new Date().toISOString().slice(0, 10);
+    const initJudul = editSes ? (editSes.judul || '') : '';
+    const initTgl = editSes ? (editSes.tanggal || todayStr) : todayStr;
+    const initKat = editSes ? (editSes.kategori || 'Rapat Tim') : 'Rapat Tim';
+    const editRecs = (editSes && editSes.records) ? editSes.records : {};
 
-    App.openModal('📋 Presensi Kegiatan Bersama Tim Media', `
-      <form id="frmAttendance" onsubmit="Views.saveAttendanceSession(event)" style="margin-bottom:16px;">
+    App.openModal(editSes ? ('✏️ Edit Presensi — ' + initJudul) : '📋 Presensi Kegiatan Bersama Tim Media', `
+      <form id="frmAttendance" onsubmit="Views.saveAttendanceSession(event, '${esc(editSes ? editSes.id : '')}')" style="margin-bottom:16px;">
         <div class="grid grid-2" style="margin-bottom:10px;">
           <div class="form-group" style="margin-bottom:0;">
             <label class="form-label">Nama Kegiatan / Rapat *</label>
-            <input class="input" id="attJudul" required placeholder="Contoh: Rapat Mingguan / Liputan Wisuda"/>
+            <input class="input" id="attJudul" required value="${esc(initJudul)}" placeholder="Contoh: Rapat Mingguan / Liputan Wisuda"/>
           </div>
           <div class="form-group" style="margin-bottom:0;">
             <label class="form-label">Tanggal &amp; Kategori *</label>
             <div style="display:flex;gap:6px;">
-              <input type="date" class="input" id="attTgl" required value="${todayStr}" style="flex:1;"/>
+              <input type="date" class="input" id="attTgl" required value="${esc(initTgl)}" style="flex:1;"/>
               <select class="select" id="attKat" style="width:130px;">
-                <option>Rapat Tim</option>
-                <option>Liputan Bersama</option>
-                <option>Evaluasi</option>
-                <option>Lainnya</option>
+                ${['Rapat Tim', 'Liputan Bersama', 'Evaluasi', 'Lainnya'].map(k => `<option ${initKat === k ? 'selected' : ''}>${k}</option>`).join('')}
               </select>
             </div>
           </div>
@@ -261,6 +264,7 @@
           <div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:8px;">Daftar Anggota (${members.length} Orang) — Pilih status kehadiran:</div>
           ${members.length ? members.map((m, idx) => {
             const key = staffPermKey(m.email, m.nama);
+            const curSt = editSes ? (editRecs[key] || editRecs[staffPermKey('', m.nama)] || 'Hadir') : 'Hadir';
             return `
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-light);flex-wrap:wrap;">
                 <div style="min-width:140px;flex:1;">
@@ -270,7 +274,7 @@
                 <div style="display:flex;gap:6px;flex-wrap:wrap;" data-att-key="${esc(key)}" data-att-name="${esc(m.nama)}">
                   ${['Hadir', 'Izin', 'Sakit', 'Alpha'].map(st => `
                     <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:3px 8px;border-radius:999px;background:var(--bg-surface);border:1px solid var(--border-light);cursor:pointer;">
-                      <input type="radio" name="att_${idx}" value="${st}" ${st === 'Hadir' ? 'checked' : ''}/> ${st}
+                      <input type="radio" name="att_${idx}" value="${st}" ${st === curSt ? 'checked' : ''}/> ${st}
                     </label>
                   `).join('')}
                 </div>
@@ -278,8 +282,9 @@
             `;
           }).join('') : '<small style="color:var(--text-muted);">Belum ada akun Staf Media / Koordinator Media terdaftar.</small>'}
         </div>
-        <div style="display:flex;justify-content:flex-end;margin-top:10px;">
-          <button type="submit" class="btn btn-gold btn-sm">Simpan Presensi Kegiatan</button>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+          ${editSes ? `<button type="button" class="btn btn-outline btn-sm" onclick="Views.openAttendanceModal()">Batal Edit</button>` : ''}
+          <button type="submit" class="btn btn-gold btn-sm">${editSes ? 'Simpan Perubahan Presensi' : 'Simpan Presensi Kegiatan'}</button>
         </div>
       </form>
 
@@ -302,6 +307,7 @@
                   ${iCnt ? `<span class="pill pill-info">Izin/Sakit: ${iCnt}</span>` : ''}
                   ${aCnt ? `<span class="pill pill-err">Alpha: ${aCnt}</span>` : ''}
                   <button type="button" class="btn btn-outline btn-xs" onclick="Views.openAttendanceDetailModal('${esc(ses.id)}')">Lihat</button>
+                  ${canEditAtt ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.openAttendanceModal('${esc(ses.id)}')">Edit</button>` : ''}
                   ${canDel ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteAttendanceSession('${esc(ses.id)}')">Hapus</button>` : ''}
                 </div>
               </div>
@@ -363,11 +369,12 @@
       </div>
     `, `
       <button type="button" class="btn btn-outline btn-sm" style="margin-right:auto;" onclick="Views.openAttendanceModal()">← Kembali ke Presensi</button>
+      ${['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role) ? `<button type="button" class="btn btn-outline btn-sm" onclick="Views.openAttendanceModal('${esc(ses.id)}')">✏️ Edit Presensi</button>` : ''}
       <button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button>
     `);
   };
 
-  window.Views.saveAttendanceSession = function (e) {
+  window.Views.saveAttendanceSession = function (e, editId) {
     e.preventDefault();
     const judul = document.getElementById('attJudul').value.trim();
     const tanggal = document.getElementById('attTgl').value;
@@ -384,23 +391,26 @@
         if (nm) names[k] = nm;
       }
     });
+    const curSet = mSet();
+    const prevList = curSet.attendance || [];
+    const oldSes = editId ? prevList.find(x => x.id === editId) : null;
     const ses = {
-      id: 'ATT-' + Date.now().toString(36).toUpperCase(),
-      judul: judul || 'Folder Google Drive',
+      id: oldSes ? oldSes.id : ('ATT-' + Date.now().toString(36).toUpperCase()),
+      judul: judul || 'Kegiatan Tim Media',
       tanggal: tanggal,
       kategori: kategori,
-      created_by: (Store.user && Store.user.nama) || Store.role,
+      created_by: oldSes ? (oldSes.created_by || (Store.user && Store.user.nama) || Store.role) : ((Store.user && Store.user.nama) || Store.role),
+      updated_by: oldSes ? ((Store.user && Store.user.nama) || Store.role) : '',
       records: records,
       names: names
     };
-    const curSet = mSet();
-    const nextAtt = [ses].concat(curSet.attendance || []);
+    const nextAtt = oldSes ? prevList.map(x => x.id === editId ? ses : x) : [ses].concat(prevList);
     const val = Object.assign({}, curSet, { attendance: nextAtt });
     Store.mutate(function (s) {
       if (!s.mediaData.extra) s.mediaData.extra = {};
       s.mediaData.extra.settings = val;
     });
-    App.toast('Presensi "' + judul + '" berhasil disimpan!', 'ok');
+    App.toast(oldSes ? ('Perubahan presensi "' + judul + '" disimpan!') : ('Presensi "' + judul + '" berhasil disimpan!'), 'ok');
     API.call('media.saveExtra', { key: 'settings_master', type: 'settings', value: val }, { silent: true }).catch(function () {});
     Views.openAttendanceModal();
     App.rerenderActive();
@@ -741,12 +751,26 @@
 
       <div style="background:var(--bg-subtle);padding:12px 14px;border-radius:10px;">
         <strong style="font-size:12.5px;display:block;margin-bottom:8px;">Aktivitas Terakhir di Sistem (${logs.length} log)</strong>
-        ${logs.length ? logs.slice(0, 5).map(l => `
-          <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:4px 0;border-bottom:1px solid var(--border-light);">
-            <span><span class="pill pill-info" style="font-size:10px;padding:1px 6px;">${esc(l.aksi)}</span> ${esc(l.modul || '')}</span>
-            <small class="tabular" style="color:var(--text-muted);">${esc(l.timestamp || '')}</small>
-          </div>
-        `).join('') : '<small style="color:var(--text-muted);">Belum ada riwayat aktivitas terekam.</small>'}
+        ${logs.length ? logs.slice(0, 8).map(l => {
+          let dtLbl = String(l.timestamp || '');
+          const dObj = dtLbl ? new Date(dtLbl) : null;
+          if (dObj && !isNaN(dObj.getTime())) {
+            dtLbl = dObj.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(/\./g, ':') + ' WIB';
+          }
+          let devLbl = '';
+          try {
+            const det = typeof l.detail === 'string' && l.detail ? JSON.parse(l.detail) : (l.detail || {});
+            if (det && det.device) devLbl = det.device;
+          } catch (e) {}
+          const devBadge = devLbl === 'Mobile'
+            ? '<span class="pill pill-warn" style="font-size:10px;padding:1px 6px;">📱 Mobile</span>'
+            : (devLbl === 'Desktop' ? '<span class="pill pill-muted" style="font-size:10px;padding:1px 6px;">💻 Desktop</span>' : '');
+          return `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;padding:5px 0;border-bottom:1px solid var(--border-light);flex-wrap:wrap;">
+            <span style="display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;"><span class="pill pill-info" style="font-size:10px;padding:1px 6px;">${esc(l.aksi)}</span> <span>${esc(l.modul || '')}</span> ${devBadge}</span>
+            <small class="tabular" style="color:var(--text-muted);">${esc(dtLbl)}</small>
+          </div>`;
+        }).join('') : '<small style="color:var(--text-muted);">Belum ada riwayat aktivitas terekam.</small>'}
       </div>
     `, `<button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button>`);
   };
@@ -881,7 +905,12 @@
         });
       });
       Object.keys(byPic).forEach(k => staffProgress.push(byPic[k]));
-      staffProgress.sort((a, b) => b.total - a.total);
+      staffProgress.sort((a, b) => {
+        const aKoor = a.role === 'Koordinator Media' ? 0 : 1;
+        const bKoor = b.role === 'Koordinator Media' ? 0 : 1;
+        if (aKoor !== bKoor) return aKoor - bKoor;
+        return String(a.pic || '').localeCompare(String(b.pic || ''), 'id', { sensitivity: 'base' });
+      });
     }
 
     return `
@@ -2307,7 +2336,7 @@
   // 5. BANK IDEAS (Galeri & List, Filter, Acak Idea, Konversi ke Konten)
   // ==========================================================================
   let _ideaView = 'gallery';
-  let _ideaF = { q: '', pil: '', st: '', plat: '', fav: '' };
+  let _ideaF = { q: '', pil: '', st: '', plat: '', brand: '', fav: '' };
 
   let _normalizedIdeaTitles = false;
   function uppercaseExistingIdeasIfNeeded() {
@@ -2342,11 +2371,13 @@
     uppercaseExistingIdeasIfNeeded();
     const d = md();
     const s = mSet();
+    const brandOpts = Array.from(new Set((s.accounts || []).concat((d.ideas || []).map(x => String(x.brand || '').trim())).filter(Boolean)));
     const list = (d.ideas || []).filter(i => {
       if (_ideaF.q && !((i.title || '') + ' ' + (i.brand || '') + ' ' + (i.notes || '')).toLowerCase().includes(_ideaF.q.toLowerCase())) return false;
       if (_ideaF.pil && i.pillar !== _ideaF.pil) return false;
       if (_ideaF.st && i.status !== _ideaF.st) return false;
       if (_ideaF.plat && !String(i.platform || '').toLowerCase().split(',').map(x => x.trim()).includes(_ideaF.plat.toLowerCase())) return false;
+      if (_ideaF.brand && String(i.brand || '').trim() !== _ideaF.brand) return false;
       if (_ideaF.fav === 'yes' && !i.favorite) return false;
       return true;
     });
@@ -2372,6 +2403,7 @@
           <select class="select" onchange="Views.setIdeaFilter('pil', this.value)"><option value="">Semua pillar</option>${s.pillars.map(p => `<option value="${esc(p)}" ${_ideaF.pil === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
           <select class="select" onchange="Views.setIdeaFilter('st', this.value)"><option value="">Semua status</option>${['New', 'Selected', 'Converted', 'Archived'].map(st => `<option value="${st}" ${_ideaF.st === st ? 'selected' : ''}>${st}</option>`).join('')}</select>
           <select class="select" onchange="Views.setIdeaFilter('plat', this.value)"><option value="">Semua platform</option>${s.platforms.map(p => `<option value="${esc(p)}" ${_ideaF.plat === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
+          <select class="select" onchange="Views.setIdeaFilter('brand', this.value)"><option value="">Semua brand</option>${brandOpts.map(b => `<option value="${esc(b)}" ${_ideaF.brand === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>
           <select class="select" onchange="Views.setIdeaFilter('fav', this.value)"><option value="">Semua</option><option value="yes" ${_ideaF.fav === 'yes' ? 'selected' : ''}>★ Favorit</option></select>
           <div class="tab-bar" style="margin-left:auto;">
             <button type="button" class="tab-btn ${_ideaView === 'gallery' ? 'active' : ''}" onclick="Views.setIdeaView('gallery')">Galeri</button>

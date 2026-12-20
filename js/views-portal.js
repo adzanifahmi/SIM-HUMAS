@@ -2111,7 +2111,8 @@ window.Views = window.Views || {};
   window.Views.onGoogleCredential = async function (response) {
     if (!response || !response.credential) return;
     try {
-      const res = await API.call('auth.loginGoogle', { idToken: response.credential });
+      const devType = (/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') || window.innerWidth <= 768) ? 'Mobile' : 'Desktop';
+      const res = await API.call('auth.loginGoogle', { idToken: response.credential, device: devType });
       if (!res || !res.success || !res.data) throw new Error((res && res.message) || 'Login Google gagal.');
       Store.setSession({ token: res.data.token, user: res.data.user });
       if (res.data.bootstrap) Store.mergeBootstrap(res.data.bootstrap);
@@ -2222,8 +2223,9 @@ window.Views = window.Views || {};
     const sec = document.getElementById('loginSecret').value;
     try {
       const isEmergency = (mode === 'password' && id.toLowerCase() === 'darurat');
+      const devType = (/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') || window.innerWidth <= 768) ? 'Mobile' : 'Desktop';
       const action = isEmergency ? 'auth.loginEmergency' : 'auth.login';
-      const payload = isEmergency ? { username: id, password: sec } : { identifier: id, secret: sec, mode: mode };
+      const payload = isEmergency ? { username: id, password: sec, device: devType } : { identifier: id, secret: sec, mode: mode, device: devType };
       const res = await API.call(action, payload);
       if (!res.success) throw new Error(res.message);
       Store.setSession({ token: res.data.token, user: res.data.user });
