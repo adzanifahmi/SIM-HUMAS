@@ -182,19 +182,19 @@ window.Views = window.Views || {};
         <div><strong>Total: ${totalUnit} Unit</strong> (${roomRows.length} ruangan)</div>
         <div style="color:var(--warn-text);font-weight:700;">Total Nilai: ${rp(totalNilai)}</div>
       </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;margin-bottom:12px;flex-wrap:wrap;background:var(--bg-surface);">
-        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
-          ${sharedPhoto ? `<img id="recapSharedImg" src="${esc(sharedPhoto)}" alt="${esc(displayNama)}" style="width:54px;height:54px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;"/>` : `<div id="recapSharedPlaceholder" style="width:54px;height:54px;border-radius:8px;background:var(--bg-subtle);display:flex;align-items:center;justify-content:center;color:var(--text-muted);flex-shrink:0;">${icon('box')}</div>`}
-          <div style="min-width:0;">
-            <strong style="font-size:13px;display:block;">Foto Resmi Barang (Sinkron Semua Ruangan)</strong>
-            <small style="color:var(--text-muted);">Sekali unggah, seluruh <b>${esc(displayNama)}</b> di semua ruangan memakai foto ini &amp; tampil saat QR discan.</small>
+      <div style="display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;margin-bottom:12px;background:var(--bg-surface);">
+        <div style="display:flex;align-items:flex-start;gap:12px;">
+          ${sharedPhoto ? `<img id="recapSharedImg" src="${esc(sharedPhoto)}" alt="${esc(displayNama)}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;"/>` : `<div id="recapSharedPlaceholder" style="width:56px;height:56px;border-radius:8px;background:var(--bg-subtle);display:flex;align-items:center;justify-content:center;color:var(--text-muted);flex-shrink:0;">${icon('box')}</div>`}
+          <div style="min-width:0;flex:1;">
+            <strong style="font-size:13.5px;display:block;line-height:1.35;">Foto Resmi Barang (Sinkron Semua Ruangan)</strong>
+            <small style="color:var(--text-muted);display:block;margin-top:3px;line-height:1.45;">Sekali unggah, seluruh <b>${esc(displayNama)}</b> di semua ruangan memakai foto ini &amp; tampil saat QR discan.</small>
           </div>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <input type="file" id="recapPhotoFile" accept="image/*" style="display:none;" onchange="Views.onSharedAsetPhotoFile(this, '${esc(displayNama)}')"/>
           <input type="file" id="recapPhotoCam" accept="image/*" capture="environment" style="display:none;" onchange="Views.onSharedAsetPhotoFile(this, '${esc(displayNama)}')"/>
-          <button type="button" class="btn btn-outline btn-xs" onclick="document.getElementById('recapPhotoFile').click()">${icon('upload')} Upload Gambar</button>
-          <button type="button" class="btn btn-navy btn-xs" onclick="document.getElementById('recapPhotoCam').click()">${icon('camera')} Input Kamera</button>
+          <button type="button" class="btn btn-outline btn-xs" style="flex:1;min-width:130px;justify-content:center;" onclick="document.getElementById('recapPhotoFile').click()">${icon('upload')} Upload Gambar</button>
+          <button type="button" class="btn btn-navy btn-xs" style="flex:1;min-width:130px;justify-content:center;" onclick="document.getElementById('recapPhotoCam').click()">${icon('camera')} Input Kamera</button>
         </div>
       </div>
       <div style="max-height:48vh;overflow-y:auto;border:1px solid var(--border);border-radius:10px;">
@@ -333,7 +333,7 @@ window.Views = window.Views || {};
           <div class="page-actions">
             ${isEmergencyAdminUser() ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.resetAllAset()" title="Khusus Admin Darurat: Hapus semua data inventaris &amp; ruangan untuk impor ulang">${icon('trash')} Reset Aset</button>` : ''}
             <button type="button" class="btn btn-outline btn-sm" onclick="Views.openImportAsetModal()">${icon('upload')} Impor Excel / CSV</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="App.exportCSV('inventaris-aset.csv', Store.data.inventaris)">${icon('download')} Ekspor Excel / CSV</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="Views.exportAsetExcelWithQr()">${icon('download')} Ekspor Excel + QR</button>
             <button type="button" class="btn btn-navy btn-sm" onclick="Views.exportInventarisPdf()">${icon('printer')} Ekspor Laporan PDF</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="if(window.SimTour)SimTour.start('sarpras')">${icon('sparkles')} Tur Panduan</button>
             <button type="button" class="btn btn-navy btn-sm" onclick="Views.openStockOpnameModal()">${icon('check-square')} Mulai Stock Opname</button>
@@ -730,11 +730,77 @@ window.Views = window.Views || {};
     }
   };
 
+  function getSavedPjNames() {
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem('simhumas:sarpras_pj_names') || '[]'); } catch (e) { saved = []; }
+    const set = new Set(Array.isArray(saved) ? saved : []);
+    (Store.data.inventaris || []).forEach(a => { const n = String(a.penanggung_jawab || '').trim(); if (n && n !== '-') set.add(n); });
+    (Store.data.users || []).forEach(u => { const n = String(u.nama || '').trim(); if (n) set.add(n); });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
+  }
+
+  function rememberPjName(nm) {
+    const v = String(nm || '').trim();
+    if (!v || v === '-') return;
+    try {
+      const saved = JSON.parse(localStorage.getItem('simhumas:sarpras_pj_names') || '[]');
+      const arr = Array.isArray(saved) ? saved : [];
+      if (!arr.some(x => String(x).toLowerCase() === v.toLowerCase())) {
+        arr.push(v);
+        localStorage.setItem('simhumas:sarpras_pj_names', JSON.stringify(arr));
+      }
+    } catch (e) {}
+  }
+
+  window.Views.exportAsetExcelWithQr = function () {
+    const list = Store.data.inventaris || [];
+    if (!list.length) return App.toast('Belum ada data aset untuk diekspor.', 'warn');
+    const baseHref = (location.origin && location.origin !== 'null') ? (location.origin + location.pathname) : 'https://simhumas.vercel.app/';
+    const rowsHtml = list.map(function (a) {
+      const verifyUrl = baseHref + '#/verifikasi?kode=' + encodeURIComponent(a.kode_aset);
+      const qrImgUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=' + encodeURIComponent(verifyUrl);
+      return `
+        <tr>
+          <td>${esc(a.kode_aset || '')}</td>
+          <td>${esc(a.nama || '')}</td>
+          <td>${esc(a.kategori || '')}</td>
+          <td style="text-align:center;">${Math.max(1, Number(a.jumlah || 1))}</td>
+          <td>${esc(a.lokasi || '')}</td>
+          <td style="text-align:center;">${esc(a.tahun || a.tahun_perolehan || '')}</td>
+          <td style="text-align:right;">${Number(a.harga || 0)}</td>
+          <td>${esc(a.kondisi || 'Baik')}</td>
+          <td>${esc(a.penanggung_jawab || '')}</td>
+          <td>${esc(verifyUrl)}</td>
+          <td style="text-align:center;vertical-align:middle;height:96px;width:96px;"><img src="${esc(qrImgUrl)}" width="84" height="84" alt="QR"/></td>
+        </tr>
+      `;
+    }).join('');
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+      <head><meta charset="utf-8"/><style>table{border-collapse:collapse;font-family:Arial,sans-serif;font-size:11pt;}th,td{border:1px solid #94A3B8;padding:6px 8px;vertical-align:middle;}th{background:#0B2945;color:#FFFFFF;font-weight:bold;}</style></head>
+      <body><table>
+        <thead><tr>
+          <th>Kode Aset</th><th>Nama Barang</th><th>Kategori</th><th>Jumlah</th><th>Lokasi / Ruangan</th><th>Tahun</th><th>Harga Satuan (Rp)</th><th>Kondisi</th><th>Penanggung Jawab</th><th>Link Verifikasi QR</th><th>QR Code (Siap Tempel)</th>
+        </tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table></body></html>`;
+    const blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'inventaris-aset-qr-' + new Date().toISOString().slice(0, 10) + '.xls';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    App.toast('File Excel + QR seluruh aset (' + list.length + ' baris) diunduh!', 'ok');
+  };
+
   window.Views.openEditAsetModal = function (kode) {
     const a = (Store.data.inventaris || []).find(x => x.kode_aset === kode);
     if (!a) return;
     const katOpts = ['Elektronik & IT', 'Audio Visual', 'Pendingin Ruangan', 'Furnitur Kantor', 'Kendaraan & Operasional', 'Peralatan Lainnya'];
     const ruangOpts = (Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan');
+    const pjList = getSavedPjNames();
     App.openModal('Edit Aset — ' + a.kode_aset, `
       <form id="frmEditAset" onsubmit="Views.saveEditAset(event, '${esc(a.kode_aset)}')">
         <div class="grid grid-2">
@@ -743,7 +809,7 @@ window.Views = window.Views || {};
         </div>
         <div class="grid grid-2">
           <div class="form-group">
-            <label class="form-label">Lokasi Penempatan *</label>
+            <label class="form-label">Lokasi Penempatan (Pindah Ruang) *</label>
             ${ruangOpts.length ? `
               <select class="select" id="edAsLok" required>
                 ${ruangOpts.map(r => `<option value="${esc(r.nama)}" ${String(a.lokasi || '').toLowerCase() === String(r.nama || '').toLowerCase() ? 'selected' : ''}>${esc(r.nama)}</option>`).join('')}
@@ -753,10 +819,17 @@ window.Views = window.Views || {};
           </div>
           <div class="form-group"><label class="form-label">Kondisi Fisik *</label><select class="select" id="edAsKond">${['Baik', 'Rusak Ringan', 'Rusak Berat'].map(k => `<option ${(a.kondisi === 'Rusak Sedang' ? 'Rusak Ringan' : a.kondisi) === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
         </div>
-        <div class="grid grid-3">
+        <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Jumlah Unit (Qty) *</label><input type="number" class="input" id="edAsQty" required min="1" value="${Math.max(1, Number(a.jumlah || 1))}" /></div>
+          <div class="form-group"><label class="form-label">Tahun Perolehan</label><input type="number" class="input" id="edAsTahun" min="1990" max="2099" placeholder="Contoh: 2024" value="${esc(a.tahun || a.tahun_perolehan || '')}" /></div>
+        </div>
+        <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Harga Satuan (Rp)</label><input type="number" class="input" id="edAsHarga" min="0" value="${Number(a.harga || 0)}" /></div>
-          <div class="form-group"><label class="form-label">Penanggung Jawab</label><input class="input" id="edAsPj" value="${esc(a.penanggung_jawab || '')}" /></div>
+          <div class="form-group">
+            <label class="form-label">Penanggung Jawab <small style="color:var(--text-muted);font-weight:400;">(Otomatis tersimpan)</small></label>
+            <input class="input" id="edAsPj" list="sarprasPjList" autocomplete="off" placeholder="Ketik atau pilih nama..." value="${esc(a.penanggung_jawab || '')}" />
+            <datalist id="sarprasPjList">${pjList.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+          </div>
         </div>
       </form>
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmEditAset').requestSubmit()">Simpan Perubahan</button>`);
@@ -764,6 +837,9 @@ window.Views = window.Views || {};
 
   window.Views.saveEditAset = function (e, kode) {
     e.preventDefault();
+    const tahunVal = document.getElementById('edAsTahun')?.value.trim() || '';
+    const pjVal = document.getElementById('edAsPj').value.trim();
+    rememberPjName(pjVal);
     const patch = {
       kode_aset: kode,
       nama: document.getElementById('edAsNama').value.trim(),
@@ -772,8 +848,9 @@ window.Views = window.Views || {};
       kondisi: document.getElementById('edAsKond').value,
       jumlah: Math.max(1, Number(document.getElementById('edAsQty').value || 1)),
       harga: Number(document.getElementById('edAsHarga').value || 0),
-      penanggung_jawab: document.getElementById('edAsPj').value.trim()
+      penanggung_jawab: pjVal
     };
+    if (tahunVal) patch.tahun = Number(tahunVal);
     Store.mutate(function (s) {
       const t = (s.inventaris || []).find(x => x.kode_aset === kode);
       if (t) Object.assign(t, patch);
@@ -1218,7 +1295,11 @@ window.Views = window.Views || {};
           <div class="form-group"><label class="form-label">Harga Satuan (Rp)</label><input type="number" class="input" id="asHarga" value="${Number(ai.harga || 0)}" min="0"/></div>
           <div class="form-group"><label class="form-label">Sumber Perolehan</label><select class="select" id="asSumber"><option>Anggaran Kampus</option><option>Yayasan</option><option>Hibah / Bantuan</option><option>Swadaya Unit</option></select></div>
         </div>
-        <div class="form-group"><label class="form-label">Penanggung Jawab *</label><input class="input" id="asPj" required value="${esc((Store.user && Store.user.nama) || 'Staf Sarpras')}"/></div>
+        <div class="form-group">
+          <label class="form-label">Penanggung Jawab * <small style="color:var(--text-muted);font-weight:400;">(Otomatis tersimpan)</small></label>
+          <input class="input" id="asPj" list="sarprasPjListAdd" autocomplete="off" required value="${esc((Store.user && Store.user.nama) || 'Staf Sarpras')}"/>
+          <datalist id="sarprasPjListAdd">${getSavedPjNames().map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+        </div>
       </form>
     `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmAset').requestSubmit()">Simpan &amp; Buat QR</button>`);
   };
@@ -1579,7 +1660,7 @@ window.Views = window.Views || {};
       tahun: yr,
       jumlah: Math.max(1, Number(document.getElementById('asQty')?.value || 1)),
       harga: Number(document.getElementById('asHarga').value || 0),
-      penanggung_jawab: document.getElementById('asPj').value.trim(),
+      penanggung_jawab: (function () { const v = document.getElementById('asPj').value.trim(); rememberPjName(v); return v; })(),
       foto_url: fotoData,
       catatan: [seri ? 'Seri: ' + seri : '', sumber ? 'Sumber: ' + sumber : ''].filter(Boolean).join(' | '),
       qr_aktif: true

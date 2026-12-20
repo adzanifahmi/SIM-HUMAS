@@ -3750,7 +3750,8 @@ window.Views = window.Views || {};
             <div><strong>Nama Barang:</strong> ${esc(aset.nama || '-')}</div>
             <div><strong>Kategori:</strong> ${esc(aset.kategori || '-')}</div>
             <div><strong>Lokasi / Ruangan:</strong> ${esc(aset.lokasi || '-')}</div>
-            <div><strong>Jumlah:</strong> ${Number(aset.jumlah || 1)} Unit • <strong>Tahun:</strong> ${esc(aset.tahun_perolehan || '-')}</div>
+            <div><strong>Jumlah:</strong> ${Number(aset.jumlah || 1)} Unit • <strong>Tahun:</strong> ${esc(aset.tahun_perolehan || aset.tahun || '-')}</div>
+            <div><strong>Penanggung Jawab:</strong> ${esc(aset.penanggung_jawab || '-')}</div>
             <div><strong>Kondisi:</strong> <span class="pill ${okKondisi ? 'pill-ok' : 'pill-warn'}">${esc(aset.kondisi || 'Baik')}</span></div>
             <div><strong>Tanda Tangan Digital:</strong> <code style="font-size:12px;">${esc(hmac)}</code></div>
           </div>

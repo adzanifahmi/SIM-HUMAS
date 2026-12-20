@@ -454,7 +454,7 @@
     updateNavHighlight(route);
     if (window.SimI18n) window.SimI18n.refresh();
     closeAllDropdowns();
-    if (window.SimTour && route !== 'login' && route !== 'kir') {
+    if (window.SimTour && route !== 'login' && route !== 'kir' && route !== 'verifikasi') {
       SimTour.autoCheck();
     }
     closeMobileDrawer();

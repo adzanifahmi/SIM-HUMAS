@@ -481,6 +481,7 @@
 
     autoCheck: function () {
       if (!window.Store) return;
+      if (/^#\/(verifikasi|kir|login)/i.test(String(location.hash || ''))) return;
       if (_activeTour && _activeTour.id === 'public' && Store.isInternal()) {
         this.close(false);
       }
