@@ -3225,7 +3225,9 @@
               }
             });
           }
-        } catch (e) {}
+        } catch (e) {
+          if (e && e.message) App.toast('Info Sinkron ' + p.handle + ': ' + e.message, 'warn');
+        }
       }
       if (typeof API.revalidateIfStale === 'function') API.revalidateIfStale(true);
       App.rerenderActive();
@@ -3256,6 +3258,11 @@
             const idx = s.mediaData.snapshots.findIndex(x => x.id === res.data.id);
             if (idx >= 0) s.mediaData.snapshots[idx] = res.data;
             else s.mediaData.snapshots.unshift(res.data);
+            const prof = (s.mediaData.profiles || []).find(x => x.id === id);
+            if (prof) {
+              if (res.data.followers) prof.followers = res.data.followers;
+              if (res.data.reach) prof.total_views = res.data.reach;
+            }
           });
           App.rerenderActive();
           if (typeof API.revalidateIfStale === 'function') API.revalidateIfStale(true);
