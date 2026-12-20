@@ -730,6 +730,10 @@ window.Views = window.Views || {};
     const statusPemohon = u.role || 'Mahasiswa';
     const unitClean = String(u.unit || '').replace(/^\[[^\]]+\]\s*/, '');
 
+    const isInternalUser = Store.isInternal();
+    const originOpts = ['Dosen & Tendik', 'Mahasiswa', 'Eksternal'];
+    if (isInternalUser && originOpts.indexOf(statusPemohon) === -1) originOpts.push(statusPemohon);
+
     return `
       <div class="container" style="max-width:880px;">
         <div class="page-header">
@@ -744,14 +748,21 @@ window.Views = window.Views || {};
         <div class="role-Banner-strip">
           <div>
             <strong>Mengajukan sebagai: ${esc(u.nama)} — <span class="pill pill-info">${esc(statusPemohon)}</span></strong>
-            <small style="display:block;color:var(--text-secondary);">Status ini tercatat otomatis di setiap tiket sehingga petugas langsung mengetahui asal pemohon.</small>
+            <small style="display:block;color:var(--text-secondary);">${isInternalUser ? 'Mode Pengelola: Anda dapat memilih kategori asal pemohon (misal Dosen & Tendik) jika menginputkan usulan atas nama pihak lain.' : 'Status ini tercatat otomatis di setiap tiket sehingga petugas langsung mengetahui asal pemohon.'}</small>
           </div>
           <a href="#/profil" class="btn btn-outline btn-sm">${icon('user')} Ubah Identitas</a>
         </div>
 
         <div class="card">
           <form onsubmit="Views.submitTiket(event)">
-            <input type="hidden" id="tkKatPemohon" value="${esc(statusPemohon)}" />
+            ${isInternalUser ? `
+              <div class="form-group">
+                <label class="form-label">Kategori Asal Pemohon (Asal Pintu) *</label>
+                <select class="select" id="tkKatPemohon">
+                  ${originOpts.map(o => `<option value="${esc(o)}" ${o === statusPemohon ? 'selected' : ''}>${esc(o)}</option>`).join('')}
+                </select>
+              </div>
+            ` : `<input type="hidden" id="tkKatPemohon" value="${esc(statusPemohon)}" />`}
 
             <div class="grid grid-2">
               <div class="form-group">
@@ -773,8 +784,8 @@ window.Views = window.Views || {};
 
             <div class="grid grid-2">
               <div class="form-group">
-                <label class="form-label">Nama Lengkap Pemohon ${icon('lock')} *</label>
-                <input class="input" id="tkPemohon" value="${esc(u.nama)}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;" title="Terkunci sesuai identitas akun" />
+                <label class="form-label">Nama Lengkap Pemohon ${isInternalUser ? '' : icon('lock')} *</label>
+                <input class="input" id="tkPemohon" value="${esc(u.nama)}" ${isInternalUser ? 'required placeholder="Nama pemohon / dosen pengusul"' : 'readonly style="background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;" title="Terkunci sesuai identitas akun"'} />
               </div>
               <div class="form-group">
                 <label class="form-label">NIM / NIP ${icon('lock')}</label>
@@ -1592,7 +1603,7 @@ window.Views = window.Views || {};
     const katPemohon = document.getElementById('tkKatPemohon').value;
     const jenis = document.getElementById('tkJenis').value;
     const urgensi = document.getElementById('tkUrgensi').value;
-    const pemohon = (Store.user && Store.user.nama) ? Store.user.nama : document.getElementById('tkPemohon').value.trim();
+    const pemohon = document.getElementById('tkPemohon')?.value.trim() || (Store.user && Store.user.nama) || '';
     const nimNip = (Store.user && Store.user.nim_nip) ? Store.user.nim_nip : (document.getElementById('tkNimNip')?.value.trim() || '');
     const rawUnit = document.getElementById('tkUnit').value.trim();
     const hp = document.getElementById('tkHp').value.trim();
@@ -3871,9 +3882,21 @@ window.Views = window.Views || {};
       ${canDecide ? `
         <div class="grid grid-2">
           <div class="form-group">
+            <label class="form-label">Kategori Pemohon (Asal Pintu)</label>
+            <select class="select" id="mdTiketOrigin">
+              ${['Mahasiswa', 'Dosen & Tendik', 'Eksternal', 'Super Admin', 'Kepala Unit'].map(o => `<option value="${esc(o)}" ${Store.getTicketOrigin(t) === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nama Pemohon / Pengusul</label>
+            <input class="input" id="mdTiketPemohon" value="${esc(t.pemohon || '')}" />
+          </div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group">
             <label class="form-label">Keputusan Status</label>
             <select class="select" id="mdTiketStatus">
-              ${['Diproses','Disetujui','Revisi','Dibatalkan'].map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}
+              ${['Diproses','Disetujui','Selesai','Revisi','Dibatalkan'].map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}
             </select>
           </div>
           <div class="form-group">
@@ -3933,12 +3956,22 @@ window.Views = window.Views || {};
       status = 'Disetujui';
     }
     const pic = document.getElementById('mdTiketPic')?.value.trim() || '';
+    const origin = document.getElementById('mdTiketOrigin')?.value.trim() || '';
+    const pemohonBaru = document.getElementById('mdTiketPemohon')?.value.trim() || '';
     const catatan = document.getElementById('mdTiketNote').value.trim();
+    let updatedUnit = '';
     Store.mutate(function (s) {
       const t = s.tiket.find(x => x.no_tiket === noTiket);
       if (t) {
         t.status = status;
         if (pic) t.pic = pic;
+        if (pemohonBaru) t.pemohon = pemohonBaru;
+        if (origin) {
+          t.kategori_pemohon = origin;
+          const rawU = String(t.unit || '').replace(/^\[[^\]]+\]\s*/, '').trim();
+          t.unit = '[' + origin + '] ' + (rawU || '-');
+          updatedUnit = t.unit;
+        }
         t.catatan_keputusan = catatan;
         if (status === 'Disetujui' && Store.user) t.disetujui_oleh = (Store.user.nama || Store.role) + ' (' + Store.role + ')';
         if (Store.syncBookingWithTicket) Store.syncBookingWithTicket(s, t, false);
@@ -3947,7 +3980,10 @@ window.Views = window.Views || {};
     App.closeModal();
     App.rerenderActive();
     App.toast('Tiket ' + noTiket + ' diperbarui ke "' + status + '"', 'ok');
-    API.call('tiket.updateStatus', { no_tiket: noTiket, status: status, pic: pic, catatan_keputusan: catatan }).catch(function (err) {
+    const payload = { no_tiket: noTiket, status: status, pic: pic, catatan_keputusan: catatan };
+    if (origin) { payload.kategori_pemohon = origin; payload.unit = updatedUnit; }
+    if (pemohonBaru) payload.pemohon = pemohonBaru;
+    API.call('tiket.updateStatus', payload).catch(function (err) {
       if (err && err.message) App.toast(err.message, 'err');
     });
   };
