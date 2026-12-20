@@ -444,6 +444,32 @@ window.Views = window.Views || {};
     const cntQueue = contents.filter(c => c.status === 'draft' || c.status === 'idea').length;
     const newsPub = (d.berita || []).filter(b => b.status === 'Terbit').length;
 
+    // Target wajib Media per bulan: IG Kampus >= 4, IG PMB >= 4, Reels >= 4 (Berita & Desain Non-Sosmed tanpa target)
+    function calcMediaMonthKpi(ym) {
+      const mCont = contents.filter(c => String(c.date || c.deadline || c.updated_at || '').slice(0, 7) === ym);
+      const isPub = c => c.status === 'published';
+      const isPmbAcc = c => /pmb/i.test(String(c.account || '') + ' ' + String(c.title || ''));
+      const igKampus = mCont.filter(c => isPub(c) && c.platform === 'Instagram' && !isPmbAcc(c)).length;
+      const igPmb = mCont.filter(c => isPub(c) && c.platform === 'Instagram' && isPmbAcc(c)).length;
+      const reels = mCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels').length;
+      const desainNonSosmed = mCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak').length +
+        (d.tugas || []).filter(t => String(t.bidang || '').toLowerCase() === 'media' && String(t.deadline || '').slice(0, 7) === ym).length;
+      const beritaBulan = (d.berita || []).filter(b => b.status === 'Terbit' && String(b.tanggal || '').slice(0, 7) === ym).length;
+      const pIgK = Math.min(100, Math.round((igKampus / 4) * 100));
+      const pIgP = Math.min(100, Math.round((igPmb / 4) * 100));
+      const pReels = Math.min(100, Math.round((reels / 4) * 100));
+      const mediaPct = Math.round((pIgK + pIgP + pReels) / 3);
+      return { ym, igKampus, igPmb, reels, beritaBulan, desainNonSosmed, mediaPct };
+    }
+    const curYm = new Date().toISOString().slice(0, 7);
+    const curYear = curYm.slice(0, 4);
+    const monthSet = {};
+    monthSet[curYm] = true;
+    contents.forEach(c => { const ym = String(c.date || c.deadline || '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(ym)) monthSet[ym] = true; });
+    (d.berita || []).forEach(b => { const ym = String(b.tanggal || '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(ym)) monthSet[ym] = true; });
+    const sortedMonths = Object.keys(monthSet).sort(); // kronologis: bulan baru rilis di bawah bulan sebelumnya
+    const curMediaKpi = calcMediaMonthKpi(curYm);
+
     const tkAll = d.tiket || [];
     const tkDone = tkAll.filter(t => ['Disetujui', 'Selesai'].includes(t.status)).length;
     const tkProg = tkAll.filter(t => ['Diproses', 'Revisi'].includes(t.status)).length;
@@ -471,9 +497,9 @@ window.Views = window.Views || {};
 
     const liveKpi = [
       {
-        bidang: 'Bidang Media & Konten',
-        deskripsi: cntDone + '/' + contents.length + ' konten tuntas • ' + newsPub + ' berita terbit',
-        capaian: contents.length ? pct(cntDone, contents.length) : (newsPub ? 100 : 0),
+        bidang: 'Bidang Media & Konten (Target Wajib Bulanan)',
+        deskripsi: `IG Kampus ${curMediaKpi.igKampus}/4 • IG PMB ${curMediaKpi.igPmb}/4 • Reels ${curMediaKpi.reels}/4 • Berita ${curMediaKpi.beritaBulan} (tanpa target) • Desain Non-Sosmed ${curMediaKpi.desainNonSosmed} (tanpa target)`,
+        capaian: curMediaKpi.mediaPct,
         warna: '#0B2945'
       },
       {
@@ -509,8 +535,9 @@ window.Views = window.Views || {};
             <h1 class="page-title">Dasbor Manajerial: Tugas, Anggaran &amp; KPI</h1>
             <p class="page-sub">Analisis KPI real-time otomatis dari seluruh progres Media, Layanan Tiket, Sarpras, Pengadaan, dan Tugas Staf.</p>
           </div>
-          <div class="page-actions">
-            <button type="button" class="btn btn-navy btn-sm" onclick="window.print()">${icon('download')} Unduh Ringkasan</button>
+          <div class="page-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="Views.downloadKpiPdf('monthly', '${curYm}')">${icon('download')} KPI Bulanan</button>
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.downloadKpiPdf('yearly', '${curYear}')">${icon('download')} KPI Tahunan (${curYear})</button>
           </div>
         </div>
 
@@ -602,8 +629,116 @@ window.Views = window.Views || {};
             </div>
           </div>
         </div>
+
+        <!-- Laporan KPI Bulanan Otomatis (rilis berurutan per bulan di bawah Anggaran Bidang) -->
+        <div class="card" style="margin-top:20px;">
+          <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
+            <div>
+              <h2 class="sec-title">Laporan KPI Bulanan &amp; Tahunan (Otomatis)</h2>
+              <small style="color:var(--text-muted);">Target wajib Media/bulan: <strong>IG Kampus (4)</strong>, <strong>IG PMB (4)</strong>, <strong>Reels (4)</strong>. Berita &amp; Desain Non-Sosmed tercatat tanpa target.</small>
+            </div>
+            <button type="button" class="btn btn-navy btn-sm" onclick="Views.downloadKpiPdf('yearly', '${curYear}')">${icon('printer')} Download KPI Tahunan (${curYear})</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            ${sortedMonths.map(ym => {
+              const mk = calcMediaMonthKpi(ym);
+              const blnDt = new Date(ym + '-01T00:00:00');
+              const blnLbl = isNaN(blnDt.getTime()) ? ym : blnDt.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+              return `
+                <div style="background:var(--bg-subtle);padding:12px 14px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--border-light);">
+                  <div style="min-width:220px;flex:1;">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <strong style="font-size:14px;text-transform:capitalize;">KPI Bulan ${esc(blnLbl)}</strong>
+                      <span class="pill ${mk.mediaPct >= 100 ? 'pill-ok' : mk.mediaPct >= 50 ? 'pill-warn' : 'pill-err'}">Media: ${mk.mediaPct}%</span>
+                    </div>
+                    <small style="display:block;color:var(--text-secondary);margin-top:4px;">
+                      IG Kampus: <b>${mk.igKampus}/4</b> • IG PMB: <b>${mk.igPmb}/4</b> • Reels: <b>${mk.reels}/4</b> • Berita: <b>${mk.beritaBulan}</b> (tanpa target) • Desain/Project Non-Sosmed: <b>${mk.desainNonSosmed}</b> (tanpa target)
+                    </small>
+                  </div>
+                  <button type="button" class="btn btn-gold btn-xs" onclick="Views.downloadKpiPdf('monthly', '${esc(ym)}')">${icon('download')} Download KPI ${esc(blnLbl)}</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
       </div>
     `;
+  };
+
+  window.Views.downloadKpiPdf = function (mode, periodKey) {
+    const d = Store.data;
+    const contents = (d.mediaData && d.mediaData.contents) || [];
+    const isPub = c => c.status === 'published';
+    const isPmbAcc = c => /pmb/i.test(String(c.account || '') + ' ' + String(c.title || ''));
+    const filterByPeriod = function (dtStr) {
+      const s = String(dtStr || '');
+      return mode === 'yearly' ? s.slice(0, 4) === String(periodKey) : s.slice(0, 7) === String(periodKey);
+    };
+    const mCont = contents.filter(c => filterByPeriod(c.date || c.deadline || c.updated_at));
+    const igKampus = mCont.filter(c => isPub(c) && c.platform === 'Instagram' && !isPmbAcc(c)).length;
+    const igPmb = mCont.filter(c => isPub(c) && c.platform === 'Instagram' && isPmbAcc(c)).length;
+    const reels = mCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels').length;
+    const desainNonSosmed = mCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak').length +
+      (d.tugas || []).filter(t => String(t.bidang || '').toLowerCase() === 'media' && filterByPeriod(t.deadline)).length;
+    const beritaCount = (d.berita || []).filter(b => b.status === 'Terbit' && filterByPeriod(b.tanggal)).length;
+    const tkPeriod = (d.tiket || []).filter(t => filterByPeriod(t.created_at || t.target_selesai));
+    const tkDone = tkPeriod.filter(t => ['Disetujui', 'Selesai'].includes(t.status)).length;
+    const pbPeriod = (d.perbaikan || []).filter(p => filterByPeriod(p.created_at));
+    const pbDone = pbPeriod.filter(p => p.status === 'Selesai').length;
+
+    const tgtMul = mode === 'yearly' ? 12 : 1;
+    const tIgK = 4 * tgtMul, tIgP = 4 * tgtMul, tReels = 4 * tgtMul;
+    const pK = Math.min(100, Math.round((igKampus / tIgK) * 100));
+    const pP = Math.min(100, Math.round((igPmb / tIgP) * 100));
+    const pR = Math.min(100, Math.round((reels / tReels) * 100));
+    const avgMedia = Math.round((pK + pP + pR) / 3);
+    const titleLabel = mode === 'yearly'
+      ? ('LAPORAN KPI TAHUNAN ' + periodKey)
+      : ('LAPORAN KPI BULANAN — ' + new Date(periodKey + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }).toUpperCase());
+
+    const nonSosmedItems = mCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak');
+    const logoUrl = (location.origin !== 'null' ? location.origin + '/' : '') + 'assets/logo-iaihm.jpg';
+    const w = window.open('', '_blank', 'width=900,height=720');
+    if (!w) return App.toast('Izinkan pop-up browser untuk mengunduh PDF KPI.', 'warn');
+    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>${esc(titleLabel)}</title>
+      <style>
+        body{font-family:Inter,Arial,sans-serif;color:#0F2334;margin:28px;font-size:13px;}
+        .kop{display:flex;align-items:center;gap:14px;border-bottom:3px double #0B2945;padding-bottom:12px;margin-bottom:18px;}
+        .kop img{width:58px;height:58px;object-fit:contain;}
+        h1{font-size:16px;margin:0 0 4px;color:#0B2945;text-align:center;text-decoration:underline;}
+        .sub{text-align:center;color:#4B5D6B;font-size:12px;margin-bottom:18px;}
+        table{width:100%;border-collapse:collapse;margin-bottom:18px;}
+        th,td{border:1px solid #CBD5E1;padding:8px 10px;text-align:left;}
+        th{background:#F1F5F9;font-size:12px;}
+        .num{text-align:center;font-weight:700;}
+        @media print{body{margin:14px;}}
+      </style></head><body>
+      <div class="kop">
+        <img src="${esc(logoUrl)}" onerror="this.style.display='none'"/>
+        <div><strong style="font-size:15px;display:block;color:#0B2945;">${esc(d.settings.NAMA_KAMPUS)}</strong><small style="color:#4B5D6B;">${esc(d.settings.NAMA_UNIT)}</small></div>
+      </div>
+      <h1>${esc(titleLabel)}</h1>
+      <div class="sub">Dicetak otomatis oleh SIM-HUMAS pada ${new Date().toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' })} WIB</div>
+      <table>
+        <thead><tr><th>Indikator Kinerja (KPI)</th><th class="num">Target</th><th class="num">Realisasi</th><th class="num">Capaian</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Media — IG Kampus</strong> (Konten Published)</td><td class="num">${tIgK}</td><td class="num">${igKampus}</td><td class="num">${pK}%</td></tr>
+          <tr><td><strong>Media — IG PMB</strong> (Konten Published)</td><td class="num">${tIgP}</td><td class="num">${igPmb}</td><td class="num">${pP}%</td></tr>
+          <tr><td><strong>Media — Reels</strong> (IG Kampus &amp; PMB)</td><td class="num">${tReels}</td><td class="num">${reels}</td><td class="num">${pR}%</td></tr>
+          <tr><td><strong>Rata-rata Capaian Target Media</strong></td><td class="num">100%</td><td class="num">—</td><td class="num">${avgMedia}%</td></tr>
+          <tr><td><strong>Publikasi Berita Kampus</strong></td><td class="num">Tanpa Target</td><td class="num">${beritaCount} Berita</td><td class="num">Tercatat</td></tr>
+          <tr><td><strong>Desain &amp; Project Non-Sosmed</strong> (Cetak, Sertifikat, Banner, dll.)</td><td class="num">Tanpa Target</td><td class="num">${desainNonSosmed} Project</td><td class="num">Tercatat</td></tr>
+          <tr><td><strong>Layanan Humas &amp; Peminjaman (Tiket)</strong></td><td class="num">${tkPeriod.length} Masuk</td><td class="num">${tkDone} Selesai</td><td class="num">${tkPeriod.length ? Math.round((tkDone / tkPeriod.length) * 100) : 0}%</td></tr>
+          <tr><td><strong>Pemeliharaan Sarpras</strong></td><td class="num">${pbPeriod.length} Laporan</td><td class="num">${pbDone} Selesai</td><td class="num">${pbPeriod.length ? Math.round((pbDone / pbPeriod.length) * 100) : 0}%</td></tr>
+        </tbody>
+      </table>
+      ${nonSosmedItems.length ? `<strong style="font-size:12.5px;display:block;margin-bottom:6px;">Rincian Project Desain / Non-Sosmed (${nonSosmedItems.length}):</strong>
+      <table><thead><tr><th>Judul Project</th><th>Format</th><th>PIC</th><th>Tanggal</th></tr></thead><tbody>
+        ${nonSosmedItems.map(x => `<tr><td>${esc(x.title)}</td><td>${esc(x.type || '-')}</td><td>${esc(x.pic || '-')}</td><td>${esc(x.date || x.deadline || '-')}</td></tr>`).join('')}
+      </tbody></table>` : ''}
+      <script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script>
+      </body></html>`);
+    w.document.close();
   };
 
   window.Views.setTaskFilter = function (u) { _taskUrgentOnly = u; App.rerenderActive(); };

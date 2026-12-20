@@ -1354,9 +1354,15 @@ window.Views = window.Views || {};
 
     // Pengajuan ruang langsung masuk ke antrean verifikasi Staf Sarpras / Admin
 
-    const seq = String(Store.data.tiket.length + 142).padStart(4, '0');
-    const noTiket = 'SH-2026-' + seq;
-    const noAgenda = 'AG-' + seq;
+    const kodeMap = { 'Peminjaman Ruangan': 'PR', 'Peminjaman Barang': 'PB', 'Laporan Kerusakan': 'LK', 'Permintaan Desain': 'PD', 'Publikasi Berita': 'BR', 'Dokumentasi/Kerjasama Kegiatan': 'DK' };
+    const kodeLayanan = kodeMap[jenis] || 'KS';
+    const nowDt = new Date();
+    const romawiBln = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][nowDt.getMonth()];
+    const tahunSkrg = String(nowDt.getFullYear());
+    const sameCount = (Store.data.tiket || []).filter(x => String(x.no_tiket || '').indexOf('/SH-' + kodeLayanan + '/') > -1 && String(x.no_tiket || '').slice(-4) === tahunSkrg).length;
+    const seq = String(sameCount + 1).padStart(4, '0');
+    const noTiket = seq + '/SH-' + kodeLayanan + '/' + romawiBln + '/' + tahunSkrg;
+    const noAgenda = 'AG-' + kodeLayanan + '-' + seq;
     const unitFormatted = '[' + katPemohon + '] ' + rawUnit;
     const lokasiFormatted = ruang ? (ruang + ' • ' + tgl + ' (' + slot + ')') : (lokasiManual || '-');
 
@@ -1876,12 +1882,15 @@ window.Views = window.Views || {};
     const verifyDocUrl = (location.origin !== 'null' ? location.origin + location.pathname : 'https://simhumas.vercel.app/') + '#/verifikasi?kode=' + encodeURIComponent(t.no_tiket);
     App.openModal('Surat / Bukti Persetujuan Resmi — ' + t.no_tiket, `
       <div style="border:1px solid #CBD5E1;padding:24px;border-radius:12px;background:#FFFFFF;color:#0F2334;">
-        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px double #0B2945;padding-bottom:12px;margin-bottom:16px;">
-          <div>
-            <strong style="font-size:15px;display:block;color:#0B2945;">${esc(Store.data.settings.NAMA_KAMPUS)}</strong>
-            <small style="color:#4B5D6B;">${esc(Store.data.settings.NAMA_UNIT)}</small>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:3px double #0B2945;padding-bottom:12px;margin-bottom:16px;">
+          <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+            <img src="assets/logo-iaihm.jpg" alt="Logo IAIHM" style="width:52px;height:52px;object-fit:contain;flex-shrink:0;" onerror="this.style.display='none'"/>
+            <div style="min-width:0;">
+              <strong style="font-size:15px;display:block;color:#0B2945;">${esc(Store.data.settings.NAMA_KAMPUS)}</strong>
+              <small style="color:#4B5D6B;">${esc(Store.data.settings.NAMA_UNIT)}</small>
+            </div>
           </div>
-          <span class="pill pill-ok">DISETUJUI RESMI</span>
+          <span class="pill pill-ok" style="flex-shrink:0;">DISETUJUI RESMI</span>
         </div>
         <div style="text-align:center;margin-bottom:16px;">
           <strong style="font-size:15px;text-decoration:underline;display:block;">BUKTI PERSETUJUAN LAYANAN &amp; FASILITAS</strong>
