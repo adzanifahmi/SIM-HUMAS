@@ -36,22 +36,22 @@
           body: 'Ikuti tur singkat (±1 menit) untuk mengenal letak & fungsi menu di Portal HUMAS IAIHM. Kami akan menyorot tiap bagiannya langsung di layar Anda.'
         },
         {
-          selector: '.app-tile-grid-mobile, .service-grid, #layananUtamaSection, .hero-banner',
+          selector: '#serviceCardsGrid, #layananTersediaSec, .hero-actions',
           title: '5 Layanan Utama Kampus 🏛️',
           body: 'Pilih langsung layanan yang Anda butuhkan: Peminjaman Ruangan, Peminjaman Barang, Permintaan Desain, Laporan Kerusakan, atau Publikasi Berita.'
         },
         {
-          selector: '.mb-item[data-nav="ajukan"], #desktopNav a[href="#/ajukan"], .hero-actions a[href="#/ajukan"]',
+          selector: '#desktopNav .nav-drop-btn, .mb-item[data-nav="ajukan"], .hero-actions a[href="#/ajukan"]',
           title: 'Ajukan Layanan Online 📝',
           body: 'Isi formulir pengajuan dengan cepat. Untuk peminjaman ruangan, sistem otomatis mengecek ketersediaan ruangan agar tidak terjadi jadwal bentrok.'
         },
         {
-          selector: '.mb-item[data-nav="lacak-tiket"], #desktopNav a[href="#/lacak-tiket"], .hero-actions a[href="#/lacak-tiket"]',
+          selector: '#desktopNav a[href="#/lacak-tiket"], .mb-item[data-nav="lacak-tiket"], .hero-actions a[href="#/lacak-tiket"]',
           title: 'Lacak Tiket & QR Resmi 🔍',
           body: 'Pantau status pengajuan Anda secara real-time (Diproses, Revisi, Disetujui). Setelah disetujui, QR Tiket resmi siap diunduh & notifikasi otomatis masuk ke WhatsApp Anda.'
         },
         {
-          selector: '.navbar-right a[href="#/login"], #navUserBtn, .mb-item[data-nav="login"]',
+          selector: '#authArea a, #authArea button, .mb-item[data-nav="login"], .mb-item[data-nav="profil"]',
           title: 'Masuk / Daftar Akun Civitas 👤',
           body: 'Login menggunakan Email atau Google untuk menyimpan riwayat pengajuan Anda. Dosen/Tendik diverifikasi admin, sedangkan Mahasiswa & Eksternal langsung aktif.'
         },

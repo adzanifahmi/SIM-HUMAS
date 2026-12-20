@@ -324,7 +324,24 @@ window.Views = window.Views || {};
                       <div><small style="color:var(--text-muted);display:block;">Pemohon &amp; Organisasi</small><strong>${esc(active.pemohon || '-')}</strong><small style="display:block;color:var(--text-muted);">${esc(active.unit)}${meta.nimNip ? ' • ' + esc(meta.nimNip) : ''}</small></div>
                       <div><small style="color:var(--text-muted);display:block;">Lokasi &amp; Jadwal</small><strong>${esc(active.lokasi)}</strong></div>
                       <div><small style="color:var(--text-muted);display:block;">Nomor Surat</small><strong>${meta.noSurat ? esc(meta.noSurat) : '<span style="color:var(--text-muted);font-weight:500;">Tidak dicantumkan</span>'}</strong></div>
-                      <div><small style="color:var(--text-muted);display:block;">Penangan Saat Ini</small><strong>${esc(active.pic)}</strong></div>
+                      <div>
+                        <small style="color:var(--text-muted);display:block;margin-bottom:4px;">Penangan Saat Ini (PIC)</small>
+                        ${(() => {
+                          const staffRoles = ['Super Admin', 'Kepala Unit', 'Koordinator Media', 'Staf Media', 'Staf Humas', 'Staf Sarpras', 'Teknisi'];
+                          const opts = ['Belum Ditugaskan'];
+                          (Store.data.users || []).forEach(function (usr) {
+                            if (staffRoles.indexOf(usr.peran) > -1) {
+                              const nm = String(usr.nama || '').trim();
+                              if (nm && opts.indexOf(nm) === -1) opts.push(nm);
+                            }
+                          });
+                          if (opts.indexOf('Admin Darurat') === -1) opts.push('Admin Darurat');
+                          if (active.pic && opts.indexOf(active.pic) === -1) opts.push(active.pic);
+                          return `<select class="select" id="decPicSelect" onchange="Views.assignDecPic('${esc(active.no_tiket)}', this.value)" style="height:36px;font-size:13px;font-weight:700;">
+                            ${opts.map(p => `<option value="${esc(p)}" ${(active.pic || 'Belum Ditugaskan') === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+                          </select>`;
+                        })()}
+                      </div>
                       <div><small style="color:var(--text-muted);display:block;">No. WhatsApp Pemohon</small><strong class="tabular">${esc(meta.wa || '-')}</strong></div>
                     </div>
                     ${UIHelpers.renderTiketMetaBox ? UIHelpers.renderTiketMetaBox(active, true) : ''}
@@ -371,13 +388,28 @@ window.Views = window.Views || {};
 
   window.Views.setDecFilter = function (f) { _decFilter = f; App.rerenderActive(); };
   window.Views.selectDec = function (id) { _selectedDecId = id; App.rerenderActive(); };
+  window.Views.assignDecPic = function (noTiket, picVal) {
+    const pic = String(picVal || '').trim() || 'Belum Ditugaskan';
+    Store.mutate(function (s) {
+      const t = s.tiket.find(x => x.no_tiket === noTiket);
+      if (t) t.pic = pic;
+    });
+    App.toast('PIC untuk ' + noTiket + ' ditetapkan ke ' + pic + '.', 'ok');
+    API.call('tiket.updateStatus', { no_tiket: noTiket, pic: pic }, { silent: true }).catch(function () {});
+  };
   window.Views.executeDecision = function (noTiket, status) {
     const note = document.getElementById('decCatatan')?.value.trim() || '';
     const sol = document.querySelector('input[name="solusiKonflik"]:checked')?.value || '';
+    const decPic = document.getElementById('decPicSelect')?.value.trim() || '';
     const finalNote = [sol, note].filter(Boolean).join(' — ');
     Store.mutate(function (s) {
       const t = s.tiket.find(x => x.no_tiket === noTiket);
-      if (t) { t.status = status; t.catatan_keputusan = finalNote; if (status === 'Disetujui') { t.konflik_info = ''; if (Store.user) t.disetujui_oleh = (Store.user.nama || Store.role) + ' (' + Store.role + ')'; } }
+      if (t) {
+        t.status = status;
+        if (decPic) t.pic = decPic;
+        t.catatan_keputusan = finalNote;
+        if (status === 'Disetujui') { t.konflik_info = ''; if (Store.user) t.disetujui_oleh = (Store.user.nama || Store.role) + ' (' + Store.role + ')'; }
+      }
       s.logs.unshift({
         timestamp: new Date().toLocaleTimeString('id-ID'),
         email: (Store.user && Store.user.email) || 'kepala.unit@kampus.ac.id',
@@ -391,7 +423,9 @@ window.Views = window.Views || {};
     _selectedDecId = null;
     App.rerenderActive();
     App.toast('Pengajuan ' + noTiket + ' → ' + status + ' (WA otomatis dikirim)!', status === 'Dibatalkan' ? 'err' : 'ok');
-    API.call('tiket.updateStatus', { no_tiket: noTiket, status: status, catatan_keputusan: finalNote }).catch(function () {});
+    const decPayload = { no_tiket: noTiket, status: status, catatan_keputusan: finalNote };
+    if (decPic) decPayload.pic = decPic;
+    API.call('tiket.updateStatus', decPayload).catch(function () {});
   };
 
   // --------------------------------------------------------------------------

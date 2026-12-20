@@ -3526,7 +3526,21 @@ window.Views = window.Views || {};
           </div>
           <div class="form-group">
             <label class="form-label">Tugaskan PIC</label>
-            <input class="input" id="mdTiketPic" value="${esc(t.pic)}" />
+            ${(() => {
+              const staffRoles = ['Super Admin', 'Kepala Unit', 'Koordinator Media', 'Staf Media', 'Staf Humas', 'Staf Sarpras', 'Teknisi'];
+              const opts = ['Belum Ditugaskan'];
+              (Store.data.users || []).forEach(function (usr) {
+                if (staffRoles.indexOf(usr.peran) > -1) {
+                  const nm = String(usr.nama || '').trim();
+                  if (nm && opts.indexOf(nm) === -1) opts.push(nm);
+                }
+              });
+              if (opts.indexOf('Admin Darurat') === -1) opts.push('Admin Darurat');
+              if (t.pic && opts.indexOf(t.pic) === -1) opts.push(t.pic);
+              return `<select class="select" id="mdTiketPic">
+                ${opts.map(p => `<option value="${esc(p)}" ${(t.pic || 'Belum Ditugaskan') === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+              </select>`;
+            })()}
           </div>
         </div>
         <div class="form-group">
