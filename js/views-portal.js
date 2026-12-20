@@ -3761,6 +3761,8 @@ window.Views = window.Views || {};
       const sla = Store.isSlaAlert(t);
       const canAct = Store.isInternal() && Store.role !== 'Pimpinan Kampus';
       const isOk = t.status === 'Disetujui';
+      const isDone = t.status === 'Selesai';
+      const isLocked = isOk || isDone;
       const isRev = t.status === 'Revisi';
       const isCancel = t.status === 'Dibatalkan' || t.status === 'Ditolak';
       return `
@@ -3786,11 +3788,11 @@ window.Views = window.Views || {};
           <td>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               ${canAct ? `
-                <button type="button" class="btn btn-xs" ${isOk ? 'disabled title="Tiket sudah disetujui"' : ''} style="background:${isOk ? '#94A3B8' : '#0B3B2E'};color:#fff;border:1px solid ${isOk ? '#94A3B8' : '#065F46'};font-weight:700;padding:5px 11px;border-radius:8px;${isOk ? 'opacity:0.6;cursor:not-allowed;' : ''}" ${isOk ? '' : `onclick="Views.quickStatusTiket('${esc(t.no_tiket)}','Disetujui')"`}>${isOk ? '✓ Disetujui' : 'Disetujui'}</button>
+                <button type="button" class="btn btn-xs" ${isLocked ? `disabled title="${isDone ? 'Tiket sudah selesai' : 'Tiket sudah disetujui'}"` : ''} style="background:${isLocked ? '#94A3B8' : '#0B3B2E'};color:#fff;border:1px solid ${isLocked ? '#94A3B8' : '#065F46'};font-weight:700;padding:5px 11px;border-radius:8px;${isLocked ? 'opacity:0.6;cursor:not-allowed;' : ''}" ${isLocked ? '' : `onclick="Views.quickStatusTiket('${esc(t.no_tiket)}','Disetujui')"`}>${isDone ? '✓ Selesai' : (isOk ? '✓ Disetujui' : 'Disetujui')}</button>
                 <button type="button" class="btn btn-outline btn-xs" style="${isRev ? 'border-color:#D97706;color:#B45309;background:rgba(245,158,11,0.10);' : ''}padding:5px 10px;border-radius:8px;" onclick="Views.quickStatusTiket('${esc(t.no_tiket)}','Revisi')">Revisi</button>
                 <button type="button" class="btn btn-outline btn-xs" style="${isCancel ? 'border-color:#DC2626;color:#DC2626;background:rgba(220,38,38,0.08);' : ''}padding:5px 10px;border-radius:8px;" onclick="Views.quickStatusTiket('${esc(t.no_tiket)}','Dibatalkan')">Dibatalkan</button>
               ` : ''}
-              ${(isOk || t.status === 'Selesai') ? `<button type="button" class="btn btn-gold btn-xs" style="padding:5px 10px;border-radius:8px;" onclick="Views.openApprovalLetter('${esc(t.no_tiket)}')" title="Lihat / Unduh QR Tiket">${icon('qr')} QR Tiket</button>` : ''}
+              ${isLocked ? `<button type="button" class="btn btn-gold btn-xs" style="padding:5px 10px;border-radius:8px;" onclick="Views.openApprovalLetter('${esc(t.no_tiket)}')" title="Lihat / Unduh QR Tiket">${icon('qr')} QR Tiket</button>` : ''}
               ${isOk && (t.jenis_layanan === 'Peminjaman Barang' || (t.jenis_layanan === 'Peminjaman Ruangan' && /Peralatan Tambahan:/i.test(t.deskripsi || ''))) && Views.openReturnCheckModal ? `<button type="button" class="btn btn-outline btn-xs" style="padding:5px 10px;border-radius:8px;border-color:#087E85;color:#087E85;" onclick="Views.openReturnCheckModal('${esc(t.no_tiket)}')" title="Pengecekan kondisi barang saat kembali">📦 Cek Kembali</button>` : ''}
               <button type="button" class="btn btn-outline btn-xs" style="padding:5px 9px;border-radius:8px;" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')" title="Lihat detail & lampiran surat">${icon('eye')}</button>
               ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:5px 10px;font-size:11.5px;border-radius:8px;" onclick="Views.deleteTicket('${esc(t.no_tiket)}')" title="Hapus tiket permanen">${icon('trash')} Hapus</button>` : ''}
