@@ -5079,6 +5079,39 @@
         </div>
 
         ${_humasTab === 'berita' ? `
+          ${pubTiket.length ? `
+            <div class="card mb-24">
+              <div class="sec-head" style="margin-bottom:12px;">
+                <div>
+                  <h2 class="sec-title">Tugas &amp; Permohonan Publikasi Berita Masuk (${pubTiket.length})</h2>
+                  <small style="color:var(--text-muted);">Daftar pengajuan berita dari pemohon beserta file Word rilis &amp; foto untuk ditindaklanjuti PIC.</small>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:12px;">
+                ${pubTiket.slice().sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))).map(t => `
+                  <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+                      <div>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                          <span class="pill pill-navy">${esc(t.no_agenda || t.no_tiket)}</span>
+                          ${pill(t.status)}
+                          <span class="pill pill-info">PIC: ${esc(t.pic || 'Belum Ditugaskan')}</span>
+                        </div>
+                        <h3 style="margin:8px 0 2px;font-size:15.5px;">${esc(t.judul)}</h3>
+                        <small style="color:var(--text-muted);">Pemohon: <strong>${esc(t.pemohon || '-')}</strong> (${esc(t.unit || '-')}) • WA: ${esc(t.hp_pemohon || '-')}</small>
+                      </div>
+                      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        ${t.status !== 'Selesai' && t.status !== 'Dibatalkan'
+                          ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.markBeritaTiketDone('${esc(t.no_tiket)}')">${icon('check')} Tandai Terbit / Selesai</button>`
+                          : `<span class="pill pill-ok">Selesai Dipublikasikan</span>`}
+                      </div>
+                    </div>
+                    ${window.UIHelpers && UIHelpers.renderTiketMetaBox ? UIHelpers.renderTiketMetaBox(t, true) : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
           <div class="grid grid-3">
             ${d.berita.slice().sort((a, b) => String(resolveBeritaDate(b)).localeCompare(String(resolveBeritaDate(a)))).map(b => `
               <div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
@@ -5150,6 +5183,16 @@
   };
 
   window.Views.setHumasTab = function (t) { _humasTab = t; App.rerenderActive(); };
+  window.Views.markBeritaTiketDone = function (noTiket) {
+    const cat = 'Berita telah selesai dipublikasikan oleh tim Humas & Media.';
+    Store.mutate(function (s) {
+      const t = (s.tiket || []).find(x => x.no_tiket === noTiket);
+      if (t) { t.status = 'Selesai'; t.catatan_keputusan = cat; }
+    });
+    App.rerenderActive();
+    App.toast('Publikasi berita ' + noTiket + ' ditandai Selesai (WA otomatis dikirim ke pemohon)!', 'ok');
+    API.call('tiket.updateStatus', { no_tiket: noTiket, status: 'Selesai', catatan_keputusan: cat }).catch(function () {});
+  };
   let _autoSyncedBeritaDates = false;
   let _autoSyncedAgendaStatus = false;
   window.Views.autoSyncBeritaDatesIfNeeded = function () {

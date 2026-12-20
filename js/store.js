@@ -562,8 +562,11 @@
 
     getScopedAdminTickets: function () {
       const r = this.role;
-      if (r === 'Koordinator Media' || r === 'Staf Media') return _state.tiket.filter(t => t.kategori === 'Media');
-      if (r === 'Staf Sarpras') return _state.tiket.filter(t => t.kategori === 'Sarpras');
+      const myName = (_state.user && _state.user.nama) ? String(_state.user.nama).trim().toLowerCase() : '';
+      if (r === 'Koordinator Media' || r === 'Staf Media') {
+        return _state.tiket.filter(t => t.kategori === 'Media' || t.kategori === 'Humas' || /Publikasi Berita|Permintaan Desain|Dokumentasi/i.test(t.jenis_layanan || '') || (myName && String(t.pic || '').toLowerCase().indexOf(myName) > -1));
+      }
+      if (r === 'Staf Sarpras') return _state.tiket.filter(t => t.kategori === 'Sarpras' || (myName && String(t.pic || '').toLowerCase().indexOf(myName) > -1));
       return _state.tiket;
     },
 
