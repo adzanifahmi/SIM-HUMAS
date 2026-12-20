@@ -353,6 +353,38 @@ window.Views = window.Views || {};
     }
   };
 
+  window.Views.validateBeritaPhotos = function (inp) {
+    const files = Array.prototype.slice.call((inp && inp.files) || []);
+    const infoEl = document.getElementById('tkFotoBeritaInfo');
+    if (!files.length) {
+      if (infoEl) infoEl.innerHTML = 'Pilih <strong>3 sampai 5 file gambar</strong> (.jpg, .png, .webp) untuk lampiran berita.';
+      return;
+    }
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      if (!/^image\//i.test(f.type || '') && !/\.(jpg|jpeg|png|webp|gif)$/i.test(f.name || '')) {
+        inp.value = '';
+        if (infoEl) infoEl.innerHTML = '<span style="color:var(--err-text);">File "' + esc(f.name) + '" bukan gambar yang valid.</span>';
+        return App.toast('Semua file harus berformat gambar (.jpg, .png, .webp).', 'err');
+      }
+      if (f.size > 5 * 1024 * 1024) {
+        inp.value = '';
+        if (infoEl) infoEl.innerHTML = '<span style="color:var(--err-text);">Ukuran gambar "' + esc(f.name) + '" melebihi 5 MB.</span>';
+        return App.toast('Ukuran per gambar maksimal 5 MB.', 'err');
+      }
+    }
+    if (files.length < 3 || files.length > 5) {
+      if (infoEl) {
+        infoEl.innerHTML = '<span style="color:var(--err-text);font-weight:700;">Terpilih ' + files.length + ' gambar — wajib minimal 3 dan maksimal 5 gambar. Silakan pilih ulang.</span>';
+      }
+      App.toast('Wajib memilih minimal 3 dan maksimal 5 gambar (saat ini: ' + files.length + ').', 'warn');
+      return;
+    }
+    if (infoEl) {
+      infoEl.innerHTML = '<span style="color:var(--ok-text);font-weight:700;">✓ ' + files.length + ' foto siap diunggah:</span> ' + files.map(f => esc(f.name)).join(', ');
+    }
+  };
+
   window.Views.uploadLampiranTiket = function (noTiket, isRevisi) {
     const inp = document.createElement('input');
     inp.type = 'file';
@@ -1085,19 +1117,14 @@ window.Views = window.Views || {};
             </select>
           </div>
           <div class="form-group" style="margin-bottom:8px;">
-            <label class="form-label">Tanggal Terbit / Kegiatan *</label>
-            <input type="date" class="input" id="tkTarget" value="${besok}" required />
-          </div>
-        </div>
-        <div class="grid grid-2">
-          <div class="form-group" style="margin-bottom:4px;">
             <label class="form-label">Narasumber / Kontak Liputan</label>
             <input class="input" id="tkExtra2" data-label="Narasumber" placeholder="Contoh: Dr. Ahmad (Ketua Panitia)" />
           </div>
-          <div class="form-group" style="margin-bottom:4px;">
-            <label class="form-label">Link Foto / Draf Berita (Opsional)</label>
-            <input class="input" id="tkExtra3" data-label="Link Bahan" placeholder="https://drive.google.com/..." />
-          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:4px;">
+          <label class="form-label">Upload File Gambar / Foto Dokumentasi * <small style="color:var(--text-muted);font-weight:400;">(Minimal 3, Maksimal 5 gambar)</small></label>
+          <input type="file" class="input" id="tkFotoBeritaFiles" accept="image/*" multiple required onchange="Views.validateBeritaPhotos(this)" style="padding:7px 10px;" />
+          <div id="tkFotoBeritaInfo" style="margin-top:6px;font-size:12px;color:var(--text-muted);">Pilih <strong>3 sampai 5 file gambar</strong> (.jpg, .png, .webp) untuk lampiran berita.</div>
         </div>
       `;
     } else if (jenis === 'Dokumentasi/Kerjasama Kegiatan') {
@@ -1275,6 +1302,7 @@ window.Views = window.Views || {};
     const suratFile = document.getElementById('tkSuratFile')?.files?.[0];
     const rundownFile = document.getElementById('tkRundownFile')?.files?.[0];
     const wordRilisFile = document.getElementById('tkWordRilisFile')?.files?.[0];
+    const beritaPhotoFiles = Array.prototype.slice.call(document.getElementById('tkFotoBeritaFiles')?.files || []);
     const deskripsiRaw = document.getElementById('tkDesk')?.value.trim() || '';
 
     if (jenis === 'Peminjaman Ruangan') {
@@ -1295,6 +1323,20 @@ window.Views = window.Views || {};
     if (jenis === 'Publikasi Berita' && !wordRilisFile) {
       return App.toast('Mohon unggah file Word (.doc / .docx) rilis berita terlebih dahulu.', 'warn');
     }
+    if (jenis === 'Publikasi Berita') {
+      if (beritaPhotoFiles.length < 3 || beritaPhotoFiles.length > 5) {
+        return App.toast('Untuk Publikasi Berita, wajib mengunggah minimal 3 dan maksimal 5 file gambar.', 'warn');
+      }
+      for (let pi = 0; pi < beritaPhotoFiles.length; pi++) {
+        const pf = beritaPhotoFiles[pi];
+        if (!/^image\//i.test(pf.type || '') && !/\.(jpg|jpeg|png|webp|gif)$/i.test(pf.name || '')) {
+          return App.toast('File "' + pf.name + '" bukan gambar yang valid.', 'err');
+        }
+        if (pf.size > 5 * 1024 * 1024) {
+          return App.toast('Ukuran gambar "' + pf.name + '" maksimal 5 MB.', 'err');
+        }
+      }
+    }
 
     const extras = ['tkExtra1', 'tkExtra2', 'tkExtra3']
       .map(id => {
@@ -1306,6 +1348,7 @@ window.Views = window.Views || {};
     if (noSurat) extras.push('No. Surat: ' + noSurat);
     if (suratFile) extras.push('Lampiran Surat: ' + suratFile.name);
     if (wordRilisFile) extras.push('File Word Rilis Berita: ' + wordRilisFile.name);
+    if (beritaPhotoFiles.length) extras.push('Foto Dokumentasi: ' + beritaPhotoFiles.length + ' gambar');
     if (rundownFile) extras.push('Rundown/TOR: ' + rundownFile.name);
     const deskripsi = (nimNip && nimNip !== '-' ? '[NIM/NIP: ' + nimNip + '] ' : '') + (extras.length ? '[' + extras.join(' | ') + ']\n' : '') + deskripsiRaw;
 
@@ -1406,6 +1449,25 @@ window.Views = window.Views || {};
         return App.toast('Gagal membaca file Rundown / TOR.', 'err');
       }
     }
+    // 3. Baca 3–5 file gambar dokumentasi untuk Publikasi Berita
+    const beritaPhotos = [];
+    if (jenis === 'Publikasi Berita' && beritaPhotoFiles.length) {
+      if (btnSubmit) btnSubmit.innerHTML = 'Memproses ' + beritaPhotoFiles.length + ' foto...';
+      try {
+        for (let pi = 0; pi < beritaPhotoFiles.length; pi++) {
+          const pf = beritaPhotoFiles[pi];
+          const b64 = await readFileAsBase64(pf);
+          beritaPhotos.push({
+            fileBase64: b64,
+            fileName: pf.name,
+            fileMime: pf.type || 'image/jpeg'
+          });
+        }
+      } catch (err) {
+        if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
+        return App.toast('Gagal membaca salah satu file gambar.', 'err');
+      }
+    }
     if (btnSubmit) btnSubmit.innerHTML = 'Mengirim ke server...';
 
     // Kirim ke server GAS terlebih dahulu agar tersimpan pasti & WA otomatis langsung terkirim
@@ -1430,7 +1492,8 @@ window.Views = window.Views || {};
           fileMime: fileMime,
           rundownBase64: rundownBase64,
           rundownName: rundownName,
-          rundownMime: rundownMime
+          rundownMime: rundownMime,
+          beritaPhotos: beritaPhotos
         });
         if (!res || !res.success) {
           if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
