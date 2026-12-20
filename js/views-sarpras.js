@@ -1942,6 +1942,7 @@ window.Views = window.Views || {};
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             ${Store.canAccess('kelola-fasilitas') ? `<a href="#/kelola-fasilitas" class="btn btn-navy btn-sm">${icon('settings')} Kelola Fasilitas &amp; Stok</a>` : ''}
             <span class="pill pill-ok">● Disetujui</span>
+            <span class="pill pill-info">● Kegiatan Internal</span>
             <span class="pill pill-warn">● Menunggu / Diproses</span>
             <span class="pill pill-err">● Pemeliharaan</span>
           </div>
@@ -1986,7 +1987,7 @@ window.Views = window.Views || {};
                 const isToday = dStr === todayStr;
                 const defaultRuang = _selectedRuang !== 'Semua Ruangan' ? _selectedRuang : ((ruangList[0] && ruangList[0].nama) || 'Aula Utama');
                 const first = dayEvs[0];
-                const firstBg = first ? (first.status === 'Disetujui' ? 'var(--ok-bg,#dcfce7);color:var(--ok-text,#166534)' : first.status === 'Pemeliharaan' ? 'var(--err-bg,#fee2e2);color:var(--err-text,#991b1b)' : 'var(--warn-bg,#fef3c7);color:var(--warn-text,#92400e)') : '';
+                const firstBg = first ? (first.status === 'Disetujui' ? 'var(--ok-bg,#dcfce7);color:var(--ok-text,#166534)' : first.status === 'Kegiatan Internal' ? 'var(--info-bg,#dbeafe);color:var(--info-text,#1d4ed8)' : first.status === 'Pemeliharaan' ? 'var(--err-bg,#fee2e2);color:var(--err-text,#991b1b)' : 'var(--warn-bg,#fef3c7);color:var(--warn-text,#92400e)') : '';
                 const clickAttr = dayEvs.length
                   ? `Views.openDayBookingModal('${dStr}')`
                   : `Views.openBookSlotModal('${esc(defaultRuang)}','${dStr}','08:00 - 10:00')`;
@@ -2024,7 +2025,7 @@ window.Views = window.Views || {};
     App.openModal('Jadwal Ruangan — ' + labelTgl, `
       <div style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;">
         ${dayEvs.length ? dayEvs.map(ev => {
-          const pillCls = ev.status === 'Disetujui' ? 'pill-ok' : ev.status === 'Pemeliharaan' ? 'pill-err' : 'pill-warn';
+          const pillCls = ev.status === 'Disetujui' ? 'pill-ok' : ev.status === 'Kegiatan Internal' ? 'pill-info' : ev.status === 'Pemeliharaan' ? 'pill-err' : 'pill-warn';
           return `
             <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);display:flex;justify-content:space-between;align-items:center;gap:10px;">
               <div>
