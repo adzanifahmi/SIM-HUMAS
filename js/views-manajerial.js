@@ -536,6 +536,7 @@ window.Views = window.Views || {};
             <p class="page-sub">Analisis KPI real-time otomatis dari seluruh progres Media, Layanan Tiket, Sarpras, Pengadaan, dan Tugas Staf.</p>
           </div>
           <div class="page-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${(Store.role === 'Super Admin' || (Store.user && Store.user.darurat)) ? `<button type="button" class="btn btn-outline btn-sm" onclick="Views.openSopPjModal()">${icon('users')} Atur PJ Sosmed</button>` : ''}
             <button type="button" class="btn btn-navy btn-sm" onclick="Views.downloadSopInternalPdf()">${icon('file-text')} SOP Internal (PDF)</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="Views.downloadKpiPdf('monthly', '${curYm}')">${icon('download')} KPI Bulanan</button>
             <button type="button" class="btn btn-gold btn-sm" onclick="Views.downloadKpiPdf('yearly', '${curYear}')">${icon('download')} KPI Tahunan (${curYear})</button>
@@ -897,7 +898,8 @@ window.Views = window.Views || {};
     const sopApproveUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent(sopCode);
     const sopFullUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent(sopCode) + '&view=full';
     const ttdQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(sopApproveUrl, 76, '#0B2945') : '';
-    const fullQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(sopFullUrl, 52, '#0B2945') : '';
+    const fullQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(sopFullUrl, 46, '#0B2945') : '';
+    const pjRows = (typeof Views.getSopPjSosmedList === 'function') ? Views.getSopPjSosmedList() : [];
 
     const styles = `
       .sop-doc{font-family:Inter,'Segoe UI',Arial,sans-serif;color:#0F2334;font-size:11.5px;line-height:1.5;background:#fff;}
@@ -942,8 +944,8 @@ window.Views = window.Views || {};
       .sop-doc .fill-line{display:inline-block;min-width:130px;border-bottom:1px dashed #64748B;height:14px;}
       .sop-doc .pb{page-break-before:always;padding-top:4px;}
       .sop-doc .note-box{border:1px solid #BFDBFE;background:#EFF6FF;border-radius:8px;padding:10px 12px;margin-bottom:14px;font-size:11px;color:#1E3A8A;page-break-inside:avoid;}
-      .sop-doc .sign-wrap{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:20px;page-break-inside:avoid;}
-      .sop-doc .sign-cols{display:flex;gap:36px;align-items:flex-end;}
+      .sop-doc .sign-wrap{display:flex;justify-content:center;align-items:flex-end;gap:16px;margin-top:20px;page-break-inside:avoid;}
+      .sop-doc .sign-cols{display:flex;justify-content:space-between;width:100%;max-width:560px;gap:36px;align-items:flex-end;}
       .sop-doc .ttd-box{text-align:center;min-width:205px;font-size:11.5px;}
       .sop-doc .ttd-qr{margin:7px auto 5px;display:flex;justify-content:center;}
       @media(max-width:760px){.sop-doc .rule-grid,.sop-doc .kpi-strip{grid-template-columns:1fr 1fr;} .sop-doc .sign-wrap{flex-direction:column;align-items:flex-start;} .sop-doc .sign-cols{flex-wrap:wrap;gap:20px;}}
@@ -963,10 +965,10 @@ window.Views = window.Views || {};
         <line x1="410" y1="52" x2="410" y2="74" stroke="#0B2945" stroke-width="2" marker-end="url(#arrNavy)"/>
 
         <!-- Level 2: Kabag -->
-        <rect x="215" y="76" width="390" height="58" rx="10" fill="#0B2945" stroke="#F5C443" stroke-width="2"/>
-        <text x="410" y="96" text-anchor="middle" fill="#FFFFFF" font-size="12.5" font-weight="800">KABAG / KEPALA UNIT MEDIA, HUMAS &amp; SARPRAS</text>
-        <text x="410" y="112" text-anchor="middle" fill="#FDE68A" font-size="9.8" font-weight="700">Penanggung Jawab Penuh Teknis Acara • Pemberitaan • Sortir/Edit Foto • Kendali Sarpras</text>
-        <text x="410" y="126" text-anchor="middle" fill="#CBD5E1" font-size="9">Titik Keputusan Satu Pintu (Ruang Kerja Keputusan &amp; Evaluasi KPI)</text>
+        <rect x="145" y="76" width="530" height="58" rx="10" fill="#0B2945" stroke="#F5C443" stroke-width="2"/>
+        <text x="410" y="96" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="800">KABAG / KEPALA UNIT MEDIA, HUMAS &amp; SARPRAS</text>
+        <text x="410" y="112" text-anchor="middle" fill="#FDE68A" font-size="9.2" font-weight="700">Penanggung Jawab Penuh Teknis Acara • Pemberitaan • Sortir/Edit Foto • Kendali Sarpras</text>
+        <text x="410" y="126" text-anchor="middle" fill="#CBD5E1" font-size="8.8">Titik Keputusan Satu Pintu (Ruang Kerja Keputusan &amp; Evaluasi KPI)</text>
 
         <!-- Branches from Kabag -->
         <line x1="410" y1="134" x2="410" y2="154" stroke="#0B2945" stroke-width="2"/>
@@ -1000,9 +1002,9 @@ window.Views = window.Views || {};
         <!-- Level 4: Staf Media under both Koordinator -->
         <line x1="135" y1="236" x2="135" y2="255" stroke="#1D4ED8" stroke-width="1.8" marker-end="url(#arrNavy)"/>
         <line x1="410" y1="236" x2="410" y2="255" stroke="#0F766E" stroke-width="1.8" marker-end="url(#arrNavy)"/>
-        <rect x="40" y="257" width="465" height="40" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/>
-        <text x="272.5" y="274" text-anchor="middle" fill="#92400E" font-size="11" font-weight="800">STAF MEDIA (Desain Grafis • Fotografi • Videografi/Reels • Rilis Berita • Admin Sosmed)</text>
-        <text x="272.5" y="289" text-anchor="middle" fill="#78350F" font-size="9">Melapor teknis produksi ke Koordinator terkait • Pendampingan rutin 2x sebulan • Wajib update status di SIM-HUMAS</text>
+        <rect x="18" y="257" width="510" height="42" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/>
+        <text x="273" y="274" text-anchor="middle" fill="#92400E" font-size="9.6" font-weight="800">STAF MEDIA (Desain Grafis • Fotografi • Videografi/Reels • Berita • Admin Sosmed)</text>
+        <text x="273" y="289" text-anchor="middle" fill="#78350F" font-size="8.4">Melapor teknis ke Koordinator terkait • Pendampingan rutin 2× sebulan • Update status SIM-HUMAS</text>
       </svg>
     `;
 
@@ -1096,7 +1098,7 @@ window.Views = window.Views || {};
       <div class="hero-banner">
         <div class="hero-eyebrow">PEDOMAN TATA KELOLA INTERNAL • EKOSISTEM SIM-HUMAS</div>
         <h1>STANDAR OPERASIONAL PROSEDUR (SOP) INTERNAL</h1>
-        <p>Pembagian Tugas, Alur Koordinasi Pola A (Anti-Miskomunikasi), Standar KPI &amp; Penetapan PJ Admin Media Sosial</p>
+        <p>Pembagian Tugas, Alur Koordinasi Terpadu (Pola A), Standar KPI &amp; Penetapan PJ Admin Media Sosial</p>
       </div>
 
       <table class="meta-table">
@@ -1109,7 +1111,7 @@ window.Views = window.Views || {};
           <td class="lbl">Berlaku Untuk</td><td>Kabag, Koor Media Kampus, Koor Media PMB, Staf Media, Staf Sarpras</td>
         </tr>
         <tr>
-          <td class="lbl">Tujuan SOP</td><td colspan="3">Menjamin keselarasan kerja seluruh unsur internal Unit Media, Humas &amp; Sarpras agar layanan kampus, dokumentasi acara, pemberitaan, publikasi media sosial (maks. H+2), dan tata kelola sarpras berjalan cepat, terukur, tanpa tumpang tindih komando.</td>
+          <td class="lbl">Tujuan SOP</td><td colspan="3">Menjamin keselarasan kerja seluruh unsur internal Unit Media, Humas &amp; Sarpras agar layanan kampus, dokumentasi acara, pemberitaan, publikasi media sosial (maks. H+2), dan tata kelola sarpras berjalan cepat, terukur, dan harmonis.</td>
         </tr>
       </table>
 
@@ -1120,7 +1122,7 @@ window.Views = window.Views || {};
       </div>
 
       <div class="note-box">
-        <strong>Aturan Emas Garis Komando:</strong> Untuk urusan teknis produksi harian (desain, pengambilan foto, editing video/Reels, caption), <strong>Staf Media melapor langsung kepada Koordinator masing-masing</strong>. Kabag berfokus pada kendali strategis, teknis acara, penyuntingan berita, sortir akhir foto, dan evaluasi KPI sehingga tidak terbebani urusan operasional mikro.
+        <strong>Aturan Emas Garis Komando:</strong> Untuk urusan teknis produksi harian (desain, pengambilan foto, editing video/Reels, caption), <strong>Staf Media melapor langsung kepada Koordinator masing-masing</strong>. Kabag berfokus pada kendali strategis, teknis acara, penyuntingan berita, sortir akhir foto, dan evaluasi KPI sehingga tata kelola unit berjalan efektif.
       </div>
 
       <!-- HALAMAN 2: TUGAS POKOK & TANGGUNG JAWAB PER JABATAN -->
@@ -1193,7 +1195,7 @@ window.Views = window.Views || {};
         </div>
       </div>
 
-      <!-- HALAMAN 3: BAGAN MEKANISME, MATRIKS ANTI-MISKOM & KPI -->
+      <!-- HALAMAN 3: BAGAN MEKANISME, MATRIKS RACI & KPI -->
       <div class="pb"></div>
       <div class="sec-h" style="margin-top:0;"><span class="sec-num">03</span><h2>Bagan Mekanisme Alur Kegiatan Kampus &amp; Publikasi (H-7 s.d. H+2)</h2></div>
       <div class="diagram-box">
@@ -1201,7 +1203,7 @@ window.Views = window.Views || {};
         <div class="diagram-cap">Gambar 2. Alur Kerja Terpadu Pra-Acara, Hari-H (Pola A), Handover Kurasi, hingga Publikasi Maksimal H+2</div>
       </div>
 
-      <div class="sec-h"><span class="sec-num">04</span><h2>Matriks Batas Wewenang Anti-Miskomunikasi (RACI Pola A)</h2></div>
+      <div class="sec-h"><span class="sec-num">04</span><h2>Matriks Pembagian Tugas &amp; Wewenang (RACI Pola A)</h2></div>
       <table class="std">
         <thead>
           <tr>
@@ -1254,7 +1256,7 @@ window.Views = window.Views || {};
       <!-- HALAMAN 4: PJ ADMIN SOSMED (KOSONG UNTUK DIISI MANUAL) & PENGESAHAN -->
       <div class="pb"></div>
       <div class="sec-h" style="margin-top:0;"><span class="sec-num">06</span><h2>Daftar Penanggung Jawab (PJ) Admin Media Sosial &amp; Portal</h2></div>
-      <p style="margin:0 0 10px;color:#475569;font-size:11px;">Kolom di bawah ini sengaja dikosongkan untuk diisi secara manual saat penetapan/rotasi personel admin oleh Kabag &amp; Koordinator Media.</p>
+      <p style="margin:0 0 10px;color:#475569;font-size:11px;">Daftar penanggung jawab kanal resmi Unit Media, Humas &amp; Sarpras (dapat diisi langsung melalui Admin Darurat SIM-HUMAS atau ditulis manual pada kolom tersedia).</p>
       <table class="std">
         <thead>
           <tr>
@@ -1267,13 +1269,19 @@ window.Views = window.Views || {};
           </tr>
         </thead>
         <tbody>
-          <tr><td class="c">1</td><td><strong>Instagram Kampus</strong><br/><small style="color:#64748B;">Akun resmi institusi IAIHM</small></td><td>Koordinator Media Kampus</td><td style="height:36px;"></td><td></td><td></td></tr>
-          <tr><td class="c">2</td><td><strong>Instagram PMB</strong><br/><small style="color:#64748B;">Akun resmi penerimaan maba</small></td><td>Koordinator Media PMB</td><td style="height:36px;"></td><td></td><td></td></tr>
-          <tr><td class="c">3</td><td><strong>TikTok Resmi Kampus</strong><br/><small style="color:#64748B;">Konten video pendek &amp; tren</small></td><td>Koordinator Media PMB</td><td style="height:36px;"></td><td></td><td></td></tr>
-          <tr><td class="c">4</td><td><strong>YouTube (IAIHM TV)</strong><br/><small style="color:#64748B;">Dokumentasi video &amp; live</small></td><td>Koordinator Media Kampus / PMB</td><td style="height:36px;"></td><td></td><td></td></tr>
-          <tr><td class="c">5</td><td><strong>Facebook Page Resmi</strong><br/><small style="color:#64748B;">Informasi umum &amp; wali mhs</small></td><td>Koordinator Media Kampus</td><td style="height:36px;"></td><td></td><td></td></tr>
-          <tr><td class="c">6</td><td><strong>Website &amp; Portal Berita</strong><br/><small style="color:#64748B;">Rilis berita resmi kampus</small></td><td>Kabag / Tim Humas</td><td style="height:36px;"></td><td></td><td></td></tr>
-          <tr><td class="c">7</td><td><strong>Kanal Lainnya:</strong><br/><span style="color:#94A3B8;">________________________</span></td><td></td><td style="height:36px;"></td><td></td><td></td></tr>
+          ${pjRows.map((row, idx) => `
+            <tr>
+              <td class="c">${idx + 1}</td>
+              <td>${row.isCustom
+                ? (`<strong>Kanal Lainnya:</strong><br/>` + (row.customLabel ? `<span>${esc(row.customLabel)}</span>` : `<span style="color:#94A3B8;">________________________</span>`))
+                : (`<strong>${esc(row.platform)}</strong><br/><small style="color:#64748B;">${esc(row.sub)}</small>`)}
+              </td>
+              <td>${esc(row.koordinator)}</td>
+              <td style="height:36px;font-weight:700;color:#0B2945;">${row.pj_utama ? esc(row.pj_utama) : ''}</td>
+              <td style="color:#334155;">${row.pj_cadangan ? esc(row.pj_cadangan) : ''}</td>
+              <td></td>
+            </tr>
+          `).join('')}
         </tbody>
       </table>
 
@@ -1290,7 +1298,6 @@ window.Views = window.Views || {};
       <p style="margin:0 0 12px;color:#334155;font-size:11.2px;">Standar Operasional Prosedur (SOP) Internal ini berlaku sejak tanggal ditetapkan dan wajib dipatuhi oleh seluruh personel Unit Media, Humas &amp; Sarana Prasarana ${esc(kampusNama)}. Evaluasi SOP dilakukan secara berkala sesuai perkembangan ekosistem lembaga.</p>
 
       <div class="sign-wrap">
-        <div title="Scan QR untuk membuka dokumen SOP Internal lengkap" style="line-height:0;">${fullQrSvg}</div>
         <div class="sign-cols">
           <div class="ttd-box">
             <div>Mengetahui,</div>
@@ -1308,7 +1315,95 @@ window.Views = window.Views || {};
       </div>
     </div>`;
 
-    return { titleLabel: 'SOP INTERNAL UNIT MEDIA, HUMAS & SARPRAS — ' + kampusNama, styles, bodyHtml, sopCode, sopNomor };
+    return { titleLabel: 'SOP INTERNAL UNIT MEDIA, HUMAS & SARPRAS — ' + kampusNama, styles, bodyHtml, sopCode, sopNomor, fullQrSvg };
+  };
+
+  window.Views.getSopPjSosmedList = function () {
+    const defaults = [
+      { id: 'ig_kampus', platform: 'Instagram Kampus', sub: 'Akun resmi institusi IAIHM', koordinator: 'Koordinator Media Kampus' },
+      { id: 'ig_pmb', platform: 'Instagram PMB', sub: 'Akun resmi penerimaan maba', koordinator: 'Koordinator Media PMB' },
+      { id: 'tiktok', platform: 'TikTok Resmi Kampus', sub: 'Konten video pendek & tren', koordinator: 'Koordinator Media PMB' },
+      { id: 'youtube', platform: 'YouTube (IAIHM TV)', sub: 'Dokumentasi video & live', koordinator: 'Koordinator Media Kampus / PMB' },
+      { id: 'facebook', platform: 'Facebook Page Resmi', sub: 'Informasi umum & wali mhs', koordinator: 'Koordinator Media Kampus' },
+      { id: 'website', platform: 'Website & Portal Berita', sub: 'Rilis berita resmi kampus', koordinator: 'Kabag / Tim Humas' },
+      { id: 'custom', platform: 'Kanal Lainnya', sub: '', koordinator: '', isCustom: true }
+    ];
+    let saved = [];
+    try {
+      const raw = (Store.data && Store.data.settings && Store.data.settings.SOP_PJ_SOSMED) || localStorage.getItem('simhumas:sop_pj_sosmed') || '';
+      if (raw) {
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (Array.isArray(parsed)) saved = parsed;
+      }
+    } catch (e) {}
+    return defaults.map(def => {
+      const hit = saved.find(x => x && x.id === def.id) || {};
+      return Object.assign({}, def, {
+        koordinator: hit.koordinator !== undefined && def.isCustom ? hit.koordinator : def.koordinator,
+        customLabel: hit.customLabel || '',
+        pj_utama: hit.pj_utama || '',
+        pj_cadangan: hit.pj_cadangan || ''
+      });
+    });
+  };
+
+  window.Views.openSopPjModal = function () {
+    const rows = Views.getSopPjSosmedList();
+    const staffNames = Array.from(new Set((Store.data.users || [])
+      .filter(u => ['Super Admin', 'Kepala Unit', 'Koordinator Media', 'Staf Media', 'Staf Humas'].indexOf(u.peran) > -1)
+      .map(u => String(u.nama || '').trim()).filter(Boolean)));
+    App.openModal('Atur PJ Admin Media Sosial (SOP Internal)', `
+      <form onsubmit="Views.saveSopPjSosmed(event)" style="display:flex;flex-direction:column;gap:12px;">
+        <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">Isi nama PJ Admin tiap kanal media sosial di bawah ini (boleh dikosongkan jika belum ditetapkan). Data yang disimpan otomatis masuk ke dokumen <strong>SOP Internal (PDF)</strong>.</p>
+        <datalist id="sopStaffNamesList">
+          ${staffNames.map(n => `<option value="${esc(n)}"></option>`).join('')}
+        </datalist>
+        <div style="display:flex;flex-direction:column;gap:10px;max-height:56vh;overflow-y:auto;padding-right:4px;">
+          ${rows.map(r => `
+            <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:10px;padding:10px 12px;">
+              <div style="font-weight:700;font-size:13px;color:var(--navy);margin-bottom:6px;">
+                ${esc(r.platform)} ${r.koordinator ? `<small style="font-weight:500;color:var(--text-muted);">• ${esc(r.koordinator)}</small>` : ''}
+              </div>
+              ${r.isCustom ? `
+                <div class="grid grid-2" style="gap:8px;margin-bottom:6px;">
+                  <div><label class="form-label" style="font-size:11px;">Nama Kanal Lainnya</label><input class="input" id="pj_customLabel_${r.id}" value="${esc(r.customLabel || '')}" placeholder="Misal: Threads / X / Spotify"/></div>
+                  <div><label class="form-label" style="font-size:11px;">Pembina / Koordinator</label><input class="input" id="pj_koor_${r.id}" value="${esc(r.koordinator || '')}" placeholder="Koordinator Media"/></div>
+                </div>
+              ` : ''}
+              <div class="grid grid-2" style="gap:8px;">
+                <div><label class="form-label" style="font-size:11px;">Nama PJ Admin Utama</label><input class="input" list="sopStaffNamesList" id="pj_utama_${r.id}" value="${esc(r.pj_utama || '')}" placeholder="Kosongkan jika belum ada"/></div>
+                <div><label class="form-label" style="font-size:11px;">PJ Cadangan / No. WA</label><input class="input" id="pj_cad_${r.id}" value="${esc(r.pj_cadangan || '')}" placeholder="Nama / No. WA"/></div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:6px;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
+          <button type="submit" class="btn btn-gold btn-sm">${icon('check')} Simpan ke SOP</button>
+        </div>
+      </form>
+    `);
+  };
+
+  window.Views.saveSopPjSosmed = function (e) {
+    e.preventDefault();
+    const rows = Views.getSopPjSosmedList();
+    const payload = rows.map(r => ({
+      id: r.id,
+      customLabel: r.isCustom ? ((document.getElementById('pj_customLabel_' + r.id)?.value || '').trim()) : '',
+      koordinator: r.isCustom ? ((document.getElementById('pj_koor_' + r.id)?.value || '').trim()) : r.koordinator,
+      pj_utama: (document.getElementById('pj_utama_' + r.id)?.value || '').trim(),
+      pj_cadangan: (document.getElementById('pj_cad_' + r.id)?.value || '').trim()
+    }));
+    const json = JSON.stringify(payload);
+    try { localStorage.setItem('simhumas:sop_pj_sosmed', json); } catch (err) {}
+    Store.mutate(function (s) {
+      if (!s.settings) s.settings = {};
+      s.settings.SOP_PJ_SOSMED = json;
+    });
+    App.closeModal();
+    App.toast('Daftar PJ Admin Sosmed berhasil disimpan ke SOP Internal!', 'ok');
+    API.call('admin.savePublicSettings', { SOP_PJ_SOSMED: json }).catch(function () {});
   };
 
   window.Views.downloadSopInternalPdf = function () {
@@ -1317,12 +1412,27 @@ window.Views = window.Views || {};
     if (!w) return App.toast('Izinkan pop-up browser untuk mengunduh PDF SOP Internal.', 'warn');
     w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>${esc(rep.titleLabel)}</title>
       <style>
-        @page{size:A4 portrait;margin:12mm;}
-        body{margin:20px;background:#fff;}
+        @page{size:A4 portrait;margin:0;}
+        html,body{margin:0;padding:0;background:#fff;}
+        .print-shell{width:100%;border-collapse:collapse;}
+        .print-shell thead td{height:10mm;padding:0;border:none;}
+        .print-shell tfoot td{height:21mm;padding:0;border:none;}
+        .print-shell tbody td.print-body{padding:0 13mm;border:none;vertical-align:top;}
+        .print-fixed-qr{position:fixed;bottom:6mm;left:13mm;z-index:99;display:flex;align-items:center;gap:6px;background:#fff;}
+        .print-fixed-qr span{font-size:8.5px;color:#475569;font-family:Inter,Arial,sans-serif;line-height:1.25;}
         ${rep.styles}
-        @media print{body{margin:0;} .hero-banner,.sec-num,.role-tag,.b-r,.b-a,.b-s,.rule-card,.kpi-pill,.note-box,.diagram-box,table.std th,table.meta-table td.lbl{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
+        @media screen{body{padding:12px 0;} .print-fixed-qr{display:none;}}
+        @media print{.print-fixed-qr{display:flex;} .hero-banner,.sec-num,.role-tag,.b-r,.b-a,.b-s,.rule-card,.kpi-pill,.note-box,.diagram-box,table.std th,table.meta-table td.lbl{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
       </style></head><body>
-      ${rep.bodyHtml}
+      <div class="print-fixed-qr" title="Scan QR untuk membuka SOP Internal lengkap">
+        ${rep.fullQrSvg}
+        <span><strong style="color:#0B2945;display:block;">${esc(rep.sopNomor)}</strong>Scan QR untuk salinan digital</span>
+      </div>
+      <table class="print-shell">
+        <thead><tr><td></td></tr></thead>
+        <tfoot><tr><td></td></tr></tfoot>
+        <tbody><tr><td class="print-body">${rep.bodyHtml}</td></tr></tbody>
+      </table>
       <script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script>
       </body></html>`);
     w.document.close();
