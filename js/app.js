@@ -207,6 +207,7 @@
             </div>
           </div>
           <a href="#/lacak-tiket" class="nav-item" data-nav="lacak-tiket">${icon('ticket')} Pelacakan Tiket ${myCount ? `<span class="pill pill-warn" style="padding:1px 7px;font-size:11px;">${myCount}</span>` : ''}</a>
+          ${u ? `<a href="#/booking" class="nav-item" data-nav="booking">${icon('calendar-check')} Kalender Ruangan</a>` : ''}
           <a href="#/masukan" class="nav-item" data-nav="masukan">${icon('mail')} Masukan</a>
           <button type="button" class="nav-item" style="background:none;border:none;cursor:pointer;" onclick="if(window.SimTour)SimTour.start('public')">${icon('sparkles')} Tur Panduan</button>
         `;
@@ -344,6 +345,7 @@
         const items = [
           ['servicedesk', 'SIM-HUMAS Servicedesk', 'headset'],
           ['ajukan', 'Ajukan Layanan (3-in-1)', 'file-plus'],
+          ...(u ? [['booking', 'Kalender Jadwal Ruangan', 'calendar-check']] : []),
           ['lacak-tiket', 'Pelacakan Tiket', 'ticket'],
           ['masukan', 'Masukan Layanan', 'mail'],
           ...(!u ? [['login', 'Masuk Akun Kampus', 'log-in']] : [])
@@ -370,12 +372,18 @@
 
     if (bottomNav) {
       if (!isInternal) {
-        bottomNav.innerHTML = `
+        bottomNav.innerHTML = u ? `
+          <a href="#/servicedesk" class="mb-item" data-nav="servicedesk">${icon('headset')}<span>Servicedesk</span></a>
+          <a href="#/ajukan" class="mb-item" data-nav="ajukan">${icon('file-plus')}<span>Ajukan</span></a>
+          <a href="#/booking" class="mb-item" data-nav="booking">${icon('calendar-check')}<span>Kalender</span></a>
+          <a href="#/lacak-tiket" class="mb-item" data-nav="lacak-tiket">${icon('ticket')}<span>Tiket</span></a>
+          <a href="#/profil" class="mb-item" data-nav="profil">${icon('user')}<span>Akun</span></a>
+        ` : `
           <a href="#/servicedesk" class="mb-item" data-nav="servicedesk">${icon('headset')}<span>Servicedesk</span></a>
           <a href="#/ajukan" class="mb-item" data-nav="ajukan">${icon('file-plus')}<span>Ajukan</span></a>
           <a href="#/lacak-tiket" class="mb-item" data-nav="lacak-tiket">${icon('ticket')}<span>Lacak Tiket</span></a>
           <a href="#/masukan" class="mb-item" data-nav="masukan">${icon('mail')}<span>Masukan</span></a>
-          <a href="#/${u ? 'profil' : 'login'}" class="mb-item" data-nav="${u ? 'profil' : 'login'}">${icon('user')}<span>${u ? 'Akun' : 'Masuk'}</span></a>
+          <a href="#/login" class="mb-item" data-nav="login">${icon('user')}<span>Masuk</span></a>
         `;
       } else if (u && (u.role === 'Koordinator Media' || u.role === 'Staf Media')) {
         bottomNav.innerHTML = `
@@ -416,8 +424,13 @@
     if (route === 'portal') route = Store.getHomeRoute();
 
     if (route !== 'login' && !Store.canAccess(route)) {
-      App.toast('Halaman tersebut khusus internal pengelola.', 'err');
-      route = Store.getHomeRoute();
+      if (route === 'booking' && !Store.user) {
+        App.toast('Kalender jadwal ruangan khusus pengguna terdaftar. Silakan masuk akun terlebih dahulu.', 'warn');
+        route = 'login';
+      } else {
+        App.toast('Halaman tersebut khusus internal pengelola.', 'err');
+        route = Store.getHomeRoute();
+      }
     }
 
     if (Store.user && !Store.isInternal() && Store.isProfileIncomplete() && route !== 'profil' && route !== 'login') {

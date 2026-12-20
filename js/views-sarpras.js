@@ -1909,9 +1909,9 @@ window.Views = window.Views || {};
       <div class="container">
         <div class="page-header">
           <div>
-            <div class="page-eyebrow">KALENDER SUMBER DAYA BULANAN • MODE STAF &amp; ADMIN</div>
+            <div class="page-eyebrow">${Store.isInternal() ? 'KALENDER SUMBER DAYA BULANAN • MODE STAF &amp; ADMIN' : 'KALENDER KETERSEDIAAN RUANGAN KAMPUS • MODE PENGGUNA'}</div>
             <h1 class="page-title">Kalender Jadwal &amp; Ketersediaan Ruangan</h1>
-            <p class="page-sub">Pantau jadwal pemakaian ruangan selama 1 bulan penuh agar tidak terjadi bentrok atau pengajuan ganda.</p>
+            <p class="page-sub">Pantau jadwal pemakaian ruangan selama 1 bulan penuh sebelum mengajukan layanan agar tidak terjadi bentrok jadwal.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             ${Store.canAccess('kelola-fasilitas') ? `<a href="#/kelola-fasilitas" class="btn btn-navy btn-sm">${icon('settings')} Kelola Fasilitas &amp; Stok</a>` : ''}
@@ -2203,8 +2203,8 @@ window.Views = window.Views || {};
                 </div>
                 <div class="grid grid-2">
                   <div class="form-group">
-                    <label class="form-label">Hari</label>
-                    <select class="select" id="sbHari"><option>Senin</option><option>Selasa</option><option>Rabu</option><option selected>Kamis</option><option>Jumat</option><option>Sabtu</option></select>
+                    <label class="form-label">Tanggal *</label>
+                    <input type="date" class="input" id="sbTanggal" required value="${new Date().toISOString().slice(0, 10)}" />
                   </div>
                   <div class="form-group">
                     <label class="form-label">Slot Waktu</label>
@@ -2625,28 +2625,31 @@ window.Views = window.Views || {};
   window.Views.saveStaffBlock = function (e) {
     e.preventDefault();
     const ruang = document.getElementById('sbRuang').value;
-    const hari = document.getElementById('sbHari').value;
+    const tgl = (document.getElementById('sbTanggal') && document.getElementById('sbTanggal').value) || new Date().toISOString().slice(0, 10);
+    const hari = new Date(tgl + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long' });
     const slot = document.getElementById('sbSlot').value;
     const alasan = document.getElementById('sbAlasan').value.trim();
+    const entry = {
+      id: 'BLK-' + Date.now().toString().slice(-4),
+      no_agenda: 'INT-' + Date.now().toString().slice(-3),
+      fasilitas: ruang,
+      hari: hari,
+      tanggal: tgl,
+      slot_jam: slot,
+      pemohon: (Store.user && Store.user.nama) || 'Staf Sarpras',
+      unit: 'Sarpras',
+      keperluan: alasan,
+      status: _staffBlockMode
+    };
     Store.mutate(function (s) {
-      const idx = s.booking.findIndex(b => b.fasilitas === ruang && b.hari === hari && b.slot_jam === slot);
-      const entry = {
-        id: 'BLK-' + Date.now().toString().slice(-4),
-        no_agenda: 'INT-' + Date.now().toString().slice(-3),
-        fasilitas: ruang,
-        hari: hari,
-        tanggal: new Date().toISOString().slice(0, 10),
-        slot_jam: slot,
-        pemohon: (Store.user && Store.user.nama) || 'Staf Sarpras',
-        unit: 'Sarpras',
-        keperluan: alasan,
-        status: _staffBlockMode
-      };
+      const idx = s.booking.findIndex(b => b.fasilitas === ruang && String(b.tanggal || '').slice(0, 10) === tgl && b.slot_jam === slot);
       if (idx > -1) s.booking[idx] = entry;
       else s.booking.push(entry);
     });
     _selectedRuang = ruang;
-    App.toast(_staffBlockMode + ' disimpan untuk ' + ruang + ' (' + hari + ' ' + slot + ')', 'ok');
+    _bookingMonth = tgl.slice(0, 7);
+    if (Store.token) API.call('booking.create', entry).catch(function () {});
+    App.toast(_staffBlockMode + ' disimpan untuk ' + ruang + ' (' + hari + ', ' + tgl + ' ' + slot + ')', 'ok');
     App.go('booking');
   };
 

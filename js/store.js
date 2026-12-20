@@ -409,6 +409,7 @@
     },
 
     canAccess: function (route) {
+      if (route === 'booking') return Boolean(this.user);
       const r = this.role;
       const list = ROLE_ACCESS[r] || PUBLIC_FOUR_ROUTES;
       return list.indexOf('*') > -1 || list.indexOf(route) > -1;

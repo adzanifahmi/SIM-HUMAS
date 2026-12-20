@@ -484,6 +484,7 @@ window.Views = window.Views || {};
               ? `<button type="button" class="btn btn-gold" onclick="Views.scrollToServices()">${icon('chevron-down')} Pilih Layanan</button>`
               : `<a href="#/login" class="btn btn-gold">${icon('log-in')} Masuk / Daftar Akun</a>`}
             <a href="#/lacak-tiket" class="btn btn-white">${icon('ticket')} Lacak Status Tiket ${(() => { const actCnt = u && !isInternal ? Store.getMyTickets().filter(t => ['Disetujui', 'Selesai', 'Dibatalkan', 'Ditolak'].indexOf(t.status) === -1).length : 0; return actCnt ? '(' + actCnt + ')' : ''; })()}</a>
+            ${u ? `<a href="#/booking" class="btn btn-white">${icon('calendar-check')} Kalender Ruangan</a>` : ''}
             <button type="button" id="btnPedomanPublikHero" class="btn btn-white" onclick="Views.downloadPedomanPublikPdf()">${icon('file-text')} Pedoman Publik (PDF)</button>
             ${isInternal ? `<a href="#/${Store.getHomeRoute()}" class="btn btn-gold">${icon('shield-check')} Kembali ke Dashboard ${esc(u.role)}</a>` : ''}
           </div>
@@ -969,7 +970,10 @@ window.Views = window.Views || {};
         <div class="form-group" style="margin-bottom:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
             <label class="form-label" style="margin:0;">Pilih Ruangan * <small style="font-weight:500;color:var(--text-muted);">(Cari lalu centang satu atau lebih ruangan)</small></label>
-            <input type="search" class="input" id="tkRuangSearch" placeholder="Cari ruangan (mis: Aula, 102, Media)..." oninput="Views.filterRoomPicker(this.value)" style="width:240px;max-width:100%;height:34px;font-size:12.5px;" />
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              ${Store.user ? `<a href="#/booking" class="btn btn-outline btn-xs">${icon('calendar-check')} Cek Kalender Ruangan</a>` : ''}
+              <input type="search" class="input" id="tkRuangSearch" placeholder="Cari ruangan (mis: Aula, 102, Media)..." oninput="Views.filterRoomPicker(this.value)" style="width:240px;max-width:100%;height:34px;font-size:12.5px;" />
+            </div>
           </div>
           <div id="tkSelectedRoomsPills" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;"></div>
           <div id="tkRuangListBox" style="max-height:175px;overflow-y:auto;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--bg-surface);display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;">
