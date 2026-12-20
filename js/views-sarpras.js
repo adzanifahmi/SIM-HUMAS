@@ -1859,14 +1859,33 @@ window.Views = window.Views || {};
       });
     });
     (Store.data.tiket || []).forEach(function (t) {
-      if (t.jenis_layanan !== 'Peminjaman Ruangan') return;
+      if (t.jenis_layanan !== 'Peminjaman Ruangan' && t.jenis_layanan !== 'Peminjaman Barang') return;
       if (['Dibatalkan', 'Ditolak', 'Selesai'].includes(String(t.status || ''))) return;
       const rawLok = String(t.lokasi || '');
       const tRooms = rawLok.split('•')[0].split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-      if (!tRooms.length) return;
       const tglM = rawLok.match(/(\d{4}-\d{2}-\d{2})/);
       const tgl = tglM ? tglM[1] : String(t.target_selesai || '').slice(0, 10);
       if (!tgl) return;
+      if (t.jenis_layanan === 'Peminjaman Barang') {
+        const lokName = tRooms[0] || rawLok || 'Peminjaman Barang';
+        if (ruangFilter !== 'Semua Ruangan' && lokName.toLowerCase() !== ruangFilter.toLowerCase()) return;
+        const keyB = 'barang|' + (t.no_tiket || '') + '|' + tgl;
+        if (seen[keyB]) return;
+        seen[keyB] = true;
+        out.push({
+          id: t.no_tiket || '',
+          source: 'tiket',
+          tgl: tgl,
+          ruang: '📦 Barang (' + lokName + ')',
+          slot: 'Pinjam Barang',
+          judul: t.judul || 'Peminjaman Barang',
+          pemohon: t.pemohon || '-',
+          unit: t.unit || '',
+          status: t.status || 'Diproses'
+        });
+        return;
+      }
+      if (!tRooms.length) return;
       const slotM = rawLok.match(/(\d{1,2}[:.]\d{2}\s*[-–]\s*\d{1,2}[:.]\d{2})/);
       const slot = slotM ? slotM[1] : '-';
       tRooms.forEach(function (tRuang) {
