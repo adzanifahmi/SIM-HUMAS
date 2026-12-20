@@ -1833,8 +1833,15 @@ window.Views = window.Views || {};
   function getMonthlyRoomEvents(ruangFilter) {
     const out = [];
     const seen = {};
+    const tiketByAgenda = {};
+    (Store.data.tiket || []).forEach(function (t) {
+      if (t.no_agenda) tiketByAgenda[String(t.no_agenda).trim()] = t;
+    });
     (Store.data.booking || []).forEach(function (b) {
-      if (['Dibatalkan', 'Ditolak'].includes(String(b.status || ''))) return;
+      const linkedTk = b.no_agenda ? tiketByAgenda[String(b.no_agenda).trim()] : null;
+      const effStatus = linkedTk ? String(linkedTk.status || b.status || 'Menunggu') : String(b.status || 'Menunggu');
+      if (['Dibatalkan', 'Ditolak'].includes(effStatus)) return;
+      if (linkedTk && effStatus === 'Selesai') return;
       if (ruangFilter !== 'Semua Ruangan' && String(b.fasilitas || '').trim().toLowerCase() !== ruangFilter.toLowerCase()) return;
       const tgl = String(b.tanggal || '').slice(0, 10);
       if (!tgl) return;
@@ -1845,10 +1852,10 @@ window.Views = window.Views || {};
         tgl: tgl,
         ruang: b.fasilitas || '-',
         slot: b.slot_jam || '-',
-        judul: b.keperluan || b.status || 'Booking',
+        judul: b.keperluan || effStatus || 'Booking',
         pemohon: b.pemohon || '-',
         unit: b.unit || '',
-        status: b.status || 'Menunggu'
+        status: effStatus
       });
     });
     (Store.data.tiket || []).forEach(function (t) {

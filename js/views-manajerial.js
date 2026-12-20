@@ -191,6 +191,7 @@ window.Views = window.Views || {};
         t.status = 'Disetujui';
         t.perlu_konfirmasi_user = '';
         t.catatan_keputusan = 'Disetujui resmi oleh ' + (Store.user ? Store.user.nama : 'Kepala Unit / Admin') + '. Surat persetujuan ber-QR siap diunduh.';
+        if (Store.syncBookingWithTicket) Store.syncBookingWithTicket(s, t, false);
       }
       s.logs.unshift({
         timestamp: new Date().toLocaleTimeString('id-ID'),
@@ -409,6 +410,7 @@ window.Views = window.Views || {};
         if (decPic) t.pic = decPic;
         t.catatan_keputusan = finalNote;
         if (status === 'Disetujui') { t.konflik_info = ''; if (Store.user) t.disetujui_oleh = (Store.user.nama || Store.role) + ' (' + Store.role + ')'; }
+        if (Store.syncBookingWithTicket) Store.syncBookingWithTicket(s, t, false);
       }
       s.logs.unshift({
         timestamp: new Date().toLocaleTimeString('id-ID'),

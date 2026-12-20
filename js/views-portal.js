@@ -1848,6 +1848,8 @@ window.Views = window.Views || {};
   window.Views.deleteTiketFromTrack = async function (noTiket) {
     if (!confirm('Hapus permanen tiket ' + noTiket + ' dari sistem?')) return;
     Store.mutate(function (s) {
+      const target = (s.tiket || []).find(function (x) { return x.no_tiket === noTiket; });
+      if (target && Store.syncBookingWithTicket) Store.syncBookingWithTicket(s, target, true);
       s.tiket = (s.tiket || []).filter(function (x) { return x.no_tiket !== noTiket; });
     });
     if (_trackedResult && _trackedResult.no_tiket === noTiket) _trackedResult = null;
@@ -3626,6 +3628,8 @@ window.Views = window.Views || {};
     }
     if (!confirm('Hapus permanen tiket ' + noTiket + '? Tiket ini juga akan terhapus dari akun/riwayat pemohon.')) return;
     Store.mutate(function (s) {
+      const target = (s.tiket || []).find(x => x.no_tiket === noTiket);
+      if (target && Store.syncBookingWithTicket) Store.syncBookingWithTicket(s, target, true);
       s.tiket = (s.tiket || []).filter(x => x.no_tiket !== noTiket);
     });
     App.rerenderActive();
@@ -3644,7 +3648,13 @@ window.Views = window.Views || {};
     const catatan = document.getElementById('mdTiketNote').value.trim();
     Store.mutate(function (s) {
       const t = s.tiket.find(x => x.no_tiket === noTiket);
-      if (t) { t.status = status; if (pic) t.pic = pic; t.catatan_keputusan = catatan; if (status === 'Disetujui' && Store.user) t.disetujui_oleh = (Store.user.nama || Store.role) + ' (' + Store.role + ')'; }
+      if (t) {
+        t.status = status;
+        if (pic) t.pic = pic;
+        t.catatan_keputusan = catatan;
+        if (status === 'Disetujui' && Store.user) t.disetujui_oleh = (Store.user.nama || Store.role) + ' (' + Store.role + ')';
+        if (Store.syncBookingWithTicket) Store.syncBookingWithTicket(s, t, false);
+      }
     });
     App.closeModal();
     App.rerenderActive();

@@ -402,6 +402,26 @@
       return 'servicedesk';
     },
 
+    syncBookingWithTicket: function (state, ticket, isDelete) {
+      if (!state || !ticket || !Array.isArray(state.booking)) return;
+      const ag = String(ticket.no_agenda || '').trim();
+      const nt = String(ticket.no_tiket || '').trim();
+      if (!ag && !nt) return;
+      if (isDelete) {
+        state.booking = state.booking.filter(function (b) {
+          const bag = String(b.no_agenda || '').trim();
+          return !(ag && bag === ag);
+        });
+        return;
+      }
+      state.booking.forEach(function (b) {
+        const bag = String(b.no_agenda || '').trim();
+        if (ag && bag === ag) {
+          b.status = ticket.status;
+        }
+      });
+    },
+
     canDelete: function () {
       if (this.isReadOnlyPimpinan()) return false;
       if (this.role === 'Koordinator Media') return false;
