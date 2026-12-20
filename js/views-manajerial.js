@@ -390,13 +390,10 @@ window.Views = window.Views || {};
   window.Views.setDecFilter = function (f) { _decFilter = f; App.rerenderActive(); };
   window.Views.selectDec = function (id) { _selectedDecId = id; App.rerenderActive(); };
   window.Views.assignDecPic = function (noTiket, picVal) {
+    // Hanya simpan pilihan sementara di form; WA & server update baru dikirim saat tombol keputusan diklik.
     const pic = String(picVal || '').trim() || 'Belum Ditugaskan';
-    Store.mutate(function (s) {
-      const t = s.tiket.find(x => x.no_tiket === noTiket);
-      if (t) t.pic = pic;
-    });
-    App.toast('PIC untuk ' + noTiket + ' ditetapkan ke ' + pic + '.', 'ok');
-    API.call('tiket.updateStatus', { no_tiket: noTiket, pic: pic }, { silent: true }).catch(function () {});
+    const sel = document.getElementById('decPicSelect');
+    if (sel) sel.dataset.pendingPic = pic;
   };
   window.Views.executeDecision = function (noTiket, status) {
     const note = document.getElementById('decCatatan')?.value.trim() || '';
