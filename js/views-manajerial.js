@@ -2753,25 +2753,75 @@ window.Views = window.Views || {};
             ` : ''}
           </div>
         ` : `
+          ${(() => {
+            if (API.isLive && !window.__admLogsLoaded) {
+              window.__admLogsLoaded = true;
+              setTimeout(function () { Views.refreshAdminLogs(true); }, 30);
+            }
+            const fmtLogTime = function (ts) {
+              const s = String(ts || '');
+              if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+                const dt = new Date(s);
+                if (!isNaN(dt.getTime())) return dt.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) + ' WIB';
+              }
+              return s || '-';
+            };
+            const fmtLogDetail = function (l) {
+              if (l.detail) return l.detail;
+              const parts = [];
+              if (l.target_id) parts.push('Target: ' + l.target_id);
+              if (l.detail_json) {
+                try {
+                  const obj = typeof l.detail_json === 'string' ? JSON.parse(l.detail_json) : l.detail_json;
+                  if (obj && typeof obj === 'object') {
+                    Object.keys(obj).forEach(k => { if (obj[k] !== '' && obj[k] !== undefined) parts.push(k + ': ' + obj[k]); });
+                  }
+                } catch (e) { parts.push(String(l.detail_json)); }
+              }
+              return parts.join(' • ') || '-';
+            };
+            const logRows = (d.logs || []).slice(0, 60);
+            return `
           <div class="grid grid-3 mb-16">
             <div class="card stat-card"><span class="stat-label">Mode Koneksi</span><div style="font-weight:800;font-size:18px;">${API.isLive ? 'GAS REST API Live' : 'Mode Simulasi Lokal'}</div><small style="color:var(--text-muted);">Ubah GAS_URL di js/config.js</small></div>
             <div class="card stat-card"><span class="stat-label">Latensi Terakhir</span><div class="stat-val tabular" style="font-size:24px;">${API.Perf.lastTotalMs} ms</div><small style="color:var(--text-muted);">Server GAS: ${API.Perf.lastServerMs} ms</small></div>
             <div class="card stat-card"><span class="stat-label">Cache SWR &amp; Deduplikasi</span><div style="font-weight:800;font-size:18px;color:var(--ok-text);">Aktif (Scale Turbo)</div><small style="color:var(--text-muted);">CacheX Chunking + Anti-CORS</small></div>
           </div>
           <div class="card">
-            <h2 class="sec-title mb-16">Riwayat Audit Aktivitas (Teredaksi)</h2>
+            <div class="sec-head" style="margin-bottom:14px;">
+              <div>
+                <h2 class="sec-title">Riwayat Audit Aktivitas (Real-Time Server)</h2>
+                <small style="color:var(--text-muted);">Menampilkan ${logRows.length} aktivitas terbaru dari Google Sheets Log Audit.</small>
+              </div>
+              <button type="button" class="btn btn-outline btn-xs" onclick="Views.refreshAdminLogs(false)">${icon('refresh')} Muat Ulang Log</button>
+            </div>
             <div class="table-wrap">
               <table class="data-table">
                 <thead><tr><th>Waktu</th><th>Pengguna</th><th>Peran</th><th>Aksi</th><th>Modul</th><th>Detail</th></tr></thead>
                 <tbody>
-                  ${d.logs.map(l => `<tr><td class="tabular">${esc(l.timestamp)}</td><td>${esc(l.email)}</td><td>${esc(l.peran)}</td><td><span class="pill pill-info">${esc(l.aksi)}</span></td><td>${esc(l.modul)}</td><td>${esc(l.detail)}</td></tr>`).join('')}
+                  ${logRows.length ? logRows.map(l => `<tr><td class="tabular">${esc(fmtLogTime(l.timestamp))}</td><td>${esc(l.email || '-')}</td><td>${esc(l.peran || '-')}</td><td><span class="pill pill-info">${esc(l.aksi || '-')}</span></td><td>${esc(l.modul || '-')}</td><td>${esc(fmtLogDetail(l))}</td></tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);">Belum ada riwayat aktivitas.</td></tr>'}
                 </tbody>
               </table>
             </div>
-          </div>
+          </div>`;
+          })()}
         `}
       </div>
     `;
+  };
+
+  window.Views.refreshAdminLogs = async function (silent) {
+    if (!API.isLive) return;
+    try {
+      const res = await API.call('admin.logs', {}, { silent: Boolean(silent) });
+      if (res && res.success && Array.isArray(res.data)) {
+        Store.mutate(function (s) { s.logs = res.data; });
+        App.rerenderActive();
+        if (!silent) App.toast('Log aktivitas terbaru berhasil dimuat (' + res.data.length + ' entri).', 'ok');
+      }
+    } catch (err) {
+      if (!silent) App.toast((err && err.message) || 'Gagal memuat log aktivitas.', 'err');
+    }
   };
 
   window.Views.verifyUserAccount = async function (uid) {
