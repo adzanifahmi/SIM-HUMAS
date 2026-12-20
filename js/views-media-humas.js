@@ -5062,11 +5062,13 @@
     const drafCnt = beritaList.filter(b => b.status !== 'Terbit').length;
     const tiketList = d.tiket || [];
     const pubTiket = tiketList.filter(t => /Publikasi|Berita/i.test(t.jenis_layanan || ''));
-    const pubWait = pubTiket.filter(t => t.status === 'Menunggu' || t.status === 'Ditinjau').length;
+    const pubDone = pubTiket.filter(t => t.status === 'Disetujui' || t.status === 'Selesai').length;
+    const pubWait = pubTiket.filter(t => ['Menunggu', 'Ditinjau', 'Diproses', 'Revisi'].includes(t.status)).length;
     const docTiket = tiketList.filter(t => /Dokumentasi|Kerjasama/i.test(t.jenis_layanan || ''));
-    const docDone = docTiket.filter(t => t.status === 'Disetujui').length;
+    const docDone = docTiket.filter(t => t.status === 'Disetujui' || t.status === 'Selesai').length;
+    const docWait = docTiket.filter(t => ['Menunggu', 'Ditinjau', 'Diproses', 'Revisi'].includes(t.status)).length;
     const humasAll = pubTiket.concat(docTiket);
-    const humasDone = humasAll.filter(t => t.status === 'Disetujui').length;
+    const humasDone = humasAll.filter(t => t.status === 'Disetujui' || t.status === 'Selesai').length;
     const repPct = humasAll.length ? Math.round((humasDone / humasAll.length) * 100) : 0;
     const repDash = Math.round((repPct / 100) * 201);
 
@@ -5087,8 +5089,8 @@
         <div class="grid grid-4 mb-24">
           <div class="card stat-card"><span class="stat-label">Monitoring Pemberitaan</span><div class="stat-val tabular">${beritaList.length}</div><span class="pill ${beritaList.length ? 'pill-ok' : 'pill-info'}">${terbitCnt} Terbit • ${drafCnt} Draf</span></div>
           <div class="card stat-card"><span class="stat-label">Press Release Terbit</span><div class="stat-val tabular">${terbitCnt}</div><span class="pill pill-info">${drafCnt} Menunggu Terbit</span></div>
-          <div class="card stat-card"><span class="stat-label">Permintaan Publikasi</span><div class="stat-val tabular">${pubTiket.length}</div><span class="pill ${pubWait ? 'pill-warn' : 'pill-info'}">${pubWait} Menunggu Kurasi</span></div>
-          <div class="card stat-card"><span class="stat-label">Dokumentasi &amp; Mitra</span><div class="stat-val tabular">${docTiket.length}</div><span class="pill ${docDone ? 'pill-ok' : 'pill-info'}">${docDone} Selesai Ditangani</span></div>
+          <div class="card stat-card"><span class="stat-label">Permintaan Publikasi</span><div class="stat-val tabular">${pubTiket.length}</div><span class="pill ${pubWait ? 'pill-warn' : (pubDone ? 'pill-ok' : 'pill-info')}">${pubDone} Selesai • ${pubWait} Menunggu</span></div>
+          <div class="card stat-card"><span class="stat-label">Dokumentasi &amp; Mitra</span><div class="stat-val tabular">${docTiket.length}</div><span class="pill ${docWait ? 'pill-warn' : (docDone ? 'pill-ok' : 'pill-info')}">${docDone} Selesai • ${docWait} Menunggu</span></div>
         </div>
 
         <div class="grid grid-2-1 mb-24">
@@ -5155,27 +5157,32 @@
                 </div>
               </div>
               <div style="display:flex;flex-direction:column;gap:12px;">
-                ${pubTiket.slice().sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))).map(t => `
-                  <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;">
-                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
-                      <div>
-                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                          <span class="pill pill-navy">${esc(t.no_agenda || t.no_tiket)}</span>
-                          ${pill(t.status)}
-                          <span class="pill pill-info">PIC: ${esc(t.pic || 'Belum Ditugaskan')}</span>
+                ${pubTiket.slice().sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))).map(t => {
+                  const meta = window.UIHelpers && UIHelpers.parseTiketMeta ? UIHelpers.parseTiketMeta(t) : { details: [], cleanDesc: String(t.deskripsi || '') };
+                  const cleanSummary = String(meta.cleanDesc || '').replace(/^Naskah Berita:\s*/i, '').trim();
+                  return `
+                    <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:12px 14px;">
+                      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+                        <div style="flex:1;min-width:220px;">
+                          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+                            <span class="pill pill-navy" style="font-size:11px;">${esc(t.no_agenda || t.no_tiket)}</span>
+                            ${pill(t.status)}
+                            <span class="pill pill-info" style="font-size:11px;">PIC: ${esc(t.pic || 'Belum Ditugaskan')}</span>
+                          </div>
+                          <h3 style="margin:0 0 3px;font-size:14.5px;line-height:1.35;">${esc(t.judul)}</h3>
+                          <small style="color:var(--text-muted);display:block;">Pemohon: <strong>${esc(t.pemohon || '-')}</strong> (${esc(t.unit || '-')}) • WA: ${esc(t.hp_pemohon || '-')}</small>
+                          ${cleanSummary ? `<p style="margin:6px 0 0;font-size:12.5px;color:var(--text-secondary);line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(cleanSummary)}</p>` : ''}
                         </div>
-                        <h3 style="margin:8px 0 2px;font-size:15.5px;">${esc(t.judul)}</h3>
-                        <small style="color:var(--text-muted);">Pemohon: <strong>${esc(t.pemohon || '-')}</strong> (${esc(t.unit || '-')}) • WA: ${esc(t.hp_pemohon || '-')}</small>
-                      </div>
-                      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                        ${t.status !== 'Selesai' && t.status !== 'Dibatalkan'
-                          ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.markBeritaTiketDone('${esc(t.no_tiket)}')">${icon('check')} Tandai Terbit / Selesai</button>`
-                          : `<span class="pill pill-ok">Selesai Dipublikasikan</span>`}
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                          ${window.Views && Views.openTiketDetail ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')">${icon('eye')} Detail &amp; Lampiran</button>` : ''}
+                          ${t.status !== 'Selesai' && t.status !== 'Dibatalkan'
+                            ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.markBeritaTiketDone('${esc(t.no_tiket)}')">${icon('check')} Tandai Terbit / Selesai</button>`
+                            : `<span class="pill pill-ok" style="font-size:11px;">Selesai Dipublikasikan</span>`}
+                        </div>
                       </div>
                     </div>
-                    ${window.UIHelpers && UIHelpers.renderTiketMetaBox ? UIHelpers.renderTiketMetaBox(t, true) : ''}
-                  </div>
-                `).join('')}
+                  `;
+                }).join('')}
               </div>
             </div>
           ` : ''}
