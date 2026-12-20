@@ -447,7 +447,7 @@ window.Views = window.Views || {};
     function calcMediaMonthKpi(ym) {
       const mCont = contents.filter(c => String(c.date || c.deadline || c.updated_at || '').slice(0, 7) === ym);
       const isPub = c => c.status === 'published';
-      const isPmbAcc = c => /pmb/i.test(String(c.account || '') + ' ' + String(c.title || ''));
+      const isPmbAcc = c => /pmb/i.test(String(c.account || c.brand || ''));
       const igKampus = mCont.filter(c => isPub(c) && c.platform === 'Instagram' && !isPmbAcc(c)).length;
       const igPmb = mCont.filter(c => isPub(c) && c.platform === 'Instagram' && isPmbAcc(c)).length;
       const reels = mCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels').length;
