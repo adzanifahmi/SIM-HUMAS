@@ -2922,7 +2922,20 @@ window.Views = window.Views || {};
     });
     _selectedRuang = ruang;
     _bookingMonth = tgl.slice(0, 7);
-    if (Store.token) API.call('booking.create', entry).catch(function () {});
+    if (Store.token) {
+      API.call('booking.create', entry).then(function (res) {
+        if (res && res.success && res.data && res.data.id) {
+          Store.mutate(function (s) {
+            const b = (s.booking || []).find(x => x.id === entry.id);
+            if (b) {
+              b.id = res.data.id;
+              if (res.data.no_agenda) b.no_agenda = res.data.no_agenda;
+              if (res.data.status) b.status = res.data.status;
+            }
+          });
+        }
+      }).catch(function () {});
+    }
     App.toast(_staffBlockMode + ' disimpan untuk ' + ruang + ' (' + hari + ', ' + tgl + ' ' + slot + ')', 'ok');
     App.go('booking');
   };
