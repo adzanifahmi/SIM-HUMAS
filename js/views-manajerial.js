@@ -1397,12 +1397,76 @@ window.Views = window.Views || {};
     API.call('admin.savePublicSettings', { SOP_PJ_SOSMED: json }).catch(function () {});
   };
 
+  let _activePrintDoc = null;
+
   window.Views.closePrintOverlay = function () {
     const ov = document.getElementById('simPrintOverlay');
     if (ov) ov.remove();
     const st = document.getElementById('simPrintOverlayStyle');
     if (st) st.remove();
     document.body.style.overflow = '';
+    _activePrintDoc = null;
+  };
+
+  window.Views.downloadOverlayPdf = async function () {
+    if (!_activePrintDoc) return;
+    const btn = document.getElementById('simOverlaySavePdfBtn');
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = 'Menyiapkan PDF...'; }
+    const doc = _activePrintDoc;
+    const safeName = String(doc.docNomor || doc.titleLabel || 'SIM-HUMAS').replace(/[^a-zA-Z0-9_-]+/g, '-') + '.pdf';
+
+    const loadHtml2Pdf = function () {
+      if (window.html2pdf) return Promise.resolve(window.html2pdf);
+      return new Promise(function (resolve, reject) {
+        const s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+        s.onload = function () { window.html2pdf ? resolve(window.html2pdf) : reject(new Error('html2pdf unavailable')); };
+        s.onerror = function () { reject(new Error('Gagal memuat pustaka PDF')); };
+        document.head.appendChild(s);
+      });
+    };
+
+    try {
+      const h2p = await loadHtml2Pdf();
+      const stage = document.createElement('div');
+      stage.id = 'simPdfRenderStage';
+      stage.style.cssText = 'position:absolute;left:0;top:0;width:780px;background:#fff;padding:12px 18px;box-sizing:border-box;z-index:99990;pointer-events:none;';
+      stage.innerHTML = `<style>${doc.styles} #simPdfRenderStage .pb{page-break-before:always;}</style>${doc.bodyHtml}`;
+      document.body.appendChild(stage);
+      await new Promise(r => setTimeout(r, 180));
+
+      const worker = h2p().set({
+        margin: [10, 10, 14, 10],
+        filename: safeName,
+        image: { type: 'jpeg', quality: 0.96 },
+        html2canvas: { scale: 2, useCORS: true, logging: false, windowWidth: 820, scrollX: 0, scrollY: 0 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'], before: '.pb' }
+      }).from(stage);
+
+      await worker.toPdf().get('pdf').then(function (pdf) {
+        const total = pdf.internal.getNumberOfPages();
+        for (let i = 1; i <= total; i++) {
+          pdf.setPage(i);
+          pdf.setFontSize(8);
+          pdf.setTextColor(100, 116, 139);
+          pdf.text((doc.docNomor ? doc.docNomor + ' • ' : '') + 'SIM-HUMAS IAIHM', 12, 290);
+          pdf.text('Halaman ' + i + ' / ' + total, 198, 290, { align: 'right' });
+        }
+        pdf.save(safeName);
+      });
+
+      stage.remove();
+      App.toast('PDF berhasil diunduh: ' + safeName, 'ok');
+    } catch (err) {
+      const stg = document.getElementById('simPdfRenderStage');
+      if (stg) stg.remove();
+      App.toast('Membuka dialog cetak perangkat...', 'info');
+      try { window.print(); } catch (e) {}
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+    }
   };
 
   window.Views.openPrintableDoc = function (opts) {
@@ -1419,27 +1483,41 @@ window.Views = window.Views || {};
 
     const showInAppReader = function () {
       Views.closePrintOverlay();
+      _activePrintDoc = { titleLabel, docNomor, fullQrSvg, styles, bodyHtml };
       const styleEl = document.createElement('style');
       styleEl.id = 'simPrintOverlayStyle';
       styleEl.textContent = `
-        #simPrintOverlay{position:fixed;inset:0;z-index:99999;background:#E2E8F0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;}
-        #simPrintOverlay .sim-print-toolbar{position:sticky;top:0;z-index:10;background:#0B2945;color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 2px 10px rgba(0,0,0,0.2);}
-        #simPrintOverlay .sim-print-sheet{max-width:920px;width:100%;margin:12px auto 28px;background:#fff;border-radius:12px;padding:16px 14px;box-shadow:0 6px 24px rgba(15,23,42,0.12);overflow-x:auto;}
+        #simPrintOverlay{position:fixed;inset:0;z-index:99999;background:#E2E8F0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;width:100vw;max-width:100%;}
+        #simPrintOverlay *{box-sizing:border-box;}
+        #simPrintOverlay .sim-print-toolbar{position:sticky;top:0;z-index:10;background:#0B2945;color:#fff;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 2px 10px rgba(0,0,0,0.2);width:100%;}
+        #simPrintOverlay .sim-print-sheet{max-width:860px;width:100%;margin:12px auto 28px;background:#fff;border-radius:12px;padding:18px 16px;box-shadow:0 6px 24px rgba(15,23,42,0.12);overflow-x:hidden;}
         #simPrintOverlay .print-fixed-qr{display:none;}
-        #simPrintOverlay .print-shell{width:100%;border-collapse:collapse;}
-        #simPrintOverlay .print-shell thead td,#simPrintOverlay .print-shell tfoot td{height:0;padding:0;border:none;}
-        #simPrintOverlay .print-shell tbody td.print-body{padding:0;border:none;vertical-align:top;}
         ${styles}
+        @media screen and (max-width: 760px){
+          #simPrintOverlay .sim-print-sheet{margin:0;border-radius:0;padding:12px 12px 28px;box-shadow:none;width:100%;max-width:100%;}
+          #simPrintOverlay .ped-doc,#simPrintOverlay .sop-doc,#simPrintOverlay .kpi-doc{width:100%;max-width:100%;font-size:11px;line-height:1.45;}
+          #simPrintOverlay .kop{gap:10px;padding-bottom:8px;margin-bottom:10px;}
+          #simPrintOverlay .kop img{width:44px;height:44px;}
+          #simPrintOverlay .kop strong{font-size:13.5px !important;}
+          #simPrintOverlay .hero-banner{padding:12px 14px;border-radius:10px;}
+          #simPrintOverlay .hero-banner h1{font-size:14.5px !important;line-height:1.3;}
+          #simPrintOverlay .hero-banner p{font-size:10.8px;}
+          #simPrintOverlay .sec-h h2{font-size:12px;}
+          #simPrintOverlay .grid-3,#simPrintOverlay .grid-2,#simPrintOverlay .rule-grid,#simPrintOverlay .kpi-strip,#simPrintOverlay .sum-grid,#simPrintOverlay .diag-grid{grid-template-columns:1fr !important;gap:8px !important;}
+          #simPrintOverlay table.std,#simPrintOverlay table.meta-table,#simPrintOverlay .kpi-doc table{display:block;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;font-size:10.5px;}
+          #simPrintOverlay .diagram-box{padding:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+          #simPrintOverlay .diagram-box svg{min-width:560px;height:auto;}
+          #simPrintOverlay .sign-cols{grid-template-columns:1fr 1fr !important;gap:10px !important;}
+          #simPrintOverlay .ttd-box{font-size:10px !important;}
+          #simPrintOverlay .ttd-qr svg{width:62px !important;height:62px !important;}
+        }
         @media print{
-          @page{size:A4 portrait;margin:0;}
+          @page{size:A4 portrait;margin:10mm 12mm 16mm 12mm;}
           body > *:not(#simPrintOverlay){display:none !important;}
-          #simPrintOverlay{position:static !important;inset:auto !important;background:#fff !important;overflow:visible !important;display:block !important;}
+          #simPrintOverlay{position:static !important;inset:auto !important;background:#fff !important;overflow:visible !important;display:block !important;width:auto !important;}
           #simPrintOverlay .sim-print-toolbar{display:none !important;}
           #simPrintOverlay .sim-print-sheet{max-width:none !important;margin:0 !important;padding:0 !important;border-radius:0 !important;box-shadow:none !important;overflow:visible !important;}
-          #simPrintOverlay .print-shell thead td{height:10mm !important;}
-          #simPrintOverlay .print-shell tfoot td{height:${fullQrSvg ? '21mm' : '10mm'} !important;}
-          #simPrintOverlay .print-shell tbody td.print-body{padding:0 13mm !important;}
-          #simPrintOverlay .print-fixed-qr{display:${fullQrSvg ? 'flex' : 'none'} !important;position:fixed;bottom:6mm;left:13mm;z-index:99;align-items:center;gap:6px;background:#fff;}
+          #simPrintOverlay .print-fixed-qr{display:${fullQrSvg ? 'flex' : 'none'} !important;position:fixed;bottom:4mm;left:10mm;z-index:99;align-items:center;gap:6px;background:#fff;}
           #simPrintOverlay .print-fixed-qr span{font-size:8.5px;color:#475569;font-family:Inter,Arial,sans-serif;line-height:1.25;}
           ${extraPrintBg}{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;}
         }
@@ -1450,18 +1528,12 @@ window.Views = window.Views || {};
       ov.id = 'simPrintOverlay';
       ov.innerHTML = `
         <div class="sim-print-toolbar">
-          <button type="button" class="btn btn-white btn-xs" onclick="Views.closePrintOverlay()" style="background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.28);">← Tutup</button>
-          <div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;text-align:center;">${esc(docNomor || titleLabel)}</div>
-          <button type="button" class="btn btn-gold btn-xs" onclick="window.print()">${icon('printer')} Simpan PDF</button>
+          <button type="button" class="btn btn-white btn-xs" onclick="Views.closePrintOverlay()" style="background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.28);flex-shrink:0;">← Tutup</button>
+          <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;text-align:center;">${esc(docNomor || titleLabel)}</div>
+          <button type="button" id="simOverlaySavePdfBtn" class="btn btn-gold btn-xs" onclick="Views.downloadOverlayPdf()" style="flex-shrink:0;">${icon('download')} Simpan PDF</button>
         </div>
         ${fullQrSvg ? `<div class="print-fixed-qr">${fullQrSvg}<span><strong style="color:#0B2945;display:block;">${esc(docNomor)}</strong>Scan QR untuk salinan digital</span></div>` : ''}
-        <div class="sim-print-sheet">
-          <table class="print-shell">
-            <thead><tr><td></td></tr></thead>
-            <tfoot><tr><td></td></tr></tfoot>
-            <tbody><tr><td class="print-body">${bodyHtml}</td></tr></tbody>
-          </table>
-        </div>
+        <div class="sim-print-sheet">${bodyHtml}</div>
       `;
       document.body.appendChild(ov);
       document.body.style.overflow = 'hidden';
