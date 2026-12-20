@@ -3211,7 +3211,7 @@
       const ym = todayIso().slice(0, 7);
       for (const p of list) {
         try {
-          const res = await API.call('media.syncProfileNow', { id: p.id, bulan: ym }, { silent: true });
+          const res = await API.call('media.syncProfileNow', { id: p.id, bulan: ym, meta_id: p.meta_id || '' }, { silent: true });
           if (res && res.success && res.data) {
             Store.mutate(function (s) {
               if (!s.mediaData.snapshots) s.mediaData.snapshots = [];
@@ -3251,7 +3251,7 @@
     const ym = todayIso().slice(0, 7);
     if (API.isLive) {
       try {
-        const res = await API.call('media.syncProfileNow', { id: id, bulan: ym });
+        const res = await API.call('media.syncProfileNow', { id: id, bulan: ym, meta_id: pr.meta_id || '' });
         if (res && res.success && res.data) {
           Store.mutate(function (s) {
             if (!s.mediaData.snapshots) s.mediaData.snapshots = [];
