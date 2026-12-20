@@ -867,19 +867,7 @@ window.Views = window.Views || {};
 
   window.Views.downloadKpiPdf = function (mode, periodKey) {
     const rep = Views.buildKpiReportData(mode, periodKey);
-    const w = window.open('', '_blank', 'width=940,height=760');
-    if (!w) return App.toast('Izinkan pop-up browser untuk mengunduh PDF KPI.', 'warn');
-    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>${esc(rep.titleLabel)}</title>
-      <style>
-        @page{size:A4;margin:12mm;}
-        body{margin:24px;background:#fff;}
-        ${rep.styles}
-        @media print{body{margin:8px;} .sum-box,th,.diag-card{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
-      </style></head><body>
-      ${rep.bodyHtml}
-      <script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script>
-      </body></html>`);
-    w.document.close();
+    Views.openPrintableDoc({ titleLabel: rep.titleLabel, docNomor: rep.kpiDocCode, fullQrSvg: '', styles: rep.styles, bodyHtml: rep.bodyHtml });
   };
 
   window.Views.buildSopInternalData = function () {
@@ -1409,36 +1397,117 @@ window.Views = window.Views || {};
     API.call('admin.savePublicSettings', { SOP_PJ_SOSMED: json }).catch(function () {});
   };
 
-  window.Views.downloadSopInternalPdf = function () {
-    const rep = Views.buildSopInternalData();
+  window.Views.closePrintOverlay = function () {
+    const ov = document.getElementById('simPrintOverlay');
+    if (ov) ov.remove();
+    const st = document.getElementById('simPrintOverlayStyle');
+    if (st) st.remove();
+    document.body.style.overflow = '';
+  };
+
+  window.Views.openPrintableDoc = function (opts) {
+    const titleLabel = opts.titleLabel || 'Dokumen SIM-HUMAS';
+    const docNomor = opts.docNomor || '';
+    const fullQrSvg = opts.fullQrSvg || '';
+    const styles = opts.styles || '';
+    const bodyHtml = opts.bodyHtml || '';
+    const extraPrintBg = opts.extraPrintBg || '.hero-banner,.sec-num,.pill-ok,.pill-blue,.pill-gold,.info-card,.note-box,.diagram-box,.faq-item,.role-tag,.b-r,.b-a,.b-s,.rule-card,.kpi-pill,.sum-box,.diag-card,table th,table.meta-table td.lbl';
+    const isMobileOrPwa = (window.innerWidth <= 900) ||
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      Boolean(window.navigator && window.navigator.standalone) ||
+      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+
+    const showInAppReader = function () {
+      Views.closePrintOverlay();
+      const styleEl = document.createElement('style');
+      styleEl.id = 'simPrintOverlayStyle';
+      styleEl.textContent = `
+        #simPrintOverlay{position:fixed;inset:0;z-index:99999;background:#E2E8F0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;}
+        #simPrintOverlay .sim-print-toolbar{position:sticky;top:0;z-index:10;background:#0B2945;color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 2px 10px rgba(0,0,0,0.2);}
+        #simPrintOverlay .sim-print-sheet{max-width:920px;width:100%;margin:12px auto 28px;background:#fff;border-radius:12px;padding:16px 14px;box-shadow:0 6px 24px rgba(15,23,42,0.12);overflow-x:auto;}
+        #simPrintOverlay .print-fixed-qr{display:none;}
+        #simPrintOverlay .print-shell{width:100%;border-collapse:collapse;}
+        #simPrintOverlay .print-shell thead td,#simPrintOverlay .print-shell tfoot td{height:0;padding:0;border:none;}
+        #simPrintOverlay .print-shell tbody td.print-body{padding:0;border:none;vertical-align:top;}
+        ${styles}
+        @media print{
+          @page{size:A4 portrait;margin:0;}
+          body > *:not(#simPrintOverlay){display:none !important;}
+          #simPrintOverlay{position:static !important;inset:auto !important;background:#fff !important;overflow:visible !important;display:block !important;}
+          #simPrintOverlay .sim-print-toolbar{display:none !important;}
+          #simPrintOverlay .sim-print-sheet{max-width:none !important;margin:0 !important;padding:0 !important;border-radius:0 !important;box-shadow:none !important;overflow:visible !important;}
+          #simPrintOverlay .print-shell thead td{height:10mm !important;}
+          #simPrintOverlay .print-shell tfoot td{height:${fullQrSvg ? '21mm' : '10mm'} !important;}
+          #simPrintOverlay .print-shell tbody td.print-body{padding:0 13mm !important;}
+          #simPrintOverlay .print-fixed-qr{display:${fullQrSvg ? 'flex' : 'none'} !important;position:fixed;bottom:6mm;left:13mm;z-index:99;align-items:center;gap:6px;background:#fff;}
+          #simPrintOverlay .print-fixed-qr span{font-size:8.5px;color:#475569;font-family:Inter,Arial,sans-serif;line-height:1.25;}
+          ${extraPrintBg}{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;}
+        }
+      `;
+      document.head.appendChild(styleEl);
+
+      const ov = document.createElement('div');
+      ov.id = 'simPrintOverlay';
+      ov.innerHTML = `
+        <div class="sim-print-toolbar">
+          <button type="button" class="btn btn-white btn-xs" onclick="Views.closePrintOverlay()" style="background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.28);">← Tutup</button>
+          <div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;text-align:center;">${esc(docNomor || titleLabel)}</div>
+          <button type="button" class="btn btn-gold btn-xs" onclick="window.print()">${icon('printer')} Simpan PDF</button>
+        </div>
+        ${fullQrSvg ? `<div class="print-fixed-qr">${fullQrSvg}<span><strong style="color:#0B2945;display:block;">${esc(docNomor)}</strong>Scan QR untuk salinan digital</span></div>` : ''}
+        <div class="sim-print-sheet">
+          <table class="print-shell">
+            <thead><tr><td></td></tr></thead>
+            <tfoot><tr><td></td></tr></tfoot>
+            <tbody><tr><td class="print-body">${bodyHtml}</td></tr></tbody>
+          </table>
+        </div>
+      `;
+      document.body.appendChild(ov);
+      document.body.style.overflow = 'hidden';
+    };
+
+    if (isMobileOrPwa) {
+      showInAppReader();
+      return;
+    }
+
     const w = window.open('', '_blank', 'width=980,height=780');
-    if (!w) return App.toast('Izinkan pop-up browser untuk mengunduh PDF SOP Internal.', 'warn');
-    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>${esc(rep.titleLabel)}</title>
+    if (!w) {
+      showInAppReader();
+      return;
+    }
+    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>${esc(titleLabel)}</title>
       <style>
         @page{size:A4 portrait;margin:0;}
         html,body{margin:0;padding:0;background:#fff;}
         .print-shell{width:100%;border-collapse:collapse;}
         .print-shell thead td{height:10mm;padding:0;border:none;}
-        .print-shell tfoot td{height:21mm;padding:0;border:none;}
+        .print-shell tfoot td{height:${fullQrSvg ? '21mm' : '10mm'};padding:0;border:none;}
         .print-shell tbody td.print-body{padding:0 13mm;border:none;vertical-align:top;}
         .print-fixed-qr{position:fixed;bottom:6mm;left:13mm;z-index:99;display:flex;align-items:center;gap:6px;background:#fff;}
         .print-fixed-qr span{font-size:8.5px;color:#475569;font-family:Inter,Arial,sans-serif;line-height:1.25;}
-        ${rep.styles}
+        ${styles}
         @media screen{body{padding:12px 0;} .print-fixed-qr{display:none;}}
-        @media print{.print-fixed-qr{display:flex;} .hero-banner,.sec-num,.role-tag,.b-r,.b-a,.b-s,.rule-card,.kpi-pill,.note-box,.diagram-box,table.std th,table.meta-table td.lbl{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
+        @media print{.print-fixed-qr{display:${fullQrSvg ? 'flex' : 'none'};} ${extraPrintBg}{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
       </style></head><body>
-      <div class="print-fixed-qr" title="Scan QR untuk membuka SOP Internal lengkap">
-        ${rep.fullQrSvg}
-        <span><strong style="color:#0B2945;display:block;">${esc(rep.sopNomor)}</strong>Scan QR untuk salinan digital</span>
-      </div>
+      ${fullQrSvg ? `<div class="print-fixed-qr" title="Scan QR untuk membuka dokumen lengkap">
+        ${fullQrSvg}
+        <span><strong style="color:#0B2945;display:block;">${esc(docNomor)}</strong>Scan QR untuk salinan digital</span>
+      </div>` : ''}
       <table class="print-shell">
         <thead><tr><td></td></tr></thead>
         <tfoot><tr><td></td></tr></tfoot>
-        <tbody><tr><td class="print-body">${rep.bodyHtml}</td></tr></tbody>
+        <tbody><tr><td class="print-body">${bodyHtml}</td></tr></tbody>
       </table>
       <script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script>
       </body></html>`);
     w.document.close();
+  };
+
+  window.Views.downloadSopInternalPdf = function () {
+    const rep = Views.buildSopInternalData();
+    Views.openPrintableDoc({ titleLabel: rep.titleLabel, docNomor: rep.sopNomor, fullQrSvg: rep.fullQrSvg, styles: rep.styles, bodyHtml: rep.bodyHtml });
   };
 
   window.Views.buildPedomanPublikData = function () {
@@ -1817,34 +1886,7 @@ window.Views = window.Views || {};
 
   window.Views.downloadPedomanPublikPdf = function () {
     const rep = Views.buildPedomanPublikData();
-    const w = window.open('', '_blank', 'width=980,height=780');
-    if (!w) return App.toast('Izinkan pop-up browser untuk mengunduh PDF Pedoman Publik.', 'warn');
-    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>${esc(rep.titleLabel)}</title>
-      <style>
-        @page{size:A4 portrait;margin:0;}
-        html,body{margin:0;padding:0;background:#fff;}
-        .print-shell{width:100%;border-collapse:collapse;}
-        .print-shell thead td{height:10mm;padding:0;border:none;}
-        .print-shell tfoot td{height:21mm;padding:0;border:none;}
-        .print-shell tbody td.print-body{padding:0 13mm;border:none;vertical-align:top;}
-        .print-fixed-qr{position:fixed;bottom:6mm;left:13mm;z-index:99;display:flex;align-items:center;gap:6px;background:#fff;}
-        .print-fixed-qr span{font-size:8.5px;color:#475569;font-family:Inter,Arial,sans-serif;line-height:1.25;}
-        ${rep.styles}
-        @media screen{body{padding:12px 0;} .print-fixed-qr{display:none;}}
-        @media print{.print-fixed-qr{display:flex;} .hero-banner,.sec-num,.pill-ok,.pill-blue,.pill-gold,.info-card,.note-box,.diagram-box,.faq-item,table.std th,table.meta-table td.lbl{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
-      </style></head><body>
-      <div class="print-fixed-qr" title="Scan QR untuk membuka Pedoman Publik lengkap">
-        ${rep.fullQrSvg}
-        <span><strong style="color:#0B2945;display:block;">${esc(rep.pedNomor)}</strong>Scan QR untuk salinan digital</span>
-      </div>
-      <table class="print-shell">
-        <thead><tr><td></td></tr></thead>
-        <tfoot><tr><td></td></tr></tfoot>
-        <tbody><tr><td class="print-body">${rep.bodyHtml}</td></tr></tbody>
-      </table>
-      <script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script>
-      </body></html>`);
-    w.document.close();
+    Views.openPrintableDoc({ titleLabel: rep.titleLabel, docNomor: rep.pedNomor, fullQrSvg: rep.fullQrSvg, styles: rep.styles, bodyHtml: rep.bodyHtml });
   };
 
   window.Views.setTaskFilter = function (u) { _taskUrgentOnly = u; App.rerenderActive(); };
