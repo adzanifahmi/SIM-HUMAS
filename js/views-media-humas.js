@@ -3224,6 +3224,8 @@
                 if (res.data.reach) pr.total_views = res.data.reach;
               }
             });
+          } else if (res && res.success === false) {
+            App.toast('Info Sinkron ' + p.handle + ': ' + (res.message || 'Gagal dari server.'), 'warn');
           }
         } catch (e) {
           if (e && e.message) App.toast('Info Sinkron ' + p.handle + ': ' + e.message, 'warn');
@@ -3269,6 +3271,8 @@
           App.toast(res.message || 'Snapshot & statistik konten diperbarui!', 'ok');
           return;
         }
+        App.toast((res && res.message) || 'Gagal sinkronisasi dengan server GAS.', 'err');
+        return;
       } catch (err) {
         App.toast(err.message || 'Gagal sinkronisasi.', 'err');
         return;
