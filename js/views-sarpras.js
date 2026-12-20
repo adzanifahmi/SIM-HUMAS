@@ -2794,7 +2794,6 @@ window.Views = window.Views || {};
     const qm = desk.match(/Jumlah Unit:\s*(\d+)/i);
     const pm = desk.match(/Peralatan Tambahan:\s*([^|\]]+)/i);
     const itemLabel = bm ? bm[1].trim() : (pm ? pm[1].trim() : t.judul);
-    const qtyDefault = qm ? Math.max(1, Number(qm[1]) || 1) : 1;
     App.openModal('Pengecekan Pengembalian — ' + t.no_tiket, `
       <form id="frmReturnCheck" onsubmit="Views.saveReturnCheck(event, '${esc(t.no_tiket)}')">
         <div style="background:var(--bg-subtle);padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);margin-bottom:14px;font-size:12.5px;">
@@ -2802,19 +2801,13 @@ window.Views = window.Views || {};
           <div style="margin-top:3px;"><strong>Barang / Alat:</strong> ${esc(itemLabel)}</div>
           <div style="margin-top:3px;"><strong>Keperluan:</strong> ${esc(t.judul)}</div>
         </div>
-        <div class="grid grid-2">
-          <div class="form-group">
-            <label class="form-label">Kondisi Barang Saat Kembali *</label>
-            <select class="select" id="rcKondisi" required>
-              <option value="Baik & Lengkap">Baik &amp; Lengkap (Siap Dipinjam Kembali)</option>
-              <option value="Rusak Ringan (Pemeliharaan)">Rusak Ringan — Tandai Pemeliharaan</option>
-              <option value="Rusak Berat / Hilang">Rusak Berat / Ada Komponen Hilang</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Jumlah Unit Kembali *</label>
-            <input type="number" min="0" class="input" id="rcQty" value="${qtyDefault}" required />
-          </div>
+        <div class="form-group">
+          <label class="form-label">Kondisi Barang Saat Kembali *</label>
+          <select class="select" id="rcKondisi" required>
+            <option value="Baik & Lengkap">Baik &amp; Lengkap (Siap Dipinjam Kembali)</option>
+            <option value="Rusak Ringan (Pemeliharaan)">Rusak Ringan — Tandai Pemeliharaan</option>
+            <option value="Rusak Berat / Hilang">Rusak Berat / Ada Komponen Hilang</option>
+          </select>
         </div>
         <div class="form-group">
           <label class="form-label">Catatan Pemeriksaan Petugas</label>
@@ -2827,11 +2820,10 @@ window.Views = window.Views || {};
   window.Views.saveReturnCheck = function (e, noTiket) {
     e.preventDefault();
     const kondisi = document.getElementById('rcKondisi').value;
-    const qty = document.getElementById('rcQty').value;
     const catatan = document.getElementById('rcCatatan').value.trim();
     const tglCek = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
     const checker = (Store.user && Store.user.nama) || 'Staf Sarpras';
-    const summaryNote = '[Cek Pengembalian ' + tglCek + ' oleh ' + checker + ': ' + kondisi + ', ' + qty + ' unit' + (catatan ? ' — ' + catatan : '') + ']';
+    const summaryNote = '[Cek Pengembalian ' + tglCek + ' oleh ' + checker + ': ' + kondisi + (catatan ? ' — ' + catatan : '') + ']';
 
     let finalNote = summaryNote;
     const updatedTools = [];
