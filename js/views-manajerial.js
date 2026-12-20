@@ -1590,7 +1590,8 @@ window.Views = window.Views || {};
       : 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
     const unitNama = settings.NAMA_UNIT || 'Unit Media, Humas & Sarana Prasarana';
     const kepalaNama = settings.KEPALA_UNIT_NAMA || 'Fahmi Rahmatulloh Adzani, S.Pd.';
-    const jamLayanan = settings.JAM_LAYANAN || 'Senin - Jumat, 08:00 - 16:00 WIB';
+    const rawJam = String(settings.JAM_LAYANAN || '');
+    const jamLayanan = (!rawJam || /15\.00|15:00|16:00|Jumat/i.test(rawJam)) ? 'Senin – Sabtu, 08.00 – 14.00 WIB' : rawJam;
     const yr = String(new Date().getFullYear());
     const tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
     const pedCode = 'PED-PUBLIK-' + yr;
@@ -1628,9 +1629,9 @@ window.Views = window.Views || {};
       .ped-doc .info-card li{margin-bottom:3px;}
       .ped-doc .step-grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:11px;page-break-inside:avoid;}
       .ped-doc .step-tile{border:1px solid #CBD5E1;border-radius:9px;padding:9px 10px;background:#fff;border-top:3px solid #0B2945;}
-      .ped-doc .step-badge{display:inline-block;background:#0B2945;color:#F5C443;font-size:9.5px;font-weight:800;padding:1px 7px;border-radius:999px;margin-bottom:4px;}
+      .ped-doc .step-badge{display:inline-block;background:#0B2945;color:#F5C443 !important;font-size:9.5px;font-weight:800;padding:2px 8px;border-radius:999px;margin-bottom:4px;}
       .ped-doc .step-tile b{display:block;font-size:11px;color:#0B2945;margin-bottom:2px;}
-      .ped-doc .step-tile span{font-size:10px;color:#475569;line-height:1.35;display:block;}
+      .ped-doc .step-tile > span:not(.step-badge){font-size:10px;color:#475569;line-height:1.35;display:block;}
       .ped-doc .install-card{border:1px solid #CBD5E1;border-radius:10px;padding:11px 12px;background:#F8FAFC;}
       .ped-doc .install-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
       .ped-doc .install-ico{width:28px;height:28px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;color:#fff;flex-shrink:0;}
@@ -1752,7 +1753,7 @@ window.Views = window.Views || {};
       <div class="hero-banner">
         <div class="hero-eyebrow">PANDUAN RESMI LAYANAN SATU PINTU • SIM-HUMAS IAIHM</div>
         <h1>PEDOMAN PENGGUNAAN PORTAL LAYANAN PUBLIK</h1>
-        <p>Panduan Lengkap Penggunaan Web SIM-HUMAS bagi Mahasiswa (HMPS, UKM, DEMA), Dosen/Tendik, dan Mitra Eksternal</p>
+        <p>Panduan Lengkap Penggunaan Web SIM-HUMAS bagi Mahasiswa / ORMAWA, Dosen &amp; Tendik, dan Mitra Eksternal</p>
       </div>
 
       <table class="meta-table">
@@ -1761,18 +1762,18 @@ window.Views = window.Views || {};
           <td class="lbl">Tanggal Terbit</td><td>${esc(tglCetak)}</td>
         </tr>
         <tr>
-          <td class="lbl">Sasaran Pengguna</td><td>Mahasiswa (HMPS / UKM / DEMA / Pribadi), Dosen &amp; Tendik, serta Mitra Eksternal</td>
+          <td class="lbl">Sasaran Pengguna</td><td>Mahasiswa / ORMAWA, Dosen &amp; Tendik, serta Mitra Eksternal</td>
           <td class="lbl">Jam Layanan</td><td>${esc(jamLayanan)}</td>
         </tr>
         <tr>
-          <td class="lbl">Fungsi Portal</td><td colspan="3">Menyediakan akses pengajuan peminjaman ruang &amp; barang, publikasi berita kampus, permintaan desain, dokumentasi/kerjasama kegiatan, pelaporan kerusakan fasilitas, pelacakan status tiket, serta verifikasi QR dokumen secara paperless dan real-time.</td>
+          <td class="lbl">Fungsi Portal</td><td colspan="3">Menyediakan akses pengajuan peminjaman ruang &amp; barang, pengajuan barang (khusus Dosen &amp; Tendik), publikasi berita kampus, dokumentasi/kerjasama kegiatan, pelaporan kerusakan fasilitas, pelacakan status tiket, serta verifikasi QR dokumen secara paperless dan real-time.</td>
         </tr>
       </table>
 
       <div class="sec-h"><span class="sec-num">01</span><h2>Kategori Pengguna &amp; Hak Akses Layanan (3 Pintu Pemohon)</h2></div>
       <div class="grid-3">
         <div class="info-card" style="border-top-color:#1D4ED8;">
-          <strong>1. Mahasiswa (HMPS / UKM / DEMA / Pribadi)</strong>
+          <strong>1. Mahasiswa / ORMAWA</strong>
           <ul>
             <li>Peminjaman Ruangan &amp; Barang</li>
             <li>Publikasi Berita Kegiatan</li>
@@ -1904,8 +1905,8 @@ window.Views = window.Views || {};
           <tr>
             <td class="c">5</td>
             <td><strong>Publikasi Berita</strong></td>
-            <td><span class="pill-blue">Mahasiswa &amp; Dosen/Tendik</span></td>
-            <td><strong>Tanpa Surat Resmi</strong><br/><strong>Wajib:</strong> File Word rilis berita (<code>.docx</code>) + <strong>3 s.d. 5 foto kegiatan</strong><br/><strong>Opsional:</strong> PDF Rundown/TOR &amp; catatan</td>
+            <td><span class="pill-blue">Mahasiswa / ORMAWA &amp; Dosen/Tendik</span></td>
+            <td><strong>Tanpa Surat Resmi</strong><br/><strong>Wajib:</strong> Naskah berita (ketik langsung / Word <code>.docx</code>) + <strong>3 foto kegiatan</strong><br/><strong>Opsional:</strong> PDF Rundown/TOR</td>
             <td>Pilih kanal publikasi (<em>Website / Instagram</em>). Draf disunting Kepala Unit sebelum tayang resmi di portal kampus.</td>
           </tr>
           <tr>
@@ -1921,7 +1922,7 @@ window.Views = window.Views || {};
       <div class="note-box">
         <strong>Ketentuan Unggah File &amp; Nomor Tiket:</strong>
         <ul style="margin:4px 0 0;padding-left:18px;">
-          <li>Dokumen surat resmi dan rundown wajib berformat <strong>PDF (<code>.pdf</code>)</strong>, draf berita berformat <strong>Word (<code>.docx</code>)</strong>, dan foto berita berupa file gambar (<code>.jpg / .png</code>) sebanyak <strong>3 hingga 5 foto</strong> berkualitas jelas.</li>
+          <li>Dokumen surat resmi dan rundown wajib berformat <strong>PDF (<code>.pdf</code>)</strong>, naskah berita bisa diketik langsung atau diunggah dalam format <strong>Word (<code>.docx</code>)</strong>, dan foto berita sebanyak <strong>3 file gambar</strong> (<code>.jpg / .png</code>) berkualitas jelas.</li>
           <li>Setiap pengajuan yang berhasil dikirim otomatis memperoleh nomor tiket/registrasi resmi dengan format <code>0001/SH-KODE/ROMAWI/TAHUN</code> (contoh: <code>0001/SH-RNG/XII/${esc(yr)}</code> untuk Peminjaman Ruangan atau <code>0001/SH-BRT/XII/${esc(yr)}</code> untuk Publikasi Berita).</li>
         </ul>
       </div>
@@ -1961,8 +1962,8 @@ window.Views = window.Views || {};
         <ol style="margin:0;padding-left:18px;font-size:10.4px;color:#1E293B;line-height:1.45;">
           <li><strong>Batas Waktu Pengajuan:</strong> Pengajuan <em>Peminjaman Ruangan, Peminjaman Barang, Dokumentasi/Kerjasama</em>, dan <em>Pengajuan Barang</em> dianjurkan dikirim minimal <strong>H-3</strong> sebelum kegiatan atau kebutuhan operasional berlangsung.</li>
           <li><strong>Keaktifan Nomor WhatsApp:</strong> Pemohon wajib memastikan nomor WhatsApp yang terdaftar di profil selalu aktif untuk menerima pemberitahuan persetujuan maupun catatan revisi.</li>
-          <li><strong>Tanggung Jawab Fasilitas:</strong> Peminjam ruangan dan barang (HMPS, UKM, DEMA, unit kampus, maupun mitra eksternal) wajib menjaga kebersihan, keamanan, dan mengembalikan sarana prasarana dalam kondisi utuh serta rapi setelah acara selesai.</li>
-          <li><strong>Pengiriman Materi Berita:</strong> Untuk pengajuan <em>Publikasi Berita</em> pasca-kegiatan, naskah Word (<code>.docx</code>) dan 3–5 foto asli diharapkan dikirim maksimal <strong>H+1 pagi</strong> agar dapat segera disunting dan diterbitkan.</li>
+          <li><strong>Tanggung Jawab Fasilitas:</strong> Peminjam ruangan dan barang (Mahasiswa / ORMAWA, unit kampus, maupun mitra eksternal) wajib menjaga kebersihan, keamanan, dan mengembalikan sarana prasarana dalam kondisi utuh serta rapi setelah acara selesai.</li>
+          <li><strong>Pengiriman Materi Berita:</strong> Untuk pengajuan <em>Publikasi Berita</em> pasca-kegiatan, naskah berita (ketikan langsung / Word <code>.docx</code>) dan 3 foto asli diharapkan dikirim maksimal <strong>H+1 pagi</strong> agar dapat segera disunting dan diterbitkan.</li>
         </ol>
       </div>
 

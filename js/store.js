@@ -112,7 +112,7 @@
       settings: {
         NAMA_KAMPUS: 'Institut Agama Islam KH. Ahmad Hasyim Muzadi',
         NAMA_UNIT: 'Unit Media, Humas & Sarana Prasarana',
-        JAM_LAYANAN: 'Senin - Jumat, pukul 08.00 - 15.00 WIB',
+        JAM_LAYANAN: 'Senin - Sabtu, 08.00 - 14.00 WIB',
         EMAIL_DUKUNGAN: 'simhumas@kampus.ac.id',
         WA_DUKUNGAN: '0812-3456-7890',
         NOTIF_EMAIL_AKTIF: 'true',

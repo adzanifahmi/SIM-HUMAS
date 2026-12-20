@@ -356,32 +356,26 @@ window.Views = window.Views || {};
   window.Views.validateBeritaPhotos = function (inp) {
     const files = Array.prototype.slice.call((inp && inp.files) || []);
     const infoEl = document.getElementById('tkFotoBeritaInfo');
-    if (!files.length) {
-      if (infoEl) infoEl.innerHTML = 'Pilih <strong>3 sampai 5 file gambar</strong> (.jpg, .png, .webp) untuk lampiran berita.';
-      return;
-    }
-    for (let i = 0; i < files.length; i++) {
-      const f = files[i];
-      if (!/^image\//i.test(f.type || '') && !/\.(jpg|jpeg|png|webp|gif)$/i.test(f.name || '')) {
-        inp.value = '';
-        if (infoEl) infoEl.innerHTML = '<span style="color:var(--err-text);">File "' + esc(f.name) + '" bukan gambar yang valid.</span>';
-        return App.toast('Semua file harus berformat gambar (.jpg, .png, .webp).', 'err');
-      }
-      if (f.size > 5 * 1024 * 1024) {
-        inp.value = '';
-        if (infoEl) infoEl.innerHTML = '<span style="color:var(--err-text);">Ukuran gambar "' + esc(f.name) + '" melebihi 5 MB.</span>';
-        return App.toast('Ukuran per gambar maksimal 5 MB.', 'err');
+    if (files.length) {
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        if (!/^image\//i.test(f.type || '') && !/\.(jpg|jpeg|png|webp|gif)$/i.test(f.name || '')) {
+          inp.value = '';
+          if (infoEl) infoEl.innerHTML = '<span style="color:var(--err-text);">File "' + esc(f.name) + '" bukan gambar yang valid.</span>';
+          return App.toast('Semua file harus berformat gambar (.jpg, .png, .webp).', 'err');
+        }
+        if (f.size > 5 * 1024 * 1024) {
+          inp.value = '';
+          if (infoEl) infoEl.innerHTML = '<span style="color:var(--err-text);">Ukuran gambar "' + esc(f.name) + '" melebihi 5 MB.</span>';
+          return App.toast('Ukuran per gambar maksimal 5 MB.', 'err');
+        }
       }
     }
-    if (files.length < 3 || files.length > 5) {
-      if (infoEl) {
-        infoEl.innerHTML = '<span style="color:var(--err-text);font-weight:700;">Terpilih ' + files.length + ' gambar — wajib minimal 3 dan maksimal 5 gambar. Silakan pilih ulang.</span>';
-      }
-      App.toast('Wajib memilih minimal 3 dan maksimal 5 gambar (saat ini: ' + files.length + ').', 'warn');
-      return;
-    }
+    const cnt = ['tkFotoBerita1', 'tkFotoBerita2', 'tkFotoBerita3'].filter(id => document.getElementById(id)?.files?.[0]).length;
     if (infoEl) {
-      infoEl.innerHTML = '<span style="color:var(--ok-text);font-weight:700;">✓ ' + files.length + ' foto siap diunggah:</span> ' + files.map(f => esc(f.name)).join(', ');
+      infoEl.innerHTML = cnt === 3
+        ? '<span style="color:var(--ok-text);font-weight:700;">✅ 3 foto dokumentasi siap diunggah.</span>'
+        : ('Terpilih <strong>' + cnt + ' / 3 foto</strong> (.jpg, .png, .webp) untuk lampiran berita.');
     }
   };
 
@@ -484,7 +478,7 @@ window.Views = window.Views || {};
         <div class="hero-banner mb-24">
           <span class="hero-badge hero-badge-gold">● PORTAL LAYANAN SATU PINTU</span>
           <h1>Selamat Datang di SIM-HUMAS Servicedesk</h1>
-          <p>Pusat layanan resmi Media, Humas, dan Sarana Prasarana untuk seluruh sivitas akademika dan mitra kampus. Jam operasional: ${esc(Store.data.settings.JAM_LAYANAN)}.</p>
+          <p>Pusat layanan resmi Media, Humas, dan Sarana Prasarana untuk seluruh sivitas akademika dan mitra kampus. Jam operasional: ${esc((!Store.data.settings.JAM_LAYANAN || /15\.00|Jumat/i.test(Store.data.settings.JAM_LAYANAN)) ? 'Senin - Sabtu, 08.00 - 14.00 WIB' : Store.data.settings.JAM_LAYANAN)}.</p>
           <div style="display:flex;gap:12px;flex-wrap:wrap;">
             ${u
               ? `<button type="button" class="btn btn-gold" onclick="Views.scrollToServices()">${icon('chevron-down')} Pilih Layanan</button>`
@@ -939,10 +933,14 @@ window.Views = window.Views || {};
       } else if (jenis === 'Publikasi Berita') {
         secExtraDoc.style.display = '';
         secExtraDoc.innerHTML = `
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label">Upload File Word Rilis Berita (.doc / .docx) <small style="color:var(--text-muted);font-weight:400;">(Opsional)</small></label>
+            <input type="file" class="input" id="tkWordRilisFile" accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onchange="Views.validateWordDoc(this)" style="padding:7px 10px;" />
+            <small style="display:block;margin-top:5px;color:var(--text-muted);font-size:12px;">📝 Opsional — unggah file Word jika naskah sudah disiapkan, atau ketik langsung pada kolom di bawah.</small>
+          </div>
           <div class="form-group" style="margin-bottom:4px;">
-            <label class="form-label">Upload File Word Rilis Berita (.doc / .docx) *</label>
-            <input type="file" class="input" id="tkWordRilisFile" accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required onchange="Views.validateWordDoc(this)" style="padding:7px 10px;" />
-            <small style="display:block;margin-top:5px;color:var(--text-muted);font-size:12px;">📝 Unggah naskah rilis berita dalam format <strong>Microsoft Word (.doc / .docx)</strong> maks. 10 MB agar mudah disunting dan diterbitkan tim Humas.</small>
+            <label class="form-label">Naskah / Rilis Berita (Ketikan Langsung) <small style="color:var(--text-muted);font-weight:400;">(Wajib diisi jika tidak unggah file Word)</small></label>
+            <textarea class="textarea" id="tkBeritaTeks" rows="5" placeholder="Ketik atau tempel (paste) teks rilis berita di sini (5W+1H: Apa, Siapa, Kapan, Di mana, Mengapa, Bagaimana)..."></textarea>
           </div>
         `;
       } else if (jenis === 'Dokumentasi/Kerjasama Kegiatan') {
@@ -1155,9 +1153,22 @@ window.Views = window.Views || {};
           </div>
         </div>
         <div class="form-group" style="margin-bottom:4px;">
-          <label class="form-label">Upload File Gambar / Foto Dokumentasi * <small style="color:var(--text-muted);font-weight:400;">(Minimal 3, Maksimal 5 gambar)</small></label>
-          <input type="file" class="input" id="tkFotoBeritaFiles" accept="image/*" multiple required onchange="Views.validateBeritaPhotos(this)" style="padding:7px 10px;" />
-          <div id="tkFotoBeritaInfo" style="margin-top:6px;font-size:12px;color:var(--text-muted);">Pilih <strong>3 sampai 5 file gambar</strong> (.jpg, .png, .webp) untuk lampiran berita.</div>
+          <label class="form-label">Upload 3 Foto Dokumentasi Kegiatan * <small style="color:var(--text-muted);font-weight:400;">(Masing-masing 1 foto per kotak, maks. 5 MB/foto)</small></label>
+          <div class="grid grid-3" style="gap:10px;">
+            <div>
+              <small style="display:block;font-weight:700;margin-bottom:4px;color:var(--text-secondary);">Foto 1 *</small>
+              <input type="file" class="input" id="tkFotoBerita1" accept="image/*" required onchange="Views.validateBeritaPhotos(this)" style="padding:7px 10px;" />
+            </div>
+            <div>
+              <small style="display:block;font-weight:700;margin-bottom:4px;color:var(--text-secondary);">Foto 2 *</small>
+              <input type="file" class="input" id="tkFotoBerita2" accept="image/*" required onchange="Views.validateBeritaPhotos(this)" style="padding:7px 10px;" />
+            </div>
+            <div>
+              <small style="display:block;font-weight:700;margin-bottom:4px;color:var(--text-secondary);">Foto 3 *</small>
+              <input type="file" class="input" id="tkFotoBerita3" accept="image/*" required onchange="Views.validateBeritaPhotos(this)" style="padding:7px 10px;" />
+            </div>
+          </div>
+          <div id="tkFotoBeritaInfo" style="margin-top:6px;font-size:12px;color:var(--text-muted);">Terpilih <strong>0 / 3 foto</strong> (.jpg, .png, .webp) untuk lampiran berita.</div>
         </div>
       `;
     } else if (jenis === 'Dokumentasi/Kerjasama Kegiatan') {
@@ -1335,7 +1346,10 @@ window.Views = window.Views || {};
     const suratFile = document.getElementById('tkSuratFile')?.files?.[0];
     const rundownFile = document.getElementById('tkRundownFile')?.files?.[0];
     const wordRilisFile = document.getElementById('tkWordRilisFile')?.files?.[0];
-    const beritaPhotoFiles = Array.prototype.slice.call(document.getElementById('tkFotoBeritaFiles')?.files || []);
+    const beritaTeks = document.getElementById('tkBeritaTeks')?.value.trim() || '';
+    const beritaPhotoFiles = ['tkFotoBerita1', 'tkFotoBerita2', 'tkFotoBerita3']
+      .map(id => document.getElementById(id)?.files?.[0])
+      .filter(Boolean);
     const deskripsiRaw = document.getElementById('tkDesk')?.value.trim() || '';
 
     if (jenis === 'Peminjaman Ruangan') {
@@ -1353,12 +1367,12 @@ window.Views = window.Views || {};
       }
     }
 
-    if (jenis === 'Publikasi Berita' && !wordRilisFile) {
-      return App.toast('Mohon unggah file Word (.doc / .docx) rilis berita terlebih dahulu.', 'warn');
+    if (jenis === 'Publikasi Berita' && !wordRilisFile && !beritaTeks) {
+      return App.toast('Mohon unggah file Word (.doc / .docx) ATAU ketik langsung naskah berita di kolom yang tersedia.', 'warn');
     }
     if (jenis === 'Publikasi Berita') {
-      if (beritaPhotoFiles.length < 3 || beritaPhotoFiles.length > 5) {
-        return App.toast('Untuk Publikasi Berita, wajib mengunggah minimal 3 dan maksimal 5 file gambar.', 'warn');
+      if (beritaPhotoFiles.length < 3) {
+        return App.toast('Untuk Publikasi Berita, wajib mengunggah 3 foto dokumentasi (Foto 1, Foto 2, dan Foto 3).', 'warn');
       }
       for (let pi = 0; pi < beritaPhotoFiles.length; pi++) {
         const pf = beritaPhotoFiles[pi];
@@ -1383,7 +1397,8 @@ window.Views = window.Views || {};
     if (wordRilisFile) extras.push('File Word Rilis Berita: ' + wordRilisFile.name);
     if (beritaPhotoFiles.length) extras.push('Foto Dokumentasi: ' + beritaPhotoFiles.length + ' gambar');
     if (rundownFile) extras.push('Rundown/TOR: ' + rundownFile.name);
-    const deskripsi = (nimNip && nimNip !== '-' ? '[NIM/NIP: ' + nimNip + '] ' : '') + (extras.length ? '[' + extras.join(' | ') + ']\n' : '') + deskripsiRaw;
+    const deskJoined = [deskripsiRaw, beritaTeks ? ('Naskah Berita:\n' + beritaTeks) : ''].filter(Boolean).join('\n');
+    const deskripsi = (nimNip && nimNip !== '-' ? '[NIM/NIP: ' + nimNip + '] ' : '') + (extras.length ? '[' + extras.join(' | ') + ']\n' : '') + deskJoined;
 
     // Pengajuan ruang langsung masuk ke antrean verifikasi Staf Sarpras / Admin
 
@@ -3842,7 +3857,7 @@ window.Views = window.Views || {};
           <h2 style="margin:12px 0 16px;font-size:21px;">Pengesahan Pedoman Layanan Publik SIM-HUMAS</h2>
           <div style="text-align:left;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;font-size:13.5px;line-height:1.75;">
             <div><strong>Nomor Pedoman:</strong> <code style="font-size:12.5px;">PED/SH-PUB/01/${esc(yrPed)}</code></div>
-            <div><strong>Sasaran:</strong> Mahasiswa (HMPS / UKM / DEMA), Dosen &amp; Tendik, serta Mitra Eksternal</div>
+            <div><strong>Sasaran:</strong> Mahasiswa / ORMAWA, Dosen &amp; Tendik, serta Mitra Eksternal</div>
             <div><strong>Status Pengesahan:</strong> <span class="pill pill-ok">Approved / Berlaku Resmi</span></div>
             <div><strong>Pejabat Penandatangan:</strong> ${esc(signerPed)}</div>
             <div><strong>Tanda Tangan Digital:</strong> <code style="font-size:12px;">${esc(hmacPed)}</code></div>
