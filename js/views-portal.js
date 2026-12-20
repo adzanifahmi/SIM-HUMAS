@@ -3795,7 +3795,7 @@ window.Views = window.Views || {};
         `;
         return;
       }
-      const kepalaNamaSop = (Store.data.settings && Store.data.settings.KEPALA_UNIT_NAMA) || 'Kepala Unit SIM-HUMAS';
+      const kepalaNamaSop = (Store.data.settings && Store.data.settings.KEPALA_UNIT_NAMA) || 'Fahmi Rahmatulloh Adzani, S.Pd.';
       const signerText = isWarek
         ? 'Edy Hayatullah, S.P., M.M. (Wakil Rektor II)'
         : (kepalaNamaSop + ' (Kepala Unit Media, Humas & Sarpras)');
@@ -3856,7 +3856,7 @@ window.Views = window.Views || {};
       const tkPer = (Store.data.tiket || []).filter(t => fPer(t.created_at || t.target_selesai));
       const tkDone = tkPer.filter(t => ['Disetujui', 'Selesai'].includes(t.status)).length;
       const hmacK = 'HMAC-' + kode.replace(/[^A-Z0-9]/g, '') + '-APPROVED';
-      const kepalaNama = (Store.data.settings && Store.data.settings.KEPALA_UNIT_NAMA) || 'Kepala Unit SIM-HUMAS';
+      const kepalaNama = (Store.data.settings && Store.data.settings.KEPALA_UNIT_NAMA) || 'Fahmi Rahmatulloh Adzani, S.Pd.';
       box.innerHTML = `
         <div class="card" style="text-align:center;padding:30px 24px;">
           <div style="width:56px;height:56px;border-radius:999px;background:#ECFDF5;color:#059669;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 14px;">

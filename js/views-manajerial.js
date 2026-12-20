@@ -856,7 +856,7 @@ window.Views = window.Views || {};
           <div>Malang, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
           <div style="margin-top:2px;font-weight:700;">Kepala Unit Media, Humas &amp; Sarpras</div>
           <div class="ttd-qr">${ttdQrSvg}</div>
-          <div style="font-weight:700;text-decoration:underline;">${esc(d.settings.KEPALA_UNIT_NAMA || 'Kepala Unit SIM-HUMAS')}</div>
+          <div style="font-weight:700;text-decoration:underline;">${esc(d.settings.KEPALA_UNIT_NAMA || 'Fahmi Rahmatulloh Adzani, S.Pd.')}</div>
         </div>
       </div>
     </div>`;
@@ -888,7 +888,7 @@ window.Views = window.Views || {};
       ? settings.NAMA_KAMPUS
       : 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
     const unitNama = settings.NAMA_UNIT || 'Unit Media, Humas & Sarana Prasarana';
-    const kepalaNama = settings.KEPALA_UNIT_NAMA || 'Kepala Unit Media, Humas & Sarpras';
+    const kepalaNama = settings.KEPALA_UNIT_NAMA || 'Fahmi Rahmatulloh Adzani, S.Pd.';
     const yr = String(new Date().getFullYear());
     const tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
     const sopCode = 'SOP-INTERNAL-' + yr;
