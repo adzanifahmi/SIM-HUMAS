@@ -1040,6 +1040,17 @@ window.Views = window.Views || {};
   // --------------------------------------------------------------------------
   let _adminTab = 'users';
   let _migReport = null;
+  let _usrF = { q: '', role: '', page: 1 };
+  const USR_PAGE_SIZE = 10;
+  function usrRoleRank(r) {
+    const map = {
+      'Super Admin': 0, 'Pimpinan': 1, 'Pimpinan Kampus': 1, 'Kepala Unit': 2,
+      'Koordinator Media': 3,
+      'Staf Media': 4, 'Staf Humas': 4, 'Staf Sarpras': 4, 'Teknisi': 4,
+      'Dosen & Tendik': 5, 'Mahasiswa': 6, 'Eksternal': 7
+    };
+    return Object.prototype.hasOwnProperty.call(map, r) ? map[r] : 8;
+  }
 
   window.Views.admin = function () {
     const d = Store.data;
@@ -1050,7 +1061,32 @@ window.Views = window.Views || {};
         if (!key) return;
         map[key] = u;
       });
-      return Object.keys(map).map(function (k) { return map[k]; });
+      return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) {
+        const ra = usrRoleRank(a.peran), rb = usrRoleRank(b.peran);
+        if (ra !== rb) return ra - rb;
+        return String(a.nama || '').localeCompare(String(b.nama || ''), 'id', { sensitivity: 'base' });
+      });
+    })();
+    const usrFiltered = uniqueUsers.filter(function (u) {
+      if (_usrF.role && u.peran !== _usrF.role) return false;
+      if (_usrF.q) {
+        const hay = ((u.nama || '') + ' ' + (u.nim_nip || u.id || '') + ' ' + (u.email || '') + ' ' + (u.hp || '') + ' ' + (u.unit || '') + ' ' + (u.peran || '')).toLowerCase();
+        if (hay.indexOf(_usrF.q.toLowerCase()) === -1) return false;
+      }
+      return true;
+    });
+    const usrTotalPages = Math.max(1, Math.ceil(usrFiltered.length / USR_PAGE_SIZE));
+    if (_usrF.page > usrTotalPages) _usrF.page = usrTotalPages;
+    if (_usrF.page < 1) _usrF.page = 1;
+    const usrPageList = usrFiltered.slice((_usrF.page - 1) * USR_PAGE_SIZE, _usrF.page * USR_PAGE_SIZE);
+    const usrPageNums = (function () {
+      const out = [];
+      const cur = _usrF.page, tot = usrTotalPages;
+      for (let p = 1; p <= tot; p++) {
+        if (p === 1 || p === tot || Math.abs(p - cur) <= 2) out.push(p);
+        else if (out[out.length - 1] !== '...') out.push('...');
+      }
+      return out;
     })();
     return `
       <div class="container">
@@ -1111,18 +1147,18 @@ window.Views = window.Views || {};
           <div class="card">
             <div class="sec-head">
               <div>
-                <h2 class="sec-title">Direktori Akun Pengguna (<span id="usrCountLabel">${d.users.length}</span>)</h2>
+                <h2 class="sec-title">Direktori Akun Pengguna (<span id="usrCountLabel">${usrFiltered.length}</span>)</h2>
                 <div style="font-size:12.5px;color:var(--text-muted);">Kelola akun civitas, peran RBAC, reset PIN/sandi, dan hak akses admin.</div>
               </div>
               <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddUserModal()">${icon('plus')} Tambah Pengguna</button>
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-              <input type="search" id="usrSearch" class="input" style="flex:1;min-width:220px;" placeholder="Cari nama, NIM/NIP, email, no. WA, atau unit/prodi..." oninput="Views.filterUserDirectory()"/>
+              <input type="search" id="usrSearch" class="input" style="flex:1;min-width:220px;" placeholder="Cari nama, NIM/NIP, email, no. WA, atau unit/prodi..." value="${esc(_usrF.q)}" oninput="Views.filterUserDirectory()"/>
               <select id="usrRoleFilter" class="select" style="min-width:190px;" onchange="Views.filterUserDirectory()">
                 <option value="">Semua Peran (${uniqueUsers.length})</option>
-                ${Array.from(new Set(uniqueUsers.map(u => u.peran).filter(Boolean))).sort().map(r => {
+                ${Array.from(new Set(uniqueUsers.map(u => u.peran).filter(Boolean))).sort((a, b) => usrRoleRank(a) - usrRoleRank(b) || a.localeCompare(b)).map(r => {
                   const cnt = uniqueUsers.filter(u => u.peran === r).length;
-                  return `<option value="${esc(r)}">${esc(r)} (${cnt})</option>`;
+                  return `<option value="${esc(r)}" ${_usrF.role === r ? 'selected' : ''}>${esc(r)} (${cnt})</option>`;
                 }).join('')}
               </select>
             </div>
@@ -1140,7 +1176,7 @@ window.Views = window.Views || {};
                   </tr>
                 </thead>
                 <tbody>
-                  ${uniqueUsers.map(u => {
+                  ${usrPageList.map(u => {
                     const isAktif = u.status_aktif !== false && String(u.status_aktif) !== 'false';
                     const handle = u.nim_nip || u.id || '-';
                     const aksesLabel = u.peran === 'Super Admin' ? 'Super Admin (Penuh)' : (u.izinkan_hapus ? 'Admin + Hapus Akun' : 'Akses Standar');
@@ -1169,6 +1205,18 @@ window.Views = window.Views || {};
                   }).join('')}
                 </tbody>
               </table>
+            </div>
+            ${!usrPageList.length ? '<div style="text-align:center;padding:24px;color:var(--text-muted);">Tidak ada pengguna yang cocok.</div>' : ''}
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;">
+              <small style="color:var(--text-muted);">Menampilkan ${usrFiltered.length ? ((_usrF.page - 1) * USR_PAGE_SIZE + 1) : 0}–${Math.min(_usrF.page * USR_PAGE_SIZE, usrFiltered.length)} dari ${usrFiltered.length} pengguna</small>
+              ${usrTotalPages > 1 ? `
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <button type="button" class="btn btn-outline btn-xs" ${_usrF.page <= 1 ? 'disabled' : ''} onclick="Views.setUserPage(${_usrF.page - 1})">‹</button>
+                ${usrPageNums.map(p => p === '...'
+                  ? '<span style="color:var(--text-muted);padding:0 4px;">…</span>'
+                  : `<button type="button" class="btn ${p === _usrF.page ? 'btn-navy' : 'btn-outline'} btn-xs" onclick="Views.setUserPage(${p})">${p}</button>`).join('')}
+                <button type="button" class="btn btn-outline btn-xs" ${_usrF.page >= usrTotalPages ? 'disabled' : ''} onclick="Views.setUserPage(${_usrF.page + 1})">›</button>
+              </div>` : ''}
             </div>
           </div>`;
         })() : _adminTab === 'masukan' ? (() => {
@@ -1613,18 +1661,13 @@ window.Views = window.Views || {};
     });
   };
   window.Views.filterUserDirectory = function () {
-    const q = (document.getElementById('usrSearch') && document.getElementById('usrSearch').value || '').trim().toLowerCase();
-    const role = (document.getElementById('usrRoleFilter') && document.getElementById('usrRoleFilter').value) || '';
-    const rows = document.querySelectorAll('tr[data-user-row]');
-    let shown = 0;
-    rows.forEach(function (tr) {
-      const rRole = tr.getAttribute('data-role') || '';
-      const rSearch = tr.getAttribute('data-search') || '';
-      const match = (!role || rRole === role) && (!q || rSearch.indexOf(q) !== -1);
-      tr.style.display = match ? '' : 'none';
-      if (match) shown++;
-    });
-    const lbl = document.getElementById('usrCountLabel');
-    if (lbl) lbl.textContent = String(shown);
+    _usrF.q = (document.getElementById('usrSearch') && document.getElementById('usrSearch').value || '').trim();
+    _usrF.role = (document.getElementById('usrRoleFilter') && document.getElementById('usrRoleFilter').value) || '';
+    _usrF.page = 1;
+    App.rerenderActive();
+  };
+  window.Views.setUserPage = function (p) {
+    _usrF.page = Math.max(1, Number(p) || 1);
+    App.rerenderActive();
   };
 })();
