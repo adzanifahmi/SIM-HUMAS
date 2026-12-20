@@ -444,6 +444,12 @@ window.Views = window.Views || {};
     const newsPub = (d.berita || []).filter(b => b.status === 'Terbit').length;
 
     // Target wajib Media per bulan: IG Kampus >= 8, IG PMB >= 8, Reels >= 4 (Berita & Desain Non-Sosmed tanpa target)
+    function getBeritaKpiDate(b) {
+      if (!b) return '';
+      const t = String(b.tgl_terbit || '').trim();
+      if (t && t !== '2020-01-01') return t;
+      return String(b.tanggal || b.created_at || '').trim();
+    }
     function calcMediaMonthKpi(ym) {
       const mCont = contents.filter(c => String(c.date || c.deadline || c.updated_at || '').slice(0, 7) === ym);
       const isPub = c => c.status === 'published';
@@ -453,7 +459,7 @@ window.Views = window.Views || {};
       const reels = mCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels').length;
       const desainNonSosmed = mCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak').length +
         (d.tugas || []).filter(t => String(t.bidang || '').toLowerCase() === 'media' && String(t.deadline || '').slice(0, 7) === ym).length;
-      const beritaBulan = (d.berita || []).filter(b => b.status === 'Terbit' && String(b.tanggal || '').slice(0, 7) === ym).length;
+      const beritaBulan = (d.berita || []).filter(b => b.status === 'Terbit' && getBeritaKpiDate(b).slice(0, 7) === ym).length;
       const pIgK = Math.min(100, Math.round((igKampus / 8) * 100));
       const pIgP = Math.min(100, Math.round((igPmb / 8) * 100));
       const pReels = Math.min(100, Math.round((reels / 4) * 100));
@@ -465,7 +471,7 @@ window.Views = window.Views || {};
     const monthSet = {};
     monthSet[curYm] = true;
     contents.forEach(c => { const ym = String(c.date || c.deadline || '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(ym)) monthSet[ym] = true; });
-    (d.berita || []).forEach(b => { const ym = String(b.tanggal || '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(ym)) monthSet[ym] = true; });
+    (d.berita || []).forEach(b => { const ym = getBeritaKpiDate(b).slice(0, 7); if (/^\d{4}-\d{2}$/.test(ym)) monthSet[ym] = true; });
     const sortedMonths = Object.keys(monthSet).sort(); // kronologis: bulan baru rilis di bawah bulan sebelumnya
     const curMediaKpi = calcMediaMonthKpi(curYm);
 
@@ -671,7 +677,11 @@ window.Views = window.Views || {};
     const d = Store.data;
     const contents = (d.mediaData && d.mediaData.contents) || [];
     const isPub = c => c.status === 'published';
-    const isPmbAcc = c => /pmb/i.test(String(c.account || '') + ' ' + String(c.title || ''));
+    const isPmbAcc = c => /pmb/i.test(String(c.account || c.brand || ''));
+    const getBeritaDt = b => {
+      const t = String((b && b.tgl_terbit) || '').trim();
+      return (t && t !== '2020-01-01') ? t : String((b && (b.tanggal || b.created_at)) || '').trim();
+    };
     const filterByPeriod = function (dtStr) {
       const s = String(dtStr || '');
       return mode === 'yearly' ? s.slice(0, 4) === String(periodKey) : s.slice(0, 7) === String(periodKey);
@@ -682,7 +692,7 @@ window.Views = window.Views || {};
     const reels = mCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels').length;
     const desainNonSosmed = mCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak').length +
       (d.tugas || []).filter(t => String(t.bidang || '').toLowerCase() === 'media' && filterByPeriod(t.deadline)).length;
-    const beritaCount = (d.berita || []).filter(b => b.status === 'Terbit' && filterByPeriod(b.tanggal)).length;
+    const beritaCount = (d.berita || []).filter(b => b.status === 'Terbit' && filterByPeriod(getBeritaDt(b))).length;
     const tkPeriod = (d.tiket || []).filter(t => filterByPeriod(t.created_at || t.target_selesai));
     const tkDone = tkPeriod.filter(t => ['Disetujui', 'Selesai'].includes(t.status)).length;
     const tkBeritaIn = tkPeriod.filter(t => t.jenis_layanan === 'Publikasi Berita').length;
