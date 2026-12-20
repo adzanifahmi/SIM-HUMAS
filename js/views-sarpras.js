@@ -2573,19 +2573,24 @@ window.Views = window.Views || {};
     Store.mutate(function (s) {
       const f = (s.fasilitas || []).find(function (x) { return x.id === id; });
       if (f) Object.assign(f, patch);
-      if (oldNama && patch.nama && oldNama !== patch.nama) {
+      if (oldNama && patch.nama && oldNama.toLowerCase() !== patch.nama.toLowerCase()) {
         (s.inventaris || []).forEach(function (a) {
           if (String(a.lokasi || '').trim().toLowerCase() === oldNama.trim().toLowerCase()) {
             a.lokasi = patch.nama;
+          }
+        });
+        (s.booking || []).forEach(function (b) {
+          if (String(b.fasilitas || '').trim().toLowerCase() === oldNama.trim().toLowerCase()) {
+            b.fasilitas = patch.nama;
           }
         });
       }
     });
     App.closeModal();
     App.rerenderActive();
-    App.toast('Perubahan "' + patch.nama + '" disimpan.', 'ok');
+    App.toast('Perubahan "' + patch.nama + '" disimpan & disinkronkan ke daftar aset.', 'ok');
     if (API.isLive) {
-      API.call('fasilitas.update', patch).catch(function (err) {
+      API.call('fasilitas.update', Object.assign({}, patch, { old_nama: oldNama })).catch(function (err) {
         if (err && err.message) App.toast(err.message, 'err');
       });
     }

@@ -28,6 +28,7 @@
   let _activeParams = {};
   let _sbScrollTop = 0;
   let _lastSidebarSig = '';
+  let _hasAnimatedInitial = false;
   const _viewNodes = {};
 
   function parseHash() {
@@ -404,7 +405,7 @@
     }
   }
 
-  function mountAndShow(route, params) {
+  function mountAndShow(route, params, skipAnim) {
     const t0 = performance.now();
     const root = document.getElementById('appRoot');
     if (!root) return;
@@ -449,7 +450,10 @@
     node.innerHTML = renderer ? renderer(_activeParams) : '<div class="container"><div class="card">Halaman belum tersedia.</div></div>';
     node.classList.add('active');
     postRenderHook(route);
-    runPageMotion(node);
+    if (!skipAnim && !_hasAnimatedInitial) {
+      _hasAnimatedInitial = true;
+      runPageMotion(node);
+    }
 
     updateNavHighlight(route);
     if (window.SimI18n) window.SimI18n.refresh();
@@ -605,7 +609,7 @@
           ph: ae.getAttribute('placeholder') || '', st: st, en: en
         };
       }
-      mountAndShow(_activeRoute, _activeParams);
+      mountAndShow(_activeRoute, _activeParams, true);
       if (snap) {
         let el = snap.id ? document.getElementById(snap.id) : null;
         if (!el) {
