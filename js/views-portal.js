@@ -3790,7 +3790,7 @@ window.Views = window.Views || {};
                 <button type="button" class="btn btn-outline btn-xs" style="${isRev ? 'border-color:#D97706;color:#B45309;background:rgba(245,158,11,0.10);' : ''}padding:5px 10px;border-radius:8px;" onclick="Views.quickStatusTiket('${esc(t.no_tiket)}','Revisi')">Revisi</button>
                 <button type="button" class="btn btn-outline btn-xs" style="${isCancel ? 'border-color:#DC2626;color:#DC2626;background:rgba(220,38,38,0.08);' : ''}padding:5px 10px;border-radius:8px;" onclick="Views.quickStatusTiket('${esc(t.no_tiket)}','Dibatalkan')">Dibatalkan</button>
               ` : ''}
-              ${isOk ? `<button type="button" class="btn btn-gold btn-xs" style="padding:5px 10px;border-radius:8px;" onclick="Views.openApprovalLetter('${esc(t.no_tiket)}')" title="Lihat / Unduh QR Tiket">${icon('qr')} QR Tiket</button>` : ''}
+              ${(isOk || t.status === 'Selesai') ? `<button type="button" class="btn btn-gold btn-xs" style="padding:5px 10px;border-radius:8px;" onclick="Views.openApprovalLetter('${esc(t.no_tiket)}')" title="Lihat / Unduh QR Tiket">${icon('qr')} QR Tiket</button>` : ''}
               ${isOk && (t.jenis_layanan === 'Peminjaman Barang' || (t.jenis_layanan === 'Peminjaman Ruangan' && /Peralatan Tambahan:/i.test(t.deskripsi || ''))) && Views.openReturnCheckModal ? `<button type="button" class="btn btn-outline btn-xs" style="padding:5px 10px;border-radius:8px;border-color:#087E85;color:#087E85;" onclick="Views.openReturnCheckModal('${esc(t.no_tiket)}')" title="Pengecekan kondisi barang saat kembali">📦 Cek Kembali</button>` : ''}
               <button type="button" class="btn btn-outline btn-xs" style="padding:5px 9px;border-radius:8px;" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')" title="Lihat detail & lampiran surat">${icon('eye')}</button>
               ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:5px 10px;font-size:11.5px;border-radius:8px;" onclick="Views.deleteTicket('${esc(t.no_tiket)}')" title="Hapus tiket permanen">${icon('trash')} Hapus</button>` : ''}
@@ -3901,7 +3901,7 @@ window.Views = window.Views || {};
     `, canDecide ? `
       ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" onclick="App.closeModal();Views.deleteTicket('${esc(t.no_tiket)}')" style="margin-right:auto;">${icon('trash')} Hapus Tiket</button>` : ''}
       <button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
-      ${t.status === 'Disetujui' ? `<button class="btn btn-outline btn-sm" onclick="Views.openApprovalLetter('${esc(t.no_tiket)}')">${icon('printer')} Lihat Surat QR</button>` : ''}
+      ${(t.status === 'Disetujui' || t.status === 'Selesai') ? `<button class="btn btn-outline btn-sm" onclick="Views.openApprovalLetter('${esc(t.no_tiket)}')">${icon('printer')} Lihat Surat QR</button>` : ''}
       <button class="btn btn-gold btn-sm" onclick="Views.saveTiketStatus('${esc(t.no_tiket)}')">${icon('check')} Simpan &amp; Terbitkan</button>
     ` : `
       <button class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button>
