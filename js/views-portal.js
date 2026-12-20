@@ -1023,6 +1023,25 @@ window.Views = window.Views || {};
           </div>
         </div>
         <div id="roomAvailabilityAlert" style="font-size:12.5px;font-weight:600;margin-top:4px;"></div>
+        <div class="form-group" style="margin-top:12px;margin-bottom:4px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <label class="form-label" style="margin:0;">Tambahan Peminjaman Alat (Opsional) <small style="font-weight:500;color:var(--text-muted);">(Sekaligus pinjam alat tanpa buat tiket terpisah)</small></label>
+          </div>
+          <div id="tkRoomToolsBox" style="max-height:170px;overflow-y:auto;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--bg-surface);display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;">
+            ${barangList.map(b => `
+              <div class="tk-tool-item" data-tool="${esc(b.nama)}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-subtle);font-size:12.5px;">
+                <label style="display:flex;align-items:center;gap:8px;min-width:0;cursor:pointer;flex:1;">
+                  <input type="checkbox" name="tkToolChk" value="${esc(b.nama)}" onchange="Views.liveCheckRoom()" style="width:15px;height:15px;accent-color:var(--navy);flex-shrink:0;cursor:pointer;" />
+                  <span style="min-width:0;line-height:1.25;">
+                    <strong style="display:block;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(b.nama)}</strong>
+                    <small class="tk-tool-stock" style="color:var(--text-muted);font-size:11px;">Stok: ${esc(b.layak_pakai ?? b.kapasitas ?? 1)}</small>
+                  </span>
+                </label>
+                <input type="number" min="1" max="${Math.max(1, Number(b.layak_pakai ?? b.kapasitas ?? 1))}" value="1" class="input tk-tool-qty" onchange="Views.liveCheckRoom()" style="width:54px;height:30px;padding:0 6px;font-size:12px;text-align:center;" title="Jumlah unit" />
+              </div>
+            `).join('') || '<small style="color:var(--text-muted);padding:6px;">Belum ada daftar peralatan.</small>'}
+          </div>
+        </div>
       `;
       Views.liveCheckRoom();
     } else if (jenis === 'Peminjaman Barang') {
@@ -1030,31 +1049,33 @@ window.Views = window.Views || {};
         <div class="grid grid-2">
           <div class="form-group" style="margin-bottom:8px;">
             <label class="form-label">Barang / Peralatan Utama *</label>
-            <select class="select" id="tkExtra1" data-label="Barang Dipinjam" required>
-              ${barangList.map(b => `<option value="${esc(b.nama)}">${esc(b.nama)} (Stok: ${b.kapasitas})</option>`).join('')}
+            <select class="select" id="tkExtra1" data-label="Barang Dipinjam" required onchange="Views.liveCheckBarang()">
+              ${barangList.map(b => `<option value="${esc(b.nama)}">${esc(b.nama)} (Stok: ${b.layak_pakai ?? b.kapasitas ?? 1})</option>`).join('')}
               <option value="Peralatan Lainnya">Peralatan Lainnya (tulis di rincian)</option>
             </select>
           </div>
           <div class="form-group" style="margin-bottom:8px;">
             <label class="form-label">Jumlah Unit *</label>
-            <input type="number" min="1" class="input" id="tkExtra2" data-label="Jumlah Unit" value="1" required />
+            <input type="number" min="1" class="input" id="tkExtra2" data-label="Jumlah Unit" value="1" required oninput="Views.liveCheckBarang()" />
           </div>
         </div>
         <div class="grid grid-3">
           <div class="form-group" style="margin-bottom:4px;">
             <label class="form-label">Tanggal Pinjam *</label>
-            <input type="date" class="input" id="tkTarget" value="${besok}" required />
+            <input type="date" class="input" id="tkTarget" value="${besok}" required onchange="Views.liveCheckBarang()" />
           </div>
           <div class="form-group" style="margin-bottom:4px;">
             <label class="form-label">Tanggal Kembali *</label>
-            <input type="date" class="input" id="tkExtra3" data-label="Tanggal Kembali" value="${lusa}" required />
+            <input type="date" class="input" id="tkExtra3" data-label="Tanggal Kembali" value="${lusa}" required onchange="Views.liveCheckBarang()" />
           </div>
           <div class="form-group" style="margin-bottom:4px;">
             <label class="form-label">Lokasi Penggunaan *</label>
             <input class="input" id="tkLokasiManual" required placeholder="Contoh: Ruang Sidang B-101" />
           </div>
         </div>
+        <div id="barangAvailabilityAlert" style="font-size:12.5px;font-weight:600;margin-top:8px;"></div>
       `;
+      Views.liveCheckBarang();
     } else if (jenis === 'Pengajuan Barang') {
       box.innerHTML = `
         <div class="grid grid-2">
@@ -1296,6 +1317,92 @@ window.Views = window.Views || {};
     return null;
   };
 
+  Views.getEquipmentUsageForDate = function (barangNama, tglStart, tglEnd) {
+    const namaLow = String(barangNama || '').trim().toLowerCase();
+    const fac = (Store.data.fasilitas || []).find(f => f.jenis !== 'Ruangan' && String(f.nama || '').trim().toLowerCase() === namaLow);
+    const total = fac ? Math.max(0, Number(fac.layak_pakai ?? fac.kapasitas ?? fac.jumlah_unit ?? 1)) : 99;
+    const d1 = String(tglStart || '').slice(0, 10);
+    const d2 = String(tglEnd || tglStart || '').slice(0, 10);
+    let used = 0;
+    const holders = [];
+
+    function dateOverlap(a1, a2) {
+      if (!d1 || !a1) return false;
+      const s1 = a1.slice(0, 10);
+      const s2 = (a2 || a1).slice(0, 10);
+      return d1 <= s2 && s1 <= d2;
+    }
+
+    (Store.data.tiket || []).forEach(function (t) {
+      if (['Dibatalkan', 'Ditolak', 'Selesai'].includes(String(t.status || ''))) return;
+      const meta = parseTiketMeta(t);
+      if (t.jenis_layanan === 'Peminjaman Barang') {
+        const bDet = meta.details.find(x => /^barang\s*dipinjam$/i.test(x.label));
+        const qDet = meta.details.find(x => /^jumlah\s*unit$/i.test(x.label));
+        const kDet = meta.details.find(x => /^tanggal\s*kembali$/i.test(x.label));
+        if (bDet && String(bDet.value || '').trim().toLowerCase() === namaLow) {
+          const tStart = String(t.target_selesai || '').slice(0, 10);
+          const tEnd = kDet ? String(kDet.value || '').slice(0, 10) : tStart;
+          if (dateOverlap(tStart, tEnd)) {
+            const q = Math.max(1, Number(qDet ? qDet.value : 1) || 1);
+            used += q;
+            holders.push((t.pemohon || 'Pemohon') + ' (' + q + ' unit)');
+          }
+        }
+      } else if (t.jenis_layanan === 'Peminjaman Ruangan') {
+        const pDet = meta.details.find(x => /^peralatan\s*tambahan$/i.test(x.label));
+        if (pDet && pDet.value) {
+          const rawLok = String(t.lokasi || '');
+          const tglM = rawLok.match(/(\d{4}-\d{2}-\d{2})/);
+          const tTgl = tglM ? tglM[1] : String(t.target_selesai || '').slice(0, 10);
+          if (dateOverlap(tTgl, tTgl)) {
+            String(pDet.value).split(',').forEach(function (part) {
+              const m = part.trim().match(/^(.+?)\s*x\s*(\d+)$/i);
+              const itemN = (m ? m[1] : part).trim().toLowerCase();
+              const q = m ? Math.max(1, Number(m[2]) || 1) : 1;
+              if (itemN === namaLow) {
+                used += q;
+                holders.push((t.pemohon || 'Pemohon') + ' (' + q + ' unit)');
+              }
+            });
+          }
+        }
+      }
+    });
+
+    return { total: total, used: used, remaining: Math.max(0, total - used), holders: holders };
+  };
+
+  Views.getSelectedRoomTools = function () {
+    const out = [];
+    document.querySelectorAll('#tkRoomToolsBox .tk-tool-item').forEach(function (row) {
+      const chk = row.querySelector('input[name="tkToolChk"]');
+      const qtyEl = row.querySelector('.tk-tool-qty');
+      if (chk && chk.checked) {
+        out.push({ nama: chk.value, qty: Math.max(1, Number(qtyEl ? qtyEl.value : 1) || 1) });
+      }
+    });
+    return out;
+  };
+
+  Views.liveCheckBarang = function () {
+    const box = document.getElementById('barangAvailabilityAlert');
+    const nama = document.getElementById('tkExtra1')?.value || '';
+    const qty = Math.max(1, Number(document.getElementById('tkExtra2')?.value || 1) || 1);
+    const tStart = document.getElementById('tkTarget')?.value || '';
+    const tEnd = document.getElementById('tkExtra3')?.value || tStart;
+    if (!box || !nama || nama === 'Peralatan Lainnya') {
+      if (box) box.innerHTML = '';
+      return;
+    }
+    const info = Views.getEquipmentUsageForDate(nama, tStart, tEnd);
+    if (info.remaining < qty) {
+      box.innerHTML = `<div style="background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);padding:9px 12px;border-radius:8px;border:1px solid #fca5a5;">⛔ <strong>Stok Tidak Mencukupi:</strong> ${esc(nama)} tersisa <strong>${info.remaining}</strong> dari ${info.total} unit pada ${esc(tStart)}${tEnd && tEnd !== tStart ? ' s/d ' + esc(tEnd) : ''} (diminta ${qty} unit).${info.holders.length ? ' Sedang dipakai: ' + esc(info.holders.join(', ')) : ''}</div>`;
+    } else {
+      box.innerHTML = `<div style="background:var(--ok-bg,#dcfce7);color:var(--ok-text,#166534);padding:8px 12px;border-radius:8px;border:1px solid #86efac;">✅ <strong>Tersedia:</strong> ${esc(nama)} tersisa <strong>${info.remaining}</strong> dari ${info.total} unit pada tanggal tersebut.</div>`;
+    }
+  };
+
   window.Views.liveCheckRoom = function () {
     const box = document.getElementById('roomAvailabilityAlert');
     const pillsBox = document.getElementById('tkSelectedRoomsPills');
@@ -1309,6 +1416,34 @@ window.Views = window.Views || {};
     const jmMulai = document.getElementById('tkJamMulai')?.value || '';
     const jmSelesai = document.getElementById('tkJamSelesai')?.value || '';
     const slot = (jmMulai && jmSelesai) ? (jmMulai + ' - ' + jmSelesai) : (document.getElementById('tkSlotJam')?.value || '');
+
+    // Update live stock badge for optional bundled equipment on the selected date
+    const toolConflicts = [];
+    document.querySelectorAll('#tkRoomToolsBox .tk-tool-item').forEach(function (row) {
+      const nama = row.getAttribute('data-tool') || '';
+      const chk = row.querySelector('input[name="tkToolChk"]');
+      const qtyEl = row.querySelector('.tk-tool-qty');
+      const stEl = row.querySelector('.tk-tool-stock');
+      const info = Views.getEquipmentUsageForDate(nama, tgl, tgl);
+      if (qtyEl) qtyEl.max = Math.max(1, info.remaining);
+      if (stEl) {
+        stEl.innerHTML = info.remaining > 0
+          ? `Sisa: <strong>${info.remaining}</strong>/${info.total} unit`
+          : `<span style="color:var(--err-text);font-weight:700;">Habis di tgl ini (0/${info.total})</span>`;
+      }
+      if (chk) {
+        if (info.remaining <= 0) {
+          chk.checked = false;
+          chk.disabled = true;
+        } else {
+          chk.disabled = false;
+          if (chk.checked && Number(qtyEl?.value || 1) > info.remaining) {
+            toolConflicts.push(nama + ' (sisa ' + info.remaining + ' unit)');
+          }
+        }
+      }
+    });
+
     if (!box) return;
     if (!selectedRooms.length) {
       box.innerHTML = `<div style="background:var(--warn-bg,#fef9c3);color:var(--warn-text,#854d0e);padding:8px 12px;border-radius:8px;border:1px solid #fde047;">ℹ️ Pilih minimal 1 ruangan di atas untuk mengecek ketersediaan jadwal.</div>`;
@@ -1319,8 +1454,10 @@ window.Views = window.Views || {};
       const c = Views.findRoomConflict(r, tgl, jmMulai, jmSelesai);
       if (c) conflicts.push({ ruang: r, info: c });
     });
-    if (conflicts.length) {
-      box.innerHTML = `<div style="background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);padding:10px 12px;border-radius:8px;border:1px solid #fca5a5;">⛔ <strong>Tidak Tersedia:</strong><ul style="margin:6px 0 0 18px;padding:0;">${conflicts.map(x => `<li><strong>${esc(x.ruang)}</strong> pada ${esc(tgl)} (${esc(x.info.slot)} WIB) sudah diajukan/dipakai oleh <strong>${esc(x.info.pemohon)}</strong>${x.info.unit ? ' (' + esc(x.info.unit) + ')' : ''} — Status: ${esc(x.info.status)}.</li>`).join('')}</ul></div>`;
+    if (conflicts.length || toolConflicts.length) {
+      const roomErrs = conflicts.map(x => `<li><strong>${esc(x.ruang)}</strong> pada ${esc(tgl)} (${esc(x.info.slot)} WIB) sudah diajukan/dipakai oleh <strong>${esc(x.info.pemohon)}</strong>${x.info.unit ? ' (' + esc(x.info.unit) + ')' : ''} — Status: ${esc(x.info.status)}.</li>`);
+      const toolErrs = toolConflicts.map(t => `<li>Alat <strong>${esc(t)}</strong> melebihi sisa stok tersedia pada ${esc(tgl)}.</li>`);
+      box.innerHTML = `<div style="background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);padding:10px 12px;border-radius:8px;border:1px solid #fca5a5;">⛔ <strong>Tidak Tersedia:</strong><ul style="margin:6px 0 0 18px;padding:0;">${roomErrs.concat(toolErrs).join('')}</ul></div>`;
     } else {
       box.innerHTML = `<div style="background:var(--ok-bg,#dcfce7);color:var(--ok-text,#166534);padding:8px 12px;border-radius:8px;border:1px solid #86efac;">✅ <strong>Tersedia (${selectedRooms.length} ruang):</strong> ${esc(selectedRooms.join(', '))} pada ${esc(tgl)} (${esc(slot)} WIB) belum ada pengajuan.</div>`;
     }
@@ -1356,6 +1493,7 @@ window.Views = window.Views || {};
       .filter(Boolean);
     const deskripsiRaw = document.getElementById('tkDesk')?.value.trim() || '';
 
+    const selectedTools = jenis === 'Peminjaman Ruangan' && Views.getSelectedRoomTools ? Views.getSelectedRoomTools() : [];
     if (jenis === 'Peminjaman Ruangan') {
       if (!selectedRooms.length) {
         return App.toast('Pilih minimal 1 ruangan terlebih dahulu.', 'warn');
@@ -1367,6 +1505,23 @@ window.Views = window.Views || {};
         const conflict = Views.findRoomConflict(r, tgl, jmMulai, jmSelesai);
         if (conflict) {
           return App.toast('Tidak bisa diajukan! ' + r + ' pada ' + tgl + ' (' + conflict.slot + ') sudah dipakai/diajukan oleh ' + conflict.pemohon + '.', 'err');
+        }
+      }
+      for (const tl of selectedTools) {
+        const info = Views.getEquipmentUsageForDate(tl.nama, tgl, tgl);
+        if (info.remaining < tl.qty) {
+          return App.toast('Stok alat "' + tl.nama + '" tidak mencukupi di tanggal ' + tgl + ' (tersisa ' + info.remaining + ' unit).', 'err');
+        }
+      }
+    }
+    if (jenis === 'Peminjaman Barang') {
+      const bNama = document.getElementById('tkExtra1')?.value || '';
+      const bQty = Math.max(1, Number(document.getElementById('tkExtra2')?.value || 1) || 1);
+      const bEnd = document.getElementById('tkExtra3')?.value || tgl;
+      if (bNama && bNama !== 'Peralatan Lainnya') {
+        const info = Views.getEquipmentUsageForDate(bNama, tgl, bEnd);
+        if (info.remaining < bQty) {
+          return App.toast('Stok "' + bNama + '" tidak mencukupi pada ' + tgl + ' (tersisa ' + info.remaining + ' dari ' + info.total + ' unit).', 'err');
         }
       }
     }
@@ -1396,6 +1551,9 @@ window.Views = window.Views || {};
         return val ? `${el.dataset.label || id}: ${val}` : '';
       })
       .filter(Boolean);
+    if (selectedTools.length) {
+      extras.push('Peralatan Tambahan: ' + selectedTools.map(tl => tl.nama + ' x' + tl.qty).join(', '));
+    }
     if (noSurat) extras.push('No. Surat: ' + noSurat);
     if (suratFile) extras.push('Lampiran Surat: ' + suratFile.name);
     if (wordRilisFile) extras.push('File Word Rilis Berita: ' + wordRilisFile.name);
@@ -1586,6 +1744,7 @@ window.Views = window.Views || {};
             pemohon: pemohon,
             unit: rawUnit,
             keperluan: judul,
+            peralatan: selectedTools.length ? selectedTools.map(tl => tl.nama + ' x' + tl.qty).join(', ') : '-',
             status: 'Menunggu'
           });
         });
