@@ -1063,11 +1063,11 @@ window.Views = window.Views || {};
         <div class="grid grid-3">
           <div class="form-group" style="margin-bottom:4px;">
             <label class="form-label">Tanggal Pinjam *</label>
-            <input type="date" class="input" id="tkTarget" value="${besok}" required onchange="Views.liveCheckBarang()" />
+            <input type="date" class="input" id="tkTarget" value="${besok}" required onchange="var e=document.getElementById('tkExtra3');if(e){e.min=this.value;if(!e.value||e.value<this.value)e.value=this.value;}Views.liveCheckBarang()" />
           </div>
           <div class="form-group" style="margin-bottom:4px;">
             <label class="form-label">Tanggal Kembali *</label>
-            <input type="date" class="input" id="tkExtra3" data-label="Tanggal Kembali" value="${lusa}" required onchange="Views.liveCheckBarang()" />
+            <input type="date" class="input" id="tkExtra3" data-label="Tanggal Kembali" value="${lusa}" min="${besok}" required onchange="Views.liveCheckBarang()" />
           </div>
           <div class="form-group" style="margin-bottom:4px;">
             <label class="form-label">Lokasi Penggunaan *</label>
@@ -1326,7 +1326,8 @@ window.Views = window.Views || {};
     const total = fac ? Math.max(0, cap - maintCount) : 99;
     const isMaintenance = Boolean(fac && (String(fac.status || '') === 'Pemeliharaan' || total <= 0));
     const d1 = String(tglStart || '').slice(0, 10);
-    const d2 = String(tglEnd || tglStart || '').slice(0, 10);
+    let d2 = String(tglEnd || tglStart || '').slice(0, 10);
+    if (d1 && (!d2 || d2 < d1)) d2 = d1;
     let used = 0;
     const holders = [];
     const rawRanges = [];
@@ -1692,6 +1693,9 @@ window.Views = window.Views || {};
       const bNama = document.getElementById('tkExtra1')?.value || '';
       const bQty = Math.max(1, Number(document.getElementById('tkExtra2')?.value || 1) || 1);
       const bEnd = document.getElementById('tkExtra3')?.value || tgl;
+      if (bEnd && tgl && bEnd < tgl) {
+        return App.toast('Tanggal Kembali tidak boleh lebih awal dari Tanggal Pinjam.', 'err');
+      }
       if (bNama && bNama !== 'Peralatan Lainnya') {
         const info = Views.getEquipmentUsageForDate(bNama, tgl, bEnd);
         if (info.isMaintenance) {

@@ -75,6 +75,8 @@ window.Views = window.Views || {};
           </div>
         </div>
 
+        ${(window.Views && Views.renderUpcomingUsageCard && Store.canAccess('booking')) ? Views.renderUpcomingUsageCard({ subtitle: 'Agenda pemakaian ruangan & kendaraan kampus terdekat.' }) : ''}
+
         <!-- Modul Kerja Sesuai Hak Akses Peran Ini -->
         <div class="sec-head">
           <h2 class="sec-title">Modul Kerja Wewenang ${esc(u.role)} (${allowedMods.length} Modul)</h2>
