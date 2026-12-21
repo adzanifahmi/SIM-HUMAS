@@ -1987,10 +1987,16 @@ window.Views = window.Views || {};
     return { hist, kmNow, kmLast, interval, nextServisKm, sisaKm, kmLevel, p1, p5, d1, d5, taxLevel, totalBiaya, needsAction };
   }
 
+  function isAcExcluded(room) {
+    let raw = [];
+    try { raw = typeof room.ac_units === 'string' ? JSON.parse(room.ac_units || '[]') : (Array.isArray(room.ac_units) ? room.ac_units : []); } catch (_) { raw = []; }
+    return Array.isArray(raw) && raw.some(u => u && u.__no_ac);
+  }
+
   function getAcUnits(room) {
     let units = [];
     try { units = typeof room.ac_units === 'string' ? JSON.parse(room.ac_units || '[]') : (Array.isArray(room.ac_units) ? room.ac_units : []); } catch (_) { units = []; }
-    return Array.isArray(units) ? units : [];
+    return Array.isArray(units) ? units.filter(u => u && !u.__no_ac) : [];
   }
 
   function getAcRoomStatusMeta(room) {
@@ -2020,7 +2026,8 @@ window.Views = window.Views || {};
 
   window.Views.renderAcAlertCard = function () {
     const allRooms = Store.sortRoomList((Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan'));
-    const ruangList = allRooms.filter(r => getAcUnits(r).length > 0);
+    const ruangList = allRooms.filter(r => !isAcExcluded(r));
+    if (!ruangList.length) return '';
     const metas = ruangList.map(r => ({ r, m: getAcRoomStatusMeta(r) }));
     const issueRooms = metas.filter(x => x.m.statusLevel === 'issue');
     const washRooms = metas.filter(x => x.m.statusLevel === 'wash');
@@ -2030,15 +2037,15 @@ window.Views = window.Views || {};
       <div class="card mb-24" id="acAlertCard" style="border-left:4px solid ${issueRooms.length ? '#EF4444' : (washRooms.length ? '#F59E0B' : '#0EA5E9')};">
         <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
           <div>
-            <h2 class="sec-title">❄️ Pantauan AC Ruangan (${ruangList.length} Ruang Ber-AC • ${totalUnits} Unit)</h2>
-            <small style="color:var(--text-muted);">Hanya memantau ruangan ber-AC terdaftar. Ruangan tanpa laporan kendala otomatis dianggap aman.</small>
+            <h2 class="sec-title">❄️ Pantauan AC Ruangan (${ruangList.length} Ruang • ${totalUnits} Unit Terdata)</h2>
+            <small style="color:var(--text-muted);">Ruangan tanpa laporan kendala otomatis dianggap aman; fokus eksekusi pada laporan masuk &amp; cuci rutin 2,5 bulan (75 hari).</small>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${ruangList.length ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.exportAcReportPdf()">${icon('printer')} Laporan PDF AC</button>` : ''}
+            <button type="button" class="btn btn-outline btn-xs" onclick="Views.exportAcReportPdf()">${icon('printer')} Laporan PDF AC</button>
             ${Store.canAccess('kelola-fasilitas') ? `<a href="#/kelola-fasilitas" class="btn btn-navy btn-xs">Kelola AC</a>` : ''}
           </div>
         </div>
-        ${!ruangList.length ? '<div style="font-size:12.5px;color:var(--text-muted);">Belum ada ruangan ber-AC yang ditambahkan. Tambahkan ruangan ber-AC di menu <strong>Kelola Fasilitas → Pantauan AC</strong>.</div>' : (alertList.length ? `
+        ${alertList.length ? `
           <div class="grid grid-2" style="gap:10px;">
             ${alertList.slice(0, 8).map(({ r, m }) => `
               <div onclick="Views.openRoomAcModal('${esc(r.id)}')" style="padding:10px 12px;border-radius:10px;border:1px solid ${m.statusLevel === 'issue' ? '#fca5a5' : '#fcd34d'};background:${m.statusLevel === 'issue' ? 'rgba(239,68,68,0.06)' : 'rgba(245,158,11,0.06)'};cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -2055,7 +2062,7 @@ window.Views = window.Views || {};
               </div>
             `).join('')}
           </div>
-        ` : '<div style="font-size:12.5px;color:var(--ok-text);font-weight:600;">✅ Seluruh AC ruangan dalam kondisi aman (tidak ada laporan kendala masuk atau jadwal cuci yang terlewat).</div>')}
+        ` : '<div style="font-size:12.5px;color:var(--ok-text);font-weight:600;">✅ Seluruh AC ruangan dalam kondisi aman (tidak ada laporan kendala masuk atau jadwal cuci yang terlewat).</div>'}
       </div>
     `;
   };
@@ -2788,13 +2795,12 @@ window.Views = window.Views || {};
         <div class="card mt-24" style="margin-top:24px;">
           <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
             <div>
-              <h2 class="sec-title">❄️ Pantauan &amp; Perawatan AC Ruangan (${ruangList.filter(r => getAcUnits(r).length > 0).length} Ruang Ber-AC • Interval 75 Hari)</h2>
-              <small style="color:var(--text-muted);">Tambahkan hanya ruangan yang memiliki AC. Laporan kendala AC dari Mahasiswa/Dosen otomatis masuk ke daftar ini.</small>
+              <h2 class="sec-title">❄️ Pantauan &amp; Perawatan AC Ruangan (${ruangList.filter(r => !isAcExcluded(r)).length} Ruangan • Interval 75 Hari)</h2>
+              <small style="color:var(--text-muted);">Validasi unit AC per ruangan sambil berjalan. Admin Darurat dapat menekan tombol <strong>×</strong> pada ruangan yang tidak memiliki AC.</small>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <input type="search" id="kfAcSearch" class="input" placeholder="Cari ruangan / merk AC..." value="${esc(window._kfAcSearch || '')}" oninput="Views.onKfAcSearch(this.value)" style="width:195px;max-width:100%;height:34px;font-size:12.5px;" />
+              <input type="search" id="kfAcSearch" class="input" placeholder="Cari ruangan / merk AC..." value="${esc(window._kfAcSearch || '')}" oninput="Views.onKfAcSearch(this.value)" style="width:210px;max-width:100%;height:34px;font-size:12.5px;" />
               <button type="button" class="btn btn-outline btn-sm" onclick="Views.exportAcReportPdf()">${icon('printer')} Laporan PDF AC</button>
-              <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddAcRoomModal()">${icon('plus')} Tambah Ruang Ber-AC</button>
             </div>
           </div>
           <div id="kfAcBodyContainer">${renderKfAcBodyHtml(ruangList)}</div>
@@ -3132,7 +3138,8 @@ window.Views = window.Views || {};
   function renderKfAcBodyHtml(ruangListArg) {
     const d = Store.data;
     const allRooms = ruangListArg || Store.sortRoomList((d.fasilitas || []).filter(f => String(f.jenis || '').toLowerCase() === 'ruangan'));
-    const ruangList = allRooms.filter(r => getAcUnits(r).length > 0);
+    const ruangList = allRooms.filter(r => !isAcExcluded(r));
+    const isEmergAdmin = Store.role === 'Super Admin' || !!(Store.user && Store.user.darurat);
     const fl = window._kfAcFilter || '';
     const q = String(window._kfAcSearch || '').trim().toLowerCase();
     const metas = ruangList.map(r => ({ r, m: getAcRoomStatusMeta(r) }));
@@ -3152,9 +3159,6 @@ window.Views = window.Views || {};
     const cntIssue = metas.filter(x => x.m.statusLevel === 'issue').length;
     const cntWash = metas.filter(x => x.m.statusLevel === 'wash').length;
     const cntOk = metas.filter(x => x.m.statusLevel === 'ok').length;
-    if (!metas.length) {
-      return '<div style="text-align:center;padding:24px;color:var(--text-muted);font-size:13px;">Belum ada ruangan ber-AC yang didaftarkan. Klik <strong>+ Tambah Ruang Ber-AC</strong> untuk menambahkan ruangan yang memiliki AC (kamar mandi/area tanpa AC tidak perlu dimasukkan).</div>';
-    }
     return `
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
         <button type="button" class="btn ${!fl ? 'btn-gold' : 'btn-outline'} btn-xs" onclick="Views.setKfAcFilter('')">Semua Ruang (${metas.length})</button>
@@ -3173,11 +3177,11 @@ window.Views = window.Views || {};
                     <strong style="font-size:13.5px;">${esc(r.nama)}</strong>
                     <div style="display:flex;gap:4px;align-items:center;flex-shrink:0;">
                       <span class="pill ${m.statusLevel === 'issue' ? 'pill-err' : (m.statusLevel === 'wash' ? 'pill-warn' : 'pill-ok')}" style="font-size:10px;">${m.statusLevel === 'issue' ? '🔴 Kendala' : (m.statusLevel === 'wash' ? '🟡 Cuci AC' : '🟢 Aman')}</span>
-                      <button type="button" class="adm-btn-danger" style="padding:2px 6px;font-size:10px;border-radius:6px;" onclick="event.stopPropagation();Views.removeRoomFromAc('${esc(r.id)}')" title="Hapus ruangan ini dari pantauan AC">×</button>
+                      ${isEmergAdmin ? `<button type="button" class="adm-btn-danger" style="padding:2px 6px;font-size:10px;border-radius:6px;" onclick="event.stopPropagation();Views.removeRoomFromAc('${esc(r.id)}')" title="Khusus Admin Darurat: Hapus ruangan yang tidak memiliki AC">×</button>` : ''}
                     </div>
                   </div>
-                  <small style="display:block;color:var(--text-muted);margin-top:2px;">${m.units.length} unit AC terdata</small>
-                  <div style="margin-top:6px;display:flex;flex-direction:column;gap:3px;font-size:11.5px;">${m.units.slice(0, 2).map(u => `<span>• <strong>${esc(u.label)}</strong>${u.merk ? ' (' + esc(u.merk) + ')' : ''} — <span style="color:${u.kondisi === 'Rusak' ? 'var(--err-text)' : (u.kondisi === 'Kurang Dingin' ? 'var(--warn-text)' : 'var(--ok-text)')};font-weight:700;">${esc(u.kondisi || 'Normal')}</span></span>`).join('')}${m.units.length > 2 ? `<small style="color:var(--text-muted);">+ ${m.units.length - 2} unit lainnya...</small>` : ''}</div>
+                  <small style="display:block;color:var(--text-muted);margin-top:2px;">${m.units.length ? (m.units.length + ' unit AC terdata') : 'Belum ada unit AC (klik untuk validasi)'}</small>
+                  ${m.units.length ? `<div style="margin-top:6px;display:flex;flex-direction:column;gap:3px;font-size:11.5px;">${m.units.slice(0, 2).map(u => `<span>• <strong>${esc(u.label)}</strong>${u.merk ? ' (' + esc(u.merk) + ')' : ''} — <span style="color:${u.kondisi === 'Rusak' ? 'var(--err-text)' : (u.kondisi === 'Kurang Dingin' ? 'var(--warn-text)' : 'var(--ok-text)')};font-weight:700;">${esc(u.kondisi || 'Normal')}</span></span>`).join('')}${m.units.length > 2 ? `<small style="color:var(--text-muted);">+ ${m.units.length - 2} unit lainnya...</small>` : ''}</div>` : ''}
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border-light);padding-top:6px;font-size:11.5px;">
                   <span style="color:var(--text-muted);">Biaya: <strong>${rp(m.totalBiaya)}</strong></span>
@@ -3191,77 +3195,19 @@ window.Views = window.Views || {};
     `;
   }
 
-  window.Views.openAddAcRoomModal = function () {
-    const allRooms = Store.sortRoomList((Store.data.fasilitas || []).filter(f => String(f.jenis || '').toLowerCase() === 'ruangan'));
-    const availRooms = allRooms.filter(r => getAcUnits(r).length === 0);
-    const listToShow = availRooms.length ? availRooms : allRooms;
-    App.openModal('Tambah Ruangan Ber-AC ke Pantauan', `
-      <form id="frmAddAcRoom" onsubmit="Views.saveAddAcRoom(event)">
-        <div class="form-group">
-          <label class="form-label">Pilih Ruangan *</label>
-          <select class="select" id="acAddRoomId" required>
-            ${listToShow.map(r => `<option value="${esc(r.id)}">${esc(r.nama)}${r.lokasi ? ' (' + esc(r.lokasi) + ')' : ''}</option>`).join('')}
-          </select>
-        </div>
-        <div class="grid grid-3">
-          <div class="form-group"><label class="form-label">Label Unit *</label><input class="input" id="acAddLabel" value="AC 1" required placeholder="AC 1"/></div>
-          <div class="form-group"><label class="form-label">Merk / PK</label><input class="input" id="acAddMerk" placeholder="Contoh: Daikin 1 PK"/></div>
-          <div class="form-group"><label class="form-label">Kondisi Awal</label><select class="select" id="acAddKondisi"><option value="Normal">Normal</option><option value="Kurang Dingin">Kurang Dingin</option><option value="Rusak">Rusak</option></select></div>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Tanggal Cuci Terakhir <small style="color:var(--text-muted);font-weight:400;">(Opsional, interval otomatis 75 hari)</small></label>
-          <input type="date" class="input" id="acAddLastCuci"/>
-        </div>
-      </form>
-    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmAddAcRoom').requestSubmit()">Tambahkan ke Pantauan AC</button>`);
-  };
-
-  window.Views.saveAddAcRoom = function (e) {
-    e.preventDefault();
-    const roomId = document.getElementById('acAddRoomId').value;
-    const label = document.getElementById('acAddLabel').value.trim() || 'AC 1';
-    const merk = document.getElementById('acAddMerk').value.trim();
-    const kondisi = document.getElementById('acAddKondisi').value;
-    const lastCuci = document.getElementById('acAddLastCuci').value || '';
-    let updatedUnits = [];
-    let roomName = '';
-    Store.mutate(function (s) {
-      const r = (s.fasilitas || []).find(f => f.id === roomId);
-      if (!r) return;
-      roomName = r.nama;
-      const units = getAcUnits(r);
-      units.push({
-        id: 'AC-' + Date.now().toString().slice(-5),
-        label: label,
-        merk: merk,
-        kondisi: kondisi,
-        last_cuci: lastCuci,
-        interval_hari: 75,
-        histori: []
-      });
-      r.ac_units = units;
-      updatedUnits = units;
-    });
-    App.closeModal();
-    App.rerenderActive();
-    App.toast(roomName + ' (' + label + ') ditambahkan ke Pantauan AC.', 'ok');
-    if (API.isLive && Store.token) {
-      API.call('ac.saveUnits', { id: roomId, ac_units: updatedUnits }).catch(function () {});
-    }
-  };
-
   window.Views.removeRoomFromAc = function (roomId) {
     const r = (Store.data.fasilitas || []).find(f => f.id === roomId);
     if (!r) return;
-    if (!confirm('Hapus "' + r.nama + '" dari daftar Pantauan AC? (Data ruangan tetap aman, hanya unit AC di ruangan ini yang dikosongkan.)')) return;
+    if (!confirm('Hapus "' + r.nama + '" dari Pantauan AC karena ruangan ini tidak memiliki AC?')) return;
+    const marker = [{ __no_ac: true }];
     Store.mutate(function (s) {
       const x = (s.fasilitas || []).find(f => f.id === roomId);
-      if (x) x.ac_units = [];
+      if (x) x.ac_units = marker;
     });
     App.rerenderActive();
     App.toast(r.nama + ' dihapus dari Pantauan AC.', 'ok');
     if (API.isLive && Store.token) {
-      API.call('ac.saveUnits', { id: roomId, ac_units: [] }).catch(function () {});
+      API.call('ac.saveUnits', { id: roomId, ac_units: marker }).catch(function () {});
     }
   };
 
@@ -3461,8 +3407,8 @@ window.Views = window.Views || {};
   };
 
   window.Views.exportAcReportPdf = function () {
-    const ruangList = Store.sortRoomList((Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan' && getAcUnits(f).length > 0));
-    if (!ruangList.length) return App.toast('Belum ada ruangan ber-AC yang didaftarkan.', 'warn');
+    const ruangList = Store.sortRoomList((Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan' && !isAcExcluded(f)));
+    if (!ruangList.length) return App.toast('Belum ada ruangan ber-AC.', 'warn');
     const rowsHtml = ruangList.map((r, idx) => {
       const m = getAcRoomStatusMeta(r);
       const unitTxt = m.units.length ? m.units.map(u => `${esc(u.label)}${u.merk ? ' (' + esc(u.merk) + ')' : ''}: <b>${esc(u.kondisi || 'Normal')}</b> [Cuci: ${esc(u.last_cuci || '-')}]`).join('<br/>') : '<i style="color:#64748b;">Belum divalidasi</i>';
