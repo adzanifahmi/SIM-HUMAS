@@ -2413,6 +2413,11 @@ window.Views = window.Views || {};
               <form onsubmit="Views.doRegister(event)">
                 <div class="form-group"><label class="form-label">Nama Lengkap *</label><input class="input" id="regNama" required placeholder="Nama lengkap Anda"/></div>
                 <div class="form-group"><label class="form-label">Email Aktif * <small style="font-weight:500;color:var(--text-muted);">(Wajib untuk reset password/PIN)</small></label><input type="email" class="input" id="regEmail" required placeholder="nama@kampus.ac.id / email pribadi"/></div>
+                <div class="form-group">
+                  <label class="form-label">No. WhatsApp Aktif *</label>
+                  <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="regHp" required placeholder="Contoh: 081234567890"/>
+                  <small style="display:block;margin-top:5px;color:var(--warn-text,#B45309);font-size:11.5px;font-weight:600;line-height:1.4;">⚠️ Pastikan nomor HP benar &amp; aktif di WhatsApp (jangan sampai salah) karena seluruh info status layanan &amp; surat persetujuan dikirim otomatis ke nomor ini.</small>
+                </div>
                 <div class="grid grid-2">
                   <div class="form-group"><label class="form-label">Password *</label><input type="password" class="input" id="regPass" required minlength="6" placeholder="Minimal 6 karakter"/></div>
                   <div class="form-group"><label class="form-label">Buat PIN 6-Digit *</label><input type="password" inputmode="numeric" maxlength="6" pattern="\\d{6}" class="input" id="regPin" required placeholder="6 angka"/></div>
@@ -2739,10 +2744,14 @@ window.Views = window.Views || {};
     e.preventDefault();
     const nama = document.getElementById('regNama').value.trim();
     const email = document.getElementById('regEmail').value.trim();
+    const hp = (document.getElementById('regHp')?.value || '').replace(/\D/g, '');
     const password = document.getElementById('regPass')?.value || '';
     const pin = document.getElementById('regPin').value.trim();
     if (!nama || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return App.toast('Nama lengkap dan email aktif yang valid wajib diisi.', 'err');
+    }
+    if (!hp || hp.length < 9) {
+      return App.toast('Nomor WhatsApp aktif yang valid wajib diisi (minimal 9 digit, awalan 08...).', 'err');
     }
     if (password.length < 6) return App.toast('Password minimal 6 karakter.', 'err');
     if (!/^\d{6}$/.test(pin)) return App.toast('PIN wajib terdiri dari 6 angka.', 'err');
@@ -2752,11 +2761,12 @@ window.Views = window.Views || {};
         pin: pin,
         password: password,
         email: email,
+        hp: hp,
         unit: '',
         nim_nip: ''
       });
       if (!res.success) throw new Error(res.message);
-      const usr = Object.assign({}, res.data.user, { profil_lengkap: false });
+      const usr = Object.assign({}, res.data.user, { hp: (res.data.user && res.data.user.hp) || hp, profil_lengkap: false });
       Store.setSession({ token: res.data.token, user: usr });
       App.toast('Akun berhasil dibuat! Silakan lengkapi identitas Anda.', 'ok');
       App.go('profil');
