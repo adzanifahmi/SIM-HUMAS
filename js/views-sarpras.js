@@ -379,12 +379,12 @@ window.Views = window.Views || {};
 
           <div style="display:flex;flex-direction:column;gap:16px;">
             <div class="card">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
-                <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                <div style="flex:1 1 220px;min-width:0;">
                   <h3 style="margin:0 0 4px;">Pindai &amp; Cetak Label QR Aset</h3>
                   <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">Verifikasi kondisi fisik dan lokasi penempatan aset secara instan.</p>
                 </div>
-                <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;flex:0 1 auto;max-width:100%;">
                   <button type="button" class="btn btn-gold btn-sm" onclick="Views.openQrScannerModal()">${icon('camera')} Pindai QR</button>
                   <button type="button" class="btn btn-navy btn-sm" onclick="Store.data.inventaris[0] ? Views.openAsetQR(Store.data.inventaris[0].kode_aset) : App.toast('Belum ada aset untuk dicetak QR-nya.','warn')">${icon('qr')} Lihat QR</button>
                   ${(Store.role === 'Super Admin' || (Store.user && Store.user.darurat)) ? `<button type="button" class="btn btn-outline btn-sm" onclick="Views.bulkRegenerateAssetCodes()" title="Generate ulang semua kode aset ke format IAIHM/INV/RUANG/KAT/URUT">${icon('refresh')} Generate Ulang Kode</button>` : ''}
@@ -3543,7 +3543,8 @@ window.Views = window.Views || {};
         </div>
         <div class="grid grid-3">
           <div class="form-group"><label class="form-label">Teknisi / Vendor</label><input class="input" id="acSvcTeknisi" placeholder="Nama teknisi/vendor"/></div>
-          <div class="form-group"><label class="form-label">Biaya (Rp)</label><input type="number" min="0" class="input" id="acSvcBiaya" placeholder="0"/></div>
+          <div class="form-group"><label class="form-label">Biaya (Rp)</label><input type="number" min="0" class="input" id="acSvcBiaya" placeholder="0"/>
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-top:6px;cursor:pointer;"><input type="checkbox" id="acSvcLunas"/> <span>💳 Sudah dibayar lunas</span></label></div>
           <div class="form-group"><label class="form-label">Kondisi Sesudah *</label><select class="select" id="acSvcKondisi"><option value="Normal">Normal / Dingin</option><option value="Kurang Dingin">Kurang Dingin</option><option value="Rusak">Rusak</option></select></div>
         </div>
         <div class="form-group"><label class="form-label">Rincian Tindakan *</label><input class="input" id="acSvcTindakan" required placeholder="Contoh: Cuci evaporator &amp; bersihkan saluran pembuangan"/></div>
@@ -3554,14 +3555,16 @@ window.Views = window.Views || {};
 
       <div style="border-top:1px solid var(--border-light);margin-top:12px;padding-top:10px;">
         <strong style="font-size:13px;display:block;margin-bottom:6px;">📜 Histori Laporan &amp; Perawatan AC (${allHist.length})</strong>
+        ${Views.unpaidSummaryHtml(allHist) ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:12px;">${Views.unpaidSummaryHtml(allHist)}</div>` : ''}
         <div data-lenis-prevent style="max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
           ${allHist.length ? allHist.map(h => `
             <div style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-subtle);font-size:12px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                <strong>[${esc(h.unitLabel)}] ${esc(h.jenis)} — ${esc(h.tindakan || h.keluhan || '-')}</strong>
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;flex-wrap:wrap;">
+                <strong style="flex:1 1 180px;min-width:0;">[${esc(h.unitLabel)}] ${esc(h.jenis)} — ${esc(h.tindakan || h.keluhan || '-')}</strong>
                 <span class="pill ${h.status === 'Selesai' ? 'pill-ok' : 'pill-warn'}" style="font-size:10px;">${esc(h.status || 'Selesai')}</span>
               </div>
-              <small style="color:var(--text-muted);display:block;margin-top:2px;">📅 ${esc(h.tanggal)}${h.teknisi && h.teknisi !== '-' ? ' • 🔧 ' + esc(h.teknisi) : ''}${Number(h.biaya || 0) > 0 ? ' • 💰 ' + rp(h.biaya) : ''} • 👤 ${esc(h.pelapor || '-')}</small>
+              <small style="color:var(--text-muted);display:block;margin-top:2px;">📅 ${esc(h.tanggal)}${h.teknisi && h.teknisi !== '-' ? ' • 🔧 ' + esc(h.teknisi) : ''} • 👤 ${esc(h.pelapor || '-')}</small>
+              ${Views.payRowHtml('ac', r.id, h.unitId || '', h)}
             </div>
           `).join('') : '<div style="text-align:center;padding:10px;color:var(--text-muted);font-size:12px;">Belum ada histori perawatan atau laporan kendala.</div>'}
         </div>
@@ -3791,7 +3794,7 @@ window.Views = window.Views || {};
       if (jenis === 'Cuci Rutin') u.last_cuci = tgl;
       u.kondisi = kondisi;
       u.histori.forEach(h => { if (h.status === 'Dilaporkan' || h.status === 'Diproses') h.status = 'Selesai'; });
-      u.histori.unshift({ id: 'ACH-' + Date.now().toString().slice(-6), tanggal: tgl, jenis: jenis, tindakan: tindakan, teknisi: teknisi, biaya: biaya, pelapor: pic, status: 'Selesai' });
+      u.histori.unshift({ id: 'ACH-' + Date.now().toString().slice(-6), tanggal: tgl, jenis: jenis, tindakan: tindakan, teknisi: teknisi, biaya: biaya, lunas: biaya > 0 && Boolean(document.getElementById('acSvcLunas')?.checked), pelapor: pic, status: 'Selesai' });
       r.ac_units = units;
       savedUnit = u;
     });
@@ -3800,7 +3803,57 @@ window.Views = window.Views || {};
     App.toast('Perawatan AC berhasil disimpan!', 'ok');
     Views.openRoomAcModal(roomId);
     if (API.isLive && Store.token) {
-      API.call('ac.logMaintenance', { id: roomId, ac_id: acId, tanggal: tgl, jenis: jenis, tindakan: tindakan, teknisi: teknisi, biaya: biaya, kondisi: kondisi, status: 'Selesai' }).catch(function () {});
+      API.call('ac.logMaintenance', { id: roomId, ac_id: acId, tanggal: tgl, jenis: jenis, tindakan: tindakan, teknisi: teknisi, biaya: biaya, lunas: biaya > 0 && Boolean(document.getElementById('acSvcLunas')?.checked), kondisi: kondisi, status: 'Selesai' }).catch(function () {});
+    }
+  };
+
+  // ---- Status pembayaran biaya (kendaraan & AC) ----
+  window.Views.unpaidSummaryHtml = function (hist) {
+    const list = (hist || []).filter(h => Number(h.biaya || 0) > 0);
+    const unpaid = list.filter(h => !h.lunas);
+    if (!list.length) return '';
+    const sum = unpaid.reduce((a, h) => a + Number(h.biaya || 0), 0);
+    return unpaid.length
+      ? `<span style="color:var(--err-text);">• ⏳ Belum dibayar: <strong>${rp(sum)}</strong> (${unpaid.length} tagihan)</span>`
+      : `<span style="color:var(--ok-text);">• ✅ Semua biaya sudah lunas</span>`;
+  };
+  window.Views.payRowHtml = function (kind, fasId, acId, h) {
+    const biaya = Number(h.biaya || 0);
+    if (biaya <= 0) return '';
+    const lunas = Boolean(h.lunas);
+    const canToggle = Store.role !== 'Driver' && Store.role !== 'Mahasiswa' && Store.role !== 'Dosen' && Store.role !== 'Tendik';
+    const chip = `<span class="pill ${lunas ? 'pill-ok' : 'pill-err'}" style="font-size:10.5px;">${lunas ? '✅ Lunas' : '⏳ Belum dibayar'}</span>`;
+    const btn = canToggle
+      ? `<button type="button" class="btn ${lunas ? 'btn-outline' : 'btn-gold'} btn-xs" onclick="Views.toggleBiayaLunas('${kind}','${esc(fasId)}','${esc(acId)}','${esc(h.id)}')">${lunas ? 'Batalkan' : '✔ Tandai Lunas'}</button>`
+      : '';
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;padding-top:6px;border-top:1px dashed var(--border-light);"><span>💰 <strong>${rp(biaya)}</strong> ${chip}</span>${btn}</div>`;
+  };
+  window.Views.toggleBiayaLunas = function (kind, fasId, acId, entryId) {
+    let newVal = false;
+    Store.mutate(function (s) {
+      const f = (s.fasilitas || []).find(x => x.id === fasId);
+      if (!f) return;
+      if (kind === 'kendaraan') {
+        let hist = [];
+        try { hist = typeof f.histori_servis === 'string' ? JSON.parse(f.histori_servis || '[]') : (Array.isArray(f.histori_servis) ? f.histori_servis : []); } catch (_) { hist = []; }
+        const h = hist.find(x => String(x.id) === String(entryId));
+        if (h) { h.lunas = !h.lunas; newVal = h.lunas; }
+        f.histori_servis = hist;
+      } else {
+        const units = getAcUnits(f);
+        units.forEach(function (u) {
+          (u.histori || []).forEach(function (h) {
+            if (String(h.id) === String(entryId)) { h.lunas = !h.lunas; newVal = h.lunas; }
+          });
+        });
+        f.ac_units = units;
+      }
+    });
+    App.rerenderActive();
+    App.toast(newVal ? 'Biaya ditandai sudah dibayar.' : 'Status dibayar dibatalkan.', 'ok');
+    if (kind === 'kendaraan') Views.openVehicleServiceModal(fasId); else Views.openRoomAcModal(fasId);
+    if (API.isLive && Store.token) {
+      API.call('biaya.setLunas', { kind: kind, id: fasId, entry_id: entryId, lunas: newVal }).catch(function (err) { if (err && err.message) App.toast(err.message, 'err'); });
     }
   };
 
@@ -4059,6 +4112,7 @@ window.Views = window.Views || {};
         <span>• 📄 Pajak Tahunan: <strong>${esc(vm.p1 || 'Belum diisi')}</strong></span>
         <span>• 🪪 Pajak 5 Thn: <strong>${esc(vm.p5 || 'Belum diisi')}</strong></span>
         <span>• 💰 Total Biaya: <strong>${rp(vm.totalBiaya)}</strong></span>
+        ${Views.unpaidSummaryHtml(vm.hist)}
       </div>
       <form id="frmVehSvc" onsubmit="Views.saveVehicleService(event)">
         <div class="grid grid-2">
@@ -4086,7 +4140,8 @@ window.Views = window.Views || {};
         <div class="form-group"><label class="form-label">Rincian Pekerjaan / Keluhan *</label><input class="input" id="vsJudul" required placeholder="Contoh: Ganti oli mesin &amp; filter / Rem bunyi / Perpanjang STNK"/></div>
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Bengkel / Tempat <small style="color:var(--text-muted);font-weight:400;">(Opsional)</small></label><input class="input" id="vsBengkel" placeholder="Contoh: Auto2000 / Samsat"/></div>
-          <div class="form-group"><label class="form-label">Biaya (Rp) <small style="color:var(--text-muted);font-weight:400;">(Opsional)</small></label><input type="number" min="0" class="input" id="vsBiaya" placeholder="0"/></div>
+          <div class="form-group"><label class="form-label">Biaya (Rp) <small style="color:var(--text-muted);font-weight:400;">(Opsional)</small></label><input type="number" min="0" class="input" id="vsBiaya" placeholder="0"/>
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-top:6px;cursor:pointer;"><input type="checkbox" id="vsLunas"/> <span>💳 Sudah dibayar lunas</span></label></div>
         </div>
         <div class="form-group" id="vsTaxNextWrap" style="display:${/Pajak/.test(defJ) ? '' : 'none'};">
           <label class="form-label">Tanggal Jatuh Tempo Pajak Berikutnya</label>
@@ -4105,11 +4160,12 @@ window.Views = window.Views || {};
         <div data-lenis-prevent style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
           ${vm.hist.length ? vm.hist.map(h => `
             <div style="padding:9px 11px;border-radius:9px;border:1px solid var(--border-light);background:var(--bg-subtle);font-size:12.5px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-                <strong>${esc(h.jenis)} — ${esc(h.judul)}</strong>
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;flex-wrap:wrap;">
+                <strong style="flex:1 1 200px;min-width:0;">${esc(h.jenis)} — ${esc(h.judul)}</strong>
                 <span class="pill ${h.status === 'Selesai' ? 'pill-ok' : 'pill-warn'}" style="font-size:10.5px;">${esc(h.status)}</span>
               </div>
-              <small style="display:block;color:var(--text-muted);margin-top:2px;">📅 ${esc(h.tanggal)} • 📏 ${Number(h.km || 0).toLocaleString('id-ID')} km${h.bengkel && h.bengkel !== '-' ? ' • 🏪 ' + esc(h.bengkel) : ''}${Number(h.biaya || 0) > 0 ? ' • 💰 ' + rp(h.biaya) : ''} • 👤 ${esc(h.pelapor || '-')}</small>
+              <small style="display:block;color:var(--text-muted);margin-top:2px;">📅 ${esc(h.tanggal)} • 📏 ${Number(h.km || 0).toLocaleString('id-ID')} km${h.bengkel && h.bengkel !== '-' ? ' • 🏪 ' + esc(h.bengkel) : ''} • 👤 ${esc(h.pelapor || '-')}</small>
+              ${Views.payRowHtml('kendaraan', cur.id, '', h)}
             </div>
           `).join('') : '<div style="text-align:center;padding:12px;color:var(--text-muted);font-size:12.5px;">Belum ada histori servis atau perbaikan.</div>'}
         </div>
@@ -4138,6 +4194,7 @@ window.Views = window.Views || {};
       judul: judul,
       bengkel: bengkel,
       biaya: biaya,
+      lunas: biaya > 0 && Boolean(document.getElementById('vsLunas')?.checked),
       pelapor: pelapor,
       status: status
     };
@@ -4183,6 +4240,7 @@ window.Views = window.Views || {};
         judul: judul,
         bengkel: bengkel,
         biaya: biaya,
+        lunas: entry.lunas,
         pelapor: pelapor,
         status: status,
         pajak_berikutnya: taxNext,
