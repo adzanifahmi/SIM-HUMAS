@@ -511,6 +511,15 @@ window.Views = window.Views || {};
 
         <div class="filter-bar">
           <input type="search" class="input" id="asetSearch" placeholder="Cari kode, nama barang, atau lokasi..." oninput="Views.renderAsetRows(true)" />
+          <select class="select" id="asetLokasiFilter" onchange="Views.renderAsetRows(true)">
+            <option value="">Semua Ruang / Lokasi</option>
+            ${(() => {
+              const lokSet = {};
+              (Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan').forEach(r => { const n = String(r.nama || '').trim(); if (n) lokSet[n.toLowerCase()] = n; });
+              (list || []).forEach(a => { const n = String(a.lokasi || '').trim(); if (n && !lokSet[n.toLowerCase()]) lokSet[n.toLowerCase()] = n; });
+              return Object.keys(lokSet).sort((a, b) => lokSet[a].localeCompare(lokSet[b], 'id')).map(k => `<option value="${esc(lokSet[k])}">${esc(lokSet[k])}</option>`).join('');
+            })()}
+          </select>
           <select class="select" id="asetKondisiFilter" onchange="Views.renderAsetRows(true)">
             <option value="">Semua Kondisi</option>
             <option>Baik</option><option>Rusak Ringan</option><option>Rusak Berat</option>
@@ -666,8 +675,10 @@ window.Views = window.Views || {};
     const infoEl = document.getElementById('asetListCountInfo');
     if (!tbody) return;
     const q = (document.getElementById('asetSearch')?.value || '').toLowerCase();
+    const lokF = (document.getElementById('asetLokasiFilter')?.value || '').trim().toLowerCase();
     const knd = document.getElementById('asetKondisiFilter')?.value || '';
     const rows = Store.data.inventaris.filter(a => {
+      if (lokF && String(a.lokasi || '').trim().toLowerCase() !== lokF) return false;
       if (knd && (knd === 'Rusak Ringan' ? (a.kondisi !== 'Rusak Ringan' && a.kondisi !== 'Rusak Sedang') : a.kondisi !== knd)) return false;
       if (q && !(a.kode_aset + ' ' + a.nama + ' ' + a.lokasi + ' ' + a.penanggung_jawab).toLowerCase().includes(q)) return false;
       return true;
@@ -796,16 +807,17 @@ window.Views = window.Views || {};
     App.toast('File Excel + QR seluruh aset (' + list.length + ' baris) diunduh!', 'ok');
   };
 
-  window.Views.openEditAsetModal = function (kode) {
+  window.Views.openEditAsetModal = function (kode, returnRoomName) {
     const a = (Store.data.inventaris || []).find(x => x.kode_aset === kode);
     if (!a) return;
     const katOpts = ['Elektronik & IT', 'Audio Visual', 'Pendingin Ruangan', 'Furnitur Kantor', 'Kendaraan & Operasional', 'Peralatan Lainnya'];
     const ruangOpts = (Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan');
     const pjList = getSavedPjNames();
-    App.openModal('Edit Aset — ' + a.kode_aset, `
-      <form id="frmEditAset" onsubmit="Views.saveEditAset(event, '${esc(a.kode_aset)}')">
+    const retRoomEsc = returnRoomName ? esc(returnRoomName) : '';
+    App.openModal((returnRoomName ? 'Pindah / Edit Aset — ' : 'Edit Aset — ') + a.kode_aset, `
+      <form id="frmEditAset" onsubmit="Views.saveEditAset(event, '${esc(a.kode_aset)}', '${retRoomEsc}')">
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Nama Barang *</label><input class="input" id="edAsNama" required value="${esc(a.nama)}" /></div>
+          <div class="form-group"><label class="form-label">Nama Barang * <small style="color:var(--text-muted);font-weight:400;">(Otomatis HURUF BESAR)</small></label><input class="input" id="edAsNama" required value="${esc(String(a.nama || '').toUpperCase())}" style="text-transform:uppercase;" /></div>
           <div class="form-group"><label class="form-label">Kategori *</label><select class="select" id="edAsKat">${katOpts.map(k => `<option ${a.kategori === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
         </div>
         <div class="grid grid-2">
@@ -836,14 +848,14 @@ window.Views = window.Views || {};
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmEditAset').requestSubmit()">Simpan Perubahan</button>`);
   };
 
-  window.Views.saveEditAset = function (e, kode) {
+  window.Views.saveEditAset = function (e, kode, returnRoomName) {
     e.preventDefault();
     const tahunVal = document.getElementById('edAsTahun')?.value.trim() || '';
     const pjVal = document.getElementById('edAsPj').value.trim();
     rememberPjName(pjVal);
     const patch = {
       kode_aset: kode,
-      nama: document.getElementById('edAsNama').value.trim(),
+      nama: document.getElementById('edAsNama').value.trim().toUpperCase(),
       kategori: document.getElementById('edAsKat').value,
       lokasi: document.getElementById('edAsLok').value.trim(),
       kondisi: document.getElementById('edAsKond').value,
@@ -859,6 +871,9 @@ window.Views = window.Views || {};
     App.closeModal();
     App.rerenderActive();
     App.toast('Aset ' + kode + ' diperbarui.', 'ok');
+    if (returnRoomName) {
+      setTimeout(function () { Views.openRoomItemsModal(returnRoomName); }, 60);
+    }
     if (API.isLive) API.call('aset.update', patch).catch(function (err) { if (err && err.message) App.toast(err.message, 'err'); });
   };
 
@@ -1654,7 +1669,7 @@ window.Views = window.Views || {};
     const kode = buildIaihmAsetCode(katVal, kondVal, finalLok, Store.data.inventaris);
     const item = {
       kode_aset: kode,
-      nama: document.getElementById('asNama').value.trim(),
+      nama: document.getElementById('asNama').value.trim().toUpperCase(),
       kategori: katVal,
       kondisi: kondVal,
       lokasi: finalLok,
@@ -2402,9 +2417,9 @@ window.Views = window.Views || {};
                       ${previewItems.length ? previewItems.map(a => {
                         const q = Math.max(1, Number(a.jumlah || 1));
                         return `
-                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;padding:4px 0;">
+                        <div onclick="Views.openEditAsetModal('${esc(a.kode_aset)}')" style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;padding:5px 6px;border-radius:6px;cursor:pointer;" onmouseover="this.style.background='var(--bg-subtle)'" onmouseout="this.style.background='transparent'" title="Klik untuk edit atau pindahkan ruangan aset ini">
                           <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-                            ${a.foto_url ? `<img src="${esc(a.foto_url)}" alt="${esc(a.nama)}" onclick="App.openModal('${esc(a.nama)}','<img src=\\'${esc(a.foto_url)}\\' style=\\'max-width:100%;max-height:70vh;border-radius:8px;display:block;margin:0 auto;\\'/>')" style="width:28px;height:28px;object-fit:cover;border-radius:5px;border:1px solid var(--border);cursor:zoom-in;flex-shrink:0;"/>` : ''}
+                            ${a.foto_url ? `<img src="${esc(a.foto_url)}" alt="${esc(a.nama)}" onclick="event.stopPropagation();App.openModal('${esc(a.nama)}','<img src=\\'${esc(a.foto_url)}\\' style=\\'max-width:100%;max-height:70vh;border-radius:8px;display:block;margin:0 auto;\\'/>')" style="width:28px;height:28px;object-fit:cover;border-radius:5px;border:1px solid var(--border);cursor:zoom-in;flex-shrink:0;"/>` : ''}
                             <span><strong>${esc(a.nama)}</strong> <span class="pill pill-info" style="font-size:10px;padding:1px 6px;">${q} Unit</span> <small style="color:var(--text-muted);">(${esc(a.kode_aset)})</small></span>
                           </div>
                           ${pill(a.kondisi)}
@@ -2540,18 +2555,21 @@ window.Views = window.Views || {};
         ${items.map(a => {
           const q = Math.max(1, Number(a.jumlah || 1));
           return `
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border-light);border-radius:8px;">
-              <div style="display:flex;align-items:center;gap:10px;">
-                ${a.foto_url ? `<img src="${esc(a.foto_url)}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--border);"/>` : ''}
-                <div>
+            <div onclick="Views.openEditAsetModal('${esc(a.kode_aset)}','${esc(roomName)}')" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border-light);border-radius:8px;cursor:pointer;" onmouseover="this.style.borderColor='var(--navy)'" onmouseout="this.style.borderColor='var(--border-light)'" title="Klik untuk memindahkan atau mengedit aset ini">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                ${a.foto_url ? `<img src="${esc(a.foto_url)}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--border);flex-shrink:0;"/>` : ''}
+                <div style="min-width:0;">
                   <strong style="font-size:13px;">${esc(a.nama)}</strong> <span class="pill pill-info" style="font-size:10.5px;">${q} Unit</span>
                   <small style="display:block;color:var(--text-muted);">${esc(a.kode_aset)} • Nilai: ${rp(Number(a.harga || 0) * q)}</small>
                 </div>
               </div>
-              ${pill(a.kondisi)}
+              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                ${pill(a.kondisi)}
+                <span class="btn btn-outline btn-xs" style="pointer-events:none;">Pindah / Edit</span>
+              </div>
             </div>
           `;
-        }).join('')}
+        }).join('') || '<div style="text-align:center;padding:18px;color:var(--text-muted);font-size:13px;">Belum ada barang inventaris di ruangan ini.</div>'}
       </div>
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`, 'modal-lg');
   };
