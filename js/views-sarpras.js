@@ -106,26 +106,78 @@ window.Views = window.Views || {};
     Views.renderAsetRows(false);
   };
 
+  function normKey(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+
+  function buildAcUnitMap() {
+    const map = {};
+    (Store.data.fasilitas || []).forEach(function (r) {
+      if (String(r.jenis || '').toLowerCase() !== 'ruangan') return;
+      getAcUnits(r).forEach(function (u) {
+        if (!u.kode_aset) return;
+        if (!map[u.kode_aset] || (!map[u.kode_aset].merk && u.merk)) map[u.kode_aset] = u;
+      });
+    });
+    return map;
+  }
+
+  // Kelompokkan aset berdasarkan Nama + Merek (spasi/huruf besar/kecil/tanda baca diabaikan: "Midea 1 PK" = "MIDEA 1PK")
+  function buildAssetGroups() {
+    const unitMap = buildAcUnitMap();
+    const groups = {};
+    (Store.data.inventaris || []).forEach(function (a) {
+      const u = unitMap[a.kode_aset];
+      const merek = String(a.merek || (u && u.merk) || '').trim();
+      const label = String(a.label || (u && u.label) || '').trim();
+      const key = normKey(a.nama || 'Aset') + '|' + normKey(merek);
+      let g = groups[key];
+      if (!g) g = groups[key] = { key: key, nama: a.nama || 'Aset', kategori: a.kategori, spell: {}, total: 0, baik: 0, rusak: 0, nilai: 0, rooms: {}, items: [], foto: '' };
+      if (merek) g.spell[merek] = (g.spell[merek] || 0) + 1;
+      const q = Math.max(1, Number(a.jumlah || 1));
+      g.total += q;
+      if (a.kondisi === 'Baik') g.baik += q; else g.rusak += q;
+      g.nilai += Number(a.harga || 0) * q;
+      const rm = String(a.lokasi || '-').trim();
+      if (!g.rooms[rm]) g.rooms[rm] = { unit: 0, baik: 0, rusak: 0, nilai: 0, kodes: [], labels: [] };
+      const R = g.rooms[rm];
+      R.unit += q;
+      if (a.kondisi === 'Baik') R.baik += q; else R.rusak += q;
+      R.nilai += Number(a.harga || 0) * q;
+      R.kodes.push(a.kode_aset);
+      if (label) R.labels.push(label);
+      g.items.push(a);
+      if (!g.foto) g.foto = a.foto_url || (u && u.foto_url) || '';
+    });
+    Object.keys(groups).forEach(function (k) {
+      const g = groups[k];
+      const sp = Object.keys(g.spell).sort(function (x, y) { return g.spell[y] - g.spell[x]; });
+      g.merek = sp[0] || '';
+    });
+    return groups;
+  }
+
+  // Daftar merek yang sudah ada (untuk saran ketik) + penyeragaman ejaan otomatis
+  window.Views.getMerekOptions = function () {
+    const groups = buildAssetGroups();
+    const out = [];
+    Object.keys(groups).forEach(function (k) { if (groups[k].merek) out.push(groups[k].merek); });
+    return out.sort(function (a, b) { return a.localeCompare(b); });
+  };
+  window.Views.canonMerek = function (raw) {
+    const v = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!v) return '';
+    const nk = normKey(v);
+    const found = Views.getMerekOptions().find(function (m) { return normKey(m) === nk; });
+    return found || v;
+  };
+
   window.Views.renderRecapCards = function () {
     const gridEl = document.getElementById('recapCardsGrid');
     const pagEl = document.getElementById('recapPagination');
     if (!gridEl) return;
-    const list = Store.data.inventaris || [];
-    const qtyOf = function (a) { return Math.max(1, Number(a.jumlah || 1)); };
-    const recapMap = {};
-    list.forEach(function (a) {
-      const k = String(a.nama || 'Aset').trim().toLowerCase();
-      if (!recapMap[k]) recapMap[k] = { nama: a.nama, kategori: a.kategori, total: 0, baik: 0, rusak: 0, rooms: {} };
-      const q = qtyOf(a);
-      recapMap[k].total += q;
-      if (a.kondisi === 'Baik') recapMap[k].baik += q;
-      else recapMap[k].rusak += q;
-      const rm = String(a.lokasi || '-').trim();
-      recapMap[k].rooms[rm] = (recapMap[k].rooms[rm] || 0) + q;
-    });
+    const groups = buildAssetGroups();
     const q = (document.getElementById('recapSearch')?.value || '').trim().toLowerCase();
-    const allRecap = Object.keys(recapMap).map(k => recapMap[k]).sort((a, b) => b.total - a.total);
-    const filtered = q ? allRecap.filter(rc => rc.nama.toLowerCase().includes(q) || Object.keys(rc.rooms).some(r => r.toLowerCase().includes(q))) : allRecap;
+    const allRecap = Object.keys(groups).map(k => groups[k]).sort((a, b) => b.total - a.total);
+    const filtered = q ? allRecap.filter(rc => (rc.nama + ' ' + rc.merek).toLowerCase().includes(q) || Object.keys(rc.rooms).some(r => r.toLowerCase().includes(q))) : allRecap;
     const totalPages = Math.max(1, Math.ceil(filtered.length / RECAP_PER_PAGE));
     if (_recapPage > totalPages) _recapPage = totalPages;
     const start = (_recapPage - 1) * RECAP_PER_PAGE;
@@ -133,17 +185,26 @@ window.Views = window.Views || {};
 
     gridEl.innerHTML = slice.length ? slice.map(rc => {
       const rKeys = Object.keys(rc.rooms);
-      const shownRooms = rKeys.slice(0, 3).map(r => esc(r) + ' (' + rc.rooms[r] + ')').join(', ');
+      const shownRooms = rKeys.slice(0, 3).map(r => esc(r) + ' (' + rc.rooms[r].unit + ')').join(', ');
       const extraRooms = rKeys.length > 3 ? ` <strong style="color:var(--navy);">+${rKeys.length - 3} ruang</strong>` : '';
-      const allRoomsTitle = rKeys.map(r => r + ' (' + rc.rooms[r] + ')').join(', ');
+      const allRoomsTitle = rKeys.map(r => r + ' (' + rc.rooms[r].unit + ')').join(', ');
+      const thumb = rc.foto
+        ? `<img src="${esc(rc.foto)}" alt="${esc(rc.nama)}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;"/>`
+        : `<div title="Belum ada foto" style="width:44px;height:44px;border-radius:8px;background:var(--bg-surface);border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;color:var(--text-muted);flex-shrink:0;">${icon('camera')}</div>`;
       return `
-        <div onclick="Views.openRecapDetailModal('${esc(rc.nama)}')" title="Klik untuk melihat rincian semua ruangan" style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:10px;padding:10px 12px;cursor:pointer;transition:border-color .15s;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-            <strong style="font-size:13.5px;line-height:1.3;">${esc(rc.nama)}</strong>
-            <span class="pill pill-info tabular" style="font-size:11px;flex-shrink:0;">${rc.total} Unit</span>
+        <div onclick="Views.openRecapDetailModal('${esc(rc.key)}')" title="Klik untuk melihat rincian semua ruangan" style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:10px;padding:10px 12px;cursor:pointer;transition:border-color .15s;display:flex;gap:10px;align-items:flex-start;">
+          ${thumb}
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+              <div style="min-width:0;">
+                <strong style="font-size:13.5px;line-height:1.3;display:block;">${esc(rc.nama)}</strong>
+                ${rc.merek ? `<small style="display:block;color:var(--navy);font-weight:700;">${esc(rc.merek)}</small>` : ''}
+              </div>
+              <span class="pill pill-info tabular" style="font-size:11px;flex-shrink:0;">${rc.total} Unit</span>
+            </div>
+            <small style="display:block;color:var(--text-muted);margin-top:2px;">Baik: ${rc.baik} • Rusak: ${rc.rusak}</small>
+            <small title="${esc(allRoomsTitle)}" style="display:block;color:var(--text-secondary);margin-top:4px;font-size:11px;line-height:1.35;">Lokasi: ${shownRooms}${extraRooms} <span style="color:var(--warn-text);font-weight:700;">(Klik detail)</span></small>
           </div>
-          <small style="display:block;color:var(--text-muted);margin-top:2px;">Baik: ${rc.baik} • Rusak: ${rc.rusak}</small>
-          <small title="${esc(allRoomsTitle)}" style="display:block;color:var(--text-secondary);margin-top:4px;font-size:11px;line-height:1.35;">Lokasi: ${shownRooms}${extraRooms} <span style="color:var(--warn-text);font-weight:700;">(Klik detail)</span></small>
         </div>
       `;
     }).join('') : '<div style="grid-column:1/-1;padding:12px;color:var(--text-muted);font-size:13px;">Tidak ada jenis barang yang cocok.</div>';
@@ -155,44 +216,34 @@ window.Views = window.Views || {};
     }
   };
 
-  window.Views.openRecapDetailModal = function (namaBarang) {
-    const key = String(namaBarang || '').trim().toLowerCase();
-    const items = (Store.data.inventaris || []).filter(a => String(a.nama || '').trim().toLowerCase() === key);
-    if (!items.length) return;
-    const roomMap = {};
-    let totalUnit = 0, totalNilai = 0;
-    items.forEach(function (a) {
-      const rm = String(a.lokasi || '-').trim();
-      const q = Math.max(1, Number(a.jumlah || 1));
-      const val = Number(a.harga || 0) * q;
-      totalUnit += q;
-      totalNilai += val;
-      if (!roomMap[rm]) roomMap[rm] = { ruang: rm, unit: 0, baik: 0, rusak: 0, nilai: 0, kodes: [] };
-      roomMap[rm].unit += q;
-      if (a.kondisi === 'Baik') roomMap[rm].baik += q;
-      else roomMap[rm].rusak += q;
-      roomMap[rm].nilai += val;
-      roomMap[rm].kodes.push(a.kode_aset);
-    });
-    const roomRows = Object.keys(roomMap).map(k => roomMap[k]).sort((a, b) => b.unit - a.unit);
-    const displayNama = items[0].nama || namaBarang;
-    const sharedPhoto = (items.find(x => x.foto_url) || {}).foto_url || '';
+  window.Views.openRecapDetailModal = function (groupKey) {
+    const groups = buildAssetGroups();
+    let g = groups[groupKey];
+    if (!g) {
+      const nk = normKey(groupKey);
+      g = Object.keys(groups).map(k => groups[k]).find(x => x.key.split('|')[0] === nk);
+    }
+    if (!g) return;
+    const roomRows = Object.keys(g.rooms).map(k => Object.assign({ ruang: k }, g.rooms[k])).sort((a, b) => b.unit - a.unit);
+    const displayNama = g.nama + (g.merek ? ' — ' + g.merek : '');
+    const sharedPhoto = g.foto;
+    const gk = esc(g.key);
     App.openModal('Rincian Sebaran Ruangan — ' + displayNama, `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:var(--bg-subtle);margin-bottom:12px;flex-wrap:wrap;">
-        <div><strong>Total: ${totalUnit} Unit</strong> (${roomRows.length} ruangan)</div>
-        <div style="color:var(--warn-text);font-weight:700;">Total Nilai: ${rp(totalNilai)}</div>
+        <div><strong>Total: ${g.total} Unit</strong> (${roomRows.length} ruangan)</div>
+        <div style="color:var(--warn-text);font-weight:700;">Total Nilai: ${rp(g.nilai)}</div>
       </div>
       <div style="display:block;width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:10px;margin-bottom:12px;background:var(--bg-surface);">
         <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:10px;">
-          ${sharedPhoto ? `<img id="recapSharedImg" src="${esc(sharedPhoto)}" alt="${esc(displayNama)}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;"/>` : `<div id="recapSharedPlaceholder" style="width:56px;height:56px;border-radius:8px;background:var(--bg-subtle);display:flex;align-items:center;justify-content:center;color:var(--text-muted);flex-shrink:0;">${icon('box')}</div>`}
+          ${sharedPhoto ? `<img id="recapSharedImg" src="${esc(sharedPhoto)}" alt="${esc(displayNama)}" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0;"/>` : `<div id="recapSharedPlaceholder" style="width:72px;height:72px;border-radius:8px;background:var(--bg-subtle);display:flex;align-items:center;justify-content:center;color:var(--text-muted);flex-shrink:0;">${icon('box')}</div>`}
           <div style="min-width:0;flex:1;">
-            <strong style="font-size:13.5px;display:block;line-height:1.35;">Foto Resmi Barang (Sinkron Semua Ruangan)</strong>
-            <small style="color:var(--text-muted);display:block;margin-top:3px;line-height:1.45;">Sekali unggah, seluruh <b>${esc(displayNama)}</b> di semua ruangan memakai foto ini &amp; tampil saat QR discan.</small>
+            <strong style="font-size:13.5px;display:block;line-height:1.35;">Foto Resmi Barang (Sinkron ${roomRows.length} Ruangan)</strong>
+            <small style="color:var(--text-muted);display:block;margin-top:3px;line-height:1.45;">Sekali foto, seluruh <b>${esc(displayNama)}</b> (${g.total} unit di ${roomRows.length} ruangan) memakai foto ini &amp; tampil saat QR discan.</small>
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;width:100%;">
-          <input type="file" id="recapPhotoFile" accept="image/*" style="display:none;" onchange="Views.onSharedAsetPhotoFile(this, '${esc(displayNama)}')"/>
-          <input type="file" id="recapPhotoCam" accept="image/*" capture="environment" style="display:none;" onchange="Views.onSharedAsetPhotoFile(this, '${esc(displayNama)}')"/>
+          <input type="file" id="recapPhotoFile" accept="image/*" style="display:none;" onchange="Views.onSharedAsetPhotoFile(this, '${gk}')"/>
+          <input type="file" id="recapPhotoCam" accept="image/*" capture="environment" style="display:none;" onchange="Views.onSharedAsetPhotoFile(this, '${gk}')"/>
           <button type="button" class="btn btn-outline btn-xs" style="flex:1;min-width:120px;justify-content:center;" onclick="document.getElementById('recapPhotoFile').click()">${icon('upload')} Upload Gambar</button>
           <button type="button" class="btn btn-navy btn-xs" style="flex:1;min-width:120px;justify-content:center;" onclick="document.getElementById('recapPhotoCam').click()">${icon('camera')} Input Kamera</button>
         </div>
@@ -203,7 +254,7 @@ window.Views = window.Views || {};
           <tbody>
             ${roomRows.map(r => `
               <tr>
-                <td><strong>${esc(r.ruang)}</strong></td>
+                <td><strong>${esc(r.ruang)}</strong>${r.labels.length ? `<small style="display:block;color:var(--text-muted);">${esc(r.labels.slice(0, 4).join(', '))}${r.labels.length > 4 ? ' +' + (r.labels.length - 4) : ''}</small>` : ''}</td>
                 <td class="tabular"><span class="pill pill-info">${r.unit} Unit</span></td>
                 <td><span style="color:var(--ok-text,#15803D);">${r.baik} Baik</span>${r.rusak ? ` • <span style="color:var(--err-text,#B42318);">${r.rusak} Rusak</span>` : ''}</td>
                 <td class="tabular">${rp(r.nilai)}</td>
@@ -215,40 +266,47 @@ window.Views = window.Views || {};
       </div>
     `, `
       <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
-      <button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal();var s=document.getElementById('asetSearch');if(s){s.value='${esc(displayNama)}';Views.renderAsetRows(true);s.scrollIntoView({behavior:'smooth'});}">Filter di Daftar Aset</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal();var s=document.getElementById('asetSearch');if(s){s.value='${esc(g.nama)}';Views.renderAsetRows(true);s.scrollIntoView({behavior:'smooth'});}">Filter di Daftar Aset</button>
     `);
   };
 
-  window.Views.onSharedAsetPhotoFile = function (inp, namaBarang) {
+  window.Views.onSharedAsetPhotoFile = function (inp, groupKey) {
     const file = inp && inp.files && inp.files[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) return App.toast('Ukuran gambar maksimal 5 MB.', 'err');
+    const g0 = buildAssetGroups()[groupKey];
+    if (!g0) return;
+    const kodes = g0.items.map(a => a.kode_aset).filter(Boolean);
+    const kodeSet = {};
+    kodes.forEach(k => { kodeSet[k] = true; });
+    const applyPhoto = function (url) {
+      Store.mutate(function (s) {
+        (s.inventaris || []).forEach(function (a) { if (kodeSet[a.kode_aset]) a.foto_url = url; });
+        (s.fasilitas || []).forEach(function (r) {
+          if (String(r.jenis || '').toLowerCase() !== 'ruangan') return;
+          let changed = false;
+          const units = getAcUnits(r);
+          units.forEach(function (u) { if (u.kode_aset && kodeSet[u.kode_aset]) { u.foto_url = url; changed = true; } });
+          if (changed) r.ac_units = units;
+        });
+      });
+    };
     const reader = new FileReader();
     reader.onload = async function () {
       const dataUrl = String(reader.result || '');
-      const key = String(namaBarang || '').trim().toLowerCase();
-      Store.mutate(function (s) {
-        (s.inventaris || []).forEach(function (a) {
-          if (String(a.nama || '').trim().toLowerCase() === key) a.foto_url = dataUrl;
-        });
-      });
-      App.toast('Foto untuk semua "' + namaBarang + '" disimpan! Mengunggah ke Drive...', 'ok');
-      Views.openRecapDetailModal(namaBarang);
+      applyPhoto(dataUrl);
+      App.toast('Foto untuk ' + kodes.length + ' entri aset disimpan! Mengunggah ke Drive...', 'ok');
+      Views.openRecapDetailModal(groupKey);
       App.rerenderActive();
       try {
         const res = await API.call('aset.setPhotoByName', {
-          nama: namaBarang,
+          nama: g0.nama,
+          kodes: kodes,
           fileBase64: dataUrl,
-          fileName: 'aset-' + key.replace(/[^a-z0-9]/g, '_') + '.jpg',
+          fileName: 'aset-' + groupKey.replace(/[^a-z0-9]/g, '_') + '.jpg',
           fileMime: file.type || 'image/jpeg'
         }, { silent: true });
-        if (res && res.success && res.data && res.data.foto_url) {
-          Store.mutate(function (s) {
-            (s.inventaris || []).forEach(function (a) {
-              if (String(a.nama || '').trim().toLowerCase() === key) a.foto_url = res.data.foto_url;
-            });
-          });
-        }
+        if (res && res.success && res.data && res.data.foto_url) applyPhoto(res.data.foto_url);
       } catch (e) {}
     };
     reader.readAsDataURL(file);
@@ -837,6 +895,9 @@ window.Views = window.Views || {};
     const pjList = getSavedPjNames();
     const retRoomEsc = returnRoomName ? esc(returnRoomName) : '';
     let historiPindah = [];
+    const acUnitForEdit = buildAcUnitMap()[a.kode_aset];
+    const effLabel = String(a.label || (acUnitForEdit && acUnitForEdit.label) || '');
+    const effMerek = String(a.merek || (acUnitForEdit && acUnitForEdit.merk) || '');
     try { historiPindah = typeof a.histori_pindah === 'string' ? JSON.parse(a.histori_pindah || '[]') : (Array.isArray(a.histori_pindah) ? a.histori_pindah : []); } catch (_) { historiPindah = []; }
     if (!Array.isArray(historiPindah)) historiPindah = [];
     App.openModal((returnRoomName ? 'Pindah / Edit Aset — ' : 'Edit Aset — ') + a.kode_aset, `
@@ -844,6 +905,10 @@ window.Views = window.Views || {};
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Nama Barang * <small style="color:var(--text-muted);font-weight:400;">(Otomatis HURUF BESAR)</small></label><input class="input" id="edAsNama" required value="${esc(String(a.nama || '').toUpperCase())}" style="text-transform:uppercase;" /></div>
           <div class="form-group"><label class="form-label">Kategori *</label><select class="select" id="edAsKat">${katOpts.map(k => `<option ${a.kategori === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Label / Penamaan Unit <small style="color:var(--text-muted);font-weight:400;">(mis: AC 1)</small></label><input class="input" id="edAsLabel" value="${esc(effLabel)}" placeholder="Contoh: AC 1" /></div>
+          <div class="form-group"><label class="form-label">Merek / Tipe <small style="color:var(--text-muted);font-weight:400;">(otomatis dikelompokkan)</small></label><input class="input" id="edAsMerek" list="sarprasMerekList" autocomplete="off" value="${esc(effMerek)}" placeholder="Contoh: Midea 1 PK" /><datalist id="sarprasMerekList">${Views.getMerekOptions().map(m => `<option value="${esc(m)}"></option>`).join('')}</datalist></div>
         </div>
         <div class="grid grid-2">
           <div class="form-group">
@@ -910,7 +975,9 @@ window.Views = window.Views || {};
       jumlah: Math.max(1, Number(document.getElementById('edAsQty').value || 1)),
       harga: Number(document.getElementById('edAsHarga').value || 0),
       penanggung_jawab: pjVal,
-      histori_pindah: histPindah
+      histori_pindah: histPindah,
+      label: (document.getElementById('edAsLabel')?.value || '').trim(),
+      merek: Views.canonMerek(document.getElementById('edAsMerek')?.value || '')
     };
     if (tahunVal) patch.tahun = Number(tahunVal);
     Store.mutate(function (s) {
@@ -920,6 +987,25 @@ window.Views = window.Views || {};
     App.closeModal();
     App.rerenderActive();
     App.toast('Aset ' + kode + ' diperbarui.', 'ok');
+    // Sinkron label & merek ke unit AC yang tertaut kode aset ini
+    const acChanged = [];
+    Store.mutate(function (s) {
+      (s.fasilitas || []).forEach(function (r) {
+        if (String(r.jenis || '').toLowerCase() !== 'ruangan') return;
+        const units = getAcUnits(r);
+        let ch = false;
+        units.forEach(function (u) {
+          if (String(u.kode_aset || '') !== String(kode)) return;
+          if (patch.label) u.label = patch.label;
+          if (patch.merek) u.merk = patch.merek;
+          ch = true;
+        });
+        if (ch) { r.ac_units = units; acChanged.push({ id: r.id, ac_units: units }); }
+      });
+    });
+    if (API.isLive && Store.token) {
+      acChanged.forEach(function (c) { API.call('ac.saveUnits', c).catch(function () {}); });
+    }
     if (returnRoomName) {
       setTimeout(function () { Views.openRoomItemsModal(returnRoomName); }, 60);
     }
@@ -1329,7 +1415,7 @@ window.Views = window.Views || {};
         ` : ''}
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Nama Barang *</label><input class="input" id="asNama" required value="${esc(ai.nama || '')}" placeholder="Contoh: Kursi Kuliah / Kamera Sony" oninput="Views.autoDetectAsetCategory(this.value)"/></div>
-          <div class="form-group"><label class="form-label">Merk / Tipe / No. Seri (Opsional)</label><input class="input" id="asSeri" value="${esc(ai.merk_seri || '')}" placeholder="Contoh: Chitose / Sony ILCE-6000"/></div>
+          <div class="form-group"><label class="form-label">Merek / Tipe (Opsional)</label><input class="input" id="asSeri" list="asMerekList" autocomplete="off" value="${esc(ai.merk_seri || '')}" placeholder="Contoh: Midea 1 PK / Sony ILCE-6000"/><datalist id="asMerekList">${Views.getMerekOptions().map(m => `<option value="${esc(m)}"></option>`).join('')}</datalist></div>
         </div>
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Kategori *</label><select class="select" id="asKat">${katOpts.map(k => `<option ${ai.kategori === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
@@ -1876,6 +1962,8 @@ window.Views = window.Views || {};
       jumlah: Math.max(1, Number(document.getElementById('asQty')?.value || 1)),
       harga: Number(document.getElementById('asHarga').value || 0),
       penanggung_jawab: (function () { const v = document.getElementById('asPj').value.trim(); rememberPjName(v); return v; })(),
+      merek: Views.canonMerek(seri),
+      label: '',
       foto_url: fotoData,
       catatan: [seri ? 'Seri: ' + seri : '', sumber ? 'Sumber: ' + sumber : ''].filter(Boolean).join(' | '),
       qr_aktif: true
