@@ -1573,6 +1573,35 @@ window.Views = window.Views || {};
     return _selectedRoomToolsState.slice();
   };
 
+  function getAcOpenReportCount(roomName, acId) {
+    const rmName = String(roomName || '').trim().toLowerCase();
+    const room = (Store.data.fasilitas || []).find(f => String(f.jenis || '').toLowerCase() === 'ruangan' && String(f.nama || '').trim().toLowerCase() === rmName);
+    if (!room) return 0;
+    let units = [];
+    try { units = typeof room.ac_units === 'string' ? JSON.parse(room.ac_units || '[]') : (Array.isArray(room.ac_units) ? room.ac_units : []); } catch (_) { units = []; }
+    units = Array.isArray(units) ? units.filter(u => u && !u.__no_ac) : [];
+    if (!units.length) return 0;
+    const tgt = acId ? units.find(u => String(u.id) === String(acId)) : units[0];
+    if (!tgt || !Array.isArray(tgt.histori)) return 0;
+    return tgt.histori.filter(h => h && h.jenis === 'Laporan Kendala' && (h.status === 'Dilaporkan' || h.status === 'Diproses')).length;
+  }
+
+  Views.updateAcReportLimitBadge = function () {
+    const badge = document.getElementById('tkAcReportLimitAlert');
+    if (!badge) return;
+    const rmName = document.getElementById('tkLokasiManual')?.value || '';
+    const acId = document.getElementById('tkAcUnitId')?.value || '';
+    if (!rmName || rmName === '__LAIN__') { badge.innerHTML = ''; return; }
+    const cnt = getAcOpenReportCount(rmName, acId);
+    if (cnt >= 3) {
+      badge.innerHTML = `<div style="margin-top:8px;background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);padding:8px 12px;border-radius:8px;border:1px solid #fca5a5;font-size:12px;font-weight:600;">⛔ Kendala pada unit AC ini sudah dilaporkan oleh <strong>3 orang</strong> dan sedang dalam proses penanganan teknisi. Laporan baru ditutup sementara hingga selesai ditangani.</div>`;
+    } else if (cnt > 0) {
+      badge.innerHTML = `<div style="margin-top:8px;background:var(--warn-bg,#fef9c3);color:var(--warn-text,#854d0e);padding:7px 12px;border-radius:8px;border:1px solid #fde047;font-size:12px;font-weight:600;">ℹ️ Sudah ada <strong>${cnt}/3</strong> laporan kendala aktif untuk unit AC ini yang sedang diproses.</div>`;
+    } else {
+      badge.innerHTML = '';
+    }
+  };
+
   Views.onKerusakanFieldChange = function () {
     const wrap = document.getElementById('tkAcDetailWrap');
     if (!wrap) return;
@@ -1586,27 +1615,32 @@ window.Views = window.Views || {};
     let units = [];
     if (room) {
       try { units = typeof room.ac_units === 'string' ? JSON.parse(room.ac_units || '[]') : (Array.isArray(room.ac_units) ? room.ac_units : []); } catch (_) { units = []; }
+      units = Array.isArray(units) ? units.filter(u => u && !u.__no_ac) : [];
     }
     wrap.innerHTML = `
-      <div class="grid grid-2" style="background:rgba(14,165,233,0.06);border:1px solid rgba(14,165,233,0.25);padding:10px 12px;border-radius:10px;">
-        <div class="form-group" style="margin-bottom:4px;">
-          <label class="form-label">Unit AC di Ruangan</label>
-          <select class="select" id="tkAcUnitId">
-            ${units.length ? units.map(u => `<option value="${esc(u.id)}">❄️ ${esc(u.label)}${u.merk ? ' (' + esc(u.merk) + ')' : ''} — ${esc(u.kondisi || 'Normal')}</option>`).join('') : '<option value="">❄️ AC Ruangan (Otomatis terdata ke Pantauan AC)</option>'}
-          </select>
+      <div style="background:rgba(14,165,233,0.06);border:1px solid rgba(14,165,233,0.25);padding:10px 12px;border-radius:10px;">
+        <div class="grid grid-2">
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Unit AC di Ruangan</label>
+            <select class="select" id="tkAcUnitId" onchange="Views.updateAcReportLimitBadge()">
+              ${units.length ? units.map(u => `<option value="${esc(u.id)}">❄️ ${esc(u.label)}${u.merk ? ' (' + esc(u.merk) + ')' : ''} — ${esc(u.kondisi || 'Normal')}</option>`).join('') : '<option value="">❄️ AC Ruangan (Otomatis terdata ke Pantauan AC)</option>'}
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label">Jenis Keluhan AC *</label>
+            <select class="select" id="tkExtra3" data-label="Keluhan AC">
+              <option value="Tidak Dingin / Kurang Dingin">Tidak Dingin / Kurang Dingin</option>
+              <option value="Bocor / Netes Air">Bocor / Netes Air</option>
+              <option value="Mati Total / Tidak Menyala">Mati Total / Tidak Menyala</option>
+              <option value="Berisik / Bau Tidak Sedap">Berisik / Bau Tidak Sedap</option>
+              <option value="Remote / Lainnya">Remote / Lainnya</option>
+            </select>
+          </div>
         </div>
-        <div class="form-group" style="margin-bottom:4px;">
-          <label class="form-label">Jenis Keluhan AC *</label>
-          <select class="select" id="tkExtra3" data-label="Keluhan AC">
-            <option value="Tidak Dingin / Kurang Dingin">Tidak Dingin / Kurang Dingin</option>
-            <option value="Bocor / Netes Air">Bocor / Netes Air</option>
-            <option value="Mati Total / Tidak Menyala">Mati Total / Tidak Menyala</option>
-            <option value="Berisik / Bau Tidak Sedap">Berisik / Bau Tidak Sedap</option>
-            <option value="Remote / Lainnya">Remote / Lainnya</option>
-          </select>
-        </div>
+        <div id="tkAcReportLimitAlert"></div>
       </div>
     `;
+    Views.updateAcReportLimitBadge();
   };
 
   Views.liveCheckBarang = function () {
@@ -1741,6 +1775,16 @@ window.Views = window.Views || {};
         }
         if (info.remaining < bQty) {
           return App.toast('Stok "' + bNama + '" tidak mencukupi pada ' + tgl + ' (tersisa ' + info.remaining + ' dari ' + info.total + ' unit).', 'err');
+        }
+      }
+    }
+
+    if (jenis === 'Laporan Kerusakan') {
+      const katRusakPre = document.getElementById('tkExtra1')?.value || '';
+      if (katRusakPre === 'AC / Pendingin Ruangan' && lokasiManual && lokasiManual !== '-') {
+        const acIdPre = document.getElementById('tkAcUnitId')?.value || '';
+        if (getAcOpenReportCount(lokasiManual, acIdPre) >= 3) {
+          return App.toast('Kendala pada unit AC ini sudah dilaporkan oleh 3 orang dan masih diproses teknisi. Silakan tunggu hingga selesai ditangani.', 'err');
         }
       }
     }
