@@ -3069,7 +3069,8 @@ window.Views = window.Views || {};
                     ` : `
                       <div class="form-group">
                         <label class="form-label">No. WhatsApp Aktif ${lockHp ? icon('lock') : '*'}</label>
-                        <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profHp" required value="${esc(u.hp || '')}" ${lockHp ? roStyle : ''} placeholder="081234567890"/>
+                        <input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="profHp" required value="${esc(u.hp || '')}" ${lockHp ? roStyle : ''} placeholder="Contoh: 081234567890"/>
+                        <small style="display:block;margin-top:5px;color:var(--warn-text,#B45309);font-size:11.5px;font-weight:600;line-height:1.4;">⚠️ Pastikan nomor HP benar &amp; aktif di WhatsApp (awalan 08...) agar dapat menerima pesan WA otomatis perihal informasi layanan.</small>
                       </div>
                     `}
                   </div>
