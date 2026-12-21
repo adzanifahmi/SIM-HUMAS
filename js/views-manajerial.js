@@ -2633,6 +2633,7 @@ window.Views = window.Views || {};
           <button type="button" class="tab-btn ${_adminTab === 'secrets' ? 'active' : ''}" onclick="Views.setAdminTab('secrets')">${icon('lock')} Rahasia Script Properties</button>
           <button type="button" class="tab-btn ${_adminTab === 'migrasi' ? 'active' : ''}" onclick="Views.setAdminTab('migrasi')">${icon('database')} Migrasi Database</button>
           <button type="button" class="tab-btn ${_adminTab === 'logs' ? 'active' : ''}" onclick="Views.setAdminTab('logs')">${icon('shield-check')} Log Aktivitas &amp; Performa</button>
+          <button type="button" class="tab-btn ${_adminTab === 'aset_master' ? 'active' : ''}" onclick="Views.setAdminTab('aset_master')">🏷️ Master Kode Aset &amp; Ruang</button>
         </div>
 
         ${_adminTab === 'users' ? (() => {
@@ -2779,8 +2780,7 @@ window.Views = window.Views || {};
               </div>
             ` : ''}
           </div>
-        ` : `
-          ${(() => {
+        ` : _adminTab === 'logs' ? (() => {
             if (API.isLive && !window.__admLogsLoaded) {
               window.__admLogsLoaded = true;
               setTimeout(function () { Views.refreshAdminLogs(true); }, 30);
@@ -2831,12 +2831,102 @@ window.Views = window.Views || {};
               </table>
             </div>
           </div>`;
+          })() : (() => {
+            const cats = (Views.getAssetCategories && Views.getAssetCategories()) || [];
+            const rooms = Store.sortRoomList((d.fasilitas || []).filter(f => String(f.jenis || '').toLowerCase() === 'ruangan'));
+            return `
+            <div class="card mb-20">
+              <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
+                <div>
+                  <h2 class="sec-title">🏷️ Master Format Kode Aset: <code>IAIHM/INV/[KODE_RUANG]/[KAT]/[URUT]</code></h2>
+                  <small style="color:var(--text-muted);">Atur singkatan kategori dan singkatan ruangan. Saat aset dipindah ruang, kode QR tetap sama &amp; histori perpindahan tercatat.</small>
+                </div>
+                <button type="button" class="btn btn-gold btn-sm" onclick="Views.bulkRegenerateAssetCodes()">${icon('refresh')} Generate Ulang Semua Kode Aset</button>
+              </div>
+              <form onsubmit="Views.addAssetCategoryMaster(event)" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;padding:10px 12px;background:var(--bg-subtle);border-radius:10px;">
+                <input class="input" id="admCatNama" required placeholder="Tambah Kategori Baru (mis: Perlengkapan Lab)" oninput="var c=document.getElementById('admCatKode');if(c&&Views.autoGenerateCatCode)c.value=Views.autoGenerateCatCode(this.value);" style="flex:1.5;min-width:200px;height:36px;"/>
+                <input class="input" id="admCatKode" required placeholder="Kode (otomatis)" maxlength="5" style="width:110px;height:36px;text-transform:uppercase;"/>
+                <button type="submit" class="btn btn-navy btn-sm">+ Tambah Kategori</button>
+              </form>
+              <div class="grid grid-3" style="gap:8px;">
+                ${cats.map((c, idx) => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--border-light);border-radius:8px;background:var(--bg-surface);">
+                    <div><strong style="font-size:13px;">${esc(c.nama)}</strong> <span class="pill pill-info" style="font-size:10.5px;margin-left:4px;">${esc(c.kode)}</span></div>
+                    ${cats.length > 1 ? `<button type="button" class="adm-btn-danger" style="padding:2px 6px;font-size:10px;" onclick="Views.deleteAssetCategoryMaster(${idx})">×</button>` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+            <div class="card">
+              <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
+                <div>
+                  <h2 class="sec-title">🏢 Master Kode Singkatan Ruangan (${rooms.length} Ruang)</h2>
+                  <small style="color:var(--text-muted);">Singkatan ruangan di-generate otomatis dan dapat disesuaikan di sini.</small>
+                </div>
+                <button type="button" class="btn btn-gold btn-sm" onclick="Views.saveRoomCodesMaster()">Simpan Semua Kode Ruang</button>
+              </div>
+              <div data-lenis-prevent style="max-height:360px;overflow-y:auto;">
+                <div class="grid grid-3" style="gap:8px;">
+                  ${rooms.map(r => {
+                    const rc = r.kode_ruang || (Views.autoGenerateRoomCode ? Views.autoGenerateRoomCode(r.nama) : 'RM');
+                    return `
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border-light);border-radius:8px;background:var(--bg-subtle);">
+                        <small style="font-weight:700;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.nama)}</small>
+                        <input class="input" data-room-code-id="${esc(r.id)}" value="${esc(rc)}" maxlength="8" style="width:82px;height:30px;padding:0 6px;font-size:12px;font-weight:700;text-transform:uppercase;text-align:center;"/>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+            `;
           })()}
-        `}
       </div>
     `;
   };
 
+  window.Views.addAssetCategoryMaster = function (e) {
+    e.preventDefault();
+    const nama = document.getElementById('admCatNama').value.trim();
+    const kode = document.getElementById('admCatKode').value.trim().toUpperCase() || Views.autoGenerateCatCode(nama);
+    if (!nama) return;
+    const cats = Views.getAssetCategories();
+    if (cats.some(c => c.nama.toLowerCase() === nama.toLowerCase())) return App.toast('Kategori sudah ada.', 'warn');
+    cats.push({ nama: nama, kode: kode });
+    const json = JSON.stringify(cats);
+    Store.mutate(s => { if (!s.settings) s.settings = {}; s.settings.ASET_CATEGORIES_JSON = json; });
+    App.rerenderActive();
+    App.toast('Kategori "' + nama + '" (' + kode + ') ditambahkan.', 'ok');
+    if (API.isLive && Store.token) API.call('admin.savePublicSettings', { ASET_CATEGORIES_JSON: json }).catch(function () {});
+  };
+  window.Views.deleteAssetCategoryMaster = function (idx) {
+    const cats = Views.getAssetCategories();
+    if (cats.length <= 1) return;
+    cats.splice(idx, 1);
+    const json = JSON.stringify(cats);
+    Store.mutate(s => { if (!s.settings) s.settings = {}; s.settings.ASET_CATEGORIES_JSON = json; });
+    App.rerenderActive();
+    App.toast('Kategori dihapus.', 'ok');
+    if (API.isLive && Store.token) API.call('admin.savePublicSettings', { ASET_CATEGORIES_JSON: json }).catch(function () {});
+  };
+  window.Views.saveRoomCodesMaster = function () {
+    const updates = [];
+    document.querySelectorAll('[data-room-code-id]').forEach(inp => {
+      const id = inp.getAttribute('data-room-code-id');
+      const code = inp.value.trim().toUpperCase();
+      if (id && code) updates.push({ id: id, kode_ruang: code });
+    });
+    Store.mutate(s => {
+      updates.forEach(u => {
+        const r = (s.fasilitas || []).find(f => f.id === u.id);
+        if (r) r.kode_ruang = u.kode_ruang;
+      });
+    });
+    App.toast('Kode singkatan ' + updates.length + ' ruangan disimpan!', 'ok');
+    if (API.isLive && Store.token && updates.length) {
+      API.call('aset.bulkRegenerateCodes', { mappings: [], room_codes: updates }).catch(function () {});
+    }
+  };
   window.Views.refreshAdminLogs = async function (silent) {
     if (!API.isLive) return;
     try {

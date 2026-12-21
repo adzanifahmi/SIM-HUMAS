@@ -387,6 +387,7 @@ window.Views = window.Views || {};
                 <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;">
                   <button type="button" class="btn btn-gold btn-sm" onclick="Views.openQrScannerModal()">${icon('camera')} Pindai QR</button>
                   <button type="button" class="btn btn-navy btn-sm" onclick="Store.data.inventaris[0] ? Views.openAsetQR(Store.data.inventaris[0].kode_aset) : App.toast('Belum ada aset untuk dicetak QR-nya.','warn')">${icon('qr')} Lihat QR</button>
+                  ${(Store.role === 'Super Admin' || (Store.user && Store.user.darurat)) ? `<button type="button" class="btn btn-outline btn-sm" onclick="Views.bulkRegenerateAssetCodes()" title="Generate ulang semua kode aset ke format IAIHM/INV/RUANG/KAT/URUT">${icon('refresh')} Generate Ulang Kode</button>` : ''}
                 </div>
               </div>
             </div>
@@ -830,10 +831,14 @@ window.Views = window.Views || {};
   window.Views.openEditAsetModal = function (kode, returnRoomName) {
     const a = (Store.data.inventaris || []).find(x => x.kode_aset === kode);
     if (!a) return;
-    const katOpts = ['Elektronik & IT', 'Audio Visual', 'Pendingin Ruangan', 'Furnitur Kantor', 'Kendaraan & Operasional', 'Peralatan Lainnya'];
+    const katOpts = Views.getAssetCategories().map(c => c.nama);
+    if (a.kategori && katOpts.indexOf(a.kategori) === -1) katOpts.push(a.kategori);
     const ruangOpts = Store.sortRoomList((Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan'));
     const pjList = getSavedPjNames();
     const retRoomEsc = returnRoomName ? esc(returnRoomName) : '';
+    let historiPindah = [];
+    try { historiPindah = typeof a.histori_pindah === 'string' ? JSON.parse(a.histori_pindah || '[]') : (Array.isArray(a.histori_pindah) ? a.histori_pindah : []); } catch (_) { historiPindah = []; }
+    if (!Array.isArray(historiPindah)) historiPindah = [];
     App.openModal((returnRoomName ? 'Pindah / Edit Aset — ' : 'Edit Aset — ') + a.kode_aset, `
       <form id="frmEditAset" onsubmit="Views.saveEditAset(event, '${esc(a.kode_aset)}', '${retRoomEsc}')">
         <div class="grid grid-2">
@@ -864,6 +869,14 @@ window.Views = window.Views || {};
             <datalist id="sarprasPjList">${pjList.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
           </div>
         </div>
+        ${historiPindah.length ? `
+          <div style="border-top:1px solid var(--border-light);margin-top:10px;padding-top:10px;">
+            <strong style="font-size:12.5px;display:block;margin-bottom:6px;">📜 Histori Perpindahan Ruang (${historiPindah.length}) <small style="color:var(--text-muted);font-weight:400;">(Kode QR tetap sama)</small></strong>
+            <div style="max-height:130px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;">
+              ${historiPindah.map(hp => `<div style="font-size:11.5px;padding:6px 8px;border-radius:7px;background:var(--bg-subtle);border:1px solid var(--border-light);">📅 <strong>${esc(hp.tanggal)}</strong>: ${esc(hp.dari)} → <strong>${esc(hp.ke)}</strong> <small style="color:var(--text-muted);">(${esc(hp.oleh || '-')})</small></div>`).join('')}
+            </div>
+          </div>
+        ` : ''}
       </form>
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmEditAset').requestSubmit()">Simpan Perubahan</button>`);
   };
@@ -873,15 +886,31 @@ window.Views = window.Views || {};
     const tahunVal = document.getElementById('edAsTahun')?.value.trim() || '';
     const pjVal = document.getElementById('edAsPj').value.trim();
     rememberPjName(pjVal);
+    const newLok = document.getElementById('edAsLok').value.trim();
+    const curItem = (Store.data.inventaris || []).find(x => x.kode_aset === kode);
+    let histPindah = [];
+    if (curItem) {
+      try { histPindah = typeof curItem.histori_pindah === 'string' ? JSON.parse(curItem.histori_pindah || '[]') : (Array.isArray(curItem.histori_pindah) ? curItem.histori_pindah : []); } catch (_) { histPindah = []; }
+      if (!Array.isArray(histPindah)) histPindah = [];
+      if (curItem.lokasi && newLok && String(curItem.lokasi).trim().toLowerCase() !== newLok.toLowerCase()) {
+        histPindah.unshift({
+          tanggal: new Date().toISOString().slice(0, 10),
+          dari: curItem.lokasi,
+          ke: newLok,
+          oleh: (Store.user && Store.user.nama) || 'Petugas'
+        });
+      }
+    }
     const patch = {
       kode_aset: kode,
       nama: document.getElementById('edAsNama').value.trim().toUpperCase(),
       kategori: document.getElementById('edAsKat').value,
-      lokasi: document.getElementById('edAsLok').value.trim(),
+      lokasi: newLok,
       kondisi: document.getElementById('edAsKond').value,
       jumlah: Math.max(1, Number(document.getElementById('edAsQty').value || 1)),
       harga: Number(document.getElementById('edAsHarga').value || 0),
-      penanggung_jawab: pjVal
+      penanggung_jawab: pjVal,
+      histori_pindah: histPindah
     };
     if (tahunVal) patch.tahun = Number(tahunVal);
     Store.mutate(function (s) {
@@ -1288,7 +1317,7 @@ window.Views = window.Views || {};
   window.Views.openAddAsetModal = function (photoDataUrl, aiDraft) {
     const imgData = photoDataUrl || '';
     const ai = aiDraft || {};
-    const katOpts = ['Elektronik & IT', 'Audio Visual', 'Pendingin Ruangan', 'Furnitur Kantor', 'Kendaraan & Operasional', 'Peralatan Lainnya'];
+    const katOpts = Views.getAssetCategories().map(c => c.nama);
     App.openModal(imgData ? 'Tahap 2/2 — Profil Barang Inventaris' : 'Tambah Aset Inventaris Baru', `
       <form id="frmAset" onsubmit="Views.saveNewAset(event)">
         <input type="hidden" id="asFotoData" value="${esc(imgData)}" />
@@ -1356,17 +1385,167 @@ window.Views = window.Views || {};
     }
   };
 
-  function buildIaihmAsetCode(kategori, kondisi, lokasi, list) {
-    let maxSeq = (list || []).length;
-    (list || []).forEach(function (x) {
-      const m = String(x.kode_aset || '').match(/(\d{3,4})(?:-\d+)?$/);
-      if (m) maxSeq = Math.max(maxSeq, Number(m[1]));
-    });
-    const katCode = /elektronik|audio|pendingin/i.test(String(kategori || '')) ? '01' : '02';
-    const kondCode = /rusak berat/i.test(String(kondisi || '')) ? '04' : (/rusak/i.test(String(kondisi || '')) ? '03' : '02');
-    const rmClean = String(lokasi || 'UMUM').toUpperCase().replace(/^KELAS\s*/i, 'KLS').replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'UMUM';
-    return 'IAIHM/INV/' + katCode + '/' + kondCode + '/' + rmClean + '/' + String(maxSeq + 1).padStart(4, '0');
+  const DEFAULT_ASET_CATEGORIES = [
+    { nama: 'Elektronik & IT', kode: 'EL' },
+    { nama: 'Audio Visual', kode: 'AV' },
+    { nama: 'Pendingin Ruangan', kode: 'AC' },
+    { nama: 'Furnitur Kantor', kode: 'FR' },
+    { nama: 'Kendaraan & Operasional', kode: 'KD' },
+    { nama: 'Alat Kebersihan & Pertukangan', kode: 'KB' },
+    { nama: 'Perlengkapan Ibadah', kode: 'IB' },
+    { nama: 'Buku & Pustaka', kode: 'BK' },
+    { nama: 'Alat Kesehatan & P3K', kode: 'KS' },
+    { nama: 'Olahraga & Kesenian', kode: 'OR' },
+    { nama: 'Perlengkapan Kantor / ATK', kode: 'ATK' },
+    { nama: 'Peralatan Lainnya', kode: 'LN' }
+  ];
+  window.Views.DEFAULT_ASET_CATEGORIES = DEFAULT_ASET_CATEGORIES;
+
+  window.Views.getAssetCategories = function () {
+    const raw = Store.data && Store.data.settings && Store.data.settings.ASET_CATEGORIES_JSON;
+    if (raw) {
+      try {
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (Array.isArray(parsed) && parsed.length) return parsed;
+      } catch (_) {}
+    }
+    return DEFAULT_ASET_CATEGORIES.slice();
+  };
+
+  window.Views.autoGenerateCatCode = function (nama, existingCodes) {
+    const used = {};
+    (existingCodes || Views.getAssetCategories().map(c => c.kode)).forEach(c => { used[String(c || '').toUpperCase()] = true; });
+    const words = String(nama || '').toUpperCase().replace(/[^A-Z0-9\s]/g, ' ').trim().split(/\s+/).filter(w => w && !['DAN', 'ATAU', 'DI', 'KE'].includes(w));
+    let base = '';
+    if (words.length >= 2) base = words.map(w => w[0]).join('').slice(0, 3);
+    else if (words.length === 1) base = words[0].slice(0, 2);
+    if (!base) base = 'KT';
+    let cand = base;
+    let n = 2;
+    while (used[cand]) { cand = base.slice(0, 2) + n; n++; }
+    return cand;
+  };
+
+  window.Views.autoGenerateRoomCode = function (nama, existingCodes) {
+    const raw = String(nama || '').trim().toUpperCase();
+    const mKelas = raw.match(/^KELAS\s*(\d+[A-Z]?)$/i);
+    let cand = '';
+    if (mKelas) {
+      cand = 'K' + mKelas[1];
+    } else {
+      const alias = {
+        'AKADEMIK': 'AKD', 'AREA IAIHM': 'AREA', 'AUDITORIUM LT 2': 'AUD2', 'AUDITORIUM': 'AUD',
+        'DISTRIBUTION CENTER': 'DC', 'DOSEN': 'DSN', 'HUMAS': 'HMS', 'LP2M': 'LP2M',
+        'MEDIA': 'MED', 'MICROTEACHING': 'MCR', 'PERPUSTAKAAN': 'PERPUS', 'PUSKOM': 'PUSKOM',
+        'REKTOR': 'REK', 'RESEPSIONIS': 'RSP', 'TATA USAHA': 'TU', 'WAKIL REKTOR': 'WREK'
+      };
+      if (alias[raw]) cand = alias[raw];
+      else {
+        const words = raw.replace(/[^A-Z0-9\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
+        if (words.length >= 2) {
+          cand = words.map(w => (/^\d+$/.test(w) ? w : w[0])).join('').slice(0, 6);
+        } else if (words.length === 1) {
+          cand = words[0].slice(0, 5);
+        } else cand = 'UMUM';
+      }
+    }
+    if (!existingCodes) return cand;
+    const used = {};
+    existingCodes.forEach(c => { used[String(c || '').toUpperCase()] = true; });
+    let out = cand, idx = 2;
+    while (used[out]) { out = cand.slice(0, 4) + idx; idx++; }
+    return out;
+  };
+
+  window.Views.getRoomShortCode = function (roomName) {
+    const rmLow = String(roomName || '').trim().toLowerCase();
+    const r = (Store.data.fasilitas || []).find(f => String(f.jenis || '').toLowerCase() === 'ruangan' && String(f.nama || '').trim().toLowerCase() === rmLow);
+    if (r && r.kode_ruang) return String(r.kode_ruang).trim().toUpperCase();
+    return Views.autoGenerateRoomCode(roomName || 'UMUM');
+  };
+
+  function getCatShortCode(kategori) {
+    const cats = Views.getAssetCategories();
+    const kLow = String(kategori || '').trim().toLowerCase();
+    const hit = cats.find(c => String(c.nama || '').trim().toLowerCase() === kLow);
+    if (hit && hit.kode) return String(hit.kode).toUpperCase();
+    return Views.autoGenerateCatCode(kategori, []);
   }
+
+  function buildIaihmAsetCode(kategori, kondisi, lokasi, list) {
+    const rmCode = Views.getRoomShortCode(lokasi);
+    const catCode = getCatShortCode(kategori);
+    const prefix = 'IAIHM/INV/' + rmCode + '/';
+    let maxSeq = 0;
+    const usedSet = {};
+    (list || []).forEach(function (x) {
+      const k = String(x.kode_aset || '');
+      usedSet[k] = true;
+      if (k.indexOf(prefix) === 0) {
+        const m = k.match(/\/(\d{3,4})$/);
+        if (m) maxSeq = Math.max(maxSeq, Number(m[1]));
+      }
+    });
+    let seq = maxSeq + 1;
+    let cand = prefix + catCode + '/' + String(seq).padStart(3, '0');
+    while (usedSet[cand]) {
+      seq++;
+      cand = prefix + catCode + '/' + String(seq).padStart(3, '0');
+    }
+    return cand;
+  }
+  window.Views.buildIaihmAsetCode = buildIaihmAsetCode;
+
+  window.Views.bulkRegenerateAssetCodes = function () {
+    const inv = Store.data.inventaris || [];
+    if (!inv.length) return App.toast('Belum ada aset untuk digenerate ulang.', 'warn');
+    if (!confirm('Generate ulang SEMUA (' + inv.length + ') kode aset menjadi format baru IAIHM/INV/[KODE_RUANG]/[KAT]/[URUT]?\n\nPastikan label QR lama belum ditempel permanen karena kode aset akan diperbarui.')) return;
+    const usedRmCodes = [];
+    const roomCodesPayload = [];
+    Store.mutate(function (s) {
+      (s.fasilitas || []).forEach(function (r) {
+        if (String(r.jenis || '').toLowerCase() !== 'ruangan') return;
+        const rc = r.kode_ruang ? String(r.kode_ruang).toUpperCase() : Views.autoGenerateRoomCode(r.nama, usedRmCodes);
+        usedRmCodes.push(rc);
+        r.kode_ruang = rc;
+        roomCodesPayload.push({ id: r.id, kode_ruang: rc });
+      });
+      const tempBuilt = [];
+      const mappings = [];
+      (s.inventaris || []).forEach(function (a) {
+        const oldK = a.kode_aset;
+        const newK = buildIaihmAsetCode(a.kategori, a.kondisi, a.lokasi, tempBuilt);
+        tempBuilt.push({ kode_aset: newK });
+        if (oldK !== newK) {
+          mappings.push({ old_kode: oldK, new_kode: newK });
+          a.kode_aset = newK;
+        }
+      });
+      const mapObj = {};
+      mappings.forEach(m => { mapObj[m.old_kode] = m.new_kode; });
+      (s.fasilitas || []).forEach(function (r) {
+        if (String(r.jenis || '').toLowerCase() !== 'ruangan') return;
+        const units = getAcUnits(r);
+        let acChanged = false;
+        units.forEach(u => {
+          if (u.kode_aset && mapObj[u.kode_aset]) {
+            u.kode_aset = mapObj[u.kode_aset];
+            acChanged = true;
+          }
+        });
+        if (acChanged) r.ac_units = units;
+      });
+      window._lastBulkMappings = mappings;
+    });
+    const mappings = window._lastBulkMappings || [];
+    App.rerenderActive();
+    App.toast(mappings.length + ' kode aset berhasil digenerate ulang ke format baru!', 'ok');
+    if (API.isLive && Store.token) {
+      API.call('aset.bulkRegenerateCodes', { mappings: mappings, room_codes: roomCodesPayload }).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
+  };
 
   function detectKatFromName(nama, fallbackKat) {
     const t = String(nama || '').toLowerCase();
@@ -3711,6 +3890,7 @@ window.Views = window.Views || {};
       nama: document.getElementById('fasNama').value.trim().toUpperCase(),
       jenis: jenis,
       lokasi: [gdg, lnt].filter(Boolean).join(' • '),
+      kode_ruang: jenis === 'Ruangan' ? Views.autoGenerateRoomCode(document.getElementById('fasNama').value.trim()) : '',
       kapasitas: kapVal,
       jumlah_unit: kapVal,
       layak_pakai: kapVal,
@@ -3786,6 +3966,7 @@ window.Views = window.Views || {};
       nama: document.getElementById('edFasNama').value.trim().toUpperCase(),
       jenis: jenis,
       lokasi: [gdg, lnt].filter(Boolean).join(' • '),
+      kode_ruang: jenis === 'Ruangan' ? Views.autoGenerateRoomCode(document.getElementById('fasNama').value.trim()) : '',
       kapasitas: kap,
       jumlah_unit: kap,
       status: document.getElementById('edFasStatus').value,
