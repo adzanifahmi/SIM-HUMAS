@@ -351,7 +351,13 @@ window.Views = window.Views || {};
           ${canManagePen() ? `<button type="button" class="btn btn-navy btn-xs" onclick="Views.openPenempatanModal('${esc(g.key)}')">+ Keluarkan untuk Acara</button>` : ''}
         </div>
         ${act.length ? `<div style="display:flex;flex-direction:column;gap:6px;">${act.map(p => penRowHtml(p, g.key)).join('')}</div>` : ''}
-        ${hist.length ? `<div style="margin-top:8px;font-size:11.5px;color:var(--text-muted);"><strong>Riwayat terakhir:</strong>${hist.map(p => `<div>✅ ${esc(p.acara)} (${Number(p.jumlah || 0)} unit) — kembali ${esc(p.tgl_kembali || '-')}: ${Number(p.jumlah_kembali || 0)} kembali${Number(p.jumlah_rusak || 0) ? ', ' + Number(p.jumlah_rusak) + ' rusak' : ''}${Math.max(0, Number(p.jumlah || 0) - Number(p.jumlah_kembali || 0)) ? ', <b style="color:var(--err-text);">' + (Number(p.jumlah || 0) - Number(p.jumlah_kembali || 0)) + ' hilang/kurang</b>' : ''}</div>`).join('')}</div>` : ''}
+        ${hist.length ? `<div style="margin-top:8px;font-size:11.5px;color:var(--text-muted);display:flex;flex-direction:column;gap:4px;"><strong>Riwayat terakhir:</strong>${hist.map(p => {
+          const kurang = Math.max(0, Number(p.jumlah || 0) - Number(p.jumlah_kembali || 0));
+          return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 8px;border-radius:6px;background:var(--bg-subtle);">
+            <span>✅ ${esc(p.acara)} (${Number(p.jumlah || 0)} unit) — kembali ${esc(p.tgl_kembali || '-')}: ${Number(p.jumlah_kembali || 0)} kembali${Number(p.jumlah_rusak || 0) ? ', ' + Number(p.jumlah_rusak) + ' rusak' : ''}${kurang ? ', <b style="color:var(--err-text);">' + kurang + ' hilang/kurang</b>' : ''}</span>
+            ${canManagePen() ? `<span style="display:inline-flex;gap:4px;flex-shrink:0;"><button type="button" class="btn btn-outline btn-xs" style="padding:2px 7px;font-size:10.5px;" onclick="Views.openReturnPenempatanModal('${esc(p.id)}','${esc(g.key)}')">✏️ ${kurang ? 'Ubah / Susulan' : 'Edit'}</button><button type="button" class="btn btn-danger-outline btn-xs" style="padding:2px 6px;font-size:10.5px;" title="Hapus riwayat" onclick="Views.deletePenempatan('${esc(p.id)}','${esc(g.key)}')">×</button></span>` : ''}
+          </div>`;
+        }).join('')}</div>` : ''}
       </div>`;
   }
 
@@ -415,20 +421,38 @@ window.Views = window.Views || {};
   window.Views.openReturnPenempatanModal = function (id, groupKey) {
     const p = (Store.data.penempatan || []).find(x => String(x.id) === String(id));
     if (!p) return;
-    App.openModal('Cek Kembali — ' + p.nama + (p.merek ? ' ' + p.merek : ''), `
+    const isEdit = String(p.status) === 'Selesai';
+    const defJml = isEdit ? Number(p.jumlah_kembali ?? p.jumlah ?? 0) : Number(p.jumlah || 0);
+    const defRusak = isEdit ? Number(p.jumlah_rusak || 0) : '';
+    const defTgl = (isEdit && p.tgl_kembali) ? String(p.tgl_kembali).slice(0, 10) : todayIsoStr();
+    const defCat = isEdit ? String(p.catatan_kembali || '') : '';
+    App.openModal((isEdit ? 'Ubah Cek Kembali — ' : 'Cek Kembali — ') + p.nama + (p.merek ? ' ' + p.merek : ''), `
       <form id="frmReturnPen" onsubmit="Views.saveReturnPenempatan(event,'${esc(id)}','${esc(groupKey || '')}')">
         <div style="padding:9px 12px;border-radius:9px;background:var(--bg-subtle);margin-bottom:10px;font-size:12.5px;">
           <strong>${esc(p.acara)}</strong> • ${esc(p.tujuan)}<br/>Dikeluarkan: <strong>${Number(p.jumlah || 0)} unit</strong> pada ${esc(p.tgl_keluar)}
         </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Jumlah Kembali *</label><input type="number" class="input" id="rtJml" min="0" max="${Number(p.jumlah || 0)}" required value="${Number(p.jumlah || 0)}"/></div>
-          <div class="form-group"><label class="form-label">Dari yang Kembali, Berapa Rusak?</label><input type="number" class="input" id="rtRusak" min="0" placeholder="0"/></div>
+          <div class="form-group"><label class="form-label">Jumlah Kembali *</label><input type="number" class="input" id="rtJml" min="0" max="${Number(p.jumlah || 0)}" required value="${defJml}"/></div>
+          <div class="form-group"><label class="form-label">Dari yang Kembali, Berapa Rusak?</label><input type="number" class="input" id="rtRusak" min="0" value="${defRusak}" placeholder="0"/></div>
         </div>
-        <div class="form-group"><label class="form-label">Tanggal Kembali</label><input type="date" class="input" id="rtTgl" value="${todayIsoStr()}"/></div>
-        <div class="form-group"><label class="form-label">Catatan Pengecekan</label><input class="input" id="rtCatatan" placeholder="Contoh: 2 kursi patah kaki"/></div>
+        <div class="form-group"><label class="form-label">Tanggal Kembali</label><input type="date" class="input" id="rtTgl" value="${esc(defTgl)}"/></div>
+        <div class="form-group"><label class="form-label">Catatan Pengecekan</label><input class="input" id="rtCatatan" value="${esc(defCat)}" placeholder="Contoh: 2 kursi patah kaki"/></div>
         <small style="color:var(--text-muted);">Jumlah kembali yang kurang dari jumlah keluar otomatis tercatat sebagai hilang/kurang.</small>
       </form>
-    `, `<button type="button" class="btn btn-outline btn-sm" onclick="${groupKey ? `Views.openRecapDetailModal('${esc(groupKey)}')` : 'App.closeModal()'}">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmReturnPen').requestSubmit()">Selesai Dicek</button>`);
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="${groupKey ? `Views.openRecapDetailModal('${esc(groupKey)}')` : 'App.closeModal()'}">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmReturnPen').requestSubmit()">${isEdit ? 'Simpan Perubahan' : 'Selesai Dicek'}</button>`);
+  };
+
+  window.Views.deletePenempatan = function (id, groupKey) {
+    if (!confirm('Hapus catatan riwayat penempatan ini?')) return;
+    Store.mutate(function (s) {
+      s.penempatan = (s.penempatan || []).filter(x => String(x.id) !== String(id));
+    });
+    App.rerenderActive();
+    App.toast('Catatan penempatan dihapus.', 'ok');
+    if (groupKey) Views.openRecapDetailModal(groupKey);
+    if (API.isLive && Store.token) {
+      API.call('penempatan.delete', { id: id }).catch(function (err) { if (err && err.message) App.toast(err.message, 'err'); });
+    }
   };
 
   window.Views.saveReturnPenempatan = function (e, id, groupKey) {
