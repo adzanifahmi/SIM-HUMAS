@@ -870,6 +870,21 @@
     }
 
     checkIdleLogout();
+    if (!window.__numLeadingZeroFix) {
+      window.__numLeadingZeroFix = true;
+      document.addEventListener('focusin', function (ev) {
+        const el = ev.target;
+        if (el && el.tagName === 'INPUT' && el.type === 'number' && el.value === '0') {
+          el.value = '';
+        }
+      });
+      document.addEventListener('input', function (ev) {
+        const el = ev.target;
+        if (el && el.tagName === 'INPUT' && el.type === 'number' && /^0+\d/.test(el.value)) {
+          el.value = el.value.replace(/^0+(?=\d)/, '');
+        }
+      });
+    }
     ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove', 'click'].forEach(function (evName) {
       window.addEventListener(evName, function () { recordActivity(false); }, { passive: true });
     });

@@ -3398,13 +3398,13 @@ window.Views = window.Views || {};
           </div>
           <div class="form-group">
             <label class="form-label">Harga Satuan (Rp) *</label>
-            <input type="number" min="0" class="input" id="prHargaSatuan" required value="${defHSat}" oninput="Views.recalcProcTotal()" />
+            <input type="number" min="0" class="input" id="prHargaSatuan" required value="${defHSat ? defHSat : ''}" placeholder="0" oninput="Views.recalcProcTotal()" />
           </div>
         </div>
         <div class="grid grid-2">
           <div class="form-group">
             <label class="form-label">Biaya Lain-lain (Rp) <small style="color:var(--text-muted);font-weight:400;">(Ongkir/Pajak/Jasa)</small></label>
-            <input type="number" min="0" class="input" id="prBiayaLain" value="${defBiayaLain}" oninput="Views.recalcProcTotal()" />
+            <input type="number" min="0" class="input" id="prBiayaLain" value="${defBiayaLain ? defBiayaLain : ''}" placeholder="0" oninput="Views.recalcProcTotal()" />
           </div>
           <div class="form-group">
             <label class="form-label">Vendor Rekomendasi</label>
