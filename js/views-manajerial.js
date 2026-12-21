@@ -2505,7 +2505,7 @@ window.Views = window.Views || {};
     return Object.prototype.hasOwnProperty.call(map, r) ? map[r] : 8;
   }
 
-  window.Views.admin = function () {
+  function getUsrDirectoryData() {
     const d = Store.data;
     const uniqueUsers = (function () {
       const map = {};
@@ -2541,6 +2541,75 @@ window.Views = window.Views || {};
       }
       return out;
     })();
+    return { uniqueUsers, usrFiltered, usrTotalPages, usrPageList, usrPageNums };
+  }
+
+  function renderUsrDirectoryBodyHtml(ud) {
+    const { usrFiltered, usrTotalPages, usrPageList, usrPageNums } = ud || getUsrDirectoryData();
+    return `
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>NAMA, NIM/NIP &amp; EMAIL</th>
+              <th>NO. WA</th>
+              <th>STATUS</th>
+              <th>PERAN</th>
+              <th>UNIT / PRODI</th>
+              <th>IDENTITAS &amp; AKSES</th>
+              <th>AKSI</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${usrPageList.map(u => {
+              const isAktif = u.status_aktif !== false && String(u.status_aktif) !== 'false';
+              const handle = u.nim_nip || u.id || '-';
+              const aksesLabel = u.peran === 'Super Admin' ? 'Super Admin (Penuh)' : (u.izinkan_hapus ? 'Admin + Hapus Akun' : 'Akses Standar');
+              return `
+              <tr data-user-row data-role="${esc(u.peran || '')}" data-search="${esc(((u.nama || '') + ' ' + handle + ' ' + (u.email || '') + ' ' + (u.hp || '') + ' ' + (u.unit || '') + ' ' + (u.peran || '')).toLowerCase())}">
+                <td>
+                  <div><strong>${esc(u.nama)}</strong><span class="adm-handle-pill">@${esc(handle)}</span></div>
+                  <small style="display:block;color:var(--text-muted);margin-top:2px;">${esc(u.email)}</small>
+                </td>
+                <td class="tabular">${esc(u.hp || '-')}</td>
+                <td><span class="pill ${isAktif ? 'pill-green' : 'pill-warn'}">${isAktif ? 'Aktif' : (u.peran === 'Dosen & Tendik' ? 'Menunggu Verifikasi' : 'Nonaktif')}</span></td>
+                <td>${esc(u.peran)}</td>
+                <td>${esc(u.unit || '-')}</td>
+                <td>
+                  <div style="font-size:12.5px;">${esc(u.keanggotaan || 'Civitas Aktif')}</div>
+                  <span class="adm-sub-badge">${esc(aksesLabel)}</span>
+                </td>
+                <td>
+                  <div class="adm-act-col">
+                    ${!isAktif ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.verifyUserAccount('${esc(u.id)}')">✓ Verifikasi</button>` : ''}
+                    <button type="button" class="btn btn-outline btn-xs" onclick="Views.openEditUserModal('${esc(u.id)}')">Detail / Edit</button>
+                    <button type="button" class="adm-btn-danger" onclick="Views.deleteUser('${esc(u.id)}')">${icon('trash')} Hapus</button>
+                  </div>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${!usrPageList.length ? '<div style="text-align:center;padding:24px;color:var(--text-muted);">Tidak ada pengguna yang cocok.</div>' : ''}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;">
+        <small style="color:var(--text-muted);">Menampilkan ${usrFiltered.length ? ((_usrF.page - 1) * USR_PAGE_SIZE + 1) : 0}–${Math.min(_usrF.page * USR_PAGE_SIZE, usrFiltered.length)} dari ${usrFiltered.length} pengguna</small>
+        ${usrTotalPages > 1 ? `
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="btn btn-outline btn-xs" ${_usrF.page <= 1 ? 'disabled' : ''} onclick="Views.setUserPage(${_usrF.page - 1})">‹</button>
+          ${usrPageNums.map(p => p === '...'
+            ? '<span style="color:var(--text-muted);padding:0 4px;">…</span>'
+            : `<button type="button" class="btn ${p === _usrF.page ? 'btn-navy' : 'btn-outline'} btn-xs" onclick="Views.setUserPage(${p})">${p}</button>`).join('')}
+          <button type="button" class="btn btn-outline btn-xs" ${_usrF.page >= usrTotalPages ? 'disabled' : ''} onclick="Views.setUserPage(${_usrF.page + 1})">›</button>
+        </div>` : ''}
+      </div>
+    `;
+  }
+
+  window.Views.admin = function () {
+    const d = Store.data;
+    const ud = getUsrDirectoryData();
+    const { uniqueUsers, usrFiltered } = ud;
     return `
       <div class="container">
         <div class="page-header">
@@ -2615,62 +2684,7 @@ window.Views = window.Views || {};
                 }).join('')}
               </select>
             </div>
-            <div class="table-wrap">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>NAMA, NIM/NIP &amp; EMAIL</th>
-                    <th>NO. WA</th>
-                    <th>STATUS</th>
-                    <th>PERAN</th>
-                    <th>UNIT / PRODI</th>
-                    <th>IDENTITAS &amp; AKSES</th>
-                    <th>AKSI</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${usrPageList.map(u => {
-                    const isAktif = u.status_aktif !== false && String(u.status_aktif) !== 'false';
-                    const handle = u.nim_nip || u.id || '-';
-                    const aksesLabel = u.peran === 'Super Admin' ? 'Super Admin (Penuh)' : (u.izinkan_hapus ? 'Admin + Hapus Akun' : 'Akses Standar');
-                    return `
-                    <tr data-user-row data-role="${esc(u.peran || '')}" data-search="${esc(((u.nama || '') + ' ' + handle + ' ' + (u.email || '') + ' ' + (u.hp || '') + ' ' + (u.unit || '') + ' ' + (u.peran || '')).toLowerCase())}">
-                      <td>
-                        <div><strong>${esc(u.nama)}</strong><span class="adm-handle-pill">@${esc(handle)}</span></div>
-                        <small style="display:block;color:var(--text-muted);margin-top:2px;">${esc(u.email)}</small>
-                      </td>
-                      <td class="tabular">${esc(u.hp || '-')}</td>
-                      <td><span class="pill ${isAktif ? 'pill-green' : 'pill-warn'}">${isAktif ? 'Aktif' : (u.peran === 'Dosen & Tendik' ? 'Menunggu Verifikasi' : 'Nonaktif')}</span></td>
-                      <td>${esc(u.peran)}</td>
-                      <td>${esc(u.unit || '-')}</td>
-                      <td>
-                        <div style="font-size:12.5px;">${esc(u.keanggotaan || 'Civitas Aktif')}</div>
-                        <span class="adm-sub-badge">${esc(aksesLabel)}</span>
-                      </td>
-                      <td>
-                        <div class="adm-act-col">
-                          ${!isAktif ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.verifyUserAccount('${esc(u.id)}')">✓ Verifikasi</button>` : ''}
-                          <button type="button" class="btn btn-outline btn-xs" onclick="Views.openEditUserModal('${esc(u.id)}')">Detail / Edit</button>
-                          <button type="button" class="adm-btn-danger" onclick="Views.deleteUser('${esc(u.id)}')">${icon('trash')} Hapus</button>
-                        </div>
-                      </td>
-                    </tr>`;
-                  }).join('')}
-                </tbody>
-              </table>
-            </div>
-            ${!usrPageList.length ? '<div style="text-align:center;padding:24px;color:var(--text-muted);">Tidak ada pengguna yang cocok.</div>' : ''}
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;">
-              <small style="color:var(--text-muted);">Menampilkan ${usrFiltered.length ? ((_usrF.page - 1) * USR_PAGE_SIZE + 1) : 0}–${Math.min(_usrF.page * USR_PAGE_SIZE, usrFiltered.length)} dari ${usrFiltered.length} pengguna</small>
-              ${usrTotalPages > 1 ? `
-              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                <button type="button" class="btn btn-outline btn-xs" ${_usrF.page <= 1 ? 'disabled' : ''} onclick="Views.setUserPage(${_usrF.page - 1})">‹</button>
-                ${usrPageNums.map(p => p === '...'
-                  ? '<span style="color:var(--text-muted);padding:0 4px;">…</span>'
-                  : `<button type="button" class="btn ${p === _usrF.page ? 'btn-navy' : 'btn-outline'} btn-xs" onclick="Views.setUserPage(${p})">${p}</button>`).join('')}
-                <button type="button" class="btn btn-outline btn-xs" ${_usrF.page >= usrTotalPages ? 'disabled' : ''} onclick="Views.setUserPage(${_usrF.page + 1})">›</button>
-              </div>` : ''}
-            </div>
+            <div id="usrDirectoryBody">${renderUsrDirectoryBodyHtml(ud)}</div>
           </div>`;
         })() : _adminTab === 'masukan' ? (() => {
           const list = (d.masukan || []).slice().reverse();
@@ -3163,14 +3177,23 @@ window.Views = window.Views || {};
       if (err && err.message) App.toast(err.message, 'err');
     });
   };
+  function updateUsrDirectoryPartial() {
+    const bodyEl = document.getElementById('usrDirectoryBody');
+    if (!bodyEl) return false;
+    const ud = getUsrDirectoryData();
+    bodyEl.innerHTML = renderUsrDirectoryBodyHtml(ud);
+    const cntEl = document.getElementById('usrCountLabel');
+    if (cntEl) cntEl.textContent = String(ud.usrFiltered.length);
+    return true;
+  }
   window.Views.filterUserDirectory = function () {
     _usrF.q = (document.getElementById('usrSearch') && document.getElementById('usrSearch').value || '').trim();
     _usrF.role = (document.getElementById('usrRoleFilter') && document.getElementById('usrRoleFilter').value) || '';
     _usrF.page = 1;
-    App.rerenderActive();
+    if (!updateUsrDirectoryPartial()) App.rerenderActive();
   };
   window.Views.setUserPage = function (p) {
     _usrF.page = Math.max(1, Number(p) || 1);
-    App.rerenderActive();
+    if (!updateUsrDirectoryPartial()) App.rerenderActive();
   };
 })();

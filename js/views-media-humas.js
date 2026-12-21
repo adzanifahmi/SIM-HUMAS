@@ -1298,19 +1298,14 @@
     });
   }
 
-  window.Views['media-kalender'] = function () {
-    uppercaseExistingContentsIfNeeded();
-    const d = md();
-    const s = mSet();
+  function renderCalBodyHtml() {
     const visible = calFiltered();
     const unscheduled = visible.filter(c => !c.date);
     const today = todayIso();
-
     const firstDay = new Date(_calY, _calM, 1);
     const monthLabel = firstDay.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
     const startOffset = (firstDay.getDay() + 6) % 7; // Senin = 0
     const startCell = new Date(_calY, _calM, 1 - startOffset);
-
     const cells = [];
     for (let i = 0; i < 42; i++) {
       const dt = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i);
@@ -1318,6 +1313,99 @@
       const items = visible.filter(c => c.date === iso);
       cells.push({ dt, iso, inMonth: dt.getMonth() === _calM, isToday: iso === today, items });
     }
+    return `
+      <!-- Tray Belum Dijadwalkan -->
+      <div class="pv-tray" ondragover="event.preventDefault();this.classList.add('is-drop')" ondragleave="this.classList.remove('is-drop')" ondrop="Views.dropContentOnDate(event, '')">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:13px;">Belum Dijadwalkan (${unscheduled.length})</strong>
+          <small style="color:var(--text-muted);">Tarik ke tanggal di bawah atau klik untuk mengatur jadwal</small>
+        </div>
+        <div class="pv-tray-items">
+          ${unscheduled.map(c => `
+            <div class="pv-chip" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${esc(c.id)}')" onclick="Views.openContentModal('${esc(c.id)}')" style="border-left-color:${esc(campColor(c.campaignId))};">
+              <span class="pv-chip-title">${esc(c.title)}</span>
+              <span class="pv-chip-meta"><span>${esc(c.platform)} • ${esc(c.type)}</span><span>${esc(STATUS_LABELS[c.status] || 'Draft')}</span></span>
+            </div>
+          `).join('') || '<small style="color:var(--text-muted);">Semua konten yang sesuai filter sudah terjadwal.</small>'}
+        </div>
+      </div>
+
+      ${_calView === 'calendar' ? `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button type="button" class="btn btn-outline btn-xs" onclick="Views.shiftCalMonth(-1)">◀</button>
+              <strong style="font-size:17px;min-width:160px;text-align:center;text-transform:capitalize;">${esc(monthLabel)}</strong>
+              <button type="button" class="btn btn-outline btn-xs" onclick="Views.shiftCalMonth(1)">▶</button>
+              <button type="button" class="btn btn-navy btn-xs" onclick="Views.goCalToday()">Hari Ini</button>
+            </div>
+            <small style="color:var(--text-muted);">Total tampil: <strong>${visible.length}</strong> konten</small>
+          </div>
+
+          <div class="pv-cal-grid pv-cal-desktop">
+            ${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(h => `<div class="pv-cal-dow">${h}</div>`).join('')}
+            ${cells.map(cell => `
+              <div class="pv-cal-cell ${cell.inMonth ? '' : 'is-out'} ${cell.isToday ? 'is-today' : ''}"
+                   ondragover="event.preventDefault();this.classList.add('is-drop')"
+                   ondragleave="this.classList.remove('is-drop')"
+                   ondrop="Views.dropContentOnDate(event, '${cell.iso}')">
+                <div class="pv-cal-day">
+                  <span>${cell.dt.getDate()}</span>
+                  <button type="button" class="pv-cal-add" title="Tambah konten pada ${cell.iso}" onclick="Views.openContentModal('', '${cell.iso}')">+</button>
+                </div>
+                ${cell.items.map(c => `
+                  <div class="pv-chip" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${esc(c.id)}')" onclick="Views.openContentModal('${esc(c.id)}')" style="border-left-color:${esc(campColor(c.campaignId))};">
+                    <span class="pv-chip-title">${esc(c.title)}</span>
+                    <span class="pv-chip-meta"><span>${esc(c.time || '')} ${esc(c.platform)}</span><span>${esc(STATUS_LABELS[c.status] || '')}</span></span>
+                  </div>
+                `).join('')}
+              </div>
+            `).join('')}
+          </div>
+
+          <!-- Mobile Agenda -->
+          <div class="pv-cal-mobile">
+            ${cells.filter(c => c.inMonth && c.items.length).map(cell => `
+              <div style="padding:10px;border:1px solid var(--border-light);border-radius:8px;">
+                <strong style="font-size:13px;display:block;margin-bottom:6px;">${cell.iso}</strong>
+                ${cell.items.map(c => `
+                  <div class="pv-chip" style="margin-bottom:4px;border-left-color:${esc(campColor(c.campaignId))};" onclick="Views.openContentModal('${esc(c.id)}')">
+                    <span class="pv-chip-title">${esc(c.title)}</span>
+                    <span class="pv-chip-meta"><span>${esc(c.platform)} • ${esc(c.time)}</span><span>${esc(STATUS_LABELS[c.status] || '')}</span></span>
+                  </div>
+                `).join('')}
+              </div>
+            `).join('') || '<div style="text-align:center;padding:20px;color:var(--text-muted);">Belum ada jadwal di bulan ini.</div>'}
+          </div>
+        </div>
+      ` : `
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Tanggal</th><th>Judul Konten</th><th>Akun &amp; Platform</th><th>Pillar</th><th>Status</th><th>PIC</th><th>Reach / ER</th></tr></thead>
+            <tbody>
+              ${visible.map(c => `
+                <tr style="cursor:pointer;" onclick="Views.openContentModal('${esc(c.id)}')">
+                  <td class="tabular">${esc(c.date || 'Belum diatur')}<small style="display:block;color:var(--text-muted);">${esc(c.time || '')}</small></td>
+                  <td><strong>${esc(c.title)}</strong><small style="display:block;color:var(--text-muted);">${esc(campName(c.campaignId))}</small></td>
+                  <td>${esc(c.account)}<small style="display:block;color:var(--text-muted);">${esc(c.platform)} • ${esc(c.type)}</small></td>
+                  <td><small>${esc(c.pillar || '-')}</small></td>
+                  <td>${statusBadgeHtml(c.status)}${c.status === 'published' ? `<div style="margin-top:4px;">${renderPublishCheckButtons(c, '')}</div>` : ''}</td>
+                  <td>${esc(c.pic || '-')}</td>
+                  <td class="tabular">${fmtNum(c.reach)} <small style="color:var(--ok-text);">(${erOf(c).toFixed(2)}%)</small></td>
+                </tr>
+              `).join('') || '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted);">Tidak ada konten yang cocok.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `}
+    `;
+  }
+
+  window.Views['media-kalender'] = function () {
+    uppercaseExistingContentsIfNeeded();
+    const d = md();
+    const s = mSet();
+    const visible = calFiltered();
 
     return `
       <div class="container">
@@ -1361,99 +1449,26 @@
           <button type="button" class="btn btn-outline btn-xs" onclick="Views.resetCalFilter()">Reset</button>
           <div class="tab-bar" style="margin-left:auto;">
             <button type="button" class="tab-btn ${_calView === 'calendar' ? 'active' : ''}" onclick="Views.setCalView('calendar')">Kalender</button>
-            <button type="button" class="tab-btn ${_calView === 'list' ? 'active' : ''}" onclick="Views.setCalView('list')">Daftar (${visible.length})</button>
+            <button type="button" id="calDaftarTabBtn" class="tab-btn ${_calView === 'list' ? 'active' : ''}" onclick="Views.setCalView('list')">Daftar (${visible.length})</button>
           </div>
         </div>
 
-        <!-- Tray Belum Dijadwalkan -->
-        <div class="pv-tray" ondragover="event.preventDefault();this.classList.add('is-drop')" ondragleave="this.classList.remove('is-drop')" ondrop="Views.dropContentOnDate(event, '')">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="font-size:13px;">Belum Dijadwalkan (${unscheduled.length})</strong>
-            <small style="color:var(--text-muted);">Tarik ke tanggal di bawah atau klik untuk mengatur jadwal</small>
-          </div>
-          <div class="pv-tray-items">
-            ${unscheduled.map(c => `
-              <div class="pv-chip" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${esc(c.id)}')" onclick="Views.openContentModal('${esc(c.id)}')" style="border-left-color:${esc(campColor(c.campaignId))};">
-                <span class="pv-chip-title">${esc(c.title)}</span>
-                <span class="pv-chip-meta"><span>${esc(c.platform)} • ${esc(c.type)}</span><span>${esc(STATUS_LABELS[c.status] || 'Draft')}</span></span>
-              </div>
-            `).join('') || '<small style="color:var(--text-muted);">Semua konten yang sesuai filter sudah terjadwal.</small>'}
-          </div>
-        </div>
-
-        ${_calView === 'calendar' ? `
-          <div class="card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
-              <div style="display:flex;align-items:center;gap:8px;">
-                <button type="button" class="btn btn-outline btn-xs" onclick="Views.shiftCalMonth(-1)">◀</button>
-                <strong style="font-size:17px;min-width:160px;text-align:center;text-transform:capitalize;">${esc(monthLabel)}</strong>
-                <button type="button" class="btn btn-outline btn-xs" onclick="Views.shiftCalMonth(1)">▶</button>
-                <button type="button" class="btn btn-navy btn-xs" onclick="Views.goCalToday()">Hari Ini</button>
-              </div>
-              <small style="color:var(--text-muted);">Total tampil: <strong>${visible.length}</strong> konten</small>
-            </div>
-
-            <div class="pv-cal-grid pv-cal-desktop">
-              ${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(h => `<div class="pv-cal-dow">${h}</div>`).join('')}
-              ${cells.map(cell => `
-                <div class="pv-cal-cell ${cell.inMonth ? '' : 'is-out'} ${cell.isToday ? 'is-today' : ''}"
-                     ondragover="event.preventDefault();this.classList.add('is-drop')"
-                     ondragleave="this.classList.remove('is-drop')"
-                     ondrop="Views.dropContentOnDate(event, '${cell.iso}')">
-                  <div class="pv-cal-day">
-                    <span>${cell.dt.getDate()}</span>
-                    <button type="button" class="pv-cal-add" title="Tambah konten pada ${cell.iso}" onclick="Views.openContentModal('', '${cell.iso}')">+</button>
-                  </div>
-                  ${cell.items.map(c => `
-                    <div class="pv-chip" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${esc(c.id)}')" onclick="Views.openContentModal('${esc(c.id)}')" style="border-left-color:${esc(campColor(c.campaignId))};">
-                      <span class="pv-chip-title">${esc(c.title)}</span>
-                      <span class="pv-chip-meta"><span>${esc(c.time || '')} ${esc(c.platform)}</span><span>${esc(STATUS_LABELS[c.status] || '')}</span></span>
-                    </div>
-                  `).join('')}
-                </div>
-              `).join('')}
-            </div>
-
-            <!-- Mobile Agenda -->
-            <div class="pv-cal-mobile">
-              ${cells.filter(c => c.inMonth && c.items.length).map(cell => `
-                <div style="padding:10px;border:1px solid var(--border-light);border-radius:8px;">
-                  <strong style="font-size:13px;display:block;margin-bottom:6px;">${cell.iso}</strong>
-                  ${cell.items.map(c => `
-                    <div class="pv-chip" style="margin-bottom:4px;border-left-color:${esc(campColor(c.campaignId))};" onclick="Views.openContentModal('${esc(c.id)}')">
-                      <span class="pv-chip-title">${esc(c.title)}</span>
-                      <span class="pv-chip-meta"><span>${esc(c.platform)} • ${esc(c.time)}</span><span>${esc(STATUS_LABELS[c.status] || '')}</span></span>
-                    </div>
-                  `).join('')}
-                </div>
-              `).join('') || '<div style="text-align:center;padding:20px;color:var(--text-muted);">Belum ada jadwal di bulan ini.</div>'}
-            </div>
-          </div>
-        ` : `
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>Tanggal</th><th>Judul Konten</th><th>Akun &amp; Platform</th><th>Pillar</th><th>Status</th><th>PIC</th><th>Reach / ER</th></tr></thead>
-              <tbody>
-                ${visible.map(c => `
-                  <tr style="cursor:pointer;" onclick="Views.openContentModal('${esc(c.id)}')">
-                    <td class="tabular">${esc(c.date || 'Belum diatur')}<small style="display:block;color:var(--text-muted);">${esc(c.time || '')}</small></td>
-                    <td><strong>${esc(c.title)}</strong><small style="display:block;color:var(--text-muted);">${esc(campName(c.campaignId))}</small></td>
-                    <td>${esc(c.account)}<small style="display:block;color:var(--text-muted);">${esc(c.platform)} • ${esc(c.type)}</small></td>
-                    <td><small>${esc(c.pillar || '-')}</small></td>
-                    <td>${statusBadgeHtml(c.status)}${c.status === 'published' ? `<div style="margin-top:4px;">${renderPublishCheckButtons(c, '')}</div>` : ''}</td>
-                    <td>${esc(c.pic || '-')}</td>
-                    <td class="tabular">${fmtNum(c.reach)} <small style="color:var(--ok-text);">(${erOf(c).toFixed(2)}%)</small></td>
-                  </tr>
-                `).join('') || '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted);">Tidak ada konten yang cocok.</td></tr>'}
-              </tbody>
-            </table>
-          </div>
-        `}
+        <div id="calBodyContainer">${renderCalBodyHtml()}</div>
       </div>
     `;
   };
 
-  window.Views.setCalFilter = function (k, v) { _calF[k] = v; App.rerenderActive(); };
+  window.Views.setCalFilter = function (k, v) {
+    _calF[k] = v;
+    const bodyEl = document.getElementById('calBodyContainer');
+    if (bodyEl) {
+      bodyEl.innerHTML = renderCalBodyHtml();
+      const tabBtn = document.getElementById('calDaftarTabBtn');
+      if (tabBtn) tabBtn.textContent = 'Daftar (' + calFiltered().length + ')';
+      return;
+    }
+    App.rerenderActive();
+  };
   window.Views.resetCalFilter = function () { _calF = { q: '', acc: '', st: '', plat: '', camp: '', pil: '' }; App.rerenderActive(); };
   window.Views.setCalView = function (v) { _calView = v; App.rerenderActive(); };
   window.Views.shiftCalMonth = function (d) { _calM += d; if (_calM < 0) { _calM = 11; _calY--; } if (_calM > 11) { _calM = 0; _calY++; } App.rerenderActive(); };
@@ -1922,11 +1937,21 @@
       `;
     } else if (_tkTool === 'kamus') {
       const q = _tkKamusQ.toLowerCase();
-      const filtered = KAMUS_KONTEN.filter(it => {
-        if (_tkKamusCat !== 'Semua' && it.cat !== _tkKamusCat) return false;
-        if (q && !(it.term + ' ' + it.def).toLowerCase().includes(q)) return false;
-        return true;
-      });
+      const renderKamusRows = function () {
+        const q = String(_tkKamusQ || '').trim().toLowerCase();
+        const filtered = KAMUS_KONTEN.filter(it => {
+          if (_tkKamusCat !== 'Semua' && it.cat !== _tkKamusCat) return false;
+          if (q && !(it.term + ' ' + it.def).toLowerCase().includes(q)) return false;
+          return true;
+        });
+        return filtered.map(it => `
+          <div class="kamus-row">
+            <strong style="font-size:13.5px;color:var(--text-primary);">${esc(it.term)}</strong>
+            <span style="font-size:13.5px;color:var(--text-secondary);line-height:1.5;">${esc(it.def)}</span>
+          </div>
+        `).join('') || '<div style="padding:24px;text-align:center;color:var(--text-muted);">Istilah tidak ditemukan.</div>';
+      };
+      window._renderKamusRows = renderKamusRows;
       bodyHtml = `
         <div class="card">
           <h2 class="sec-title mb-4">Kamus Konten</h2>
@@ -1939,13 +1964,8 @@
               `).join('')}
             </div>
           </div>
-          <div style="display:flex;flex-direction:column;">
-            ${filtered.map(it => `
-              <div class="kamus-row">
-                <strong style="font-size:13.5px;color:var(--text-primary);">${esc(it.term)}</strong>
-                <span style="font-size:13.5px;color:var(--text-secondary);line-height:1.5;">${esc(it.def)}</span>
-              </div>
-            `).join('') || '<div style="padding:24px;text-align:center;color:var(--text-muted);">Istilah tidak ditemukan.</div>'}
+          <div id="kamusListContainer" style="display:flex;flex-direction:column;">
+            ${renderKamusRows()}
           </div>
         </div>
       `;
@@ -1964,7 +1984,15 @@
   window.Views.setToolkitAccount = function (acc) { _tkAcc = acc; App.rerenderActive(); };
   window.Views.openToolkitTool = function (tool) { _tkTool = tool || ''; App.rerenderActive(); };
   window.Views.setKamusCat = function (cat) { _tkKamusCat = cat; App.rerenderActive(); };
-  window.Views.setKamusQuery = function (q) { _tkKamusQ = q; App.rerenderActive(); };
+  window.Views.setKamusQuery = function (q) {
+    _tkKamusQ = q;
+    const el = document.getElementById('kamusListContainer');
+    if (el && typeof window._renderKamusRows === 'function') {
+      el.innerHTML = window._renderKamusRows();
+      return;
+    }
+    App.rerenderActive();
+  };
   window.Views.copyToolkitOut = function (key) {
     const txt = _tkAiOut[key] || '';
     if (!txt) return;
@@ -2211,15 +2239,104 @@
   let _campView = 'gallery';
   let _campF = { q: '', st: '', plat: '' };
 
-  window.Views['media-campaign'] = function () {
+  function renderCampBodyHtml() {
     const d = md();
-    const s = mSet();
     const list = (d.campaigns || []).filter(c => {
       if (_campF.q && !((c.name || '') + ' ' + (c.brand || '') + ' ' + (c.client || '')).toLowerCase().includes(_campF.q.toLowerCase())) return false;
       if (_campF.st && c.status !== _campF.st) return false;
       if (_campF.plat && !(c.platforms || []).includes(_campF.plat)) return false;
       return true;
     });
+    if (_campView !== 'gallery') {
+      return `
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Campaign</th><th>Brand / Klien</th><th>Periode</th><th>Target</th><th>Budget</th><th>Status</th></tr></thead>
+            <tbody>
+              ${list.map(c => `
+                <tr style="cursor:pointer;" onclick="Views.openCampaignModal('${esc(c.id)}')">
+                  <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(c.color)};margin-right:6px;"></span><strong>${esc(c.name)}</strong></td>
+                  <td>${esc(c.brand)}<small style="display:block;color:var(--text-muted);">${esc(c.client)}</small></td>
+                  <td class="tabular">${esc(c.start)} — ${esc(c.end)}</td>
+                  <td class="tabular">${c.target} konten</td>
+                  <td class="tabular">${fmtRp(c.budget)}</td>
+                  <td><span class="pill pill-navy">${esc(CAMP_STATUS_LABELS[c.status] || c.status)}</span></td>
+                </tr>
+              `).join('') || '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">Belum ada campaign yang cocok.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+    return `
+      <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">${list.length} campaign</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:16px;">
+        ${list.map(c => {
+          const items = (d.contents || []).filter(k => k.campaignId === c.id);
+          const pub = items.filter(k => k.status === 'published').length;
+          const pct = Math.min(100, Math.round((pub / Math.max(1, c.target)) * 100));
+          const fmtDt = function (iso) {
+            if (!iso) return '-';
+            const dt = new Date(iso + 'T00:00:00');
+            return isNaN(dt.getTime()) ? iso : dt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+          };
+          const stLabel = CAMP_STATUS_LABELS[c.status] || c.status || 'Aktif';
+          const isAktif = String(c.status || 'active').toLowerCase() === 'active';
+          const stStyle = isAktif
+            ? 'background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;'
+            : 'background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;';
+          return `
+            <div class="card card-hover" style="border-top:4px solid ${esc(c.color || '#0B2945')};padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;">
+                  <h3 style="margin:0;font-size:15.5px;font-weight:700;line-height:1.3;">${esc(c.name)}</h3>
+                  <span style="flex-shrink:0;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:6px;${stStyle}">${esc(stLabel)}</span>
+                </div>
+                <small style="color:var(--text-muted);display:block;font-size:12px;margin-bottom:14px;">${esc(c.brand || '-')} • ${esc(c.client || 'Internal')}</small>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-bottom:14px;">
+                  <div>
+                    <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">Periode</div>
+                    <div style="font-size:12.5px;font-weight:600;color:var(--text-primary);line-height:1.3;">${esc(fmtDt(c.start))} – ${esc(fmtDt(c.end))}</div>
+                  </div>
+                  <div>
+                    <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">Budget</div>
+                    <div class="tabular" style="font-size:12.5px;font-weight:600;color:var(--text-primary);">${fmtRp(c.budget)}</div>
+                  </div>
+                  <div>
+                    <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">Penanggung jawab</div>
+                    <div style="font-size:12.5px;font-weight:600;color:var(--text-primary);">${esc(c.pic || '-')}</div>
+                  </div>
+                  <div>
+                    <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">Konten dibuat</div>
+                    <div class="tabular" style="font-size:12.5px;font-weight:600;color:var(--text-primary);">${items.length} konten</div>
+                  </div>
+                </div>
+
+                <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px;">
+                  ${(c.platforms || []).map(p => `<span style="font-size:11px;font-weight:500;padding:3px 9px;border-radius:6px;background:var(--bg-subtle);border:1px solid var(--border-light);color:var(--text-secondary);">${esc(p)}</span>`).join('')}
+                </div>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:6px;">
+                  <span style="color:var(--text-muted);">Progress tayang</span>
+                  <strong class="tabular" style="color:var(--text-primary);">${pub}/${c.target || 0}</strong>
+                </div>
+                <div class="pv-prog-bar"><i style="width:${pct}%;background:${esc(c.color || '#0B2945')};"></i></div>
+              </div>
+
+              <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
+                <button type="button" class="btn btn-outline btn-sm" onclick="App.go('analytics')">Lihat performa</button>
+                <button type="button" class="icon-btn" title="Edit Campaign" onclick="Views.openCampaignModal('${esc(c.id)}')">${icon('edit')}</button>
+              </div>
+            </div>
+          `;
+        }).join('') || '<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-muted);">Belum ada campaign.</div>'}
+      </div>
+    `;
+  }
+
+  window.Views['media-campaign'] = function () {
+    const s = mSet();
 
     return `
       <div class="container">
@@ -2253,94 +2370,20 @@
           </div>
         </div>
 
-        ${_campView === 'gallery' ? `
-          <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">${list.length} campaign</div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:16px;">
-            ${list.map(c => {
-              const items = (d.contents || []).filter(k => k.campaignId === c.id);
-              const pub = items.filter(k => k.status === 'published').length;
-              const pct = Math.min(100, Math.round((pub / Math.max(1, c.target)) * 100));
-              const fmtDt = function (iso) {
-                if (!iso) return '-';
-                const dt = new Date(iso + 'T00:00:00');
-                return isNaN(dt.getTime()) ? iso : dt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-              };
-              const stLabel = CAMP_STATUS_LABELS[c.status] || c.status || 'Aktif';
-              const isAktif = String(c.status || 'active').toLowerCase() === 'active';
-              const stStyle = isAktif
-                ? 'background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;'
-                : 'background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;';
-              return `
-                <div class="card card-hover" style="border-top:4px solid ${esc(c.color || '#0B2945')};padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
-                  <div>
-                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;">
-                      <h3 style="margin:0;font-size:15.5px;font-weight:700;line-height:1.3;">${esc(c.name)}</h3>
-                      <span style="flex-shrink:0;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:6px;${stStyle}">${esc(stLabel)}</span>
-                    </div>
-                    <small style="color:var(--text-muted);display:block;font-size:12px;margin-bottom:14px;">${esc(c.brand || '-')} • ${esc(c.client || 'Internal')}</small>
-
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-bottom:14px;">
-                      <div>
-                        <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">Periode</div>
-                        <div style="font-size:12.5px;font-weight:600;color:var(--text-primary);line-height:1.3;">${esc(fmtDt(c.start))} – ${esc(fmtDt(c.end))}</div>
-                      </div>
-                      <div>
-                        <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">Budget</div>
-                        <div class="tabular" style="font-size:12.5px;font-weight:600;color:var(--text-primary);">${fmtRp(c.budget)}</div>
-                      </div>
-                      <div>
-                        <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">Penanggung jawab</div>
-                        <div style="font-size:12.5px;font-weight:600;color:var(--text-primary);">${esc(c.pic || '-')}</div>
-                      </div>
-                      <div>
-                        <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">Konten dibuat</div>
-                        <div class="tabular" style="font-size:12.5px;font-weight:600;color:var(--text-primary);">${items.length} konten</div>
-                      </div>
-                    </div>
-
-                    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px;">
-                      ${(c.platforms || []).map(p => `<span style="font-size:11px;font-weight:500;padding:3px 9px;border-radius:6px;background:var(--bg-subtle);border:1px solid var(--border-light);color:var(--text-secondary);">${esc(p)}</span>`).join('')}
-                    </div>
-
-                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:6px;">
-                      <span style="color:var(--text-muted);">Progress tayang</span>
-                      <strong class="tabular" style="color:var(--text-primary);">${pub}/${c.target || 0}</strong>
-                    </div>
-                    <div class="pv-prog-bar"><i style="width:${pct}%;background:${esc(c.color || '#0B2945')};"></i></div>
-                  </div>
-
-                  <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
-                    <button type="button" class="btn btn-outline btn-sm" onclick="App.go('analytics')">Lihat performa</button>
-                    <button type="button" class="icon-btn" title="Edit Campaign" onclick="Views.openCampaignModal('${esc(c.id)}')">${icon('edit')}</button>
-                  </div>
-                </div>
-              `;
-            }).join('') || '<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-muted);">Belum ada campaign.</div>'}
-          </div>
-        ` : `
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>Campaign</th><th>Brand / Klien</th><th>Periode</th><th>Target</th><th>Budget</th><th>Status</th></tr></thead>
-              <tbody>
-                ${list.map(c => `
-                  <tr style="cursor:pointer;" onclick="Views.openCampaignModal('${esc(c.id)}')">
-                    <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(c.color)};margin-right:6px;"></span><strong>${esc(c.name)}</strong></td>
-                    <td>${esc(c.brand)}<small style="display:block;color:var(--text-muted);">${esc(c.client)}</small></td>
-                    <td class="tabular">${esc(c.start)} — ${esc(c.end)}</td>
-                    <td class="tabular">${c.target} konten</td>
-                    <td class="tabular">${fmtRp(c.budget)}</td>
-                    <td><span class="pill pill-navy">${esc(CAMP_STATUS_LABELS[c.status] || c.status)}</span></td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        `}
+        <div id="campBodyContainer">${renderCampBodyHtml()}</div>
       </div>
     `;
   };
 
-  window.Views.setCampFilter = function (k, v) { _campF[k] = v; App.rerenderActive(); };
+  window.Views.setCampFilter = function (k, v) {
+    _campF[k] = v;
+    const bodyEl = document.getElementById('campBodyContainer');
+    if (bodyEl) {
+      bodyEl.innerHTML = renderCampBodyHtml();
+      return;
+    }
+    App.rerenderActive();
+  };
   window.Views.setCampView = function (v) { _campView = v; App.rerenderActive(); };
 
   // ==========================================================================
@@ -2377,12 +2420,8 @@
     }
   }
 
-  window.Views['media-ideas'] = function () {
-    backfillIdeaAuthorsFromLogs();
-    uppercaseExistingIdeasIfNeeded();
+  function renderIdeaBodyHtml() {
     const d = md();
-    const s = mSet();
-    const brandOpts = Array.from(new Set((s.accounts || []).concat((d.ideas || []).map(x => String(x.brand || '').trim())).filter(Boolean)));
     const list = (d.ideas || []).filter(i => {
       if (_ideaF.q && !((i.title || '') + ' ' + (i.brand || '') + ' ' + (i.notes || '')).toLowerCase().includes(_ideaF.q.toLowerCase())) return false;
       if (_ideaF.pil && i.pillar !== _ideaF.pil) return false;
@@ -2392,6 +2431,73 @@
       if (_ideaF.fav === 'yes' && !i.favorite) return false;
       return true;
     });
+    if (_ideaView !== 'gallery') {
+      return `
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Favorit</th><th>Judul Idea</th><th>Referensi</th><th>Brand / Platform</th><th>Pillar</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody>
+              ${list.map(i => {
+                const rawSrc = String(i.source || '').trim();
+                const srcHref = rawSrc ? (/^https?:\/\//i.test(rawSrc) ? rawSrc : (/\./.test(rawSrc) ? 'https://' + rawSrc : '')) : '';
+                return `
+                <tr>
+                  <td><button type="button" class="btn btn-outline btn-xs" onclick="Views.toggleIdeaFav('${esc(i.id)}')">${i.favorite ? '★' : '☆'}</button></td>
+                  <td><strong style="cursor:pointer;" onclick="Views.openIdeaModal('${esc(i.id)}')">${esc(i.title)}</strong></td>
+                  <td>${srcHref ? `<a href="${esc(srcHref)}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:var(--navy);text-decoration:underline;">🔗 Buka Link ↗</a>` : '<small style="color:var(--text-muted);">-</small>'}</td>
+                  <td>${esc(i.brand)} • ${esc(i.platform)}</td>
+                  <td><small>${esc(i.pillar)}</small></td>
+                  <td><span class="pill pill-muted">${esc(i.status)}</span></td>
+                  <td>${i.status !== 'Converted' ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.convertIdeaToContent('${esc(i.id)}')">Jadikan Konten</button>` : '✓'}</td>
+                </tr>`;
+              }).join('') || '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted);">Belum ada ide yang cocok.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+    return `
+      <div class="grid grid-3">
+        ${list.map(i => {
+          const au = getIdeaAuthor(i);
+          const u = Store.user || {};
+          const meN = String(u.nama || '').trim().toLowerCase();
+          const meE = String(u.email || '').trim().toLowerCase();
+          const isOwn = (!au.nama && !au.email) || (au.email && meE && au.email.toLowerCase() === meE) || (au.nama && meN && au.nama.toLowerCase() === meN);
+          const canEditIdea = isOwn || Store.role === 'Super Admin' || Store.role === 'Kepala Unit';
+          const rawSrc = String(i.source || '').trim();
+          const srcHref = rawSrc ? (/^https?:\/\//i.test(rawSrc) ? rawSrc : (/\./.test(rawSrc) ? 'https://' + rawSrc : '')) : '';
+          return `
+          <div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <span class="pill ${i.status === 'Converted' ? 'pill-ok' : i.status === 'Selected' ? 'pill-info' : 'pill-muted'}">${esc(i.status)}</span>
+                <button type="button" class="btn btn-outline btn-xs" onclick="Views.toggleIdeaFav('${esc(i.id)}')" title="Favorit">${i.favorite ? '★' : '☆'}</button>
+              </div>
+              <h3 style="margin:0 0 6px;font-size:15.5px;cursor:pointer;" onclick="Views.openIdeaModal('${esc(i.id)}')">${esc(i.title)}</h3>
+              <small style="color:var(--text-muted);display:block;margin-bottom:6px;">${esc(i.brand)} • ${esc(i.platform)} • ${esc(i.format)} • ${esc(i.pillar)}</small>
+              ${au.nama ? `<small style="color:var(--text-secondary);display:block;margin-bottom:6px;">💡 Pengusul: <strong>${esc(au.nama)}</strong></small>` : ''}
+              ${srcHref ? `<a href="${esc(srcHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--navy);background:rgba(11,41,69,0.08);padding:4px 10px;border-radius:8px;text-decoration:none;margin-bottom:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🔗 Buka Link Referensi ↗</a>` : ''}
+              <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">${esc(i.notes || i.adaptation || '-')}</p>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
+              <button type="button" class="btn btn-outline btn-xs" onclick="Views.openIdeaModal('${esc(i.id)}')">${canEditIdea ? 'Ubah' : 'Lihat Detail'}</button>
+              ${i.status !== 'Converted'
+                ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.convertIdeaToContent('${esc(i.id)}')">Jadikan Konten →</button>`
+                : `<small style="color:var(--ok-text);font-weight:700;">✓ Sudah jadi konten</small>`}
+            </div>
+          </div>`;
+        }).join('') || '<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-muted);">Belum ada ide.</div>'}
+      </div>
+    `;
+  }
+
+  window.Views['media-ideas'] = function () {
+    backfillIdeaAuthorsFromLogs();
+    uppercaseExistingIdeasIfNeeded();
+    const d = md();
+    const s = mSet();
+    const brandOpts = Array.from(new Set((s.accounts || []).concat((d.ideas || []).map(x => String(x.brand || '').trim())).filter(Boolean)));
 
     return `
       <div class="container">
@@ -2422,67 +2528,20 @@
           </div>
         </div>
 
-        ${_ideaView === 'gallery' ? `
-          <div class="grid grid-3">
-            ${list.map(i => {
-              const au = getIdeaAuthor(i);
-              const u = Store.user || {};
-              const meN = String(u.nama || '').trim().toLowerCase();
-              const meE = String(u.email || '').trim().toLowerCase();
-              const isOwn = (!au.nama && !au.email) || (au.email && meE && au.email.toLowerCase() === meE) || (au.nama && meN && au.nama.toLowerCase() === meN);
-              const canEditIdea = isOwn || Store.role === 'Super Admin' || Store.role === 'Kepala Unit';
-              const rawSrc = String(i.source || '').trim();
-              const srcHref = rawSrc ? (/^https?:\/\//i.test(rawSrc) ? rawSrc : (/\./.test(rawSrc) ? 'https://' + rawSrc : '')) : '';
-              return `
-              <div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
-                <div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                    <span class="pill ${i.status === 'Converted' ? 'pill-ok' : i.status === 'Selected' ? 'pill-info' : 'pill-muted'}">${esc(i.status)}</span>
-                    <button type="button" class="btn btn-outline btn-xs" onclick="Views.toggleIdeaFav('${esc(i.id)}')" title="Favorit">${i.favorite ? '★' : '☆'}</button>
-                  </div>
-                  <h3 style="margin:0 0 6px;font-size:15.5px;cursor:pointer;" onclick="Views.openIdeaModal('${esc(i.id)}')">${esc(i.title)}</h3>
-                  <small style="color:var(--text-muted);display:block;margin-bottom:6px;">${esc(i.brand)} • ${esc(i.platform)} • ${esc(i.format)} • ${esc(i.pillar)}</small>
-                  ${au.nama ? `<small style="color:var(--text-secondary);display:block;margin-bottom:6px;">💡 Pengusul: <strong>${esc(au.nama)}</strong></small>` : ''}
-                  ${srcHref ? `<a href="${esc(srcHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--navy);background:rgba(11,41,69,0.08);padding:4px 10px;border-radius:8px;text-decoration:none;margin-bottom:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🔗 Buka Link Referensi ↗</a>` : ''}
-                  <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">${esc(i.notes || i.adaptation || '-')}</p>
-                </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
-                  <button type="button" class="btn btn-outline btn-xs" onclick="Views.openIdeaModal('${esc(i.id)}')">${canEditIdea ? 'Ubah' : 'Lihat Detail'}</button>
-                  ${i.status !== 'Converted'
-                    ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.convertIdeaToContent('${esc(i.id)}')">Jadikan Konten →</button>`
-                    : `<small style="color:var(--ok-text);font-weight:700;">✓ Sudah jadi konten</small>`}
-                </div>
-              </div>`;
-            }).join('') || '<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-muted);">Belum ada ide.</div>'}
-          </div>
-        ` : `
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>Favorit</th><th>Judul Idea</th><th>Referensi</th><th>Brand / Platform</th><th>Pillar</th><th>Status</th><th>Aksi</th></tr></thead>
-              <tbody>
-                ${list.map(i => {
-                  const rawSrc = String(i.source || '').trim();
-                  const srcHref = rawSrc ? (/^https?:\/\//i.test(rawSrc) ? rawSrc : (/\./.test(rawSrc) ? 'https://' + rawSrc : '')) : '';
-                  return `
-                  <tr>
-                    <td><button type="button" class="btn btn-outline btn-xs" onclick="Views.toggleIdeaFav('${esc(i.id)}')">${i.favorite ? '★' : '☆'}</button></td>
-                    <td><strong style="cursor:pointer;" onclick="Views.openIdeaModal('${esc(i.id)}')">${esc(i.title)}</strong></td>
-                    <td>${srcHref ? `<a href="${esc(srcHref)}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:var(--navy);text-decoration:underline;">🔗 Buka Link ↗</a>` : '<small style="color:var(--text-muted);">-</small>'}</td>
-                    <td>${esc(i.brand)} • ${esc(i.platform)}</td>
-                    <td><small>${esc(i.pillar)}</small></td>
-                    <td><span class="pill pill-muted">${esc(i.status)}</span></td>
-                    <td>${i.status !== 'Converted' ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.convertIdeaToContent('${esc(i.id)}')">Jadikan Konten</button>` : '✓'}</td>
-                  </tr>`;
-                }).join('')}
-              </tbody>
-            </table>
-          </div>
-        `}
+        <div id="ideaBodyContainer">${renderIdeaBodyHtml()}</div>
       </div>
     `;
   };
 
-  window.Views.setIdeaFilter = function (k, v) { _ideaF[k] = v; App.rerenderActive(); };
+  window.Views.setIdeaFilter = function (k, v) {
+    _ideaF[k] = v;
+    const bodyEl = document.getElementById('ideaBodyContainer');
+    if (bodyEl) {
+      bodyEl.innerHTML = renderIdeaBodyHtml();
+      return;
+    }
+    App.rerenderActive();
+  };
   window.Views.setIdeaView = function (v) { _ideaView = v; App.rerenderActive(); };
   window.Views.toggleIdeaFav = function (id) {
     let fav = false;
@@ -2501,14 +2560,37 @@
   let _resF = { q: '', kind: '', fav: '' };
   let _damCat = 'Semua';
 
-  window.Views.dam = function () {
+  function getFilteredResources() {
     const d = md();
-    const resList = (d.resources || []).filter(r => {
+    return (d.resources || []).filter(r => {
       if (_resF.q && !((r.title || '') + ' ' + (r.content || '') + ' ' + (r.tags || '')).toLowerCase().includes(_resF.q.toLowerCase())) return false;
       if (_resF.kind && r.type !== _resF.kind) return false;
       if (_resF.fav === 'yes' && !r.favorite) return false;
       return true;
     });
+  }
+
+  function renderResGridHtml(list) {
+    return (list || getFilteredResources()).map(r => `
+      <div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span class="pill pill-info">${esc(r.resourceType || r.type)}</span>
+            <button type="button" class="btn btn-outline btn-xs" onclick="Views.toggleResourceFav('${esc(r.id)}')">${r.favorite ? '★' : '☆'}</button>
+          </div>
+          <h3 style="margin:0 0 6px;font-size:15.5px;cursor:pointer;" onclick="Views.openResourceModal('${esc(r.id)}')">${esc(r.title)}</h3>
+          <p style="margin:0;font-size:12.5px;color:var(--text-secondary);white-space:pre-line;max-height:90px;overflow:hidden;">${esc(r.content || '-')}</p>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
+          <small style="color:var(--text-muted);">${esc(r.tags || '-')}</small>
+          <button type="button" class="btn btn-outline btn-xs" onclick="Views.openResourceModal('${esc(r.id)}')">Buka / Edit</button>
+        </div>
+      </div>
+    `).join('') || '<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-muted);">Belum ada resource.</div>';
+  }
+
+  window.Views.dam = function () {
+    const resList = getFilteredResources();
     const cats = ['Semua', 'Bank Foto Kegiatan Kampus', 'Bank Foto Kegiatan Mahasiswa', 'Bank Video', 'Bank Logo', 'Template Desain'];
     const damItems = (Store.data.dam || []).filter(x => _damCat === 'Semua' || x.kategori === _damCat);
 
@@ -2528,7 +2610,7 @@
         </div>
 
         <div class="tab-bar mb-16">
-          <button type="button" class="tab-btn ${_resTab === 'resources' ? 'active' : ''}" onclick="Views.setResTab('resources')">Resources &amp; Notes (${resList.length})</button>
+          <button type="button" id="resTabCountBtn" class="tab-btn ${_resTab === 'resources' ? 'active' : ''}" onclick="Views.setResTab('resources')">Resources &amp; Notes (${resList.length})</button>
           <button type="button" class="tab-btn ${_resTab === 'dam' ? 'active' : ''}" onclick="Views.setResTab('dam')">Digital Asset Kampus (${damItems.length})</button>
         </div>
 
@@ -2546,23 +2628,8 @@
             </select>
           </div>
 
-          <div class="grid grid-3">
-            ${resList.map(r => `
-              <div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
-                <div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                    <span class="pill pill-info">${esc(r.resourceType || r.type)}</span>
-                    <button type="button" class="btn btn-outline btn-xs" onclick="Views.toggleResourceFav('${esc(r.id)}')">${r.favorite ? '★' : '☆'}</button>
-                  </div>
-                  <h3 style="margin:0 0 6px;font-size:15.5px;cursor:pointer;" onclick="Views.openResourceModal('${esc(r.id)}')">${esc(r.title)}</h3>
-                  <p style="margin:0;font-size:12.5px;color:var(--text-secondary);white-space:pre-line;max-height:90px;overflow:hidden;">${esc(r.content || '-')}</p>
-                </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
-                  <small style="color:var(--text-muted);">${esc(r.tags || '-')}</small>
-                  <button type="button" class="btn btn-outline btn-xs" onclick="Views.openResourceModal('${esc(r.id)}')">Buka / Edit</button>
-                </div>
-              </div>
-            `).join('') || '<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-muted);">Belum ada resource.</div>'}
+          <div id="resGridContainer" class="grid grid-3">
+            ${renderResGridHtml(resList)}
           </div>
         ` : `
           <div class="tab-bar mb-16">
@@ -2619,7 +2686,18 @@
   };
 
   window.Views.setResTab = function (t) { _resTab = t; App.rerenderActive(); };
-  window.Views.setResFilter = function (k, v) { _resF[k] = v; App.rerenderActive(); };
+  window.Views.setResFilter = function (k, v) {
+    _resF[k] = v;
+    const gridEl = document.getElementById('resGridContainer');
+    if (gridEl) {
+      const list = getFilteredResources();
+      gridEl.innerHTML = renderResGridHtml(list);
+      const tabBtn = document.getElementById('resTabCountBtn');
+      if (tabBtn) tabBtn.textContent = 'Resources & Notes (' + list.length + ')';
+      return;
+    }
+    App.rerenderActive();
+  };
   window.Views.setDamCat = function (c) { _damCat = c; App.rerenderActive(); };
   window.Views.toggleResourceFav = function (id) {
     let fav = false;
