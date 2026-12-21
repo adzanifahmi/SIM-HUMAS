@@ -2801,6 +2801,7 @@ window.Views = window.Views || {};
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               <input type="search" id="kfAcSearch" class="input" placeholder="Cari ruangan / merk AC..." value="${esc(window._kfAcSearch || '')}" oninput="Views.onKfAcSearch(this.value)" style="width:195px;max-width:100%;height:34px;font-size:12.5px;" />
               ${(Store.role === 'Super Admin' || (Store.user && Store.user.darurat)) ? `<button type="button" id="kfAcDelToggleBtn" class="btn ${window._kfAcDeleteMode ? 'btn-danger-outline' : 'btn-outline'} btn-sm" onclick="Views.toggleKfAcDeleteMode()">${window._kfAcDeleteMode ? '✓ Mode Hapus (×): ON' : '🗑️ Mode Hapus (×): OFF'}</button>` : ''}
+              <button type="button" class="btn btn-outline btn-sm" onclick="Views.syncAcFromInventaris()" title="Tarik unit AC &amp; foto dari Daftar Inventaris Aset">${icon('refresh')} Sinkron AC dari Aset</button>
               <button type="button" class="btn btn-outline btn-sm" onclick="Views.exportAcReportPdf()">${icon('printer')} Laporan PDF AC</button>
               <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddAcRoomModal()">${icon('plus')} Tambah Ruang Ber-AC</button>
             </div>
@@ -3324,12 +3325,18 @@ window.Views = window.Views || {};
           ${m.units.length ? m.units.map(u => {
             const k = String(u.kondisi || 'Normal');
             const pCls = k === 'Rusak' ? 'pill-err' : (k === 'Kurang Dingin' ? 'pill-warn' : 'pill-ok');
+            const linkedAsset = u.kode_aset ? (Store.data.inventaris || []).find(a => String(a.kode_aset || '') === String(u.kode_aset)) : null;
+            const fotoUrl = (linkedAsset && linkedAsset.foto_url) || u.foto_url || '';
             return `
-              <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <div>
-                  <strong>${esc(u.label)}</strong> <small style="color:var(--text-muted);">${esc(u.merk || '-')}</small>
-                  <span class="pill ${pCls}" style="font-size:10.5px;margin-left:6px;">${esc(k)}</span>
-                  <small style="display:block;color:var(--text-muted);margin-top:2px;">Cuci Terakhir: <strong>${esc(u.last_cuci || 'Belum dicatat')}</strong> • Interval: ${Number(u.interval_hari || 75)} hari</small>
+              <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                  ${fotoUrl ? `<img src="${esc(fotoUrl)}" alt="${esc(u.label)}" onclick="App.openModal('${esc(u.label)}','<img src=\\'${esc(fotoUrl)}\\' style=\\'max-width:100%;max-height:70vh;border-radius:8px;display:block;margin:0 auto;\\'/>')" style="width:42px;height:42px;object-fit:cover;border-radius:8px;border:1px solid var(--border);cursor:zoom-in;flex-shrink:0;"/>` : ''}
+                  <div>
+                    <strong>${esc(u.label)}</strong> <small style="color:var(--text-muted);">${esc(u.merk || '-')}</small>
+                    <span class="pill ${pCls}" style="font-size:10.5px;margin-left:6px;">${esc(k)}</span>
+                    ${u.kode_aset ? `<small style="display:block;color:var(--navy);font-weight:600;margin-top:2px;">🏷️ ${esc(u.kode_aset)}</small>` : ''}
+                    <small style="display:block;color:var(--text-muted);margin-top:2px;">Cuci Terakhir: <strong>${esc(u.last_cuci || 'Belum dicatat')}</strong> • Interval: ${Number(u.interval_hari || 75)} hari</small>
+                  </div>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
                   <button type="button" class="btn btn-outline btn-xs" onclick="Views.quickWashAcUnit('${esc(r.id)}','${esc(u.id)}')">✓ Sudah Dicuci</button>
@@ -3430,9 +3437,137 @@ window.Views = window.Views || {};
     }
   };
 
+  function isAcAssetItem(a) {
+    return String(a.kategori || '').toLowerCase() === 'pendingin ruangan' || /\bac\b/i.test(String(a.nama || ''));
+  }
+  function mapInvKondisiToAc(k) {
+    const s = String(k || '');
+    if (s === 'Rusak Berat') return 'Rusak';
+    if (s === 'Rusak Ringan' || s === 'Rusak Sedang') return 'Kurang Dingin';
+    return 'Normal';
+  }
+  function mapAcKondisiToInv(k) {
+    const s = String(k || '');
+    if (s === 'Rusak') return 'Rusak Berat';
+    if (s === 'Kurang Dingin') return 'Rusak Ringan';
+    return 'Baik';
+  }
+
+  window.Views.syncAcConditionToInventaris = function (roomIdOrName, unitObj) {
+    const keyLow = String(roomIdOrName || '').trim().toLowerCase();
+    const r = (Store.data.fasilitas || []).find(f => f.id === roomIdOrName || String(f.nama || '').trim().toLowerCase() === keyLow);
+    if (!r) return;
+    const roomLow = String(r.nama || '').trim().toLowerCase();
+    const units = getAcUnits(r);
+    const invUpdates = [];
+    Store.mutate(function (s) {
+      const inv = s.inventaris || [];
+      let targets = [];
+      if (unitObj && unitObj.kode_aset) {
+        targets = inv.filter(a => String(a.kode_aset || '') === String(unitObj.kode_aset));
+      }
+      if (!targets.length) {
+        targets = inv.filter(a => String(a.lokasi || '').trim().toLowerCase() === roomLow && isAcAssetItem(a));
+      }
+      targets.forEach(function (a) {
+        const linkedUnits = units.filter(u => u.kode_aset ? String(u.kode_aset) === String(a.kode_aset) : true);
+        const pool = linkedUnits.length ? linkedUnits : (unitObj ? [unitObj] : []);
+        if (!pool.length) return;
+        const hasRusak = pool.some(u => u.kondisi === 'Rusak');
+        const hasWarn = pool.some(u => u.kondisi === 'Kurang Dingin');
+        const newInvKondisi = mapAcKondisiToInv(hasRusak ? 'Rusak' : (hasWarn ? 'Kurang Dingin' : 'Normal'));
+        if (a.kondisi !== newInvKondisi) {
+          a.kondisi = newInvKondisi;
+          invUpdates.push({ kode_aset: a.kode_aset, kondisi: newInvKondisi, lokasi: a.lokasi, penanggung_jawab: a.penanggung_jawab });
+        }
+      });
+    });
+    if (API.isLive && Store.token && Store.canAccess('inventaris') && invUpdates.length) {
+      invUpdates.forEach(function (upd) {
+        API.call('aset.update', upd).catch(function () {});
+      });
+    }
+  };
+
+  window.Views.syncAcFromInventaris = function () {
+    const inv = Store.data.inventaris || [];
+    const byRoom = {};
+    inv.forEach(function (a) {
+      if (!isAcAssetItem(a)) return;
+      const lok = String(a.lokasi || '').trim().toLowerCase();
+      if (!lok) return;
+      if (!byRoom[lok]) byRoom[lok] = [];
+      byRoom[lok].push(a);
+    });
+    let addedCount = 0;
+    let linkedCount = 0;
+    const changedRooms = [];
+    Store.mutate(function (s) {
+      (s.fasilitas || []).forEach(function (r) {
+        if (String(r.jenis || '').toLowerCase() !== 'ruangan' || isAcExcluded(r)) return;
+        const assets = byRoom[String(r.nama || '').trim().toLowerCase()] || [];
+        if (!assets.length) return;
+        const units = getAcUnits(r);
+        let changed = false;
+        const neededSlots = [];
+        assets.forEach(function (a) {
+          const q = Math.max(1, Number(a.jumlah || 1));
+          for (let i = 0; i < q; i++) neededSlots.push(a);
+        });
+        neededSlots.forEach(function (a, idx) {
+          const byCode = units.find(u => u.kode_aset === a.kode_aset && !u.__matched);
+          const unlinked = !byCode ? units.find(u => !u.kode_aset && !u.__matched) : null;
+          const target = byCode || unlinked;
+          if (target) {
+            target.__matched = true;
+            if (!target.kode_aset || target.kode_aset !== a.kode_aset || (a.foto_url && target.foto_url !== a.foto_url)) {
+              target.kode_aset = a.kode_aset;
+              if (a.foto_url) target.foto_url = a.foto_url;
+              if (!target.merk && a.nama && a.nama !== 'AC') target.merk = a.nama;
+              changed = true;
+              linkedCount++;
+            }
+          } else {
+            units.push({
+              id: 'AC-' + Date.now().toString().slice(-4) + '-' + (idx + 1),
+              label: 'AC ' + (units.length + 1),
+              merk: (a.nama && a.nama.toUpperCase() !== 'AC') ? a.nama : '',
+              kode_aset: a.kode_aset || '',
+              foto_url: a.foto_url || '',
+              kondisi: mapInvKondisiToAc(a.kondisi),
+              last_cuci: '',
+              interval_hari: 75,
+              histori: [],
+              __matched: true
+            });
+            changed = true;
+            addedCount++;
+          }
+        });
+        units.forEach(u => { delete u.__matched; });
+        if (changed) {
+          r.ac_units = units;
+          changedRooms.push({ id: r.id, ac_units: units });
+        }
+      });
+    });
+    App.rerenderActive();
+    if (!addedCount && !linkedCount) {
+      App.toast('Semua AC dari Inventaris Aset sudah sinkron dengan Pantauan AC.', 'ok');
+    } else {
+      App.toast('Sinkronisasi selesai: ' + addedCount + ' unit AC baru ditambahkan, ' + linkedCount + ' unit ditautkan dengan foto & kode aset.', 'ok');
+    }
+    if (API.isLive && Store.token && changedRooms.length) {
+      changedRooms.forEach(function (cr) {
+        API.call('ac.saveUnits', cr).catch(function () {});
+      });
+    }
+  };
+
   window.Views.quickWashAcUnit = function (roomId, acId) {
     const todayIso = new Date().toISOString().slice(0, 10);
     const pic = (Store.user && Store.user.nama) || 'Petugas';
+    let washedUnit = null;
     Store.mutate(function (s) {
       const r = (s.fasilitas || []).find(f => f.id === roomId);
       if (!r) return;
@@ -3445,7 +3580,9 @@ window.Views = window.Views || {};
       u.histori.forEach(h => { if (h.status === 'Dilaporkan' || h.status === 'Diproses') h.status = 'Selesai'; });
       u.histori.unshift({ id: 'ACH-' + Date.now().toString().slice(-6), tanggal: todayIso, jenis: 'Cuci Rutin', tindakan: 'Cuci rutin berkala (75 hari)', teknisi: pic, biaya: 0, pelapor: pic, status: 'Selesai' });
       r.ac_units = units;
+      washedUnit = u;
     });
+    if (washedUnit) Views.syncAcConditionToInventaris(roomId, washedUnit);
     App.rerenderActive();
     App.toast('Cuci rutin AC dicatat (reset 75 hari berikutnya).', 'ok');
     Views.openRoomAcModal(roomId);
@@ -3464,6 +3601,7 @@ window.Views = window.Views || {};
     const kondisi = document.getElementById('acSvcKondisi').value;
     const tindakan = document.getElementById('acSvcTindakan').value.trim();
     const pic = (Store.user && Store.user.nama) || 'Petugas';
+    let savedUnit = null;
     Store.mutate(function (s) {
       const r = (s.fasilitas || []).find(f => f.id === roomId);
       if (!r) return;
@@ -3476,7 +3614,9 @@ window.Views = window.Views || {};
       u.histori.forEach(h => { if (h.status === 'Dilaporkan' || h.status === 'Diproses') h.status = 'Selesai'; });
       u.histori.unshift({ id: 'ACH-' + Date.now().toString().slice(-6), tanggal: tgl, jenis: jenis, tindakan: tindakan, teknisi: teknisi, biaya: biaya, pelapor: pic, status: 'Selesai' });
       r.ac_units = units;
+      savedUnit = u;
     });
+    if (savedUnit) Views.syncAcConditionToInventaris(roomId, savedUnit);
     App.rerenderActive();
     App.toast('Perawatan AC berhasil disimpan!', 'ok');
     Views.openRoomAcModal(roomId);

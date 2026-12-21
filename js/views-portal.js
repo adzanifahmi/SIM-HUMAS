@@ -2056,6 +2056,9 @@ window.Views = window.Views || {};
               status: 'Dilaporkan'
             });
             fasRoom.ac_units = units;
+            if (Views.syncAcConditionToInventaris) {
+              setTimeout(function () { Views.syncAcConditionToInventaris(fasRoom.id, tgt); }, 0);
+            }
           }
           if (API.isLive && Store.token) {
             API.call('ac.reportIssue', {
