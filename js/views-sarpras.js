@@ -3239,7 +3239,7 @@ window.Views = window.Views || {};
                   <td>
                     <strong>${esc(p.id)} · ${esc(p.kebutuhan)}</strong>
                     <small style="display:block;color:var(--text-muted);">${esc(p.unit)} • ${esc(p.jumlah)}</small>
-                    <small style="display:block;color:var(--text-secondary);font-size:11px;">PJ Pengusul: <strong>${esc(p.penanggung_jawab || '-')}</strong>${p.pic && p.pic !== 'Belum Ditugaskan' ? ' • PIC: <strong>' + esc(p.pic) + '</strong>' : ''}</small>
+                    <small style="display:block;color:var(--text-secondary);font-size:11px;">Penanggung Jawab: <strong>${esc(p.penanggung_jawab || '-')}</strong></small>
                     ${p.created_at ? `<small class="tabular" style="display:block;font-size:11px;color:var(--text-muted);margin-top:2px;">🕒 ${esc(fmtProcDt(p.created_at))}</small>` : ''}
                   </td>
                   <td style="max-width:190px;"><span style="font-size:12.5px;">${esc(p.penggunaan || '-')}</span></td>
@@ -3267,7 +3267,7 @@ window.Views = window.Views || {};
                   <td onclick="event.stopPropagation()">
                     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                       ${actionHtml}
-                      <button type="button" class="btn btn-outline btn-xs" onclick="Views.openAddProcModal('${esc(p.id)}')" title="Edit pengajuan &amp; PIC">${icon('edit')} Edit</button>
+                      <button type="button" class="btn btn-outline btn-xs" onclick="Views.openAddProcModal('${esc(p.id)}')" title="Edit pengajuan">${icon('edit')} Edit</button>
                       ${(Store.canDelete() || Store.role === 'Staf Sarpras') ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteProc('${esc(p.id)}')" title="Hapus Pengadaan">${icon('trash')}</button>` : ''}
                     </div>
                   </td>
@@ -3373,21 +3373,13 @@ window.Views = window.Views || {};
   window.Views.openAddProcModal = function (editId) {
     const existing = editId ? (Store.data.pengadaan || []).find(x => x.id === editId) : null;
     const defQty = existing ? Math.max(1, Number(existing.qty || (String(existing.jumlah || '').match(/\d+/) || [1])[0] || 1)) : 1;
-    const defSat = existing ? (existing.satuan || (String(existing.jumlah || '').replace(/^\d+\s*/, '').trim() || 'Unit')) : 'Unit';
     const defHSat = existing ? (Number(existing.harga_satuan || 0) || Math.round((Number(existing.estimasi_harga || 0) - Number(existing.biaya_lain || 0)) / defQty)) : 0;
     const defBiayaLain = existing ? Number(existing.biaya_lain || 0) : 0;
-    const defPj = existing ? (existing.penanggung_jawab || '-') : ((Store.user && Store.user.nama) || 'Pengusul');
-    const isStaffAdmin = Store.isInternal();
-    const staffRoles = ['Super Admin', 'Kepala Unit', 'Staf Sarpras', 'Teknisi', 'Staf Humas', 'Koordinator Media', 'Staf Media'];
-    const picOpts = ['Belum Ditugaskan'];
-    (Store.data.users || []).forEach(usr => {
-      if (staffRoles.indexOf(usr.peran) > -1) {
-        const nm = String(usr.nama || '').trim();
-        if (nm && picOpts.indexOf(nm) === -1) picOpts.push(nm);
-      }
-    });
-    if (picOpts.indexOf('Admin Darurat') === -1) picOpts.push('Admin Darurat');
-    if (existing && existing.pic && picOpts.indexOf(existing.pic) === -1) picOpts.push(existing.pic);
+    const defPj = existing ? ((existing.penanggung_jawab && existing.penanggung_jawab !== '-') ? existing.penanggung_jawab : ((Store.user && Store.user.nama) || '')) : ((Store.user && Store.user.nama) || 'Pengusul');
+    const canEditPj = Store.role === 'Staf Sarpras' || Store.role === 'Super Admin' || Store.role === 'Kepala Unit' || Boolean(Store.user && Store.user.darurat);
+    const pjSuggestions = Array.from(new Set(
+      getSavedPjNames().concat((Store.data.users || []).map(u => String(u.nama || '').trim()).filter(Boolean))
+    )).sort((a, b) => a.localeCompare(b, 'id'));
 
     App.openModal(existing ? ('Edit Pengajuan Pengadaan — ' + existing.id) : 'Ajukan Kebutuhan Pengadaan Barang', `
       <form id="frmProc" onsubmit="Views.saveNewProc(event, '${esc(existing ? existing.id : '')}')">
@@ -3399,14 +3391,10 @@ window.Views = window.Views || {};
           <label class="form-label">Penggunaan Barang / Alat *</label>
           <input class="input" id="prPenggunaan" required value="${esc(existing ? (existing.penggunaan || '') : '')}" placeholder="Contoh: Untuk Kegiatan Wisuda &amp; Ruang Lab Media"/>
         </div>
-        <div class="grid grid-3">
+        <div class="grid grid-2">
           <div class="form-group">
             <label class="form-label">Jumlah Unit *</label>
             <input type="number" min="1" class="input" id="prQty" required value="${defQty}" oninput="Views.recalcProcTotal()" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Satuan</label>
-            <input class="input" id="prSatuan" value="${esc(defSat)}" placeholder="Unit / Pcs / Paket" />
           </div>
           <div class="form-group">
             <label class="form-label">Harga Satuan (Rp) *</label>
@@ -3427,19 +3415,14 @@ window.Views = window.Views || {};
           <span style="font-size:12.5px;font-weight:700;color:var(--text-secondary);">Total Anggaran (Jumlah × Harga + Biaya Lain):</span>
           <strong id="prTotalPreview" class="tabular" style="font-size:16px;color:var(--navy);">${rp(defQty * defHSat + defBiayaLain)}</strong>
         </div>
-        <div class="grid grid-2">
-          <div class="form-group" style="margin-bottom:0;">
-            <label class="form-label">Penanggung Jawab Barang ${icon('lock')}</label>
-            <input class="input" id="prPj" value="${esc(defPj)}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);" title="User pengusul otomatis menjadi penanggung jawab barang" />
-          </div>
-          ${isStaffAdmin ? `
-            <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label">PIC Penanganan (Staf / Admin)</label>
-              <select class="select" id="prPic">
-                ${picOpts.map(nm => `<option value="${esc(nm)}" ${(existing && existing.pic === nm) ? 'selected' : ''}>${esc(nm)}</option>`).join('')}
-              </select>
-            </div>
-          ` : '<div></div>'}
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Penanggung Jawab Barang ${canEditPj ? '<small style="color:var(--text-muted);font-weight:400;">(Pilih / ketik nama penanggung jawab)</small>' : icon('lock')}</label>
+          ${canEditPj ? `
+            <input class="input" id="prPj" list="procPjList" required value="${esc(defPj)}" placeholder="Pilih atau ketik nama penanggung jawab..." autocomplete="off" />
+            <datalist id="procPjList">${pjSuggestions.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+          ` : `
+            <input class="input" id="prPj" value="${esc(defPj)}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);cursor:not-allowed;" title="Terkunci sesuai identitas pengusul" />
+          `}
         </div>
       </form>
     `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmProc').requestSubmit()">${existing ? 'Simpan Perubahan' : 'Kirim Usulan'}</button>`);
@@ -3448,7 +3431,6 @@ window.Views = window.Views || {};
   window.Views.saveNewProc = function (e, editId) {
     e.preventDefault();
     const qty = Math.max(1, Number(document.getElementById('prQty').value || 1));
-    const satuan = document.getElementById('prSatuan').value.trim() || 'Unit';
     const hargaSatuan = Math.max(0, Number(document.getElementById('prHargaSatuan').value || 0));
     const biayaLain = Math.max(0, Number(document.getElementById('prBiayaLain')?.value || 0));
     const totalEstimasi = qty * hargaSatuan + biayaLain;
@@ -3456,7 +3438,7 @@ window.Views = window.Views || {};
     const penggunaan = document.getElementById('prPenggunaan').value.trim();
     const vendor = document.getElementById('prVendor').value.trim() || '-';
     const pj = document.getElementById('prPj')?.value.trim() || ((Store.user && Store.user.nama) || '-');
-    const pic = document.getElementById('prPic')?.value.trim() || 'Belum Ditugaskan';
+    rememberPjName(pj);
 
     if (editId) {
       const upd = {
@@ -3464,14 +3446,13 @@ window.Views = window.Views || {};
         kebutuhan: kebutuhan,
         penggunaan: penggunaan,
         qty: qty,
-        satuan: satuan,
-        jumlah: qty + ' ' + satuan,
+        satuan: 'Unit',
+        jumlah: qty + ' Unit',
         harga_satuan: hargaSatuan,
         biaya_lain: biayaLain,
         estimasi_harga: totalEstimasi,
         harga_terendah: totalEstimasi,
         vendor_terpilih: vendor,
-        pic: pic,
         penanggung_jawab: pj,
         updated_at: new Date().toISOString()
       };
@@ -3492,14 +3473,13 @@ window.Views = window.Views || {};
       penggunaan: penggunaan,
       unit: (Store.user && Store.user.unit) || 'Unit Kerja',
       qty: qty,
-      satuan: satuan,
-      jumlah: qty + ' ' + satuan,
+      satuan: 'Unit',
+      jumlah: qty + ' Unit',
       harga_satuan: hargaSatuan,
       biaya_lain: biayaLain,
       estimasi_harga: totalEstimasi,
       harga_terendah: totalEstimasi,
       penanggung_jawab: pj,
-      pic: pic,
       tahap: 'Verifikasi Kebutuhan',
       status: 'Menunggu',
       vendor_terpilih: vendor,
@@ -3576,7 +3556,7 @@ window.Views = window.Views || {};
             <th class="num">Harga Satuan</th>
             <th class="num">Biaya Lain</th>
             <th class="num">Total</th>
-            <th>PJ Pengusul &amp; PIC</th>
+            <th>Penanggung Jawab</th>
             <th>Vendor</th>
             <th>Status</th>
           </tr>
@@ -3594,7 +3574,7 @@ window.Views = window.Views || {};
               <td class="num">${hs ? rp(hs) : '-'}</td>
               <td class="num">${bl ? rp(bl) : '-'}</td>
               <td class="num"><strong>${rp(p.estimasi_harga)}</strong></td>
-              <td>PJ: <strong>${esc(p.penanggung_jawab || '-')}</strong><br/><small>PIC: ${esc(p.pic || 'Belum Ditugaskan')}</small></td>
+              <td><strong>${esc(p.penanggung_jawab || '-')}</strong></td>
               <td>${esc(p.vendor_terpilih || '-')}</td>
               <td>${esc(p.tahap || '')}<br/><strong>${esc(p.status || '-')}</strong></td>
             </tr>`;
