@@ -495,6 +495,7 @@ window.Views = window.Views || {};
         <div class="card mb-24" id="sarprasUpcomingSlotWrap" style="padding:0;border:none;background:transparent;box-shadow:none;">
           ${Views.renderUpcomingUsageCard({ subtitle: 'Pantau agenda pemakaian ruangan & kendaraan terdekat.' })}
           ${Views.renderVehicleMaintenanceAlertCard()}
+          ${Views.renderAcAlertCard()}
         </div>
 
         <div class="card mb-24" id="procTrackerCard">
@@ -1986,6 +1987,79 @@ window.Views = window.Views || {};
     return { hist, kmNow, kmLast, interval, nextServisKm, sisaKm, kmLevel, p1, p5, d1, d5, taxLevel, totalBiaya, needsAction };
   }
 
+  function getAcUnits(room) {
+    let units = [];
+    try { units = typeof room.ac_units === 'string' ? JSON.parse(room.ac_units || '[]') : (Array.isArray(room.ac_units) ? room.ac_units : []); } catch (_) { units = []; }
+    return Array.isArray(units) ? units : [];
+  }
+
+  function getAcRoomStatusMeta(room) {
+    const units = getAcUnits(room);
+    const todayMs = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00').getTime();
+    let normalCount = 0, warnCount = 0, brokenCount = 0, dueWashCount = 0, openIssuesCount = 0, totalBiaya = 0;
+    units.forEach(function (u) {
+      const k = String(u.kondisi || 'Normal');
+      if (k === 'Rusak') brokenCount++;
+      else if (k === 'Kurang Dingin') warnCount++;
+      else normalCount++;
+      const hist = Array.isArray(u.histori) ? u.histori : [];
+      hist.forEach(function (h) {
+        totalBiaya += Number(h.biaya || 0);
+        if (h.status === 'Dilaporkan' || h.status === 'Diproses') openIssuesCount++;
+      });
+      const interval = Math.max(15, Number(u.interval_hari || 75));
+      const lc = String(u.last_cuci || '').slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(lc)) {
+        const diff = Math.round((todayMs - new Date(lc + 'T00:00:00').getTime()) / 86400000);
+        if (diff >= interval) dueWashCount++;
+      }
+    });
+    const statusLevel = (openIssuesCount > 0 || brokenCount > 0 || warnCount > 0) ? 'issue' : (dueWashCount > 0 ? 'wash' : 'ok');
+    return { units, normalCount, warnCount, brokenCount, dueWashCount, openIssuesCount, totalBiaya, statusLevel };
+  }
+
+  window.Views.renderAcAlertCard = function () {
+    const ruangList = Store.sortRoomList((Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan'));
+    if (!ruangList.length) return '';
+    const metas = ruangList.map(r => ({ r, m: getAcRoomStatusMeta(r) }));
+    const issueRooms = metas.filter(x => x.m.statusLevel === 'issue');
+    const washRooms = metas.filter(x => x.m.statusLevel === 'wash');
+    const totalUnits = metas.reduce((s, x) => s + x.m.units.length, 0);
+    const alertList = issueRooms.concat(washRooms);
+    return `
+      <div class="card mb-24" id="acAlertCard" style="border-left:4px solid ${issueRooms.length ? '#EF4444' : (washRooms.length ? '#F59E0B' : '#0EA5E9')};">
+        <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
+          <div>
+            <h2 class="sec-title">❄️ Pantauan AC Ruangan (${ruangList.length} Ruang • ${totalUnits} Unit Terdata)</h2>
+            <small style="color:var(--text-muted);">Ruangan tanpa laporan kendala otomatis dianggap aman; fokus eksekusi pada laporan masuk &amp; cuci rutin 2,5 bulan (75 hari).</small>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-xs" onclick="Views.exportAcReportPdf()">${icon('printer')} Laporan PDF AC</button>
+            ${Store.canAccess('kelola-fasilitas') ? `<a href="#/kelola-fasilitas" class="btn btn-navy btn-xs">Kelola AC</a>` : ''}
+          </div>
+        </div>
+        ${alertList.length ? `
+          <div class="grid grid-2" style="gap:10px;">
+            ${alertList.slice(0, 8).map(({ r, m }) => `
+              <div onclick="Views.openRoomAcModal('${esc(r.id)}')" style="padding:10px 12px;border-radius:10px;border:1px solid ${m.statusLevel === 'issue' ? '#fca5a5' : '#fcd34d'};background:${m.statusLevel === 'issue' ? 'rgba(239,68,68,0.06)' : 'rgba(245,158,11,0.06)'};cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <div>
+                  <strong style="font-size:13.5px;">❄️ ${esc(r.nama)}</strong>
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
+                    ${m.openIssuesCount > 0 ? `<span class="pill pill-err" style="font-size:10.5px;">🚨 ${m.openIssuesCount} Laporan Kendala</span>` : ''}
+                    ${m.brokenCount > 0 ? `<span class="pill pill-err" style="font-size:10.5px;">${m.brokenCount} Rusak</span>` : ''}
+                    ${m.warnCount > 0 ? `<span class="pill pill-warn" style="font-size:10.5px;">${m.warnCount} Kurang Dingin</span>` : ''}
+                    ${m.dueWashCount > 0 ? `<span class="pill pill-warn" style="font-size:10.5px;">🧼 ${m.dueWashCount} Waktunya Cuci (75 hr)</span>` : ''}
+                  </div>
+                </div>
+                <span class="btn btn-outline btn-xs" style="flex-shrink:0;">Tindak Lanjuti</span>
+              </div>
+            `).join('')}
+          </div>
+        ` : '<div style="font-size:12.5px;color:var(--ok-text);font-weight:600;">✅ Seluruh AC ruangan dalam kondisi aman (tidak ada laporan kendala masuk atau jadwal cuci yang terlewat).</div>'}
+      </div>
+    `;
+  };
+
   window.Views.renderVehicleMaintenanceAlertCard = function () {
     const kendList = Store.sortRoomList((Store.data.fasilitas || []).filter(f => f.jenis === 'Kendaraan'));
     if (!kendList.length) return '';
@@ -2710,6 +2784,21 @@ window.Views = window.Views || {};
           `;
         })()}
 
+        <!-- Pantauan & Perawatan AC Ruangan (Interval 75 Hari / 2,5 Bulan) -->
+        <div class="card mt-24" style="margin-top:24px;">
+          <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
+            <div>
+              <h2 class="sec-title">❄️ Pantauan &amp; Perawatan AC Ruangan (${ruangList.length} Ruangan • Interval 75 Hari)</h2>
+              <small style="color:var(--text-muted);">Validasi unit AC per ruangan sambil berjalan. Laporan kendala dari Mahasiswa/Dosen otomatis muncul di atas.</small>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input type="search" id="kfAcSearch" class="input" placeholder="Cari ruangan / merk AC..." value="${esc(window._kfAcSearch || '')}" oninput="Views.onKfAcSearch(this.value)" style="width:210px;max-width:100%;height:34px;font-size:12.5px;" />
+              <button type="button" class="btn btn-outline btn-sm" onclick="Views.exportAcReportPdf()">${icon('printer')} Laporan PDF AC</button>
+            </div>
+          </div>
+          <div id="kfAcBodyContainer">${renderKfAcBodyHtml(ruangList)}</div>
+        </div>
+
         <!-- Daftar Kendaraan Operasional (Sewaktu-waktu bisa ditambah) -->
         <div class="card mt-24" style="margin-top:24px;">
           <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
@@ -3038,6 +3127,270 @@ window.Views = window.Views || {};
     if (currentVal) pushLoc(currentVal);
     return Store.sortRoomList ? Store.sortRoomList(out) : out;
   }
+
+  function renderKfAcBodyHtml(ruangListArg) {
+    const d = Store.data;
+    const ruangList = ruangListArg || Store.sortRoomList((d.fasilitas || []).filter(f => String(f.jenis || '').toLowerCase() === 'ruangan'));
+    const fl = window._kfAcFilter || '';
+    const q = String(window._kfAcSearch || '').trim().toLowerCase();
+    const metas = ruangList.map(r => ({ r, m: getAcRoomStatusMeta(r) }));
+    const filtered = metas.filter(({ r, m }) => {
+      if (q) {
+        const hay = (String(r.nama || '') + ' ' + String(r.lokasi || '') + ' ' + m.units.map(u => (u.label || '') + ' ' + (u.merk || '')).join(' ')).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (fl === 'issue') return m.statusLevel === 'issue';
+      if (fl === 'wash') return m.statusLevel === 'wash';
+      if (fl === 'ok') return m.statusLevel === 'ok';
+      return true;
+    }).sort((a, b) => {
+      const rank = { issue: 0, wash: 1, ok: 2 };
+      return (rank[a.m.statusLevel] - rank[b.m.statusLevel]) || String(a.r.nama || '').localeCompare(String(b.r.nama || ''));
+    });
+    const cntIssue = metas.filter(x => x.m.statusLevel === 'issue').length;
+    const cntWash = metas.filter(x => x.m.statusLevel === 'wash').length;
+    const cntOk = metas.filter(x => x.m.statusLevel === 'ok').length;
+    return `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+        <button type="button" class="btn ${!fl ? 'btn-gold' : 'btn-outline'} btn-xs" onclick="Views.setKfAcFilter('')">Semua Ruang (${metas.length})</button>
+        <button type="button" class="btn ${fl === 'issue' ? 'btn-gold' : 'btn-outline'} btn-xs" onclick="Views.setKfAcFilter('issue')">🔴 Ada Kendala (${cntIssue})</button>
+        <button type="button" class="btn ${fl === 'wash' ? 'btn-gold' : 'btn-outline'} btn-xs" onclick="Views.setKfAcFilter('wash')">🟡 Waktunya Cuci ≥75 Hari (${cntWash})</button>
+        <button type="button" class="btn ${fl === 'ok' ? 'btn-gold' : 'btn-outline'} btn-xs" onclick="Views.setKfAcFilter('ok')">🟢 Aman (${cntOk})</button>
+      </div>
+      <div data-lenis-prevent style="max-height:420px;overflow-y:auto;padding-right:4px;">
+        <div class="grid grid-3" style="gap:10px;">
+          ${filtered.map(({ r, m }) => {
+            const borderCol = m.statusLevel === 'issue' ? '#fca5a5' : (m.statusLevel === 'wash' ? '#fcd34d' : 'var(--border-light)');
+            return `
+              <div onclick="Views.openRoomAcModal('${esc(r.id)}')" style="background:var(--bg-subtle);border:1px solid ${borderCol};border-radius:10px;padding:11px 13px;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:8px;" onmouseover="this.style.borderColor='var(--navy)'" onmouseout="this.style.borderColor='${borderCol}'">
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+                    <strong style="font-size:13.5px;">${esc(r.nama)}</strong>
+                    <span class="pill ${m.statusLevel === 'issue' ? 'pill-err' : (m.statusLevel === 'wash' ? 'pill-warn' : 'pill-ok')}" style="font-size:10px;flex-shrink:0;">${m.statusLevel === 'issue' ? '🔴 Kendala' : (m.statusLevel === 'wash' ? '🟡 Cuci AC' : '🟢 Aman')}</span>
+                  </div>
+                  <small style="display:block;color:var(--text-muted);margin-top:2px;">${m.units.length ? (m.units.length + ' unit AC terdata') : 'Belum ada unit AC (klik untuk validasi)'}</small>
+                  ${m.units.length ? `<div style="margin-top:6px;display:flex;flex-direction:column;gap:3px;font-size:11.5px;">${m.units.slice(0, 2).map(u => `<span>• <strong>${esc(u.label)}</strong>${u.merk ? ' (' + esc(u.merk) + ')' : ''} — <span style="color:${u.kondisi === 'Rusak' ? 'var(--err-text)' : (u.kondisi === 'Kurang Dingin' ? 'var(--warn-text)' : 'var(--ok-text)')};font-weight:700;">${esc(u.kondisi || 'Normal')}</span></span>`).join('')}${m.units.length > 2 ? `<small style="color:var(--text-muted);">+ ${m.units.length - 2} unit lainnya...</small>` : ''}</div>` : ''}
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border-light);padding-top:6px;font-size:11.5px;">
+                  <span style="color:var(--text-muted);">Biaya: <strong>${rp(m.totalBiaya)}</strong></span>
+                  <span style="color:var(--navy);font-weight:700;">Kelola / Servis →</span>
+                </div>
+              </div>
+            `;
+          }).join('') || '<div style="grid-column:1/-1;text-align:center;padding:20px;color:var(--text-muted);">Tidak ada ruangan yang cocok.</div>'}
+        </div>
+      </div>
+    `;
+  }
+
+  window.Views.setKfAcFilter = function (f) {
+    window._kfAcFilter = f || '';
+    const el = document.getElementById('kfAcBodyContainer');
+    if (el) el.innerHTML = renderKfAcBodyHtml();
+  };
+  window.Views.onKfAcSearch = function (v) {
+    window._kfAcSearch = v || '';
+    const el = document.getElementById('kfAcBodyContainer');
+    if (el) el.innerHTML = renderKfAcBodyHtml();
+  };
+
+  window.Views.openRoomAcModal = function (roomId) {
+    const r = (Store.data.fasilitas || []).find(f => f.id === roomId);
+    if (!r) return;
+    const m = getAcRoomStatusMeta(r);
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const allHist = [];
+    m.units.forEach(u => {
+      (Array.isArray(u.histori) ? u.histori : []).forEach(h => {
+        allHist.push(Object.assign({}, h, { unitLabel: u.label }));
+      });
+    });
+    allHist.sort((a, b) => String(b.tanggal || '').localeCompare(String(a.tanggal || '')));
+
+    App.openModal('Pantauan & Perawatan AC — ' + r.nama, `
+      <div style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+          <strong style="font-size:13.5px;">❄️ Daftar Unit AC (${m.units.length} Unit)</strong>
+          <small style="color:var(--text-muted);">Interval Cuci Rutin Default: 75 Hari (2,5 Bulan)</small>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
+          ${m.units.length ? m.units.map(u => {
+            const k = String(u.kondisi || 'Normal');
+            const pCls = k === 'Rusak' ? 'pill-err' : (k === 'Kurang Dingin' ? 'pill-warn' : 'pill-ok');
+            return `
+              <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div>
+                  <strong>${esc(u.label)}</strong> <small style="color:var(--text-muted);">${esc(u.merk || '-')}</small>
+                  <span class="pill ${pCls}" style="font-size:10.5px;margin-left:6px;">${esc(k)}</span>
+                  <small style="display:block;color:var(--text-muted);margin-top:2px;">Cuci Terakhir: <strong>${esc(u.last_cuci || 'Belum dicatat')}</strong> • Interval: ${Number(u.interval_hari || 75)} hari</small>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-outline btn-xs" onclick="Views.quickWashAcUnit('${esc(r.id)}','${esc(u.id)}')">✓ Sudah Dicuci</button>
+                  <button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteAcUnit('${esc(r.id)}','${esc(u.id)}')">Hapus</button>
+                </div>
+              </div>
+            `;
+          }).join('') : '<div style="padding:10px 12px;border-radius:8px;background:var(--bg-subtle);color:var(--text-muted);font-size:12.5px;">Belum ada unit AC di ruangan ini. Tambahkan unit AC di bawah untuk mulai memantau.</div>'}
+        </div>
+        <form onsubmit="Views.addAcUnitToRoom(event, '${esc(r.id)}')" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 10px;border:1px dashed var(--border);border-radius:10px;">
+          <input class="input" id="acNewLabel" required placeholder="Label (mis: AC 1)" style="flex:1;min-width:110px;height:34px;font-size:12.5px;"/>
+          <input class="input" id="acNewMerk" placeholder="Merk/PK (mis: Daikin 1 PK)" style="flex:1.4;min-width:140px;height:34px;font-size:12.5px;"/>
+          <select class="select" id="acNewKondisi" style="width:140px;height:34px;font-size:12.5px;"><option value="Normal">Normal</option><option value="Kurang Dingin">Kurang Dingin</option><option value="Rusak">Rusak</option></select>
+          <button type="submit" class="btn btn-navy btn-xs">+ Tambah Unit AC</button>
+        </form>
+      </div>
+
+      ${m.units.length ? `
+      <form onsubmit="Views.saveAcMaintenance(event, '${esc(r.id)}')" style="border-top:1px solid var(--border-light);padding-top:12px;">
+        <strong style="font-size:13.5px;display:block;margin-bottom:8px;">🔧 Catat Cuci Rutin / Perbaikan / Selesaikan Kendala</strong>
+        <div class="grid grid-3">
+          <div class="form-group"><label class="form-label">Unit AC *</label><select class="select" id="acSvcUnitId">${m.units.map(u => `<option value="${esc(u.id)}">${esc(u.label)}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Tindakan *</label><select class="select" id="acSvcJenis"><option value="Cuci Rutin">🧼 Cuci Rutin (Reset 75 Hari)</option><option value="Perbaikan">🔧 Perbaikan / Selesaikan Kendala</option><option value="Isi Freon">❄️ Isi Freon</option></select></div>
+          <div class="form-group"><label class="form-label">Tanggal *</label><input type="date" class="input" id="acSvcTgl" value="${todayIso}" required/></div>
+        </div>
+        <div class="grid grid-3">
+          <div class="form-group"><label class="form-label">Teknisi / Vendor</label><input class="input" id="acSvcTeknisi" placeholder="Nama teknisi/vendor"/></div>
+          <div class="form-group"><label class="form-label">Biaya (Rp)</label><input type="number" min="0" class="input" id="acSvcBiaya" placeholder="0"/></div>
+          <div class="form-group"><label class="form-label">Kondisi Sesudah *</label><select class="select" id="acSvcKondisi"><option value="Normal">Normal / Dingin</option><option value="Kurang Dingin">Kurang Dingin</option><option value="Rusak">Rusak</option></select></div>
+        </div>
+        <div class="form-group"><label class="form-label">Rincian Tindakan *</label><input class="input" id="acSvcTindakan" required placeholder="Contoh: Cuci evaporator &amp; bersihkan saluran pembuangan"/></div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="submit" class="btn btn-gold btn-sm">Simpan Perawatan AC</button>
+        </div>
+      </form>` : ''}
+
+      <div style="border-top:1px solid var(--border-light);margin-top:12px;padding-top:10px;">
+        <strong style="font-size:13px;display:block;margin-bottom:6px;">📜 Histori Laporan &amp; Perawatan AC (${allHist.length})</strong>
+        <div data-lenis-prevent style="max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
+          ${allHist.length ? allHist.map(h => `
+            <div style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-subtle);font-size:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <strong>[${esc(h.unitLabel)}] ${esc(h.jenis)} — ${esc(h.tindakan || h.keluhan || '-')}</strong>
+                <span class="pill ${h.status === 'Selesai' ? 'pill-ok' : 'pill-warn'}" style="font-size:10px;">${esc(h.status || 'Selesai')}</span>
+              </div>
+              <small style="color:var(--text-muted);display:block;margin-top:2px;">📅 ${esc(h.tanggal)}${h.teknisi && h.teknisi !== '-' ? ' • 🔧 ' + esc(h.teknisi) : ''}${Number(h.biaya || 0) > 0 ? ' • 💰 ' + rp(h.biaya) : ''} • 👤 ${esc(h.pelapor || '-')}</small>
+            </div>
+          `).join('') : '<div style="text-align:center;padding:10px;color:var(--text-muted);font-size:12px;">Belum ada histori perawatan atau laporan kendala.</div>'}
+        </div>
+      </div>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`, 'modal-lg');
+  };
+
+  window.Views.addAcUnitToRoom = function (e, roomId) {
+    e.preventDefault();
+    const label = document.getElementById('acNewLabel').value.trim();
+    const merk = document.getElementById('acNewMerk').value.trim();
+    const kondisi = document.getElementById('acNewKondisi').value;
+    let updatedUnits = [];
+    Store.mutate(function (s) {
+      const r = (s.fasilitas || []).find(f => f.id === roomId);
+      if (!r) return;
+      const units = getAcUnits(r);
+      units.push({
+        id: 'AC-' + Date.now().toString().slice(-5),
+        label: label,
+        merk: merk,
+        kondisi: kondisi,
+        last_cuci: '',
+        interval_hari: 75,
+        histori: []
+      });
+      r.ac_units = units;
+      updatedUnits = units;
+    });
+    App.rerenderActive();
+    App.toast('Unit ' + label + ' ditambahkan.', 'ok');
+    Views.openRoomAcModal(roomId);
+    if (API.isLive && Store.token) {
+      API.call('ac.saveUnits', { id: roomId, ac_units: updatedUnits }).catch(function () {});
+    }
+  };
+
+  window.Views.deleteAcUnit = function (roomId, acId) {
+    if (!confirm('Hapus unit AC ini dari ruangan?')) return;
+    let updatedUnits = [];
+    Store.mutate(function (s) {
+      const r = (s.fasilitas || []).find(f => f.id === roomId);
+      if (!r) return;
+      const units = getAcUnits(r).filter(u => String(u.id) !== String(acId));
+      r.ac_units = units;
+      updatedUnits = units;
+    });
+    App.rerenderActive();
+    Views.openRoomAcModal(roomId);
+    if (API.isLive && Store.token) {
+      API.call('ac.saveUnits', { id: roomId, ac_units: updatedUnits }).catch(function () {});
+    }
+  };
+
+  window.Views.quickWashAcUnit = function (roomId, acId) {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const pic = (Store.user && Store.user.nama) || 'Petugas';
+    Store.mutate(function (s) {
+      const r = (s.fasilitas || []).find(f => f.id === roomId);
+      if (!r) return;
+      const units = getAcUnits(r);
+      const u = units.find(x => String(x.id) === String(acId));
+      if (!u) return;
+      if (!Array.isArray(u.histori)) u.histori = [];
+      u.last_cuci = todayIso;
+      u.kondisi = 'Normal';
+      u.histori.forEach(h => { if (h.status === 'Dilaporkan' || h.status === 'Diproses') h.status = 'Selesai'; });
+      u.histori.unshift({ id: 'ACH-' + Date.now().toString().slice(-6), tanggal: todayIso, jenis: 'Cuci Rutin', tindakan: 'Cuci rutin berkala (75 hari)', teknisi: pic, biaya: 0, pelapor: pic, status: 'Selesai' });
+      r.ac_units = units;
+    });
+    App.rerenderActive();
+    App.toast('Cuci rutin AC dicatat (reset 75 hari berikutnya).', 'ok');
+    Views.openRoomAcModal(roomId);
+    if (API.isLive && Store.token) {
+      API.call('ac.logMaintenance', { id: roomId, ac_id: acId, tanggal: todayIso, jenis: 'Cuci Rutin', tindakan: 'Cuci rutin berkala (75 hari)', teknisi: pic, biaya: 0, kondisi: 'Normal', status: 'Selesai' }).catch(function () {});
+    }
+  };
+
+  window.Views.saveAcMaintenance = function (e, roomId) {
+    e.preventDefault();
+    const acId = document.getElementById('acSvcUnitId').value;
+    const jenis = document.getElementById('acSvcJenis').value;
+    const tgl = document.getElementById('acSvcTgl').value;
+    const teknisi = document.getElementById('acSvcTeknisi').value.trim() || ((Store.user && Store.user.nama) || 'Petugas');
+    const biaya = Math.max(0, Number(document.getElementById('acSvcBiaya').value || 0));
+    const kondisi = document.getElementById('acSvcKondisi').value;
+    const tindakan = document.getElementById('acSvcTindakan').value.trim();
+    const pic = (Store.user && Store.user.nama) || 'Petugas';
+    Store.mutate(function (s) {
+      const r = (s.fasilitas || []).find(f => f.id === roomId);
+      if (!r) return;
+      const units = getAcUnits(r);
+      const u = units.find(x => String(x.id) === String(acId));
+      if (!u) return;
+      if (!Array.isArray(u.histori)) u.histori = [];
+      if (jenis === 'Cuci Rutin') u.last_cuci = tgl;
+      u.kondisi = kondisi;
+      u.histori.forEach(h => { if (h.status === 'Dilaporkan' || h.status === 'Diproses') h.status = 'Selesai'; });
+      u.histori.unshift({ id: 'ACH-' + Date.now().toString().slice(-6), tanggal: tgl, jenis: jenis, tindakan: tindakan, teknisi: teknisi, biaya: biaya, pelapor: pic, status: 'Selesai' });
+      r.ac_units = units;
+    });
+    App.rerenderActive();
+    App.toast('Perawatan AC berhasil disimpan!', 'ok');
+    Views.openRoomAcModal(roomId);
+    if (API.isLive && Store.token) {
+      API.call('ac.logMaintenance', { id: roomId, ac_id: acId, tanggal: tgl, jenis: jenis, tindakan: tindakan, teknisi: teknisi, biaya: biaya, kondisi: kondisi, status: 'Selesai' }).catch(function () {});
+    }
+  };
+
+  window.Views.exportAcReportPdf = function () {
+    const ruangList = Store.sortRoomList((Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan'));
+    const rowsHtml = ruangList.map((r, idx) => {
+      const m = getAcRoomStatusMeta(r);
+      const unitTxt = m.units.length ? m.units.map(u => `${esc(u.label)}${u.merk ? ' (' + esc(u.merk) + ')' : ''}: <b>${esc(u.kondisi || 'Normal')}</b> [Cuci: ${esc(u.last_cuci || '-')}]`).join('<br/>') : '<i style="color:#64748b;">Belum divalidasi</i>';
+      const stLabel = m.statusLevel === 'issue' ? 'Ada Kendala' : (m.statusLevel === 'wash' ? 'Waktunya Cuci' : 'Aman / Normal');
+      return `<tr><td style="text-align:center;">${idx + 1}</td><td><b>${esc(r.nama)}</b><br/><small>${esc(r.lokasi || '-')}</small></td><td>${unitTxt}</td><td style="text-align:center;">${stLabel}</td><td style="text-align:right;">${rp(m.totalBiaya)}</td></tr>`;
+    }).join('');
+    const win = window.open('', '_blank', 'width=900,height=700');
+    if (!win) return App.toast('Pop-up diblokir browser. Izinkan pop-up untuk mencetak laporan PDF.', 'warn');
+    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Laporan Kondisi &amp; Perawatan AC — SIM-HUMAS</title><style>body{font-family:Segoe UI,Arial,sans-serif;padding:24px;color:#0f172a;font-size:12px;}h2{margin:0 0 4px;}table{width:100%;border-collapse:collapse;margin-top:14px;}th,td{border:1px solid #cbd5e1;padding:6px 8px;vertical-align:top;}th{background:#0B2945;color:#fff;text-align:left;}</style></head><body><h2>LAPORAN KONDISI &amp; PERAWATAN AC RUANGAN</h2><div>SIM-HUMAS • Dicetak pada ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} • Interval Cuci Rutin: 75 Hari (2,5 Bulan)</div><table><thead><tr><th style="width:36px;">No</th><th>Ruangan</th><th>Unit AC, Kondisi &amp; Cuci Terakhir</th><th style="width:105px;">Status</th><th style="width:110px;text-align:right;">Total Biaya</th></tr></thead><tbody>${rowsHtml}</tbody></table><script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script></body></html>`);
+    win.document.close();
+  };
 
   window.Views.syncFasilitasModalFields = function (prefix, currentLokasi) {
     const jEl = document.getElementById(prefix + 'Jenis');

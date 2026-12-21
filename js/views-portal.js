@@ -1108,7 +1108,7 @@ window.Views = window.Views || {};
         <div class="grid grid-2">
           <div class="form-group" style="margin-bottom:8px;">
             <label class="form-label">Kategori Fasilitas Rusak *</label>
-            <select class="select" id="tkExtra1" data-label="Kategori Fasilitas" required>
+            <select class="select" id="tkExtra1" data-label="Kategori Fasilitas" required onchange="Views.onKerusakanFieldChange()">
               <option value="AC / Pendingin Ruangan">AC / Pendingin Ruangan</option>
               <option value="Proyektor / Audio">Proyektor / Audio</option>
               <option value="Listrik / Lampu">Listrik / Lampu</option>
@@ -1121,7 +1121,7 @@ window.Views = window.Views || {};
           <div class="form-group" style="margin-bottom:8px;">
             <label class="form-label">Lokasi / Gedung / Ruang *</label>
             ${ruangList.length ? `
-              <select class="select" id="tkLokasiManual" required onchange="var c=document.getElementById('tkLokasiCustom');if(c){c.style.display=this.value==='__LAIN__'?'block':'none';c.required=this.value==='__LAIN__';}">
+              <select class="select" id="tkLokasiManual" required onchange="var c=document.getElementById('tkLokasiCustom');if(c){c.style.display=this.value==='__LAIN__'?'block':'none';c.required=this.value==='__LAIN__';}Views.onKerusakanFieldChange();">
                 <option value="">-- Pilih Ruangan / Lokasi --</option>
                 ${ruangList.slice().sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || ''))).map(r => `<option value="${esc(r.nama)}">${esc(r.nama)}${r.lokasi ? ' (' + esc(r.lokasi) + ')' : ''}</option>`).join('')}
                 <option value="__LAIN__">Lokasi Lain (Isi Manual)...</option>
@@ -1130,7 +1130,9 @@ window.Views = window.Views || {};
             ` : `<input class="input" id="tkLokasiManual" required placeholder="Contoh: Gedung B Ruang 204" />`}
           </div>
         </div>
+        <div id="tkAcDetailWrap" style="margin-top:4px;"></div>
       `;
+      if (Views.onKerusakanFieldChange) Views.onKerusakanFieldChange();
     } else if (jenis === 'Permintaan Desain') {
       box.innerHTML = `
         <div class="grid grid-2">
@@ -1571,6 +1573,42 @@ window.Views = window.Views || {};
     return _selectedRoomToolsState.slice();
   };
 
+  Views.onKerusakanFieldChange = function () {
+    const wrap = document.getElementById('tkAcDetailWrap');
+    if (!wrap) return;
+    const kat = document.getElementById('tkExtra1')?.value || '';
+    if (kat !== 'AC / Pendingin Ruangan') {
+      wrap.innerHTML = '';
+      return;
+    }
+    const rmName = (document.getElementById('tkLokasiManual')?.value || '').trim().toLowerCase();
+    const room = (Store.data.fasilitas || []).find(f => String(f.jenis || '').toLowerCase() === 'ruangan' && String(f.nama || '').trim().toLowerCase() === rmName);
+    let units = [];
+    if (room) {
+      try { units = typeof room.ac_units === 'string' ? JSON.parse(room.ac_units || '[]') : (Array.isArray(room.ac_units) ? room.ac_units : []); } catch (_) { units = []; }
+    }
+    wrap.innerHTML = `
+      <div class="grid grid-2" style="background:rgba(14,165,233,0.06);border:1px solid rgba(14,165,233,0.25);padding:10px 12px;border-radius:10px;">
+        <div class="form-group" style="margin-bottom:4px;">
+          <label class="form-label">Unit AC di Ruangan</label>
+          <select class="select" id="tkAcUnitId">
+            ${units.length ? units.map(u => `<option value="${esc(u.id)}">❄️ ${esc(u.label)}${u.merk ? ' (' + esc(u.merk) + ')' : ''} — ${esc(u.kondisi || 'Normal')}</option>`).join('') : '<option value="">❄️ AC Ruangan (Otomatis terdata ke Pantauan AC)</option>'}
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:4px;">
+          <label class="form-label">Jenis Keluhan AC *</label>
+          <select class="select" id="tkExtra3" data-label="Keluhan AC">
+            <option value="Tidak Dingin / Kurang Dingin">Tidak Dingin / Kurang Dingin</option>
+            <option value="Bocor / Netes Air">Bocor / Netes Air</option>
+            <option value="Mati Total / Tidak Menyala">Mati Total / Tidak Menyala</option>
+            <option value="Berisik / Bau Tidak Sedap">Berisik / Bau Tidak Sedap</option>
+            <option value="Remote / Lainnya">Remote / Lainnya</option>
+          </select>
+        </div>
+      </div>
+    `;
+  };
+
   Views.liveCheckBarang = function () {
     const box = document.getElementById('barangAvailabilityAlert');
     const nama = document.getElementById('tkExtra1')?.value || '';
@@ -1943,6 +1981,48 @@ window.Views = window.Views || {};
           estimasi_biaya: 0,
           estimasi_selesai: tgl
         });
+        const katRusak = document.getElementById('tkExtra1')?.value || '';
+        if (katRusak === 'AC / Pendingin Ruangan' && lokasiManual && lokasiManual !== '-') {
+          const acId = document.getElementById('tkAcUnitId')?.value || '';
+          const keluhanAc = (document.getElementById('tkExtra3')?.value || '') + (judul ? (' — ' + judul) : '');
+          const fasRoom = (s.fasilitas || []).find(f => String(f.jenis || '').toLowerCase() === 'ruangan' && String(f.nama || '').trim().toLowerCase() === lokasiManual.toLowerCase());
+          if (fasRoom) {
+            let units = [];
+            try { units = typeof fasRoom.ac_units === 'string' ? JSON.parse(fasRoom.ac_units || '[]') : (Array.isArray(fasRoom.ac_units) ? fasRoom.ac_units : []); } catch (_) { units = []; }
+            if (!Array.isArray(units)) units = [];
+            let tgt = acId ? units.find(u => String(u.id) === String(acId)) : null;
+            if (!tgt) {
+              if (!units.length) {
+                tgt = { id: 'AC-' + Date.now().toString().slice(-5), label: 'AC 1', merk: 'Unit Ruangan', kondisi: 'Kurang Dingin', last_cuci: '', interval_hari: 75, histori: [] };
+                units.push(tgt);
+              } else tgt = units[0];
+            }
+            if (!Array.isArray(tgt.histori)) tgt.histori = [];
+            tgt.kondisi = /mati|rusak berat/i.test(keluhanAc) ? 'Rusak' : 'Kurang Dingin';
+            tgt.histori.unshift({
+              id: 'ACH-' + Date.now().toString().slice(-6),
+              tanggal: new Date().toISOString().slice(0, 10),
+              jenis: 'Laporan Kendala',
+              keluhan: keluhanAc,
+              tindakan: '',
+              teknisi: '',
+              biaya: 0,
+              pelapor: pemohon,
+              no_tiket: newTiket.no_tiket,
+              status: 'Dilaporkan'
+            });
+            fasRoom.ac_units = units;
+          }
+          if (API.isLive && Store.token) {
+            API.call('ac.reportIssue', {
+              room_name: lokasiManual,
+              ac_id: acId,
+              keluhan: keluhanAc,
+              pelapor: pemohon,
+              no_tiket: newTiket.no_tiket
+            }).catch(function () {});
+          }
+        }
       }
     });
 

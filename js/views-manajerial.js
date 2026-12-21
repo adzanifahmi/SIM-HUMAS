@@ -77,6 +77,7 @@ window.Views = window.Views || {};
 
         ${(window.Views && Views.renderUpcomingUsageCard && Store.canAccess('booking')) ? Views.renderUpcomingUsageCard({ subtitle: 'Agenda pemakaian ruangan & kendaraan kampus terdekat.' }) : ''}
         ${(window.Views && Views.renderVehicleMaintenanceAlertCard && Store.canAccess('kelola-fasilitas')) ? Views.renderVehicleMaintenanceAlertCard() : ''}
+        ${(window.Views && Views.renderAcAlertCard && Store.canAccess('kelola-fasilitas')) ? Views.renderAcAlertCard() : ''}
 
         <!-- Modul Kerja Sesuai Hak Akses Peran Ini -->
         <div class="sec-head">
