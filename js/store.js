@@ -422,6 +422,17 @@
       });
     },
 
+    sortRoomList: function (list) {
+      return (list || []).slice().sort(function (a, b) {
+        const na = String(typeof a === 'string' ? a : (a && a.nama) || '').trim();
+        const nb = String(typeof b === 'string' ? b : (b && b.nama) || '').trim();
+        const ka = /^kelas\b/i.test(na) ? 1 : 0;
+        const kb = /^kelas\b/i.test(nb) ? 1 : 0;
+        if (ka !== kb) return ka - kb;
+        return na.localeCompare(nb, 'id', { numeric: true, sensitivity: 'base' });
+      });
+    },
+
     canDelete: function () {
       if (this.isReadOnlyPimpinan()) return false;
       if (this.role === 'Koordinator Media') return false;

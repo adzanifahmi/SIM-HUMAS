@@ -977,7 +977,7 @@ window.Views = window.Views || {};
     const barangList = Store.data.fasilitas.filter(f => f.jenis !== 'Ruangan');
 
     if (jenis === 'Peminjaman Ruangan') {
-      const sortedRuang = ruangList.slice().sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || '')));
+      const sortedRuang = Store.sortRoomList ? Store.sortRoomList(ruangList) : ruangList.slice().sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || '')));
       box.innerHTML = `
         <div class="form-group" style="margin-bottom:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">

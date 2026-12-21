@@ -530,13 +530,8 @@ window.Views = window.Views || {};
               const lokSet = {};
               (Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan').forEach(r => { const n = String(r.nama || '').trim(); if (n) lokSet[n.toLowerCase()] = n; });
               (list || []).forEach(a => { const n = String(a.lokasi || '').trim(); if (n && !lokSet[n.toLowerCase()]) lokSet[n.toLowerCase()] = n; });
-              const isKelas = n => /^kelas\b/i.test(String(n || '').trim());
-              return Object.keys(lokSet).sort((a, b) => {
-                const ka = isKelas(lokSet[a]) ? 1 : 0;
-                const kb = isKelas(lokSet[b]) ? 1 : 0;
-                if (ka !== kb) return ka - kb;
-                return lokSet[a].localeCompare(lokSet[b], 'id', { numeric: true, sensitivity: 'base' });
-              }).map(k => `<option value="${esc(lokSet[k])}">${esc(lokSet[k])}</option>`).join('');
+              const vals = Store.sortRoomList ? Store.sortRoomList(Object.keys(lokSet).map(k => lokSet[k])) : Object.keys(lokSet).map(k => lokSet[k]);
+              return vals.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
             })()}
           </select>
           <select class="select" id="asetKondisiFilter" onchange="Views.renderAsetRows(true)">
@@ -830,7 +825,7 @@ window.Views = window.Views || {};
     const a = (Store.data.inventaris || []).find(x => x.kode_aset === kode);
     if (!a) return;
     const katOpts = ['Elektronik & IT', 'Audio Visual', 'Pendingin Ruangan', 'Furnitur Kantor', 'Kendaraan & Operasional', 'Peralatan Lainnya'];
-    const ruangOpts = (Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan');
+    const ruangOpts = Store.sortRoomList((Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan'));
     const pjList = getSavedPjNames();
     const retRoomEsc = returnRoomName ? esc(returnRoomName) : '';
     App.openModal((returnRoomName ? 'Pindah / Edit Aset — ' : 'Edit Aset — ') + a.kode_aset, `
@@ -1309,7 +1304,7 @@ window.Views = window.Views || {};
           <div class="form-group">
             <label class="form-label">Lokasi Penempatan (Ruangan) *</label>
             ${(() => {
-              const ruangOpts = (Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan');
+              const ruangOpts = Store.sortRoomList((Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan'));
               if (!ruangOpts.length) {
                 return `<input class="input" id="asLok" required placeholder="Belum ada ruangan — ketik lokasi atau buat di Kelola Fasilitas"/>`;
               }
@@ -1951,7 +1946,7 @@ window.Views = window.Views || {};
   };
 
   window.Views.booking = function () {
-    const ruangList = Store.data.fasilitas.filter(f => f.jenis === 'Ruangan');
+    const ruangList = Store.sortRoomList(Store.data.fasilitas.filter(f => f.jenis === 'Ruangan'));
     const pts = _bookingMonth.split('-').map(Number);
     const yr = pts[0], mo = (pts[1] || 1) - 1;
     const monthLabel = new Date(yr, mo, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
@@ -2089,7 +2084,7 @@ window.Views = window.Views || {};
   };
   window.Views.openBookSlotModal = function (ruang, tgl, slot) {
     const u = Store.user;
-    const ruangList = Store.data.fasilitas.filter(f => f.jenis === 'Ruangan');
+    const ruangList = Store.sortRoomList(Store.data.fasilitas.filter(f => f.jenis === 'Ruangan'));
     const tglVal = /^\d{4}-\d{2}-\d{2}$/.test(String(tgl || '')) ? tgl : new Date().toISOString().slice(0, 10);
     App.openModal('Ajukan Booking — ' + ruang, `
       <form id="frmBook" onsubmit="Views.confirmBooking(event)">
@@ -2187,7 +2182,7 @@ window.Views = window.Views || {};
 
   window.Views['kelola-fasilitas'] = function () {
     const d = Store.data;
-    const ruangList = d.fasilitas.filter(f => f.jenis === 'Ruangan');
+    const ruangList = Store.sortRoomList(d.fasilitas.filter(f => f.jenis === 'Ruangan'));
     const alatList = d.fasilitas.filter(f => f.jenis === 'Peralatan');
     const blokirCount = d.booking.filter(b => b.status === 'Pemeliharaan').length;
     const internalCount = d.booking.filter(b => b.status === 'Kegiatan Internal').length;
@@ -2627,7 +2622,7 @@ window.Views = window.Views || {};
     (Store.data.inventaris || []).forEach(a => pushLoc(a.lokasi));
     pushLoc('Kantor Sarpras');
     if (currentVal) pushLoc(currentVal);
-    return out;
+    return Store.sortRoomList ? Store.sortRoomList(out) : out;
   }
 
   window.Views.syncFasilitasModalFields = function (prefix, currentLokasi) {
