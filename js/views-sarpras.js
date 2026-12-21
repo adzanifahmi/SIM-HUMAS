@@ -2799,8 +2799,10 @@ window.Views = window.Views || {};
               <small style="color:var(--text-muted);">Validasi unit AC per ruangan sambil berjalan. Admin Darurat dapat menekan tombol <strong>×</strong> pada ruangan yang tidak memiliki AC.</small>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <input type="search" id="kfAcSearch" class="input" placeholder="Cari ruangan / merk AC..." value="${esc(window._kfAcSearch || '')}" oninput="Views.onKfAcSearch(this.value)" style="width:210px;max-width:100%;height:34px;font-size:12.5px;" />
+              <input type="search" id="kfAcSearch" class="input" placeholder="Cari ruangan / merk AC..." value="${esc(window._kfAcSearch || '')}" oninput="Views.onKfAcSearch(this.value)" style="width:195px;max-width:100%;height:34px;font-size:12.5px;" />
+              ${(Store.role === 'Super Admin' || (Store.user && Store.user.darurat)) ? `<button type="button" id="kfAcDelToggleBtn" class="btn ${window._kfAcDeleteMode ? 'btn-danger-outline' : 'btn-outline'} btn-sm" onclick="Views.toggleKfAcDeleteMode()">${window._kfAcDeleteMode ? '✓ Mode Hapus (×): ON' : '🗑️ Mode Hapus (×): OFF'}</button>` : ''}
               <button type="button" class="btn btn-outline btn-sm" onclick="Views.exportAcReportPdf()">${icon('printer')} Laporan PDF AC</button>
+              <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddAcRoomModal()">${icon('plus')} Tambah Ruang Ber-AC</button>
             </div>
           </div>
           <div id="kfAcBodyContainer">${renderKfAcBodyHtml(ruangList)}</div>
@@ -3139,7 +3141,7 @@ window.Views = window.Views || {};
     const d = Store.data;
     const allRooms = ruangListArg || Store.sortRoomList((d.fasilitas || []).filter(f => String(f.jenis || '').toLowerCase() === 'ruangan'));
     const ruangList = allRooms.filter(r => !isAcExcluded(r));
-    const isEmergAdmin = Store.role === 'Super Admin' || !!(Store.user && Store.user.darurat);
+    const isEmergAdmin = (Store.role === 'Super Admin' || !!(Store.user && Store.user.darurat)) && Boolean(window._kfAcDeleteMode);
     const fl = window._kfAcFilter || '';
     const q = String(window._kfAcSearch || '').trim().toLowerCase();
     const metas = ruangList.map(r => ({ r, m: getAcRoomStatusMeta(r) }));
@@ -3154,7 +3156,14 @@ window.Views = window.Views || {};
       return true;
     }).sort((a, b) => {
       const rank = { issue: 0, wash: 1, ok: 2 };
-      return (rank[a.m.statusLevel] - rank[b.m.statusLevel]) || String(a.r.nama || '').localeCompare(String(b.r.nama || ''));
+      const rDiff = rank[a.m.statusLevel] - rank[b.m.statusLevel];
+      if (rDiff !== 0) return rDiff;
+      const na = String(a.r.nama || '').trim();
+      const nb = String(b.r.nama || '').trim();
+      const ka = /^kelas\b/i.test(na) ? 1 : 0;
+      const kb = /^kelas\b/i.test(nb) ? 1 : 0;
+      if (ka !== kb) return ka - kb;
+      return na.localeCompare(nb, 'id', { numeric: true, sensitivity: 'base' });
     });
     const cntIssue = metas.filter(x => x.m.statusLevel === 'issue').length;
     const cntWash = metas.filter(x => x.m.statusLevel === 'wash').length;
@@ -3194,6 +3203,76 @@ window.Views = window.Views || {};
       </div>
     `;
   }
+
+  window.Views.toggleKfAcDeleteMode = function () {
+    window._kfAcDeleteMode = !window._kfAcDeleteMode;
+    const btn = document.getElementById('kfAcDelToggleBtn');
+    if (btn) {
+      btn.className = 'btn ' + (window._kfAcDeleteMode ? 'btn-danger-outline' : 'btn-outline') + ' btn-sm';
+      btn.textContent = window._kfAcDeleteMode ? '✓ Mode Hapus (×): ON' : '🗑️ Mode Hapus (×): OFF';
+    }
+    const el = document.getElementById('kfAcBodyContainer');
+    if (el) el.innerHTML = renderKfAcBodyHtml();
+  };
+
+  window.Views.openAddAcRoomModal = function () {
+    const allRooms = Store.sortRoomList((Store.data.fasilitas || []).filter(f => String(f.jenis || '').toLowerCase() === 'ruangan'));
+    const hiddenOrEmpty = allRooms.filter(r => isAcExcluded(r) || getAcUnits(r).length === 0);
+    const listToShow = hiddenOrEmpty.length ? hiddenOrEmpty : allRooms;
+    App.openModal('Tambah / Pulihkan Ruang Ber-AC', `
+      <form id="frmAddAcRoom" onsubmit="Views.saveAddAcRoom(event)">
+        <div class="form-group">
+          <label class="form-label">Pilih Ruangan *</label>
+          <select class="select" id="acAddRoomId" required>
+            ${listToShow.map(r => `<option value="${esc(r.id)}">${esc(r.nama)}${isAcExcluded(r) ? ' (Sebelumnya dihapus)' : ''}${r.lokasi ? ' • ' + esc(r.lokasi) : ''}</option>`).join('')}
+          </select>
+        </div>
+        <div class="grid grid-3">
+          <div class="form-group"><label class="form-label">Label Unit *</label><input class="input" id="acAddLabel" value="AC 1" required placeholder="AC 1"/></div>
+          <div class="form-group"><label class="form-label">Merk / PK</label><input class="input" id="acAddMerk" placeholder="Contoh: Daikin 1 PK"/></div>
+          <div class="form-group"><label class="form-label">Kondisi Awal</label><select class="select" id="acAddKondisi"><option value="Normal">Normal</option><option value="Kurang Dingin">Kurang Dingin</option><option value="Rusak">Rusak</option></select></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tanggal Cuci Terakhir <small style="color:var(--text-muted);font-weight:400;">(Opsional, interval otomatis 75 hari)</small></label>
+          <input type="date" class="input" id="acAddLastCuci"/>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmAddAcRoom').requestSubmit()">Tambahkan ke Pantauan AC</button>`);
+  };
+
+  window.Views.saveAddAcRoom = function (e) {
+    e.preventDefault();
+    const roomId = document.getElementById('acAddRoomId').value;
+    const label = document.getElementById('acAddLabel').value.trim() || 'AC 1';
+    const merk = document.getElementById('acAddMerk').value.trim();
+    const kondisi = document.getElementById('acAddKondisi').value;
+    const lastCuci = document.getElementById('acAddLastCuci').value || '';
+    let updatedUnits = [];
+    let roomName = '';
+    Store.mutate(function (s) {
+      const r = (s.fasilitas || []).find(f => f.id === roomId);
+      if (!r) return;
+      roomName = r.nama;
+      const units = getAcUnits(r);
+      units.push({
+        id: 'AC-' + Date.now().toString().slice(-5),
+        label: label,
+        merk: merk,
+        kondisi: kondisi,
+        last_cuci: lastCuci,
+        interval_hari: 75,
+        histori: []
+      });
+      r.ac_units = units;
+      updatedUnits = units;
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast(roomName + ' (' + label + ') ditambahkan ke Pantauan AC.', 'ok');
+    if (API.isLive && Store.token) {
+      API.call('ac.saveUnits', { id: roomId, ac_units: updatedUnits }).catch(function () {});
+    }
+  };
 
   window.Views.removeRoomFromAc = function (roomId) {
     const r = (Store.data.fasilitas || []).find(f => f.id === roomId);
