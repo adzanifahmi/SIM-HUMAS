@@ -2952,7 +2952,7 @@ window.Views = window.Views || {};
           <div style="font-size:11.5px;color:var(--slate-500);margin-top:4px;" id="usUsernameHint">Digunakan untuk login bersama Password / PIN 6 digit (tanpa wajib email/WA).</div>
         </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label" id="usEmailLabel">Email Kampus *</label><input type="email" class="input" id="usEmail" required/></div>
+          <div class="form-group"><label class="form-label" id="usEmailLabel">Email Kampus (Opsional)</label><input type="email" class="input" id="usEmail" placeholder="Opsional (boleh dikosongkan)"/></div>
           <div class="form-group"><label class="form-label">NIM / NIP</label><input class="input" id="usNim"/></div>
         </div>
         <div class="grid grid-2">
@@ -2988,10 +2988,10 @@ window.Views = window.Views || {};
     if (userLbl) userLbl.textContent = isDriver ? 'Username Login Driver *' : 'Username Login Pimpinan *';
     if (userInp) userInp.required = isCredRole;
     if (emailInp) {
-      emailInp.required = !isCredRole;
-      emailInp.placeholder = isCredRole ? ('Opsional untuk ' + (isDriver ? 'Driver' : 'Pimpinan')) : '';
+      emailInp.required = false;
+      emailInp.placeholder = isCredRole ? ('Opsional untuk ' + (isDriver ? 'Driver' : 'Pimpinan')) : 'Opsional (boleh dikosongkan)';
     }
-    if (emailLbl) emailLbl.textContent = isCredRole ? 'Email Kampus (Opsional)' : 'Email Kampus *';
+    if (emailLbl) emailLbl.textContent = 'Email Kampus (Opsional)';
     if (hpLbl) hpLbl.textContent = isCredRole ? 'No. WA (Opsional)' : 'No. WA';
     if (unitInp) {
       if (isDriver && (unitInp.value.trim() === 'Unit Humas' || unitInp.value.trim() === 'Pimpinan / Rektorat')) unitInp.value = 'Transportasi / Sarpras';
@@ -3008,6 +3008,11 @@ window.Views = window.Views || {};
     const username = (document.getElementById('usUsername')?.value || '').trim().toLowerCase().replace(/\s+/g, '');
     let email = document.getElementById('usEmail').value.trim().toLowerCase();
     let nimNip = document.getElementById('usNim').value.trim();
+    const namaVal = document.getElementById('usNama').value.trim();
+    if (!namaVal) {
+      App.toast('Nama Lengkap wajib diisi.', 'err');
+      return;
+    }
     if (isCredRole) {
       if (!username && !email) {
         App.toast('Username login wajib diisi untuk akun ' + peran + '.', 'err');
@@ -3016,8 +3021,8 @@ window.Views = window.Views || {};
       if (!email) email = username + (isDriver ? '@driver.simhumas.local' : '@pimpinan.simhumas.local');
       if (username) nimNip = username;
     } else if (!email) {
-      App.toast('Email Kampus wajib diisi.', 'err');
-      return;
+      const baseSlug = (username || nimNip || document.getElementById('usHp')?.value.trim() || namaVal).toLowerCase().replace(/[^a-z0-9]+/g, '') || 'user';
+      email = baseSlug + '.' + Date.now().toString().slice(-4) + '@simhumas.local';
     }
     const rawPass = (document.getElementById('usPassword')?.value || '').trim();
     const u = {
