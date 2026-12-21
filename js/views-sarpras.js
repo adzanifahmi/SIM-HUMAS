@@ -494,6 +494,7 @@ window.Views = window.Views || {};
 
         <div class="card mb-24" id="sarprasUpcomingSlotWrap" style="padding:0;border:none;background:transparent;box-shadow:none;">
           ${Views.renderUpcomingUsageCard({ subtitle: 'Pantau agenda pemakaian ruangan & kendaraan terdekat.' })}
+          ${Views.renderVehicleMaintenanceAlertCard()}
         </div>
 
         <div class="card mb-24" id="procTrackerCard">
@@ -1877,12 +1878,15 @@ window.Views = window.Views || {};
     const isKendaraanBooking = function (b) {
       return String(b.jenis_booking || '') === 'Kendaraan' || Boolean(kendaraanSet[String(b.fasilitas || '').trim().toLowerCase()]);
     };
+    const isInternalOrDriver = Store.isInternal() || Store.role === 'Driver';
     (Store.data.booking || []).forEach(function (b) {
       const linkedTk = b.no_agenda ? tiketByAgenda[String(b.no_agenda).trim()] : null;
       const effStatus = linkedTk ? String(linkedTk.status || b.status || 'Menunggu') : String(b.status || 'Menunggu');
       if (['Dibatalkan', 'Ditolak'].includes(effStatus)) return;
       if (linkedTk && effStatus === 'Selesai') return;
       const isKend = isKendaraanBooking(b);
+      const isVehMaint = String(b.jenis_booking || '') === 'Perawatan Kendaraan' || (isKend && effStatus === 'Pemeliharaan');
+      if (isVehMaint && !isInternalOrDriver) return;
       if (ruangFilter === 'Khusus Ruangan' && isKend) return;
       if (ruangFilter === 'Khusus Kendaraan' && !isKend) return;
       if (ruangFilter !== 'Semua Ruangan' && ruangFilter !== 'Khusus Ruangan' && ruangFilter !== 'Khusus Kendaraan' && String(b.fasilitas || '').trim().toLowerCase() !== ruangFilter.toLowerCase()) return;
@@ -1953,6 +1957,73 @@ window.Views = window.Views || {};
     });
     return out;
   }
+
+  function getVehicleStatusMeta(k) {
+    let hist = [];
+    try { hist = typeof k.histori_servis === 'string' ? JSON.parse(k.histori_servis || '[]') : (Array.isArray(k.histori_servis) ? k.histori_servis : []); } catch (_) { hist = []; }
+    if (!Array.isArray(hist)) hist = [];
+    const kmNow = Number(k.km_sekarang || 0);
+    const kmLast = Number(k.km_servis_terakhir || 0);
+    const interval = Math.max(500, Number(k.interval_servis_km || 5000));
+    const nextServisKm = kmLast + interval;
+    const sisaKm = nextServisKm - kmNow;
+    const kmLevel = kmNow > 0 ? (sisaKm <= 0 ? 'due' : (sisaKm <= 500 ? 'warn' : 'ok')) : 'ok';
+
+    const todayMs = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00').getTime();
+    function daysLeft(iso) {
+      const s = String(iso || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+      return Math.round((new Date(s + 'T00:00:00').getTime() - todayMs) / 86400000);
+    }
+    const p1 = String(k.pajak_tahunan_jt || '').slice(0, 10);
+    const p5 = String(k.pajak_5th_jt || '').slice(0, 10);
+    const d1 = daysLeft(p1);
+    const d5 = daysLeft(p5);
+    const minTaxDays = [d1, d5].filter(x => x !== null).sort((a, b) => a - b)[0];
+    const taxLevel = minTaxDays !== undefined ? (minTaxDays <= 0 ? 'due' : (minTaxDays <= 30 ? 'warn' : 'ok')) : 'ok';
+    const totalBiaya = hist.reduce((s, h) => s + Number(h.biaya || 0), 0);
+    const needsAction = kmLevel !== 'ok' || taxLevel !== 'ok' || String(k.status || '') === 'Pemeliharaan';
+    return { hist, kmNow, kmLast, interval, nextServisKm, sisaKm, kmLevel, p1, p5, d1, d5, taxLevel, totalBiaya, needsAction };
+  }
+
+  window.Views.renderVehicleMaintenanceAlertCard = function () {
+    const kendList = Store.sortRoomList((Store.data.fasilitas || []).filter(f => f.jenis === 'Kendaraan'));
+    if (!kendList.length) return '';
+    const alerts = kendList.map(k => ({ k, meta: getVehicleStatusMeta(k) })).filter(x => x.meta.needsAction);
+    const canManage = Store.role === 'Super Admin' || Store.role === 'Kepala Unit' || Store.role === 'Staf Sarpras' || Store.role === 'Driver';
+    return `
+      <div class="card mb-24" id="vehMaintAlertCard" style="border-left:4px solid ${alerts.length ? '#F59E0B' : '#10B981'};">
+        <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
+          <div>
+            <h2 class="sec-title">🔧 Pantauan Servis KM &amp; Pajak Kendaraan (${alerts.length ? (alerts.length + ' Perlu Perhatian') : 'Semua Armada Aman'})</h2>
+            <small style="color:var(--text-muted);">Pengingat otomatis servis berkala kilometer, jatuh tempo pajak STNK/5-tahunan, dan status bengkel.</small>
+          </div>
+          ${Store.canAccess('kelola-fasilitas') ? `<a href="#/kelola-fasilitas" class="btn btn-outline btn-xs">${icon('settings')} Kelola Armada</a>` : ''}
+        </div>
+        ${alerts.length ? `
+          <div class="grid grid-2" style="gap:10px;">
+            ${alerts.map(({ k, meta }) => {
+              const badges = [];
+              if (String(k.status || '') === 'Pemeliharaan') badges.push('<span class="pill pill-err" style="font-size:10.5px;">🔧 Pemeliharaan / Bengkel</span>');
+              if (meta.kmLevel === 'due') badges.push(`<span class="pill pill-err" style="font-size:10.5px;">⚠️ Lewat Servis KM (${meta.kmNow.toLocaleString('id-ID')}/${meta.nextServisKm.toLocaleString('id-ID')} km)</span>`);
+              else if (meta.kmLevel === 'warn') badges.push(`<span class="pill pill-warn" style="font-size:10.5px;">📏 Sisa ${meta.sisaKm.toLocaleString('id-ID')} km lagi servis</span>`);
+              if (meta.d1 !== null && meta.d1 <= 30) badges.push(`<span class="pill ${meta.d1 <= 0 ? 'pill-err' : 'pill-warn'}" style="font-size:10.5px;">📄 Pajak Tahunan ${meta.d1 <= 0 ? 'Jatuh Tempo' : ('H-' + meta.d1)} (${esc(meta.p1)})</span>`);
+              if (meta.d5 !== null && meta.d5 <= 30) badges.push(`<span class="pill ${meta.d5 <= 0 ? 'pill-err' : 'pill-warn'}" style="font-size:10.5px;">🪪 Pajak 5 Thn ${meta.d5 <= 0 ? 'Jatuh Tempo' : ('H-' + meta.d5)} (${esc(meta.p5)})</span>`);
+              return `
+                <div ${canManage ? `onclick="Views.openVehicleServiceModal('${esc(k.id)}')"` : ''} style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);${canManage ? 'cursor:pointer;' : ''}display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <div>
+                    <strong style="font-size:13.5px;">🚗 ${esc(k.nama)}</strong> <small style="color:var(--text-muted);">(${esc(k.lokasi || '-')})</small>
+                    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;">${badges.join('')}</div>
+                  </div>
+                  ${canManage ? `<span class="btn btn-outline btn-xs" style="flex-shrink:0;">Detail</span>` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : '<div style="font-size:12.5px;color:var(--ok-text);font-weight:600;">✅ Seluruh kendaraan dalam kondisi siap pakai, belum ada servis KM atau pajak mendekati jatuh tempo.</div>'}
+      </div>
+    `;
+  };
 
   window.Views.renderUpcomingUsageCard = function (opts) {
     const o = opts || {};
@@ -2051,6 +2122,7 @@ window.Views = window.Views || {};
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             ${canScheduleVehicle ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openVehicleScheduleModal()">${icon('plus')} Jadwalkan Kendaraan</button>` : ''}
+            ${isDriver ? `<button type="button" class="btn btn-navy btn-sm" onclick="Views.openVehicleKmModal()">📏 Update KM</button><button type="button" class="btn btn-outline btn-sm" onclick="Views.openVehicleServiceModal('', 'Perbaikan')">🔧 Lapor Kendala / Servis</button>` : ''}
             ${Store.canAccess('kelola-fasilitas') ? `<a href="#/kelola-fasilitas" class="btn btn-navy btn-sm">${icon('settings')} Kelola Fasilitas &amp; Stok</a>` : ''}
             <span class="pill pill-ok">● Disetujui</span>
             <span class="pill pill-info">● Kegiatan Internal</span>
@@ -2648,20 +2720,38 @@ window.Views = window.Views || {};
             <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddFasilitasModal('Kendaraan')">${icon('plus')} Tambah Kendaraan</button>
           </div>
           ${kendaraanList.length ? `
-            <div class="grid grid-3" style="gap:12px;">
-              ${kendaraanList.map(k => `
-                <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
-                  <div>
-                    <strong style="font-size:14px;">🚗 ${esc(k.nama)}</strong>
-                    <small style="display:block;color:var(--text-muted);margin-top:2px;">${esc(k.lokasi || 'Pool Kampus')}${k.kapasitas ? ' • Kap. ' + esc(k.kapasitas) + ' org' : ''}</small>
-                    <div style="margin-top:6px;">${pill(k.status || 'Tersedia')}</div>
+            <div class="grid grid-2" style="gap:12px;">
+              ${kendaraanList.map(k => {
+                const vm = getVehicleStatusMeta(k);
+                const kmPillCls = vm.kmLevel === 'due' ? 'pill-err' : (vm.kmLevel === 'warn' ? 'pill-warn' : 'pill-ok');
+                const taxPillCls = vm.taxLevel === 'due' ? 'pill-err' : (vm.taxLevel === 'warn' ? 'pill-warn' : 'pill-muted');
+                return `
+                <div style="background:var(--bg-subtle);border:1px solid ${vm.needsAction ? '#fcd34d' : 'var(--border-light)'};border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                    <div>
+                      <strong style="font-size:14.5px;">🚗 ${esc(k.nama)}</strong>
+                      <small style="display:block;color:var(--text-muted);margin-top:2px;">${esc(k.lokasi || 'Pool Kampus')}${k.kapasitas ? ' • Kap. ' + esc(k.kapasitas) + ' org' : ''}</small>
+                      <div style="margin-top:6px;display:flex;gap:5px;flex-wrap:wrap;">
+                        ${pill(k.status || 'Tersedia')}
+                        <span class="pill ${kmPillCls}" style="font-size:10.5px;">📏 ${vm.kmNow.toLocaleString('id-ID')} / ${vm.nextServisKm.toLocaleString('id-ID')} km</span>
+                        ${vm.p1 ? `<span class="pill ${taxPillCls}" style="font-size:10.5px;">📄 Pajak: ${esc(vm.p1)}</span>` : ''}
+                      </div>
+                    </div>
+                    <div style="display:flex;gap:5px;flex-shrink:0;">
+                      <button type="button" class="btn btn-outline btn-xs" style="padding:3px 8px;font-size:11px;" onclick="Views.openEditFasilitasModal('${esc(k.id)}')" title="Edit kendaraan">${icon('edit')}</button>
+                      ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:3px 8px;font-size:11px;" onclick="Views.deleteFasilitas('${esc(k.id)}')" title="Hapus kendaraan">${icon('trash')}</button>` : ''}
+                    </div>
                   </div>
-                  <div style="display:flex;gap:5px;">
-                    <button type="button" class="btn btn-outline btn-xs" style="padding:3px 8px;font-size:11px;" onclick="Views.openEditFasilitasModal('${esc(k.id)}')">${icon('edit')}</button>
-                    ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:3px 8px;font-size:11px;" onclick="Views.deleteFasilitas('${esc(k.id)}')">${icon('trash')}</button>` : ''}
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--border-light);font-size:12px;">
+                    <span style="color:var(--text-secondary);">Histori: <strong>${vm.hist.length} catatan</strong> • Total Biaya: <strong>${rp(vm.totalBiaya)}</strong></span>
+                    <div style="display:flex;gap:6px;">
+                      <button type="button" class="btn btn-outline btn-xs" onclick="Views.openVehicleKmModal('${esc(k.id)}')">📏 Update KM</button>
+                      <button type="button" class="btn btn-navy btn-xs" onclick="Views.openVehicleServiceModal('${esc(k.id)}')">🔧 Servis &amp; Histori</button>
+                    </div>
                   </div>
                 </div>
-              `).join('')}
+              `;
+              }).join('')}
             </div>
           ` : '<div style="text-align:center;padding:20px;color:var(--text-muted);font-size:13px;">Belum ada kendaraan terdaftar. Klik <strong>Tambah Kendaraan</strong> kapan saja jika ada penambahan armada/mobil baru.</div>'}
         </div>
@@ -2955,9 +3045,11 @@ window.Views = window.Views || {};
     const lntEl = document.getElementById(prefix + 'Lantai');
     const gdgSlot = document.getElementById(prefix + 'GedungSlot');
     const gdgLbl = document.getElementById(prefix + 'GedungLbl');
+    const vehExtra = document.getElementById(prefix + 'VehExtra');
     if (!jEl || !gdgSlot) return;
     const isKendaraan = jEl.value === 'Kendaraan';
     const isPeralatan = jEl.value === 'Peralatan';
+    if (vehExtra) vehExtra.style.display = isKendaraan ? '' : 'none';
     if (lntWrap) lntWrap.style.display = (isPeralatan || isKendaraan) ? 'none' : '';
     if (lntEl) lntEl.required = !(isPeralatan || isKendaraan);
     if (gdgLbl) gdgLbl.textContent = isKendaraan ? 'Plat Nomor / Pool *' : (isPeralatan ? 'Lokasi / Ruangan Penempatan *' : 'Gedung *');
@@ -2989,6 +3081,18 @@ window.Views = window.Views || {};
           <div class="form-group" id="fasLantaiWrap"><label class="form-label">Lantai *</label><select class="select" id="fasLantai" required><option value="Lantai 1">Lantai 1</option><option value="Lantai 2">Lantai 2</option><option value="Lantai 3">Lantai 3</option><option value="Halaman / Luar Gedung">Halaman / Luar Gedung</option></select></div>
           <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit <small style="color:var(--text-muted);font-weight:400;">(Opsional)</small></label><input type="number" class="input" id="fasKap" placeholder="Opsional (mis: 30)" min="0"/></div>
         </div>
+        <div id="fasVehExtra" style="display:none;border-top:1px solid var(--border-light);padding-top:12px;margin-top:8px;">
+          <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:8px;">🔧 Pantauan Kilometer &amp; Pajak Kendaraan (Opsional)</div>
+          <div class="grid grid-3">
+            <div class="form-group"><label class="form-label">KM Terkini</label><input type="number" min="0" class="input" id="fasKmNow" placeholder="0"/></div>
+            <div class="form-group"><label class="form-label">KM Servis Terakhir</label><input type="number" min="0" class="input" id="fasKmLast" placeholder="0"/></div>
+            <div class="form-group"><label class="form-label">Interval Servis (KM)</label><input type="number" min="500" class="input" id="fasKmInt" value="5000"/></div>
+          </div>
+          <div class="grid grid-2">
+            <div class="form-group"><label class="form-label">Jatuh Tempo Pajak Tahunan (STNK)</label><input type="date" class="input" id="fasPajak1"/></div>
+            <div class="form-group"><label class="form-label">Jatuh Tempo Pajak 5 Tahunan</label><input type="date" class="input" id="fasPajak5"/></div>
+          </div>
+        </div>
       </form>
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmFas').requestSubmit()">Simpan</button>`);
     Views.syncFasilitasModalFields('fas', j === 'Ruangan' ? 'Gedung Utama' : (j === 'Kendaraan' ? 'Pool Kampus' : ''));
@@ -3010,7 +3114,13 @@ window.Views = window.Views || {};
       jumlah_unit: kapVal,
       layak_pakai: kapVal,
       status: document.getElementById('fasStatus').value,
-      jeda_menit: 30
+      jeda_menit: 30,
+      km_sekarang: jenis === 'Kendaraan' ? Number(document.getElementById('fasKmNow')?.value || 0) : 0,
+      km_servis_terakhir: jenis === 'Kendaraan' ? Number(document.getElementById('fasKmLast')?.value || document.getElementById('fasKmNow')?.value || 0) : 0,
+      interval_servis_km: jenis === 'Kendaraan' ? Math.max(500, Number(document.getElementById('fasKmInt')?.value || 5000)) : 5000,
+      pajak_tahunan_jt: jenis === 'Kendaraan' ? (document.getElementById('fasPajak1')?.value || '') : '',
+      pajak_5th_jt: jenis === 'Kendaraan' ? (document.getElementById('fasPajak5')?.value || '') : '',
+      histori_servis: []
     };
     Store.mutate(function (s) { s.fasilitas.push(item); });
     App.closeModal();
@@ -3044,6 +3154,18 @@ window.Views = window.Views || {};
           <div class="form-group" id="edFasLantaiWrap"><label class="form-label">Lantai *</label><select class="select" id="edFasLantai" required>${['Lantai 1', 'Lantai 2', 'Lantai 3', 'Halaman / Luar Gedung'].map(l => `<option value="${l}" ${curLnt === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
           <div class="form-group"><label class="form-label">Kapasitas / Jumlah Unit <small style="color:var(--text-muted);font-weight:400;">(Opsional)</small></label><input type="number" class="input" id="edFasKap" placeholder="Opsional" value="${(f.kapasitas || f.jumlah_unit) ? Number(f.kapasitas || f.jumlah_unit) : ''}" min="0"/></div>
         </div>
+        <div id="edFasVehExtra" style="display:none;border-top:1px solid var(--border-light);padding-top:12px;margin-top:8px;">
+          <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:8px;">🔧 Pantauan Kilometer &amp; Pajak Kendaraan</div>
+          <div class="grid grid-3">
+            <div class="form-group"><label class="form-label">KM Terkini</label><input type="number" min="0" class="input" id="edFasKmNow" value="${Number(f.km_sekarang || 0) || ''}" placeholder="0"/></div>
+            <div class="form-group"><label class="form-label">KM Servis Terakhir</label><input type="number" min="0" class="input" id="edFasKmLast" value="${Number(f.km_servis_terakhir || 0) || ''}" placeholder="0"/></div>
+            <div class="form-group"><label class="form-label">Interval Servis (KM)</label><input type="number" min="500" class="input" id="edFasKmInt" value="${Number(f.interval_servis_km || 5000)}"/></div>
+          </div>
+          <div class="grid grid-2">
+            <div class="form-group"><label class="form-label">Jatuh Tempo Pajak Tahunan (STNK)</label><input type="date" class="input" id="edFasPajak1" value="${esc(String(f.pajak_tahunan_jt || '').slice(0, 10))}"/></div>
+            <div class="form-group"><label class="form-label">Jatuh Tempo Pajak 5 Tahunan</label><input type="date" class="input" id="edFasPajak5" value="${esc(String(f.pajak_5th_jt || '').slice(0, 10))}"/></div>
+          </div>
+        </div>
       </form>
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmEditFas').requestSubmit()">Simpan Perubahan</button>`);
     Views.syncFasilitasModalFields('edFas', curGdg);
@@ -3065,7 +3187,12 @@ window.Views = window.Views || {};
       lokasi: [gdg, lnt].filter(Boolean).join(' • '),
       kapasitas: kap,
       jumlah_unit: kap,
-      status: document.getElementById('edFasStatus').value
+      status: document.getElementById('edFasStatus').value,
+      km_sekarang: jenis === 'Kendaraan' ? Number(document.getElementById('edFasKmNow')?.value || 0) : (oldItem ? oldItem.km_sekarang : 0),
+      km_servis_terakhir: jenis === 'Kendaraan' ? Number(document.getElementById('edFasKmLast')?.value || 0) : (oldItem ? oldItem.km_servis_terakhir : 0),
+      interval_servis_km: jenis === 'Kendaraan' ? Math.max(500, Number(document.getElementById('edFasKmInt')?.value || 5000)) : 5000,
+      pajak_tahunan_jt: jenis === 'Kendaraan' ? (document.getElementById('edFasPajak1')?.value || '') : '',
+      pajak_5th_jt: jenis === 'Kendaraan' ? (document.getElementById('edFasPajak5')?.value || '') : ''
     };
     Store.mutate(function (s) {
       const f = (s.fasilitas || []).find(function (x) { return x.id === id; });
@@ -3088,6 +3215,197 @@ window.Views = window.Views || {};
     App.toast('Perubahan "' + patch.nama + '" disimpan & disinkronkan ke daftar aset.', 'ok');
     if (API.isLive) {
       API.call('fasilitas.update', Object.assign({}, patch, { old_nama: oldNama })).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
+  };
+
+  window.Views.openVehicleKmModal = function (fasId) {
+    const kendList = Store.sortRoomList((Store.data.fasilitas || []).filter(f => f.jenis === 'Kendaraan'));
+    if (!kendList.length) return App.toast('Belum ada kendaraan terdaftar.', 'warn');
+    const cur = (fasId && kendList.find(k => k.id === fasId)) || kendList[0];
+    const vm = getVehicleStatusMeta(cur);
+    App.openModal('Update Kilometer Kendaraan', `
+      <form id="frmVehKm" onsubmit="Views.saveVehicleKm(event)">
+        <div class="form-group">
+          <label class="form-label">Kendaraan *</label>
+          <select class="select" id="vkId" onchange="var opt=this.options[this.selectedIndex];document.getElementById('vkKm').value=opt.getAttribute('data-km')||'';document.getElementById('vkTargetHint').textContent='Target servis berikutnya: '+(opt.getAttribute('data-next')||'5.000')+' km';">
+            ${kendList.map(k => {
+              const m = getVehicleStatusMeta(k);
+              return `<option value="${esc(k.id)}" data-km="${m.kmNow || ''}" data-next="${m.nextServisKm.toLocaleString('id-ID')}" ${k.id === cur.id ? 'selected' : ''}>🚗 ${esc(k.nama)} (${m.kmNow.toLocaleString('id-ID')} km)</option>`;
+            }).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Odometer / KM Terkini *</label>
+          <input type="number" min="0" class="input" id="vkKm" value="${vm.kmNow || ''}" required placeholder="Contoh: 14500"/>
+          <small id="vkTargetHint" style="display:block;color:var(--text-muted);margin-top:4px;">Target servis berikutnya: ${vm.nextServisKm.toLocaleString('id-ID')} km</small>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmVehKm').requestSubmit()">Simpan KM</button>`);
+  };
+
+  window.Views.saveVehicleKm = function (e) {
+    e.preventDefault();
+    const id = document.getElementById('vkId').value;
+    const km = Math.max(0, Number(document.getElementById('vkKm').value || 0));
+    Store.mutate(function (s) {
+      const f = (s.fasilitas || []).find(x => x.id === id);
+      if (f) f.km_sekarang = km;
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Odometer kendaraan diperbarui ke ' + km.toLocaleString('id-ID') + ' km.', 'ok');
+    if (Store.token) {
+      API.call('kendaraan.updateKm', { id: id, km_sekarang: km }).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
+  };
+
+  window.Views.openVehicleServiceModal = function (fasId, defaultJenis) {
+    const kendList = Store.sortRoomList((Store.data.fasilitas || []).filter(f => f.jenis === 'Kendaraan'));
+    if (!kendList.length) return App.toast('Belum ada kendaraan terdaftar.', 'warn');
+    const cur = (fasId && kendList.find(k => k.id === fasId)) || kendList[0];
+    const vm = getVehicleStatusMeta(cur);
+    const isDriver = Store.role === 'Driver';
+    const defJ = defaultJenis || (isDriver ? 'Perbaikan' : 'Servis Rutin');
+    const todayIso = new Date().toISOString().slice(0, 10);
+    App.openModal('Servis, Pajak & Histori — ' + cur.nama, `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-light);font-size:12.5px;">
+        <span>📏 KM: <strong>${vm.kmNow.toLocaleString('id-ID')}</strong> / ${vm.nextServisKm.toLocaleString('id-ID')} km</span>
+        <span>• 📄 Pajak Tahunan: <strong>${esc(vm.p1 || 'Belum diisi')}</strong></span>
+        <span>• 🪪 Pajak 5 Thn: <strong>${esc(vm.p5 || 'Belum diisi')}</strong></span>
+        <span>• 💰 Total Biaya: <strong>${rp(vm.totalBiaya)}</strong></span>
+      </div>
+      <form id="frmVehSvc" onsubmit="Views.saveVehicleService(event)">
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label class="form-label">Kendaraan *</label>
+            <select class="select" id="vsId" onchange="Views.openVehicleServiceModal(this.value, document.getElementById('vsJenis').value)">
+              ${kendList.map(k => `<option value="${esc(k.id)}" ${k.id === cur.id ? 'selected' : ''}>🚗 ${esc(k.nama)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Kategori *</label>
+            <select class="select" id="vsJenis" onchange="var t=document.getElementById('vsTaxNextWrap');if(t)t.style.display=/Pajak/.test(this.value)?'':'none';">
+              <option value="Perbaikan" ${defJ === 'Perbaikan' ? 'selected' : ''}>🔧 Perbaikan / Lapor Kendala</option>
+              <option value="Servis Rutin" ${defJ === 'Servis Rutin' ? 'selected' : ''}>🛢️ Servis Rutin KM</option>
+              ${!isDriver ? `<option value="Pajak Tahunan" ${defJ === 'Pajak Tahunan' ? 'selected' : ''}>📄 Pembaruan Pajak Tahunan</option>` : ''}
+              ${!isDriver ? `<option value="Pajak 5 Tahunan" ${defJ === 'Pajak 5 Tahunan' ? 'selected' : ''}>🪪 Pembaruan Pajak 5 Tahunan</option>` : ''}
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-3">
+          <div class="form-group"><label class="form-label">Tanggal *</label><input type="date" class="input" id="vsTgl" value="${todayIso}" required/></div>
+          <div class="form-group"><label class="form-label">Odometer (KM)</label><input type="number" min="0" class="input" id="vsKm" value="${vm.kmNow || ''}" placeholder="0"/></div>
+          <div class="form-group"><label class="form-label">Status *</label><select class="select" id="vsStatus">${isDriver ? '<option value="Dilaporkan">Dilaporkan (Lapor Kendala)</option><option value="Dijadwalkan">Dijadwalkan ke Bengkel</option>' : '<option value="Selesai">Selesai Dieksekusi</option><option value="Dijadwalkan">Dijadwalkan (Masuk Bengkel)</option><option value="Dilaporkan">Dilaporkan</option>'}</select></div>
+        </div>
+        <div class="form-group"><label class="form-label">Rincian Pekerjaan / Keluhan *</label><input class="input" id="vsJudul" required placeholder="Contoh: Ganti oli mesin &amp; filter / Rem bunyi / Perpanjang STNK"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Bengkel / Tempat <small style="color:var(--text-muted);font-weight:400;">(Opsional)</small></label><input class="input" id="vsBengkel" placeholder="Contoh: Auto2000 / Samsat"/></div>
+          <div class="form-group"><label class="form-label">Biaya (Rp) <small style="color:var(--text-muted);font-weight:400;">(Opsional)</small></label><input type="number" min="0" class="input" id="vsBiaya" placeholder="0"/></div>
+        </div>
+        <div class="form-group" id="vsTaxNextWrap" style="display:${/Pajak/.test(defJ) ? '' : 'none'};">
+          <label class="form-label">Tanggal Jatuh Tempo Pajak Berikutnya</label>
+          <input type="date" class="input" id="vsTaxNext"/>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:10px;cursor:pointer;">
+          <input type="checkbox" id="vsBlokir" checked/>
+          <span>Masukkan ke Kalender Internal (Admin, Staf, Driver) pada tanggal di atas (tidak tampil di web publik)</span>
+        </label>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="submit" class="btn btn-gold btn-sm">Simpan ke Histori Perawatan</button>
+        </div>
+      </form>
+      <div style="border-top:1px solid var(--border-light);margin-top:14px;padding-top:12px;">
+        <strong style="font-size:13px;display:block;margin-bottom:8px;">📜 Histori Perawatan &amp; Perbaikan (${vm.hist.length})</strong>
+        <div data-lenis-prevent style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
+          ${vm.hist.length ? vm.hist.map(h => `
+            <div style="padding:9px 11px;border-radius:9px;border:1px solid var(--border-light);background:var(--bg-subtle);font-size:12.5px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong>${esc(h.jenis)} — ${esc(h.judul)}</strong>
+                <span class="pill ${h.status === 'Selesai' ? 'pill-ok' : 'pill-warn'}" style="font-size:10.5px;">${esc(h.status)}</span>
+              </div>
+              <small style="display:block;color:var(--text-muted);margin-top:2px;">📅 ${esc(h.tanggal)} • 📏 ${Number(h.km || 0).toLocaleString('id-ID')} km${h.bengkel && h.bengkel !== '-' ? ' • 🏪 ' + esc(h.bengkel) : ''}${Number(h.biaya || 0) > 0 ? ' • 💰 ' + rp(h.biaya) : ''} • 👤 ${esc(h.pelapor || '-')}</small>
+            </div>
+          `).join('') : '<div style="text-align:center;padding:12px;color:var(--text-muted);font-size:12.5px;">Belum ada histori servis atau perbaikan.</div>'}
+        </div>
+      </div>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`, 'modal-lg');
+  };
+
+  window.Views.saveVehicleService = function (e) {
+    e.preventDefault();
+    const id = document.getElementById('vsId').value;
+    const jenis = document.getElementById('vsJenis').value;
+    const tgl = document.getElementById('vsTgl').value;
+    const km = Math.max(0, Number(document.getElementById('vsKm').value || 0));
+    const status = document.getElementById('vsStatus').value;
+    const judul = document.getElementById('vsJudul').value.trim();
+    const bengkel = document.getElementById('vsBengkel').value.trim() || '-';
+    const biaya = Math.max(0, Number(document.getElementById('vsBiaya').value || 0));
+    const taxNext = document.getElementById('vsTaxNext')?.value || '';
+    const blokir = Boolean(document.getElementById('vsBlokir')?.checked);
+    const pelapor = (Store.user && Store.user.nama) || 'Petugas';
+    const entry = {
+      id: 'SRV-' + Date.now().toString().slice(-6),
+      tanggal: tgl,
+      jenis: jenis,
+      km: km,
+      judul: judul,
+      bengkel: bengkel,
+      biaya: biaya,
+      pelapor: pelapor,
+      status: status
+    };
+    let fasNama = '';
+    Store.mutate(function (s) {
+      const f = (s.fasilitas || []).find(x => x.id === id);
+      if (f) {
+        fasNama = f.nama;
+        let hist = [];
+        try { hist = typeof f.histori_servis === 'string' ? JSON.parse(f.histori_servis || '[]') : (Array.isArray(f.histori_servis) ? f.histori_servis : []); } catch (_) { hist = []; }
+        hist.unshift(entry);
+        f.histori_servis = hist;
+        if (km > Number(f.km_sekarang || 0)) f.km_sekarang = km;
+        if (jenis === 'Servis Rutin' && status === 'Selesai' && km > 0) f.km_servis_terakhir = km;
+        if (jenis === 'Pajak Tahunan' && taxNext) f.pajak_tahunan_jt = taxNext;
+        if (jenis === 'Pajak 5 Tahunan' && taxNext) f.pajak_5th_jt = taxNext;
+      }
+      if (blokir && tgl && fasNama) {
+        s.booking.push({
+          id: 'BKG-M-' + Date.now().toString().slice(-5),
+          no_agenda: 'AG-M' + Date.now().toString().slice(-4),
+          fasilitas: fasNama,
+          jenis_booking: 'Perawatan Kendaraan',
+          tanggal: tgl,
+          slot_jam: '07:00 - 17:00',
+          pemohon: pelapor,
+          unit: 'Perawatan Kendaraan',
+          keperluan: '[' + jenis + '] ' + judul,
+          status: 'Pemeliharaan'
+        });
+      }
+    });
+    App.rerenderActive();
+    App.toast('Riwayat perawatan ' + fasNama + ' berhasil disimpan!', 'ok');
+    Views.openVehicleServiceModal(id, jenis);
+    if (Store.token) {
+      API.call('kendaraan.logService', {
+        id: id,
+        entry_id: entry.id,
+        tanggal: tgl,
+        jenis: jenis,
+        km: km,
+        judul: judul,
+        bengkel: bengkel,
+        biaya: biaya,
+        pelapor: pelapor,
+        status: status,
+        pajak_berikutnya: taxNext,
+        blokir_kalender: blokir
+      }).catch(function (err) {
         if (err && err.message) App.toast(err.message, 'err');
       });
     }
