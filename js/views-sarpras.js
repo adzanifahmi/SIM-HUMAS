@@ -1956,50 +1956,62 @@ window.Views = window.Views || {};
 
   window.Views.renderUpcomingUsageCard = function (opts) {
     const o = opts || {};
-    const limit = Math.max(1, Number(o.limit || 8));
     const nowL = new Date();
     const todayL = nowL.getFullYear() + '-' + String(nowL.getMonth() + 1).padStart(2, '0') + '-' + String(nowL.getDate()).padStart(2, '0');
     const tomD = new Date(nowL.getFullYear(), nowL.getMonth(), nowL.getDate() + 1);
     const tomL = tomD.getFullYear() + '-' + String(tomD.getMonth() + 1).padStart(2, '0') + '-' + String(tomD.getDate()).padStart(2, '0');
-    const upcoming = getMonthlyRoomEvents('Semua Ruangan')
+    const upcomingAll = getMonthlyRoomEvents('Semua Ruangan')
       .filter(ev => ev.tgl >= todayL && !String(ev.ruang || '').startsWith('📦'))
-      .sort((a, b) => a.tgl.localeCompare(b.tgl) || String(a.slot || '').localeCompare(String(b.slot || '')))
-      .slice(0, limit);
+      .sort((a, b) => a.tgl.localeCompare(b.tgl) || String(a.slot || '').localeCompare(String(b.slot || '')));
+    const ruangList = upcomingAll.filter(ev => !ev.isKendaraan);
+    const kendList = upcomingAll.filter(ev => ev.isKendaraan);
     const fmtDayBadge = function (iso) {
       if (iso === todayL) return '<span class="pill pill-ok" style="font-size:10.5px;padding:1px 7px;">Hari Ini</span>';
       if (iso === tomL) return '<span class="pill pill-info" style="font-size:10.5px;padding:1px 7px;">Besok</span>';
       const dt = new Date(iso + 'T00:00:00');
       return '<span class="pill pill-muted" style="font-size:10.5px;padding:1px 7px;">' + esc(dt.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' })) + '</span>';
     };
-    return `
-      <div class="card mb-24" id="upcomingUsageCard">
-        <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
-          <div>
-            <h2 class="sec-title">📅 Agenda Penggunaan Terdekat — Ruangan &amp; Kendaraan (${upcoming.length})</h2>
-            <small style="color:var(--text-muted);">${esc(o.subtitle || 'Daftar pemakaian ruangan dan kendaraan terdekat mulai hari ini ke depan.')}</small>
+    const renderCol = function (title, iconTxt, list, emptyMsg) {
+      return `
+        <div style="border:1px solid var(--border-light);border-radius:12px;padding:12px;background:var(--bg-surface);display:flex;flex-direction:column;gap:8px;min-width:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:6px;border-bottom:1px solid var(--border-light);">
+            <strong style="font-size:13.5px;color:var(--text-primary);">${iconTxt} ${title} (${list.length})</strong>
+            ${list.length > 4 ? '<small style="color:var(--text-muted);font-size:11px;">Scroll untuk lainnya ↕</small>' : ''}
           </div>
-          <a href="#/booking" class="btn btn-outline btn-xs">${icon('calendar-check')} Buka Kalender Lengkap</a>
-        </div>
-        ${upcoming.length ? `
-          <div class="grid grid-2" style="gap:10px;">
-            ${upcoming.map(ev => {
+          <div data-lenis-prevent style="display:flex;flex-direction:column;gap:8px;max-height:368px;overflow-y:auto;padding-right:2px;">
+            ${list.length ? list.map(ev => {
               const pillCls = ev.status === 'Disetujui' ? 'pill-ok' : (ev.status === 'Kegiatan Internal' ? 'pill-info' : (ev.status === 'Pemeliharaan' ? 'pill-err' : 'pill-warn'));
               return `
-                <div onclick="Views.openDayBookingModal('${esc(ev.tgl)}')" style="padding:11px 14px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);cursor:pointer;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;" onmouseover="this.style.borderColor='var(--navy)'" onmouseout="this.style.borderColor='var(--border-light)'">
+                <div onclick="Views.openDayBookingModal('${esc(ev.tgl)}')" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);cursor:pointer;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-shrink:0;" onmouseover="this.style.borderColor='var(--navy)'" onmouseout="this.style.borderColor='var(--border-light)'">
                   <div style="min-width:0;flex:1;">
-                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
                       ${fmtDayBadge(ev.tgl)}
-                      <strong style="font-size:13.5px;color:var(--text-primary);">${ev.isKendaraan ? '🚗' : '🏢'} ${esc(ev.ruang)}</strong>
+                      <strong style="font-size:13px;color:var(--text-primary);">${iconTxt} ${esc(ev.ruang)}</strong>
                     </div>
                     <div style="font-size:12.5px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(ev.judul)}</div>
-                    <small style="display:block;color:var(--text-muted);margin-top:2px;">🕒 ${esc(ev.slot)}${ev.unit ? ' • ' + esc(ev.unit) : ''}${ev.pemohon ? ' • ' + esc(ev.pemohon) : ''}</small>
+                    <small style="display:block;color:var(--text-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🕒 ${esc(ev.slot)}${ev.unit ? ' • ' + esc(ev.unit) : ''}${ev.pemohon ? ' • ' + esc(ev.pemohon) : ''}</small>
                   </div>
                   <span class="pill ${pillCls}" style="font-size:10.5px;flex-shrink:0;">${esc(ev.status)}</span>
                 </div>
               `;
-            }).join('')}
+            }).join('') : `<div style="text-align:center;padding:18px;color:var(--text-muted);font-size:12.5px;">${emptyMsg}</div>`}
           </div>
-        ` : '<div style="text-align:center;padding:16px;color:var(--text-muted);font-size:13px;">Belum ada agenda penggunaan ruangan atau kendaraan terdekat.</div>'}
+        </div>
+      `;
+    };
+    return `
+      <div class="card mb-24" id="upcomingUsageCard">
+        <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
+          <div>
+            <h2 class="sec-title">📅 Agenda Penggunaan Terdekat — Ruangan &amp; Kendaraan (${upcomingAll.length})</h2>
+            <small style="color:var(--text-muted);">${esc(o.subtitle || 'Daftar pemakaian ruangan dan kendaraan terdekat mulai hari ini ke depan.')}</small>
+          </div>
+          <a href="#/booking" class="btn btn-outline btn-xs">${icon('calendar-check')} Buka Kalender Lengkap</a>
+        </div>
+        <div class="grid grid-2" style="gap:14px;align-items:start;">
+          ${renderCol('Jadwal Ruangan', '🏢', ruangList, 'Belum ada agenda ruangan terdekat.')}
+          ${renderCol('Jadwal Kendaraan', '🚗', kendList, 'Belum ada agenda kendaraan terdekat.')}
+        </div>
       </div>
     `;
   };
