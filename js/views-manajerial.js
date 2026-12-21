@@ -2946,10 +2946,10 @@ window.Views = window.Views || {};
     App.openModal('Tambah Pengguna SIM-HUMAS', `
       <form id="frmUser" onsubmit="Views.saveNewUser(event)">
         <div class="form-group"><label class="form-label">Nama Lengkap *</label><input class="input" id="usNama" required/></div>
-        <div class="form-group" id="usUsernameGroup" style="display:none;">
-          <label class="form-label" id="usUsernameLabel">Username Login *</label>
-          <input class="input" id="usUsername" placeholder="Contoh: driver1 / laily (huruf kecil tanpa spasi)"/>
-          <div style="font-size:11.5px;color:var(--slate-500);margin-top:4px;" id="usUsernameHint">Digunakan untuk login bersama Password / PIN 6 digit (tanpa wajib email/WA).</div>
+        <div class="form-group" id="usUsernameGroup">
+          <label class="form-label" id="usUsernameLabel">Username Login (Opsional)</label>
+          <input class="input" id="usUsername" placeholder="Contoh: nury / driver1 (huruf kecil tanpa spasi)"/>
+          <div style="font-size:11.5px;color:var(--slate-500);margin-top:4px;" id="usUsernameHint">Digunakan untuk login bersama Password / PIN 6 digit (tanpa wajib email).</div>
         </div>
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label" id="usEmailLabel">Email Kampus (Opsional)</label><input type="email" class="input" id="usEmail" placeholder="Opsional (boleh dikosongkan)"/></div>
@@ -2963,7 +2963,7 @@ window.Views = window.Views || {};
           <div class="form-group"><label class="form-label">Peran (RBAC)</label><select class="select" id="usRole" onchange="Views.onAddUserRoleChange(this.value)">${Store.ROLES_LIST.map(r => `<option>${r}</option>`).join('')}</select></div>
           <div class="form-group"><label class="form-label">PIN Awal (6 Digit)</label><input class="input" id="usPin" value="123456" maxlength="6"/></div>
         </div>
-        <div class="form-group" id="usPasswordGroup" style="display:none;">
+        <div class="form-group" id="usPasswordGroup">
           <label class="form-label">Password Awal <small style="font-weight:400;color:var(--text-muted);">(Minimal 4 karakter, opsional)</small></label>
           <input type="text" class="input" id="usPassword" placeholder="Kosongkan jika cukup pakai PIN 6 digit"/>
         </div>
@@ -2983,9 +2983,9 @@ window.Views = window.Views || {};
     const emailLbl = document.getElementById('usEmailLabel');
     const hpLbl = document.getElementById('usHpLabel');
     const unitInp = document.getElementById('usUnit');
-    if (userGroup) userGroup.style.display = isCredRole ? 'block' : 'none';
-    if (passGroup) passGroup.style.display = isCredRole ? 'block' : 'none';
-    if (userLbl) userLbl.textContent = isDriver ? 'Username Login Driver *' : 'Username Login Pimpinan *';
+    if (userGroup) userGroup.style.display = 'block';
+    if (passGroup) passGroup.style.display = 'block';
+    if (userLbl) userLbl.textContent = isDriver ? 'Username Login Driver *' : (isPimpinan ? 'Username Login Pimpinan *' : 'Username Login (Opsional)');
     if (userInp) userInp.required = isCredRole;
     if (emailInp) {
       emailInp.required = false;
@@ -3030,7 +3030,7 @@ window.Views = window.Views || {};
       nama: document.getElementById('usNama').value.trim(),
       email: email,
       username: username,
-      nim_nip: nimNip,
+      nim_nip: nimNip || username,
       hp: document.getElementById('usHp')?.value.trim() || '',
       peran: peran,
       unit: document.getElementById('usUnit').value.trim(),
