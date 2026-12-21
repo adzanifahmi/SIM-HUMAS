@@ -1329,12 +1329,20 @@ window.Views = window.Views || {};
     const d2 = String(tglEnd || tglStart || '').slice(0, 10);
     let used = 0;
     const holders = [];
+    const rawRanges = [];
 
     function dateOverlap(a1, a2) {
       if (!d1 || !a1) return false;
       const s1 = a1.slice(0, 10);
       const s2 = (a2 || a1).slice(0, 10);
       return d1 <= s2 && s1 <= d2;
+    }
+
+    function fmtTglId(iso) {
+      if (!iso) return '';
+      const dt = new Date(String(iso).slice(0, 10) + 'T00:00:00');
+      if (isNaN(dt.getTime())) return iso;
+      return dt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
     }
 
     (Store.data.tiket || []).forEach(function (t) {
@@ -1346,11 +1354,11 @@ window.Views = window.Views || {};
         const kDet = meta.details.find(x => /^tanggal\s*kembali$/i.test(x.label));
         if (bDet && String(bDet.value || '').trim().toLowerCase() === namaLow) {
           const tStart = String(t.target_selesai || '').slice(0, 10);
-          const tEnd = kDet ? String(kDet.value || '').slice(0, 10) : tStart;
+          const tEnd = (kDet ? String(kDet.value || '').slice(0, 10) : tStart) || tStart;
           if (dateOverlap(tStart, tEnd)) {
             const q = Math.max(1, Number(qDet ? qDet.value : 1) || 1);
             used += q;
-            holders.push((t.pemohon || 'Pemohon') + ' (' + q + ' unit)');
+            rawRanges.push({ s: tStart, e: tEnd < tStart ? tStart : tEnd });
           }
         }
       } else if (t.jenis_layanan === 'Peminjaman Ruangan') {
@@ -1366,7 +1374,7 @@ window.Views = window.Views || {};
               const q = m ? Math.max(1, Number(m[2]) || 1) : 1;
               if (itemN === namaLow) {
                 used += q;
-                holders.push((t.pemohon || 'Pemohon') + ' (' + q + ' unit)');
+                rawRanges.push({ s: tTgl, e: tTgl });
               }
             });
           }
@@ -1378,12 +1386,33 @@ window.Views = window.Views || {};
       if (['Dibatalkan', 'Ditolak', 'Selesai'].includes(String(b.status || ''))) return;
       if (String(b.fasilitas || '').trim().toLowerCase() !== namaLow) return;
       const bStart = String(b.tanggal || '').slice(0, 10);
-      const bEnd = String(b.tgl_selesai || bStart).slice(0, 10);
+      const bEnd = String(b.tgl_selesai || bStart).slice(0, 10) || bStart;
       if (dateOverlap(bStart, bEnd)) {
         used += 1;
-        holders.push((b.pemohon || 'Terjadwal') + ' (' + (b.slot_jam || 'Kalender') + ')');
+        rawRanges.push({ s: bStart, e: bEnd < bStart ? bStart : bEnd });
       }
     });
+
+    // Gabungkan rentang tanggal yang berdekatan/beririsan agar ringkas (mis: 22 Des 2026 s/d 25 Des 2026)
+    if (rawRanges.length) {
+      rawRanges.sort(function (a, b) { return a.s.localeCompare(b.s) || a.e.localeCompare(b.e); });
+      const merged = [Object.assign({}, rawRanges[0])];
+      for (let i = 1; i < rawRanges.length; i++) {
+        const prev = merged[merged.length - 1];
+        const cur = rawRanges[i];
+        const nextDay = new Date(prev.e + 'T00:00:00');
+        nextDay.setDate(nextDay.getDate() + 1);
+        const nextDayIso = nextDay.getFullYear() + '-' + String(nextDay.getMonth() + 1).padStart(2, '0') + '-' + String(nextDay.getDate()).padStart(2, '0');
+        if (cur.s <= nextDayIso) {
+          if (cur.e > prev.e) prev.e = cur.e;
+        } else {
+          merged.push(Object.assign({}, cur));
+        }
+      }
+      merged.forEach(function (rg) {
+        holders.push(rg.s === rg.e ? fmtTglId(rg.s) : (fmtTglId(rg.s) + ' s/d ' + fmtTglId(rg.e)));
+      });
+    }
 
     return { total: total, cap: cap, maintCount: maintCount, used: used, remaining: isMaintenance ? 0 : Math.max(0, total - used), isMaintenance: isMaintenance, holders: holders };
   };
@@ -1555,7 +1584,7 @@ window.Views = window.Views || {};
     if (info.isMaintenance) {
       box.innerHTML = `<div style="background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);padding:9px 12px;border-radius:8px;border:1px solid #fca5a5;">🔧 <strong>Sedang Pemeliharaan:</strong> ${esc(nama)} (${info.maintCount}/${info.cap} unit) saat ini sedang dalam perbaikan/pemeliharaan dan belum dapat dipinjam.</div>`;
     } else if (info.remaining < qty) {
-      box.innerHTML = `<div style="background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);padding:9px 12px;border-radius:8px;border:1px solid #fca5a5;">⛔ <strong>Stok Tidak Mencukupi:</strong> ${esc(nama)} tersisa <strong>${info.remaining}</strong> dari ${info.total} unit siap pinjam${info.maintCount > 0 ? ` (${info.maintCount} unit sedang pemeliharaan)` : ''} pada ${esc(tStart)}${tEnd && tEnd !== tStart ? ' s/d ' + esc(tEnd) : ''} (diminta ${qty} unit).${info.holders.length ? ' Sedang dipakai: ' + esc(info.holders.join(', ')) : ''}</div>`;
+      box.innerHTML = `<div style="background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);padding:9px 12px;border-radius:8px;border:1px solid #fca5a5;">⛔ <strong>Stok Tidak Mencukupi:</strong> ${esc(nama)} tersisa <strong>${info.remaining}</strong> dari ${info.total} unit siap pinjam${info.maintCount > 0 ? ` (${info.maintCount} unit sedang pemeliharaan)` : ''} pada ${esc(tStart)}${tEnd && tEnd !== tStart ? ' s/d ' + esc(tEnd) : ''} (diminta ${qty} unit).${info.holders.length ? '<br/>Sedang dipakai pada tanggal: <strong>' + esc(info.holders.join(', ')) + '</strong>' : ''}</div>`;
     } else {
       box.innerHTML = `<div style="background:var(--ok-bg,#dcfce7);color:var(--ok-text,#166534);padding:8px 12px;border-radius:8px;border:1px solid #86efac;">✅ <strong>Tersedia:</strong> ${esc(nama)} tersisa <strong>${info.remaining}</strong> dari ${info.total} unit siap pinjam${info.maintCount > 0 ? ` (${info.maintCount} unit sedang pemeliharaan)` : ''} pada tanggal tersebut.</div>`;
     }
