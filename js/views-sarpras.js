@@ -3165,7 +3165,7 @@ window.Views = window.Views || {};
             <p class="page-sub">Klik baris pengadaan untuk melacak posisinya pada 6 tahap, unggah surat pengajuan &amp; nota faktur.</p>
           </div>
           <div class="page-actions">
-            <button type="button" class="btn btn-outline btn-sm" onclick="App.exportCSV('pengadaan-sim-humas.csv', Store.data.pengadaan)">${icon('download')} Ekspor Arsip</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="Views.exportProcPdf()">${icon('printer')} Laporan PDF</button>
             <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddProcModal()">${icon('plus')} Ajukan Kebutuhan Barang</button>
           </div>
         </div>
@@ -3207,12 +3207,15 @@ window.Views = window.Views || {};
 
         <div class="table-wrap mb-24" id="procTableWrap">
           <table class="data-table">
-            <thead><tr><th>ID &amp; Kebutuhan Barang</th><th>Tahap &amp; Status</th><th>Estimasi Harga</th><th>Dokumen (Surat &amp; Nota)</th><th>Vendor Terpilih</th><th>Aksi</th></tr></thead>
+            <thead><tr><th>ID &amp; Kebutuhan Barang</th><th>Penggunaan Barang/Alat</th><th>Tahap &amp; Status</th><th>Biaya Lain-lain</th><th>Total Estimasi</th><th>Dokumen (Surat &amp; Nota)</th><th>Vendor Terpilih</th><th>Aksi</th></tr></thead>
             <tbody>
               ${list.length ? list.map(p => {
                 const idx = stepIndexOf(p);
                 const isSel = activeProc && activeProc.id === p.id;
                 const isRejected = /ditolak/i.test(String(p.status || ''));
+                const qtyNum = Math.max(1, Number(p.qty || (String(p.jumlah || '').match(/\d+/) || [1])[0] || 1));
+                const hargaSat = Number(p.harga_satuan || 0);
+                const biayaLain = Number(p.biaya_lain || 0);
                 let actionHtml = '';
                 if (isRejected) {
                   actionHtml = `<span class="pill pill-err">Ditolak</span>`;
@@ -3233,9 +3236,19 @@ window.Views = window.Views || {};
                 }
                 return `
                 <tr onclick="Views.selectProc('${esc(p.id)}')" style="cursor:pointer;${isSel ? 'background:var(--bg-subtle);outline:1px solid var(--gold);' : ''}">
-                  <td><strong>${esc(p.id)} · ${esc(p.kebutuhan)}</strong><small style="display:block;color:var(--text-muted);">${esc(p.unit)} • ${esc(p.jumlah)}</small>${p.created_at ? `<small class="tabular" style="display:block;font-size:11px;color:var(--text-secondary);margin-top:2px;">🕒 Dibuat: ${esc(fmtProcDt(p.created_at))}</small>` : ''}</td>
+                  <td>
+                    <strong>${esc(p.id)} · ${esc(p.kebutuhan)}</strong>
+                    <small style="display:block;color:var(--text-muted);">${esc(p.unit)} • ${esc(p.jumlah)}</small>
+                    <small style="display:block;color:var(--text-secondary);font-size:11px;">PJ Pengusul: <strong>${esc(p.penanggung_jawab || '-')}</strong>${p.pic && p.pic !== 'Belum Ditugaskan' ? ' • PIC: <strong>' + esc(p.pic) + '</strong>' : ''}</small>
+                    ${p.created_at ? `<small class="tabular" style="display:block;font-size:11px;color:var(--text-muted);margin-top:2px;">🕒 ${esc(fmtProcDt(p.created_at))}</small>` : ''}
+                  </td>
+                  <td style="max-width:190px;"><span style="font-size:12.5px;">${esc(p.penggunaan || '-')}</span></td>
                   <td><small style="display:block;">${esc(p.tahap)}</small>${pill(p.status)}</td>
-                  <td class="tabular"><strong>${rp(p.estimasi_harga)}</strong></td>
+                  <td class="tabular"><span style="font-size:12.5px;">${biayaLain ? rp(biayaLain) : '-'}</span></td>
+                  <td class="tabular">
+                    <strong>${rp(p.estimasi_harga)}</strong>
+                    ${hargaSat ? `<small style="display:block;color:var(--text-muted);font-size:11px;">${qtyNum} × ${rp(hargaSat)}</small>` : ''}
+                  </td>
                   <td onclick="event.stopPropagation()">
                     <div style="display:flex;gap:6px;flex-wrap:wrap;">
                       ${p.surat_url
@@ -3251,10 +3264,16 @@ window.Views = window.Views || {};
                     </div>
                   </td>
                   <td><strong>${esc(p.vendor_terpilih)}</strong><small style="display:block;color:var(--text-muted);">${esc(p.rating || '')}</small></td>
-                  <td onclick="event.stopPropagation()"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">${actionHtml}${(Store.canDelete() || Store.role === 'Staf Sarpras') ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteProc('${esc(p.id)}')" title="Hapus Pengadaan">${icon('trash')}</button>` : ''}</div></td>
+                  <td onclick="event.stopPropagation()">
+                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                      ${actionHtml}
+                      <button type="button" class="btn btn-outline btn-xs" onclick="Views.openAddProcModal('${esc(p.id)}')" title="Edit pengajuan &amp; PIC">${icon('edit')} Edit</button>
+                      ${(Store.canDelete() || Store.role === 'Staf Sarpras') ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteProc('${esc(p.id)}')" title="Hapus Pengadaan">${icon('trash')}</button>` : ''}
+                    </div>
+                  </td>
                 </tr>
               `;
-              }).join('') : `<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--text-muted);">Belum ada pengajuan pengadaan barang.</td></tr>`}
+              }).join('') : `<tr><td colspan="8" style="text-align:center;padding:28px;color:var(--text-muted);">Belum ada pengajuan pengadaan barang.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -3342,31 +3361,148 @@ window.Views = window.Views || {};
       });
     }
   };
-  window.Views.openAddProcModal = function () {
-    App.openModal('Ajukan Kebutuhan Pengadaan Barang', `
-      <form id="frmProc" onsubmit="Views.saveNewProc(event)">
-        <div class="form-group"><label class="form-label">Nama Barang / Kebutuhan *</label><input class="input" id="prNama" required placeholder="Contoh: Standing Banner & Lighting Studio"/></div>
-        <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Jumlah</label><input class="input" id="prJml" value="5 Unit"/></div>
-          <div class="form-group"><label class="form-label">Estimasi Harga Total (Rp)</label><input type="number" class="input" id="prHarga" value="15000000"/></div>
-        </div>
-        <div class="form-group"><label class="form-label">Vendor Rekomendasi</label><input class="input" id="prVendor" value="PT Visi Kampus"/></div>
-      </form>
-    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmProc').requestSubmit()">Kirim Usulan</button>`);
+  window.Views.recalcProcTotal = function () {
+    const qty = Math.max(1, Number(document.getElementById('prQty')?.value || 1));
+    const hSat = Math.max(0, Number(document.getElementById('prHargaSatuan')?.value || 0));
+    const bLain = Math.max(0, Number(document.getElementById('prBiayaLain')?.value || 0));
+    const tot = qty * hSat + bLain;
+    const prevEl = document.getElementById('prTotalPreview');
+    if (prevEl) prevEl.textContent = rp(tot);
   };
 
-  window.Views.saveNewProc = function (e) {
+  window.Views.openAddProcModal = function (editId) {
+    const existing = editId ? (Store.data.pengadaan || []).find(x => x.id === editId) : null;
+    const defQty = existing ? Math.max(1, Number(existing.qty || (String(existing.jumlah || '').match(/\d+/) || [1])[0] || 1)) : 1;
+    const defSat = existing ? (existing.satuan || (String(existing.jumlah || '').replace(/^\d+\s*/, '').trim() || 'Unit')) : 'Unit';
+    const defHSat = existing ? (Number(existing.harga_satuan || 0) || Math.round((Number(existing.estimasi_harga || 0) - Number(existing.biaya_lain || 0)) / defQty)) : 0;
+    const defBiayaLain = existing ? Number(existing.biaya_lain || 0) : 0;
+    const defPj = existing ? (existing.penanggung_jawab || '-') : ((Store.user && Store.user.nama) || 'Pengusul');
+    const isStaffAdmin = Store.isInternal();
+    const staffRoles = ['Super Admin', 'Kepala Unit', 'Staf Sarpras', 'Teknisi', 'Staf Humas', 'Koordinator Media', 'Staf Media'];
+    const picOpts = ['Belum Ditugaskan'];
+    (Store.data.users || []).forEach(usr => {
+      if (staffRoles.indexOf(usr.peran) > -1) {
+        const nm = String(usr.nama || '').trim();
+        if (nm && picOpts.indexOf(nm) === -1) picOpts.push(nm);
+      }
+    });
+    if (picOpts.indexOf('Admin Darurat') === -1) picOpts.push('Admin Darurat');
+    if (existing && existing.pic && picOpts.indexOf(existing.pic) === -1) picOpts.push(existing.pic);
+
+    App.openModal(existing ? ('Edit Pengajuan Pengadaan — ' + existing.id) : 'Ajukan Kebutuhan Pengadaan Barang', `
+      <form id="frmProc" onsubmit="Views.saveNewProc(event, '${esc(existing ? existing.id : '')}')">
+        <div class="form-group">
+          <label class="form-label">Nama Barang / Kebutuhan *</label>
+          <input class="input" id="prNama" required value="${esc(existing ? existing.kebutuhan : '')}" placeholder="Contoh: Standing Banner &amp; Lighting Studio"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Penggunaan Barang / Alat *</label>
+          <input class="input" id="prPenggunaan" required value="${esc(existing ? (existing.penggunaan || '') : '')}" placeholder="Contoh: Untuk Kegiatan Wisuda &amp; Ruang Lab Media"/>
+        </div>
+        <div class="grid grid-3">
+          <div class="form-group">
+            <label class="form-label">Jumlah Unit *</label>
+            <input type="number" min="1" class="input" id="prQty" required value="${defQty}" oninput="Views.recalcProcTotal()" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Satuan</label>
+            <input class="input" id="prSatuan" value="${esc(defSat)}" placeholder="Unit / Pcs / Paket" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Harga Satuan (Rp) *</label>
+            <input type="number" min="0" class="input" id="prHargaSatuan" required value="${defHSat}" oninput="Views.recalcProcTotal()" />
+          </div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label class="form-label">Biaya Lain-lain (Rp) <small style="color:var(--text-muted);font-weight:400;">(Ongkir/Pajak/Jasa)</small></label>
+            <input type="number" min="0" class="input" id="prBiayaLain" value="${defBiayaLain}" oninput="Views.recalcProcTotal()" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Vendor Rekomendasi</label>
+            <input class="input" id="prVendor" value="${esc(existing ? (existing.vendor_terpilih || '') : 'PT Visi Kampus')}" />
+          </div>
+        </div>
+        <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12.5px;font-weight:700;color:var(--text-secondary);">Total Anggaran (Jumlah × Harga + Biaya Lain):</span>
+          <strong id="prTotalPreview" class="tabular" style="font-size:16px;color:var(--navy);">${rp(defQty * defHSat + defBiayaLain)}</strong>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Penanggung Jawab Barang ${icon('lock')}</label>
+            <input class="input" id="prPj" value="${esc(defPj)}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);" title="User pengusul otomatis menjadi penanggung jawab barang" />
+          </div>
+          ${isStaffAdmin ? `
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">PIC Penanganan (Staf / Admin)</label>
+              <select class="select" id="prPic">
+                ${picOpts.map(nm => `<option value="${esc(nm)}" ${(existing && existing.pic === nm) ? 'selected' : ''}>${esc(nm)}</option>`).join('')}
+              </select>
+            </div>
+          ` : '<div></div>'}
+        </div>
+      </form>
+    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmProc').requestSubmit()">${existing ? 'Simpan Perubahan' : 'Kirim Usulan'}</button>`);
+  };
+
+  window.Views.saveNewProc = function (e, editId) {
     e.preventDefault();
+    const qty = Math.max(1, Number(document.getElementById('prQty').value || 1));
+    const satuan = document.getElementById('prSatuan').value.trim() || 'Unit';
+    const hargaSatuan = Math.max(0, Number(document.getElementById('prHargaSatuan').value || 0));
+    const biayaLain = Math.max(0, Number(document.getElementById('prBiayaLain')?.value || 0));
+    const totalEstimasi = qty * hargaSatuan + biayaLain;
+    const kebutuhan = document.getElementById('prNama').value.trim();
+    const penggunaan = document.getElementById('prPenggunaan').value.trim();
+    const vendor = document.getElementById('prVendor').value.trim() || '-';
+    const pj = document.getElementById('prPj')?.value.trim() || ((Store.user && Store.user.nama) || '-');
+    const pic = document.getElementById('prPic')?.value.trim() || 'Belum Ditugaskan';
+
+    if (editId) {
+      const upd = {
+        id: editId,
+        kebutuhan: kebutuhan,
+        penggunaan: penggunaan,
+        qty: qty,
+        satuan: satuan,
+        jumlah: qty + ' ' + satuan,
+        harga_satuan: hargaSatuan,
+        biaya_lain: biayaLain,
+        estimasi_harga: totalEstimasi,
+        harga_terendah: totalEstimasi,
+        vendor_terpilih: vendor,
+        pic: pic,
+        penanggung_jawab: pj,
+        updated_at: new Date().toISOString()
+      };
+      Store.mutate(function (s) {
+        const p = (s.pengadaan || []).find(x => x.id === editId);
+        if (p) Object.assign(p, upd);
+      });
+      App.closeModal();
+      App.rerenderActive();
+      App.toast('Pengajuan ' + editId + ' diperbarui.', 'ok');
+      API.call('procurement.update', upd).catch(function () {});
+      return;
+    }
+
     const item = {
       id: 'PR-2026-' + String(Store.data.pengadaan.length + 85).padStart(3, '0'),
-      kebutuhan: document.getElementById('prNama').value.trim(),
+      kebutuhan: kebutuhan,
+      penggunaan: penggunaan,
       unit: (Store.user && Store.user.unit) || 'Unit Kerja',
-      jumlah: document.getElementById('prJml').value.trim(),
-      estimasi_harga: Number(document.getElementById('prHarga').value || 0),
-      harga_terendah: Number(document.getElementById('prHarga').value || 0),
+      qty: qty,
+      satuan: satuan,
+      jumlah: qty + ' ' + satuan,
+      harga_satuan: hargaSatuan,
+      biaya_lain: biayaLain,
+      estimasi_harga: totalEstimasi,
+      harga_terendah: totalEstimasi,
+      penanggung_jawab: pj,
+      pic: pic,
       tahap: 'Verifikasi Kebutuhan',
       status: 'Menunggu',
-      vendor_terpilih: document.getElementById('prVendor').value.trim(),
+      vendor_terpilih: vendor,
       rating: 'Menunggu komparasi',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -3378,5 +3514,104 @@ window.Views = window.Views || {};
     App.rerenderActive();
     App.toast('Usulan pengadaan ' + item.id + ' berhasil dibuat!', 'ok');
     API.call('procurement.create', item).catch(function () {});
+  };
+
+  window.Views.exportProcPdf = function () {
+    const list = Store.data.pengadaan || [];
+    if (!list.length) return App.toast('Belum ada data pengadaan untuk diekspor ke PDF.', 'warn');
+    const kampus = (Store.data.settings && Store.data.settings.NAMA_KAMPUS) || 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
+    const totalNilai = list.reduce((a, p) => a + (Number(p.estimasi_harga) || 0), 0);
+    const totalLain = list.reduce((a, p) => a + (Number(p.biaya_lain) || 0), 0);
+    const selesaiCnt = list.filter(p => String(p.tahap || '').indexOf('06') === 0 || String(p.status || '').toLowerCase() === 'selesai').length;
+    const tglCetak = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+    const win = window.open('', '_blank', 'width=1050,height=780');
+    if (!win) return window.print();
+    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Laporan Pengadaan Barang - SIM-HUMAS</title><style>
+      @page { size: A4 landscape; margin: 12mm; }
+      body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; font-size: 11px; }
+      .kop { display: flex; align-items: center; gap: 14px; border-bottom: 3px double #0B2945; padding-bottom: 10px; margin-bottom: 14px; }
+      .kop img { height: 54px; width: auto; }
+      .kop h1 { margin: 0; font-size: 16px; color: #0B2945; letter-spacing: .02em; text-transform: uppercase; }
+      .kop p { margin: 2px 0 0; font-size: 11px; color: #475569; }
+      .title-bar { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 12px; }
+      .title-bar h2 { margin: 0; font-size: 14px; color: #0B2945; text-transform: uppercase; }
+      .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+      .kpi { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 12px; background: #f8fafc; }
+      .kpi small { display: block; font-size: 9.5px; color: #64748b; font-weight: 700; text-transform: uppercase; }
+      .kpi strong { font-size: 14px; color: #0B2945; }
+      table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+      th, td { border: 1px solid #cbd5e1; padding: 6px 7px; text-align: left; vertical-align: top; font-size: 10.5px; }
+      th { background: #0B2945; color: #fff; font-weight: 700; font-size: 10px; text-transform: uppercase; }
+      tr:nth-child(even) td { background: #f8fafc; }
+      .num { text-align: right; white-space: nowrap; }
+      .foot { margin-top: 18px; display: flex; justify-content: space-between; align-items: flex-end; page-break-inside: avoid; }
+      .sign { text-align: center; min-width: 220px; }
+    </style></head><body>
+      <div class="kop">
+        <img src="assets/logo-simhumas.png" alt="Logo" onerror="this.style.display='none'"/>
+        <div>
+          <h1>${esc(kampus)}</h1>
+          <p><strong>Unit Media, Humas &amp; Sarana Prasarana</strong> • Jl. Cengger Ayam No. 24 Tulusrejo, Lowokwaru, Kota Malang</p>
+        </div>
+      </div>
+      <div class="title-bar">
+        <div>
+          <h2>Laporan Rekapitulasi Pengadaan Barang &amp; Anggaran</h2>
+          <small style="color:#64748b;">Dicetak otomatis dari SIM-HUMAS pada ${esc(tglCetak)}</small>
+        </div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><small>Total Paket Pengajuan</small><strong>${list.length} Paket</strong></div>
+        <div class="kpi"><small>Total Biaya Lain-lain</small><strong>${rp(totalLain)}</strong></div>
+        <div class="kpi"><small>Total Estimasi Anggaran</small><strong>${rp(totalNilai)}</strong></div>
+        <div class="kpi"><small>Selesai &amp; Terarsip</small><strong>${selesaiCnt} Paket</strong></div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:24px;">No</th>
+            <th>ID &amp; Kebutuhan Barang</th>
+            <th>Penggunaan Barang/Alat</th>
+            <th>Qty</th>
+            <th class="num">Harga Satuan</th>
+            <th class="num">Biaya Lain</th>
+            <th class="num">Total</th>
+            <th>PJ Pengusul &amp; PIC</th>
+            <th>Vendor</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list.map((p, idx) => {
+            const qn = Math.max(1, Number(p.qty || (String(p.jumlah || '').match(/\d+/) || [1])[0] || 1));
+            const hs = Number(p.harga_satuan || 0);
+            const bl = Number(p.biaya_lain || 0);
+            return `<tr>
+              <td>${idx + 1}</td>
+              <td><strong>${esc(p.id)}</strong><br/>${esc(p.kebutuhan)}</td>
+              <td>${esc(p.penggunaan || '-')}</td>
+              <td>${esc(p.jumlah || (qn + ' Unit'))}</td>
+              <td class="num">${hs ? rp(hs) : '-'}</td>
+              <td class="num">${bl ? rp(bl) : '-'}</td>
+              <td class="num"><strong>${rp(p.estimasi_harga)}</strong></td>
+              <td>PJ: <strong>${esc(p.penanggung_jawab || '-')}</strong><br/><small>PIC: ${esc(p.pic || 'Belum Ditugaskan')}</small></td>
+              <td>${esc(p.vendor_terpilih || '-')}</td>
+              <td>${esc(p.tahap || '')}<br/><strong>${esc(p.status || '-')}</strong></td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+      <div class="foot">
+        <div style="font-size:10px;color:#64748b;">Dokumen resmi laporan pengadaan sarana prasarana SIM-HUMAS.</div>
+        <div class="sign">
+          <div>Malang, ${esc(tglCetak)}</div>
+          <div style="font-weight:700;margin-top:2px;">Kepala Unit Media, Humas &amp; Sarpras</div>
+          <div style="height:48px;"></div>
+          <div style="font-weight:700;text-decoration:underline;">Fahmi Rahmatulloh Adzani, S.Pd.</div>
+        </div>
+      </div>
+      <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };<\/script>
+    </body></html>`);
+    win.document.close();
   };
 })();
