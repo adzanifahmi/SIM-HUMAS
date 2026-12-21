@@ -2093,28 +2093,82 @@ window.Views = window.Views || {};
       ${!isDriver ? `<button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal();Views.openBookSlotModal('${esc(defaultRuang)}','${dStr}','08:00 - 10:00')">+ Ajukan Booking di Tanggal Ini</button>` : ''}
     `);
   };
+  window.Views.vehAdvanceTo = function (nextId) {
+    setTimeout(function () {
+      const el = document.getElementById(nextId);
+      if (!el) return;
+      el.focus();
+      if (typeof el.showPicker === 'function') {
+        try { el.showPicker(); } catch (_) {}
+      }
+    }, 40);
+  };
+  window.Views.onVehPickQuick = function (nama) {
+    const sel = document.getElementById('vhNama');
+    if (sel) sel.value = nama;
+    document.querySelectorAll('[data-veh-pill]').forEach(function (btn) {
+      const active = btn.getAttribute('data-veh-pill') === nama;
+      btn.className = active ? 'btn btn-navy btn-xs' : 'btn btn-outline btn-xs';
+    });
+    Views.vehAdvanceTo('vhTglMulai');
+  };
+  window.Views.onVehStartDateChange = function () {
+    const mEl = document.getElementById('vhTglMulai');
+    const sEl = document.getElementById('vhTglSelesai');
+    if (!mEl || !sEl) return;
+    const v = mEl.value;
+    if (v) {
+      sEl.min = v;
+      if (!sEl.value || sEl.value < v || sEl.getAttribute('data-user-edited') !== '1') {
+        sEl.value = v;
+      }
+    }
+    Views.vehAdvanceTo('vhTglSelesai');
+  };
+  window.Views.onVehEndDateChange = function () {
+    const sEl = document.getElementById('vhTglSelesai');
+    if (sEl) sEl.setAttribute('data-user-edited', '1');
+    Views.vehAdvanceTo('vhJamMulai');
+  };
+  window.Views.onVehStartHourChange = function () {
+    const jmEl = document.getElementById('vhJamMulai');
+    const jsEl = document.getElementById('vhJamSelesai');
+    if (jmEl && jsEl && jsEl.value <= jmEl.value) {
+      const idx = jmEl.selectedIndex;
+      if (idx >= 0 && idx + 2 < jsEl.options.length) jsEl.selectedIndex = idx + 2;
+      else if (idx >= 0 && idx + 1 < jsEl.options.length) jsEl.selectedIndex = idx + 1;
+    }
+    Views.vehAdvanceTo('vhJamSelesai');
+  };
   window.Views.openVehicleScheduleModal = function (defaultTgl) {
     const u = Store.user || {};
     const kendList = Store.sortRoomList((Store.data.fasilitas || []).filter(f => f.jenis === 'Kendaraan'));
     const tglVal = /^\d{4}-\d{2}-\d{2}$/.test(String(defaultTgl || '')) ? defaultTgl : new Date().toISOString().slice(0, 10);
     const hours = [];
     for (let h = 5; h <= 22; h++) hours.push(String(h).padStart(2, '0') + ':00');
+    const firstKend = kendList[0] ? kendList[0].nama : '';
     App.openModal('Jadwalkan Kendaraan Operasional', `
       <form id="frmVehBook" onsubmit="Views.saveVehicleSchedule(event)">
         <div class="form-group">
-          <label class="form-label">Pilih Kendaraan *</label>
-          ${kendList.length
-            ? `<select class="select" id="vhNama" required>${kendList.map(k => `<option value="${esc(k.nama)}">${esc(k.nama)}${k.lokasi && k.lokasi !== '-' ? ' (' + esc(k.lokasi) + ')' : ''}</option>`).join('')}</select>`
-            : `<div style="padding:10px 12px;border-radius:8px;background:var(--warn-bg,#fef3c7);color:var(--warn-text,#92400e);font-size:12.5px;">Belum ada data kendaraan di Kelola Fasilitas. Staf Sarpras dapat menambahkan kendaraan baru melalui menu <strong>Kelola Fasilitas &amp; Stok → Tambah Kendaraan</strong>.</div>`}
-        </div>
-        <div class="grid grid-3">
-          <div class="form-group"><label class="form-label">Tanggal *</label><input type="date" class="input" id="vhTgl" value="${esc(tglVal)}" required /></div>
-          <div class="form-group"><label class="form-label">Jam Mulai *</label><select class="select" id="vhJamMulai">${hours.map(h => `<option value="${h}" ${h === '08:00' ? 'selected' : ''}>${h}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label">Jam Selesai *</label><select class="select" id="vhJamSelesai">${hours.map(h => `<option value="${h}" ${h === '12:00' ? 'selected' : ''}>${h}</option>`).join('')}</select></div>
+          <label class="form-label">Pilih Kendaraan * <small style="color:var(--text-muted);font-weight:400;">(Sekali klik otomatis lanjut ke tanggal)</small></label>
+          ${kendList.length ? `
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+              ${kendList.map((k, idx) => `<button type="button" data-veh-pill="${esc(k.nama)}" class="btn ${idx === 0 ? 'btn-navy' : 'btn-outline'} btn-xs" onclick="Views.onVehPickQuick('${esc(k.nama)}')">🚗 ${esc(k.nama)}${k.lokasi && k.lokasi !== '-' ? ' (' + esc(k.lokasi) + ')' : ''}</button>`).join('')}
+            </div>
+            <select class="select" id="vhNama" required onchange="Views.onVehPickQuick(this.value)">${kendList.map(k => `<option value="${esc(k.nama)}" ${k.nama === firstKend ? 'selected' : ''}>${esc(k.nama)}${k.lokasi && k.lokasi !== '-' ? ' (' + esc(k.lokasi) + ')' : ''}</option>`).join('')}</select>
+          ` : `<div style="padding:10px 12px;border-radius:8px;background:var(--warn-bg,#fef3c7);color:var(--warn-text,#92400e);font-size:12.5px;">Belum ada data kendaraan di Kelola Fasilitas. Staf Sarpras dapat menambahkan kendaraan baru melalui menu <strong>Kelola Fasilitas &amp; Stok → Tambah Kendaraan</strong>.</div>`}
         </div>
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Driver / Penanggung Jawab *</label><input class="input" id="vhDriver" value="${esc(u.nama || '')}" required placeholder="Nama driver"/></div>
-          <div class="form-group"><label class="form-label">Pemakai / Unit / Tamu *</label><input class="input" id="vhUnit" required placeholder="Contoh: Rektorat / Tamu / Prodi PAI"/></div>
+          <div class="form-group"><label class="form-label">Tanggal Awal Digunakan *</label><input type="date" class="input" id="vhTglMulai" value="${esc(tglVal)}" required onchange="Views.onVehStartDateChange()" /></div>
+          <div class="form-group"><label class="form-label">Tanggal Selesai Digunakan *</label><input type="date" class="input" id="vhTglSelesai" value="${esc(tglVal)}" min="${esc(tglVal)}" required onchange="Views.onVehEndDateChange()" /></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Jam Mulai *</label><select class="select" id="vhJamMulai" onchange="Views.onVehStartHourChange()">${hours.map(h => `<option value="${h}" ${h === '08:00' ? 'selected' : ''}>${h}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Jam Selesai *</label><select class="select" id="vhJamSelesai" onchange="Views.vehAdvanceTo(document.getElementById('vhDriver').value.trim() ? 'vhUnit' : 'vhDriver')">${hours.map(h => `<option value="${h}" ${h === '12:00' ? 'selected' : ''}>${h}</option>`).join('')}</select></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Driver / Penanggung Jawab *</label><input class="input" id="vhDriver" value="${esc(u.nama || '')}" required placeholder="Nama driver" onkeydown="if(event.key==='Enter'){event.preventDefault();Views.vehAdvanceTo('vhUnit');}"/></div>
+          <div class="form-group"><label class="form-label">Pemakai / Unit / Tamu *</label><input class="input" id="vhUnit" required placeholder="Contoh: Rektorat / Tamu / Prodi PAI" onkeydown="if(event.key==='Enter'){event.preventDefault();Views.vehAdvanceTo('vhKep');}"/></div>
         </div>
         <div class="form-group"><label class="form-label">Tujuan &amp; Keperluan *</label><input class="input" id="vhKep" required placeholder="Contoh: Antar jemput narasumber ke Bandara Juanda"/></div>
         <div style="font-size:12px;color:var(--text-muted);background:var(--bg-subtle);padding:8px 10px;border-radius:8px;">✓ Jadwal langsung aktif (<strong>Disetujui</strong>), sinkron ke Kalender Jadwal Ruangan &amp; Kendaraan, dan mengirim notifikasi WA otomatis ke Admin.</div>
@@ -2126,41 +2180,65 @@ window.Views = window.Views || {};
     const kendEl = document.getElementById('vhNama');
     if (!kendEl) return;
     const kendaraan = kendEl.value;
-    const tgl = document.getElementById('vhTgl').value;
+    const tglMulai = (document.getElementById('vhTglMulai') || {}).value;
+    const tglSelesai = (document.getElementById('vhTglSelesai') || {}).value || tglMulai;
     const jm = document.getElementById('vhJamMulai').value;
     const js = document.getElementById('vhJamSelesai').value;
+    if (!tglMulai || !tglSelesai) return App.toast('Tanggal awal dan tanggal selesai wajib diisi.', 'err');
+    if (tglSelesai < tglMulai) return App.toast('Tanggal selesai tidak boleh lebih awal dari tanggal mulai.', 'err');
     if (jm >= js) return App.toast('Jam selesai harus lebih besar dari jam mulai.', 'err');
+
+    const dateList = [];
+    const cur = new Date(tglMulai + 'T00:00:00');
+    const end = new Date(tglSelesai + 'T00:00:00');
+    while (cur <= end && dateList.length < 60) {
+      dateList.push(cur.getFullYear() + '-' + String(cur.getMonth() + 1).padStart(2, '0') + '-' + String(cur.getDate()).padStart(2, '0'));
+      cur.setDate(cur.getDate() + 1);
+    }
     if (Views.findRoomConflict) {
-      const conflict = Views.findRoomConflict(kendaraan, tgl, jm, js);
-      if (conflict) {
-        return App.toast('Bentrok! ' + kendaraan + ' pada ' + tgl + ' (' + conflict.slot + ') sudah terjadwal untuk ' + conflict.pemohon + '.', 'err');
+      for (let i = 0; i < dateList.length; i++) {
+        const conflict = Views.findRoomConflict(kendaraan, dateList[i], jm, js);
+        if (conflict) {
+          return App.toast('Bentrok! ' + kendaraan + ' pada ' + dateList[i] + ' (' + conflict.slot + ') sudah terjadwal untuk ' + conflict.pemohon + '.', 'err');
+        }
       }
     }
     const driverNama = document.getElementById('vhDriver').value.trim();
     const unit = document.getElementById('vhUnit').value.trim();
     const kep = document.getElementById('vhKep').value.trim();
-    const hari = new Date(tgl + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long' });
-    const item = {
-      id: 'BKG-K-' + Date.now().toString().slice(-5),
-      no_agenda: 'AG-K' + Date.now().toString().slice(-4),
-      fasilitas: kendaraan,
-      jenis_booking: 'Kendaraan',
-      hari: hari,
-      tanggal: tgl,
-      slot_jam: jm + ' - ' + js,
-      pemohon: driverNama,
-      unit: unit,
-      keperluan: kep,
-      peralatan: '-',
-      status: 'Disetujui'
-    };
-    Store.mutate(function (s) { s.booking.push(item); });
+    const isMulti = dateList.length > 1;
+    const baseSeed = Date.now().toString().slice(-5);
+    const createdItems = dateList.map(function (dStr, idx) {
+      const hari = new Date(dStr + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long' });
+      return {
+        id: 'BKG-K-' + baseSeed + (isMulti ? ('-' + (idx + 1)) : ''),
+        no_agenda: 'AG-K' + baseSeed.slice(-4) + (isMulti ? ('-' + (idx + 1)) : ''),
+        fasilitas: kendaraan,
+        jenis_booking: 'Kendaraan',
+        hari: hari,
+        tanggal: dStr,
+        tgl_mulai: tglMulai,
+        tgl_selesai: tglSelesai,
+        slot_jam: jm + ' - ' + js,
+        pemohon: driverNama,
+        unit: unit,
+        keperluan: isMulti ? (kep + ' (' + tglMulai + ' s.d. ' + tglSelesai + ')') : kep,
+        peralatan: '-',
+        status: 'Disetujui',
+        silent_wa: idx > 0
+      };
+    });
+    Store.mutate(function (s) {
+      createdItems.forEach(function (it) { s.booking.push(it); });
+    });
     App.closeModal();
     App.rerenderActive();
-    App.toast('Jadwal kendaraan ' + kendaraan + ' berhasil disimpan & langsung aktif!', 'ok');
+    App.toast('Jadwal kendaraan ' + kendaraan + (isMulti ? (' (' + dateList.length + ' hari)') : '') + ' berhasil disimpan & langsung aktif!', 'ok');
     if (Store.token) {
-      API.call('booking.create', item).catch(function (err) {
-        if (err && err.message) App.toast(err.message, 'err');
+      createdItems.forEach(function (it) {
+        API.call('booking.create', it).catch(function (err) {
+          if (err && err.message) App.toast(err.message, 'err');
+        });
       });
     }
   };
