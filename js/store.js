@@ -19,6 +19,7 @@
     'Koordinator Media',
     'Staf Media',
     'Staf Sarpras',
+    'Driver',
     'Dosen & Tendik',
     'Mahasiswa',
     'Eksternal'
@@ -57,7 +58,8 @@
     'Pimpinan Kampus':   ['*'],
     'Koordinator Media': PUBLIC_FOUR_ROUTES.concat(MEDIA_ONLY_ROUTES, ['dasbor', 'tiket']),
     'Staf Media':        PUBLIC_FOUR_ROUTES.concat(MEDIA_ONLY_ROUTES),
-    'Staf Sarpras':      PUBLIC_FOUR_ROUTES.concat(['inventaris', 'kelola-fasilitas', 'maintenance', 'procurement', 'tiket', 'verifikasi'])
+    'Staf Sarpras':      PUBLIC_FOUR_ROUTES.concat(['inventaris', 'kelola-fasilitas', 'maintenance', 'procurement', 'tiket', 'verifikasi']),
+    'Driver':            ['booking', 'profil', 'login']
   };
 
   // Katalog layanan: SATU daftar yang sama untuk semua pemohon.
@@ -393,6 +395,7 @@
     },
 
     getHomeRoute: function () {
+      if (this.role === 'Driver') return 'booking';
       if (this.isInternal()) {
         if (this.role === 'Super Admin' || this.role === 'Kepala Unit' || this.isPimpinan()) return 'admin-dashboard';
         if (this.role === 'Koordinator Media' || this.role === 'Staf Media') return 'media';

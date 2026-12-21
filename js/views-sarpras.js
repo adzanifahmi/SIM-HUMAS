@@ -1866,18 +1866,29 @@ window.Views = window.Views || {};
     (Store.data.tiket || []).forEach(function (t) {
       if (t.no_agenda) tiketByAgenda[String(t.no_agenda).trim()] = t;
     });
+    const kendaraanSet = {};
+    (Store.data.fasilitas || []).filter(f => f.jenis === 'Kendaraan').forEach(k => {
+      kendaraanSet[String(k.nama || '').trim().toLowerCase()] = true;
+    });
+    const isKendaraanBooking = function (b) {
+      return String(b.jenis_booking || '') === 'Kendaraan' || Boolean(kendaraanSet[String(b.fasilitas || '').trim().toLowerCase()]);
+    };
     (Store.data.booking || []).forEach(function (b) {
       const linkedTk = b.no_agenda ? tiketByAgenda[String(b.no_agenda).trim()] : null;
       const effStatus = linkedTk ? String(linkedTk.status || b.status || 'Menunggu') : String(b.status || 'Menunggu');
       if (['Dibatalkan', 'Ditolak'].includes(effStatus)) return;
       if (linkedTk && effStatus === 'Selesai') return;
-      if (ruangFilter !== 'Semua Ruangan' && String(b.fasilitas || '').trim().toLowerCase() !== ruangFilter.toLowerCase()) return;
+      const isKend = isKendaraanBooking(b);
+      if (ruangFilter === 'Khusus Ruangan' && isKend) return;
+      if (ruangFilter === 'Khusus Kendaraan' && !isKend) return;
+      if (ruangFilter !== 'Semua Ruangan' && ruangFilter !== 'Khusus Ruangan' && ruangFilter !== 'Khusus Kendaraan' && String(b.fasilitas || '').trim().toLowerCase() !== ruangFilter.toLowerCase()) return;
       const tgl = String(b.tanggal || '').slice(0, 10);
       if (!tgl) return;
       seen[String(b.fasilitas || '').toLowerCase() + '|' + tgl + '|' + String(b.slot_jam || '')] = true;
       out.push({
         id: b.id || '',
         source: 'booking',
+        isKendaraan: isKend,
         tgl: tgl,
         ruang: b.fasilitas || '-',
         slot: b.slot_jam || '-',
@@ -1947,6 +1958,9 @@ window.Views = window.Views || {};
 
   window.Views.booking = function () {
     const ruangList = Store.sortRoomList(Store.data.fasilitas.filter(f => f.jenis === 'Ruangan'));
+    const kendaraanList = Store.sortRoomList(Store.data.fasilitas.filter(f => f.jenis === 'Kendaraan'));
+    const isDriver = Store.role === 'Driver';
+    const canScheduleVehicle = isDriver || Store.role === 'Staf Sarpras' || Store.role === 'Kepala Unit' || Store.role === 'Super Admin';
     const pts = _bookingMonth.split('-').map(Number);
     const yr = pts[0], mo = (pts[1] || 1) - 1;
     const monthLabel = new Date(yr, mo, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
@@ -1964,11 +1978,12 @@ window.Views = window.Views || {};
       <div class="container">
         <div class="page-header">
           <div>
-            <div class="page-eyebrow">${Store.isInternal() ? 'KALENDER SUMBER DAYA BULANAN • MODE STAF &amp; ADMIN' : 'KALENDER KETERSEDIAAN RUANGAN KAMPUS • MODE PENGGUNA'}</div>
-            <h1 class="page-title">Kalender Jadwal &amp; Ketersediaan Ruangan</h1>
-            <p class="page-sub">Pantau jadwal pemakaian ruangan selama 1 bulan penuh sebelum mengajukan layanan agar tidak terjadi bentrok jadwal.</p>
+            <div class="page-eyebrow">${isDriver ? 'KALENDER PENJADWALAN KENDARAAN &amp; RUANGAN • MODE DRIVER' : (Store.isInternal() ? 'KALENDER SUMBER DAYA BULANAN • MODE STAF &amp; ADMIN' : 'KALENDER KETERSEDIAAN RUANGAN KAMPUS • MODE PENGGUNA')}</div>
+            <h1 class="page-title">Kalender Jadwal Ruangan &amp; Kendaraan</h1>
+            <p class="page-sub">${isDriver ? 'Pantau jadwal ruangan kampus sekaligus kelola penjadwalan kendaraan operasional secara real-time tanpa bentrok.' : 'Pantau jadwal pemakaian ruangan &amp; kendaraan selama 1 bulan penuh agar tidak terjadi bentrok jadwal.'}</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            ${canScheduleVehicle ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openVehicleScheduleModal()">${icon('plus')} Jadwalkan Kendaraan</button>` : ''}
             ${Store.canAccess('kelola-fasilitas') ? `<a href="#/kelola-fasilitas" class="btn btn-navy btn-sm">${icon('settings')} Kelola Fasilitas &amp; Stok</a>` : ''}
             <span class="pill pill-ok">● Disetujui</span>
             <span class="pill pill-info">● Kegiatan Internal</span>
@@ -1979,10 +1994,13 @@ window.Views = window.Views || {};
 
         <div class="grid grid-3 mb-24">
           <div class="card">
-            <label class="form-label">Filter Ruangan</label>
+            <label class="form-label">Filter Ruangan / Kendaraan</label>
             <select class="select" onchange="Views.setBookingRuang(this.value)">
-              <option value="Semua Ruangan" ${_selectedRuang === 'Semua Ruangan' ? 'selected' : ''}>Semua Ruangan (${ruangList.length})</option>
-              ${ruangList.map(r => `<option value="${esc(r.nama)}" ${r.nama === _selectedRuang ? 'selected' : ''}>${esc(r.nama)} (Kap. ${r.kapasitas})</option>`).join('')}
+              <option value="Semua Ruangan" ${_selectedRuang === 'Semua Ruangan' ? 'selected' : ''}>Semua Ruangan &amp; Kendaraan (${ruangList.length + kendaraanList.length})</option>
+              <option value="Khusus Ruangan" ${_selectedRuang === 'Khusus Ruangan' ? 'selected' : ''}>🏢 Semua Ruangan (${ruangList.length})</option>
+              <option value="Khusus Kendaraan" ${_selectedRuang === 'Khusus Kendaraan' ? 'selected' : ''}>🚗 Semua Kendaraan (${kendaraanList.length})</option>
+              ${ruangList.length ? `<optgroup label="Ruangan">${ruangList.map(r => `<option value="${esc(r.nama)}" ${r.nama === _selectedRuang ? 'selected' : ''}>🏢 ${esc(r.nama)} (Kap. ${r.kapasitas})</option>`).join('')}</optgroup>` : ''}
+              ${kendaraanList.length ? `<optgroup label="Kendaraan Operasional">${kendaraanList.map(k => `<option value="${esc(k.nama)}" ${k.nama === _selectedRuang ? 'selected' : ''}>🚗 ${esc(k.nama)}${k.lokasi && k.lokasi !== '-' ? ' • ' + esc(k.lokasi) : ''}</option>`).join('')}</optgroup>` : ''}
             </select>
           </div>
           <div class="card" style="display:flex;align-items:center;justify-content:space-between;">
@@ -2019,7 +2037,7 @@ window.Views = window.Views || {};
                 const firstBg = first ? (first.status === 'Disetujui' ? 'var(--ok-bg,#dcfce7);color:var(--ok-text,#166534)' : first.status === 'Kegiatan Internal' ? 'var(--info-bg,#dbeafe);color:var(--info-text,#1d4ed8)' : first.status === 'Pemeliharaan' ? 'var(--err-bg,#fee2e2);color:var(--err-text,#991b1b)' : 'var(--warn-bg,#fef3c7);color:var(--warn-text,#92400e)') : '';
                 const clickAttr = dayEvs.length
                   ? `Views.openDayBookingModal('${dStr}')`
-                  : `Views.openBookSlotModal('${esc(defaultRuang)}','${dStr}','08:00 - 10:00')`;
+                  : (isDriver ? `Views.openVehicleScheduleModal('${dStr}')` : `Views.openBookSlotModal('${esc(defaultRuang)}','${dStr}','08:00 - 10:00')`);
                 return `
                   <div onclick="${clickAttr}" style="height:112px;padding:8px;border-radius:10px;border:1px solid ${isToday ? 'var(--gold)' : 'var(--border-light)'};background:${isToday ? 'rgba(245,158,11,0.06)' : 'var(--bg-surface)'};cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -2028,7 +2046,7 @@ window.Views = window.Views || {};
                     </div>
                     ${first ? `
                       <div style="font-size:10.5px;line-height:1.25;padding:4px 6px;border-radius:6px;background:${firstBg};overflow:hidden;">
-                        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;">${esc(first.slot)} • ${esc(first.ruang)}</div>
+                        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;">${first.isKendaraan ? '🚗 ' : ''}${esc(first.slot)} • ${esc(first.ruang)}</div>
                         <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(first.judul)}</div>
                       </div>
                     ` : '<div style="font-size:10.5px;color:var(--text-muted);opacity:.7;">Tersedia</div>'}
@@ -2047,30 +2065,104 @@ window.Views = window.Views || {};
   window.Views.setBookingRuang = function (r) { _selectedRuang = r; App.rerenderActive(); };
   window.Views.openDayBookingModal = function (dStr) {
     const ruangList = Store.data.fasilitas.filter(f => f.jenis === 'Ruangan');
-    const defaultRuang = _selectedRuang !== 'Semua Ruangan' ? _selectedRuang : ((ruangList[0] && ruangList[0].nama) || 'Aula Utama');
+    const defaultRuang = _selectedRuang !== 'Semua Ruangan' && _selectedRuang !== 'Khusus Ruangan' && _selectedRuang !== 'Khusus Kendaraan' ? _selectedRuang : ((ruangList[0] && ruangList[0].nama) || 'Aula Utama');
     const dayEvs = getMonthlyRoomEvents(_selectedRuang).filter(e => e.tgl === dStr);
+    const isDriver = Store.role === 'Driver';
+    const canScheduleVehicle = isDriver || Store.role === 'Staf Sarpras' || Store.role === 'Kepala Unit' || Store.role === 'Super Admin';
     const canDel = Store.canAccess('kelola-fasilitas') || Store.canDelete();
     const labelTgl = new Date(dStr + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    App.openModal('Jadwal Ruangan — ' + labelTgl, `
+    App.openModal('Jadwal Ruangan & Kendaraan — ' + labelTgl, `
       <div style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;">
         ${dayEvs.length ? dayEvs.map(ev => {
           const pillCls = ev.status === 'Disetujui' ? 'pill-ok' : ev.status === 'Kegiatan Internal' ? 'pill-info' : ev.status === 'Pemeliharaan' ? 'pill-err' : 'pill-warn';
           return `
             <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);display:flex;justify-content:space-between;align-items:center;gap:10px;">
               <div>
-                <div style="font-size:13px;font-weight:700;">${esc(ev.slot)} • ${esc(ev.ruang)} <span class="pill ${pillCls}" style="margin-left:4px;font-size:10.5px;">${esc(ev.status)}</span></div>
+                <div style="font-size:13px;font-weight:700;">${ev.isKendaraan ? '🚗 ' : '🏢 '}${esc(ev.slot)} • ${esc(ev.ruang)} <span class="pill ${pillCls}" style="margin-left:4px;font-size:10.5px;">${esc(ev.status)}</span></div>
                 <div style="font-size:13px;margin-top:2px;">${esc(ev.judul)}</div>
-                <small style="color:var(--text-muted);">Pemohon: ${esc(ev.pemohon)}${ev.unit ? ' (' + esc(ev.unit) + ')' : ''}</small>
+                <small style="color:var(--text-muted);">${ev.isKendaraan ? 'Driver / Pemohon' : 'Pemohon'}: ${esc(ev.pemohon)}${ev.unit ? ' (' + esc(ev.unit) + ')' : ''}</small>
               </div>
-              ${canDel && ev.source === 'booking' && ev.id ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteBookingItem('${esc(ev.id)}','${dStr}')">${icon('trash')} Hapus</button>` : ''}
+              ${(canDel || (isDriver && ev.isKendaraan)) && ev.source === 'booking' && ev.id ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteBookingItem('${esc(ev.id)}','${dStr}')">${icon('trash')} Hapus</button>` : ''}
             </div>
           `;
         }).join('') : '<div style="padding:14px;text-align:center;color:var(--text-muted);">Belum ada jadwal pada tanggal ini.</div>'}
       </div>
     `, `
       <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
-      <button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal();Views.openBookSlotModal('${esc(defaultRuang)}','${dStr}','08:00 - 10:00')">+ Ajukan Booking di Tanggal Ini</button>
+      ${canScheduleVehicle ? `<button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal();Views.openVehicleScheduleModal('${dStr}')">+ Jadwalkan Kendaraan</button>` : ''}
+      ${!isDriver ? `<button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal();Views.openBookSlotModal('${esc(defaultRuang)}','${dStr}','08:00 - 10:00')">+ Ajukan Booking di Tanggal Ini</button>` : ''}
     `);
+  };
+  window.Views.openVehicleScheduleModal = function (defaultTgl) {
+    const u = Store.user || {};
+    const kendList = Store.sortRoomList((Store.data.fasilitas || []).filter(f => f.jenis === 'Kendaraan'));
+    const tglVal = /^\d{4}-\d{2}-\d{2}$/.test(String(defaultTgl || '')) ? defaultTgl : new Date().toISOString().slice(0, 10);
+    const hours = [];
+    for (let h = 5; h <= 22; h++) hours.push(String(h).padStart(2, '0') + ':00');
+    App.openModal('Jadwalkan Kendaraan Operasional', `
+      <form id="frmVehBook" onsubmit="Views.saveVehicleSchedule(event)">
+        <div class="form-group">
+          <label class="form-label">Pilih Kendaraan *</label>
+          ${kendList.length
+            ? `<select class="select" id="vhNama" required>${kendList.map(k => `<option value="${esc(k.nama)}">${esc(k.nama)}${k.lokasi && k.lokasi !== '-' ? ' (' + esc(k.lokasi) + ')' : ''}</option>`).join('')}</select>`
+            : `<div style="padding:10px 12px;border-radius:8px;background:var(--warn-bg,#fef3c7);color:var(--warn-text,#92400e);font-size:12.5px;">Belum ada data kendaraan di Kelola Fasilitas. Staf Sarpras dapat menambahkan kendaraan baru melalui menu <strong>Kelola Fasilitas &amp; Stok → Tambah Kendaraan</strong>.</div>`}
+        </div>
+        <div class="grid grid-3">
+          <div class="form-group"><label class="form-label">Tanggal *</label><input type="date" class="input" id="vhTgl" value="${esc(tglVal)}" required /></div>
+          <div class="form-group"><label class="form-label">Jam Mulai *</label><select class="select" id="vhJamMulai">${hours.map(h => `<option value="${h}" ${h === '08:00' ? 'selected' : ''}>${h}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Jam Selesai *</label><select class="select" id="vhJamSelesai">${hours.map(h => `<option value="${h}" ${h === '12:00' ? 'selected' : ''}>${h}</option>`).join('')}</select></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Driver / Penanggung Jawab *</label><input class="input" id="vhDriver" value="${esc(u.nama || '')}" required placeholder="Nama driver"/></div>
+          <div class="form-group"><label class="form-label">Pemakai / Unit / Tamu *</label><input class="input" id="vhUnit" required placeholder="Contoh: Rektorat / Tamu / Prodi PAI"/></div>
+        </div>
+        <div class="form-group"><label class="form-label">Tujuan &amp; Keperluan *</label><input class="input" id="vhKep" required placeholder="Contoh: Antar jemput narasumber ke Bandara Juanda"/></div>
+        <div style="font-size:12px;color:var(--text-muted);background:var(--bg-subtle);padding:8px 10px;border-radius:8px;">✓ Jadwal langsung aktif (<strong>Disetujui</strong>), sinkron ke Kalender Jadwal Ruangan &amp; Kendaraan, dan mengirim notifikasi WA otomatis ke Admin.</div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>${kendList.length ? `<button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmVehBook').requestSubmit()">Simpan Jadwal Kendaraan</button>` : ''}`);
+  };
+  window.Views.saveVehicleSchedule = function (e) {
+    e.preventDefault();
+    const kendEl = document.getElementById('vhNama');
+    if (!kendEl) return;
+    const kendaraan = kendEl.value;
+    const tgl = document.getElementById('vhTgl').value;
+    const jm = document.getElementById('vhJamMulai').value;
+    const js = document.getElementById('vhJamSelesai').value;
+    if (jm >= js) return App.toast('Jam selesai harus lebih besar dari jam mulai.', 'err');
+    if (Views.findRoomConflict) {
+      const conflict = Views.findRoomConflict(kendaraan, tgl, jm, js);
+      if (conflict) {
+        return App.toast('Bentrok! ' + kendaraan + ' pada ' + tgl + ' (' + conflict.slot + ') sudah terjadwal untuk ' + conflict.pemohon + '.', 'err');
+      }
+    }
+    const driverNama = document.getElementById('vhDriver').value.trim();
+    const unit = document.getElementById('vhUnit').value.trim();
+    const kep = document.getElementById('vhKep').value.trim();
+    const hari = new Date(tgl + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long' });
+    const item = {
+      id: 'BKG-K-' + Date.now().toString().slice(-5),
+      no_agenda: 'AG-K' + Date.now().toString().slice(-4),
+      fasilitas: kendaraan,
+      jenis_booking: 'Kendaraan',
+      hari: hari,
+      tanggal: tgl,
+      slot_jam: jm + ' - ' + js,
+      pemohon: driverNama,
+      unit: unit,
+      keperluan: kep,
+      peralatan: '-',
+      status: 'Disetujui'
+    };
+    Store.mutate(function (s) { s.booking.push(item); });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Jadwal kendaraan ' + kendaraan + ' berhasil disimpan & langsung aktif!', 'ok');
+    if (Store.token) {
+      API.call('booking.create', item).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
   };
   window.Views.deleteBookingItem = function (id, dStr) {
     if (!confirm('Hapus jadwal booking ini?')) return;
@@ -2184,6 +2276,7 @@ window.Views = window.Views || {};
     const d = Store.data;
     const ruangList = Store.sortRoomList(d.fasilitas.filter(f => f.jenis === 'Ruangan'));
     const alatList = d.fasilitas.filter(f => f.jenis === 'Peralatan');
+    const kendaraanList = Store.sortRoomList(d.fasilitas.filter(f => f.jenis === 'Kendaraan'));
     const blokirCount = d.booking.filter(b => b.status === 'Pemeliharaan').length;
     const internalCount = d.booking.filter(b => b.status === 'Kegiatan Internal').length;
     const totalLayak = alatList.reduce((acc, x) => acc + Number(x.layak_pakai ?? x.jumlah_unit ?? 0), 0);
@@ -2348,6 +2441,34 @@ window.Views = window.Views || {};
             </div>
           `;
         })()}
+
+        <!-- Daftar Kendaraan Operasional (Sewaktu-waktu bisa ditambah) -->
+        <div class="card mt-24" style="margin-top:24px;">
+          <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
+            <div>
+              <h2 class="sec-title">Daftar Kendaraan Operasional (${kendaraanList.length} Unit)</h2>
+              <small style="color:var(--text-muted);">Kendaraan di sini otomatis muncul pada pilihan penjadwalan akun <strong>Driver</strong> &amp; Kalender Jadwal.</small>
+            </div>
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddFasilitasModal('Kendaraan')">${icon('plus')} Tambah Kendaraan</button>
+          </div>
+          ${kendaraanList.length ? `
+            <div class="grid grid-3" style="gap:12px;">
+              ${kendaraanList.map(k => `
+                <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                  <div>
+                    <strong style="font-size:14px;">🚗 ${esc(k.nama)}</strong>
+                    <small style="display:block;color:var(--text-muted);margin-top:2px;">${esc(k.lokasi || 'Pool Kampus')}${k.kapasitas ? ' • Kap. ' + esc(k.kapasitas) + ' org' : ''}</small>
+                    <div style="margin-top:6px;">${pill(k.status || 'Tersedia')}</div>
+                  </div>
+                  <div style="display:flex;gap:5px;">
+                    <button type="button" class="btn btn-outline btn-xs" style="padding:3px 8px;font-size:11px;" onclick="Views.openEditFasilitasModal('${esc(k.id)}')">${icon('edit')}</button>
+                    ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:3px 8px;font-size:11px;" onclick="Views.deleteFasilitas('${esc(k.id)}')">${icon('trash')}</button>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : '<div style="text-align:center;padding:20px;color:var(--text-muted);font-size:13px;">Belum ada kendaraan terdaftar. Klik <strong>Tambah Kendaraan</strong> kapan saja jika ada penambahan armada/mobil baru.</div>'}
+        </div>
 
         <!-- Daftar Ruangan & Barang yang Ditempatkan (Acuan Lokasi Inventaris) -->
         <div class="card mt-24" style="margin-top:24px;">
@@ -2639,15 +2760,19 @@ window.Views = window.Views || {};
     const gdgSlot = document.getElementById(prefix + 'GedungSlot');
     const gdgLbl = document.getElementById(prefix + 'GedungLbl');
     if (!jEl || !gdgSlot) return;
-    const isPeralatan = jEl.value !== 'Ruangan';
-    if (lntWrap) lntWrap.style.display = isPeralatan ? 'none' : '';
-    if (lntEl) lntEl.required = !isPeralatan;
-    if (gdgLbl) gdgLbl.textContent = isPeralatan ? 'Lokasi / Ruangan Penempatan *' : 'Gedung *';
+    const isKendaraan = jEl.value === 'Kendaraan';
+    const isPeralatan = jEl.value === 'Peralatan';
+    if (lntWrap) lntWrap.style.display = (isPeralatan || isKendaraan) ? 'none' : '';
+    if (lntEl) lntEl.required = !(isPeralatan || isKendaraan);
+    if (gdgLbl) gdgLbl.textContent = isKendaraan ? 'Plat Nomor / Pool *' : (isPeralatan ? 'Lokasi / Ruangan Penempatan *' : 'Gedung *');
     const curEl = document.getElementById(prefix + 'Gedung');
     const curVal = currentLokasi !== undefined ? currentLokasi : (curEl ? curEl.value : '');
     if (isPeralatan) {
       const opts = getAvailableLokasiOptions(curVal);
       gdgSlot.innerHTML = `<select class="select" id="${prefix}Gedung" required>${opts.map(o => `<option value="${esc(o)}" ${o === curVal ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+    } else if (isKendaraan) {
+      const val = curVal || 'Pool Kampus';
+      gdgSlot.innerHTML = `<input class="input" id="${prefix}Gedung" required value="${esc(val)}" placeholder="Contoh: N 1234 AB / Pool Kampus"/>`;
     } else {
       const val = curVal || 'Gedung Utama';
       gdgSlot.innerHTML = `<input class="input" id="${prefix}Gedung" list="fasGedungList" required value="${esc(val)}" placeholder="Gedung Utama"/><datalist id="fasGedungList"><option value="Gedung Utama"/><option value="Gedung Rektorat"/><option value="Gedung Kuliah A"/><option value="Gedung Kuliah B"/><option value="Pusat Mahasiswa"/></datalist>`;
@@ -2659,10 +2784,10 @@ window.Views = window.Views || {};
     App.openModal('Tambah Ruangan / Fasilitas Baru', `
       <form id="frmFas" onsubmit="Views.saveNewFasilitas(event)">
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="fasJenis" required onchange="Views.syncFasilitasModalFields('fas')"><option value="Ruangan" ${j === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${j === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
+          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="fasJenis" required onchange="Views.syncFasilitasModalFields('fas')"><option value="Ruangan" ${j === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${j === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option><option value="Kendaraan" ${j === 'Kendaraan' ? 'selected' : ''}>Kendaraan Operasional</option></select></div>
           <div class="form-group"><label class="form-label">Status *</label><select class="select" id="fasStatus"><option value="Tersedia">Tersedia</option><option value="Pemeliharaan">Pemeliharaan</option></select></div>
         </div>
-        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas * <small style="color:var(--text-muted);font-weight:400;">(Otomatis HURUF BESAR)</small></label><input class="input" id="fasNama" required placeholder="Contoh: RUANG KELAS 102 / MIKROFON NIRKABEL" style="text-transform:uppercase;"/></div>
+        <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas / Kendaraan * <small style="color:var(--text-muted);font-weight:400;">(Otomatis HURUF BESAR)</small></label><input class="input" id="fasNama" required placeholder="Contoh: RUANG KELAS 102 / MOBIL AVANZA KAMPUS" style="text-transform:uppercase;"/></div>
         <div class="grid grid-3">
           <div class="form-group"><label class="form-label" id="fasGedungLbl">Gedung *</label><div id="fasGedungSlot"></div></div>
           <div class="form-group" id="fasLantaiWrap"><label class="form-label">Lantai *</label><select class="select" id="fasLantai" required><option value="Lantai 1">Lantai 1</option><option value="Lantai 2">Lantai 2</option><option value="Lantai 3">Lantai 3</option><option value="Halaman / Luar Gedung">Halaman / Luar Gedung</option></select></div>
@@ -2670,7 +2795,7 @@ window.Views = window.Views || {};
         </div>
       </form>
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmFas').requestSubmit()">Simpan</button>`);
-    Views.syncFasilitasModalFields('fas', j === 'Ruangan' ? 'Gedung Utama' : '');
+    Views.syncFasilitasModalFields('fas', j === 'Ruangan' ? 'Gedung Utama' : (j === 'Kendaraan' ? 'Pool Kampus' : ''));
   };
 
   window.Views.saveNewFasilitas = function (e) {
@@ -2714,7 +2839,7 @@ window.Views = window.Views || {};
     App.openModal('Edit Ruangan / Fasilitas — ' + f.nama, `
       <form id="frmEditFas" onsubmit="Views.saveEditedFasilitas(event, '${esc(f.id)}')">
         <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="edFasJenis" required onchange="Views.syncFasilitasModalFields('edFas')"><option value="Ruangan" ${f.jenis === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${f.jenis !== 'Ruangan' ? 'selected' : ''}>Peralatan / Stok</option></select></div>
+          <div class="form-group"><label class="form-label">Jenis *</label><select class="select" id="edFasJenis" required onchange="Views.syncFasilitasModalFields('edFas')"><option value="Ruangan" ${f.jenis === 'Ruangan' ? 'selected' : ''}>Ruangan</option><option value="Peralatan" ${f.jenis === 'Peralatan' ? 'selected' : ''}>Peralatan / Stok</option><option value="Kendaraan" ${f.jenis === 'Kendaraan' ? 'selected' : ''}>Kendaraan Operasional</option></select></div>
           <div class="form-group"><label class="form-label">Status *</label><select class="select" id="edFasStatus"><option value="Tersedia" ${f.status === 'Tersedia' || f.status === 'Aktif' ? 'selected' : ''}>Tersedia</option><option value="Pemeliharaan" ${f.status === 'Pemeliharaan' ? 'selected' : ''}>Pemeliharaan</option></select></div>
         </div>
         <div class="form-group"><label class="form-label">Nama Ruangan / Fasilitas * <small style="color:var(--text-muted);font-weight:400;">(Otomatis HURUF BESAR)</small></label><input class="input" id="edFasNama" required value="${esc(String(f.nama || '').toUpperCase())}" style="text-transform:uppercase;"/></div>

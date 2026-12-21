@@ -168,7 +168,7 @@
         ? (isInternal ? ('🛡️ Workspace Internal: ' + u.role + (Store.isPimpinan && Store.isPimpinan() ? (Store.isReadOnlyPimpinan() ? ' (Mode Baca-Saja)' : ' (Akses Penuh)') : '')) : '👤 Akun ' + u.role)
         : 'Portal Layanan 3-in-1 (Mahasiswa • Dosen • Eksternal)';
     }
-    if (brandLink) brandLink.setAttribute('href', '#/' + (isInternal ? Store.getHomeRoute() : 'servicedesk'));
+    if (brandLink) brandLink.setAttribute('href', '#/' + ((isInternal || (u && u.role === 'Driver')) ? Store.getHomeRoute() : 'servicedesk'));
     if (brandText) {
       brandText.innerHTML = isInternal
         ? 'SIM-HUMAS <small style="font-size:10.5px;background:var(--gold);color:var(--navy-deep);padding:2px 6px;border-radius:5px;margin-left:4px;vertical-align:middle;">INTERNAL</small>'
@@ -177,7 +177,12 @@
 
     // 1. DESKTOP NAVBAR
     if (desktopNav) {
-      if (!isInternal) {
+      if (u && u.role === 'Driver') {
+        desktopNav.innerHTML = `
+          <a href="#/booking" class="nav-item" data-nav="booking">${icon('calendar-check')} Kalender Jadwal &amp; Kendaraan</a>
+          <a href="#/profil" class="nav-item" data-nav="profil">${icon('user')} Profil Akun</a>
+        `;
+      } else if (!isInternal) {
         const myCount = u ? Store.getMyTickets().filter(function (t) {
           return ['Disetujui', 'Selesai', 'Dibatalkan', 'Ditolak'].indexOf(t.status) === -1;
         }).length : 0;
@@ -371,7 +376,12 @@
     }
 
     if (bottomNav) {
-      if (!isInternal) {
+      if (u && u.role === 'Driver') {
+        bottomNav.innerHTML = `
+          <a href="#/booking" class="mb-item" data-nav="booking">${icon('calendar-check')}<span>Kalender</span></a>
+          <a href="#/profil" class="mb-item" data-nav="profil">${icon('user')}<span>Profil</span></a>
+        `;
+      } else if (!isInternal) {
         bottomNav.innerHTML = u ? `
           <a href="#/servicedesk" class="mb-item" data-nav="servicedesk">${icon('headset')}<span>Servicedesk</span></a>
           <a href="#/ajukan" class="mb-item" data-nav="ajukan">${icon('file-plus')}<span>Ajukan</span></a>
