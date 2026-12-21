@@ -151,6 +151,7 @@ window.Views = window.Views || {};
       const g = groups[k];
       const sp = Object.keys(g.spell).sort(function (x, y) { return g.spell[y] - g.spell[x]; });
       g.merek = sp[0] || '';
+      g.keluar = penOutQty(k);
     });
     return groups;
   }
@@ -202,6 +203,7 @@ window.Views = window.Views || {};
               </div>
               <span class="pill pill-info tabular" style="font-size:11px;flex-shrink:0;">${rc.total} Unit</span>
             </div>
+            ${rc.keluar ? `<small style="display:block;color:var(--warn-text);font-weight:700;margin-top:2px;">🚚 ${rc.keluar} unit sedang di luar ruangan</small>` : ''}
             <small style="display:block;color:var(--text-muted);margin-top:2px;">Baik: ${rc.baik} • Rusak: ${rc.rusak}</small>
             <small title="${esc(allRoomsTitle)}" style="display:block;color:var(--text-secondary);margin-top:4px;font-size:11px;line-height:1.35;">Lokasi: ${shownRooms}${extraRooms} <span style="color:var(--warn-text);font-weight:700;">(Klik detail)</span></small>
           </div>
@@ -248,6 +250,7 @@ window.Views = window.Views || {};
           <button type="button" class="btn btn-navy btn-xs" style="flex:1;min-width:120px;justify-content:center;" onclick="document.getElementById('recapPhotoCam').click()">${icon('camera')} Input Kamera</button>
         </div>
       </div>
+      ${penPanelHtml(g)}
       <div style="max-height:48vh;overflow-y:auto;border:1px solid var(--border);border-radius:10px;">
         <table class="data-table" style="font-size:12.5px;">
           <thead><tr><th>Ruangan / Lokasi</th><th>Jumlah</th><th>Baik / Rusak</th><th>Nilai Aset</th><th>Kode Aset</th></tr></thead>
@@ -310,6 +313,257 @@ window.Views = window.Views || {};
       } catch (e) {}
     };
     reader.readAsDataURL(file);
+  };
+
+  // ==========================================================================
+  // PENEMPATAN SEMENTARA (Aset Bergerak: kursi acara, dll) + VALIDASI RUANGAN
+  // ==========================================================================
+  function penActive() { return (Store.data.penempatan || []).filter(p => String(p.status) === 'Keluar'); }
+  function penOutQty(key) { return penActive().filter(p => String(p.group_key) === key).reduce((s, p) => s + Number(p.jumlah || 0), 0); }
+  function todayIsoStr() { return new Date().toISOString().slice(0, 10); }
+  function canManagePen() { return ['Super Admin', 'Kepala Unit', 'Staf Sarpras'].indexOf(Store.role) > -1 || !!(Store.user && Store.user.darurat); }
+
+  function penRowHtml(p, groupKey) {
+    const today = todayIsoStr();
+    const late = p.tgl_kembali_est && String(p.tgl_kembali_est) < today;
+    return `
+      <div style="padding:8px 10px;border-radius:9px;border:1px solid ${late ? '#fca5a5' : 'var(--border-light)'};background:${late ? 'var(--err-bg,#fee2e2)' : 'var(--bg-surface)'};font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div style="min-width:0;flex:1 1 200px;">
+          <strong>${esc(p.acara)}</strong> <span class="pill pill-info" style="font-size:10.5px;">${Number(p.jumlah || 0)} unit</span>
+          ${late ? '<span class="pill pill-err" style="font-size:10.5px;">Lewat tanggal kembali</span>' : ''}
+          <small style="display:block;color:var(--text-muted);margin-top:2px;">📍 ${esc(p.tujuan)} • 📅 ${esc(p.tgl_keluar)}${p.tgl_kembali_est ? ' → ' + esc(p.tgl_kembali_est) : ''} • 👤 ${esc(p.pj || '-')}</small>
+        </div>
+        ${canManagePen() ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.openReturnPenempatanModal('${esc(p.id)}','${esc(groupKey || '')}')">✔ Cek Kembali</button>` : ''}
+      </div>`;
+  }
+
+  function penPanelHtml(g) {
+    const act = penActive().filter(p => String(p.group_key) === g.key);
+    const hist = (Store.data.penempatan || []).filter(p => String(p.group_key) === g.key && String(p.status) !== 'Keluar').slice().reverse().slice(0, 4);
+    const out = g.keluar || 0;
+    return `
+      <div style="padding:12px 14px;border:1px solid var(--border);border-radius:10px;margin-bottom:12px;background:var(--bg-surface);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:${act.length || hist.length ? '8px' : '0'};">
+          <div>
+            <strong style="font-size:13.5px;">🚚 Penempatan Sementara (Acara / Dipindah)</strong>
+            <small style="display:block;color:var(--text-muted);">Di luar ruangan: <b>${out}</b> • Tersedia di ruangan: <b>${Math.max(0, g.total - out)}</b> dari ${g.total} unit</small>
+          </div>
+          ${canManagePen() ? `<button type="button" class="btn btn-navy btn-xs" onclick="Views.openPenempatanModal('${esc(g.key)}')">+ Keluarkan untuk Acara</button>` : ''}
+        </div>
+        ${act.length ? `<div style="display:flex;flex-direction:column;gap:6px;">${act.map(p => penRowHtml(p, g.key)).join('')}</div>` : ''}
+        ${hist.length ? `<div style="margin-top:8px;font-size:11.5px;color:var(--text-muted);"><strong>Riwayat terakhir:</strong>${hist.map(p => `<div>✅ ${esc(p.acara)} (${Number(p.jumlah || 0)} unit) — kembali ${esc(p.tgl_kembali || '-')}: ${Number(p.jumlah_kembali || 0)} kembali${Number(p.jumlah_rusak || 0) ? ', ' + Number(p.jumlah_rusak) + ' rusak' : ''}${Math.max(0, Number(p.jumlah || 0) - Number(p.jumlah_kembali || 0)) ? ', <b style="color:var(--err-text);">' + (Number(p.jumlah || 0) - Number(p.jumlah_kembali || 0)) + ' hilang/kurang</b>' : ''}</div>`).join('')}</div>` : ''}
+      </div>`;
+  }
+
+  window.Views.openPenempatanModal = function (groupKey) {
+    const g = buildAssetGroups()[groupKey];
+    if (!g) return;
+    const avail = Math.max(0, g.total - g.keluar);
+    if (avail <= 0) return App.toast('Semua unit sedang dipakai di luar ruangan.', 'warn');
+    const label = g.nama + (g.merek ? ' — ' + g.merek : '');
+    App.openModal('Keluarkan untuk Acara — ' + label, `
+      <form id="frmPenempatan" onsubmit="Views.savePenempatan(event,'${esc(groupKey)}')">
+        <div style="padding:9px 12px;border-radius:9px;background:var(--bg-subtle);margin-bottom:10px;font-size:12.5px;">Tersedia: <strong>${avail} unit</strong> dari ${g.total}. Barang diambil dari ruang-ruang yang memakainya; total di rekap tetap, hanya ditandai sedang di luar.</div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Jumlah Dikeluarkan *</label><input type="number" class="input" id="pnJml" min="1" max="${avail}" required placeholder="Contoh: 60"/></div>
+          <div class="form-group"><label class="form-label">Penanggung Jawab *</label><input class="input" id="pnPj" required value="${esc((Store.user && Store.user.nama) || '')}"/></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Nama Acara *</label><input class="input" id="pnAcara" required placeholder="Contoh: Wisuda / Seminar Nasional"/></div>
+          <div class="form-group"><label class="form-label">Lokasi Tujuan *</label><input class="input" id="pnTujuan" required placeholder="Contoh: Depan Perpustakaan"/></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Tanggal Keluar *</label><input type="date" class="input" id="pnKeluar" required value="${todayIsoStr()}"/></div>
+          <div class="form-group"><label class="form-label">Perkiraan Kembali</label><input type="date" class="input" id="pnKembali"/></div>
+        </div>
+        <div class="form-group"><label class="form-label">Catatan (Opsional)</label><input class="input" id="pnCatatan" placeholder="Contoh: diambil dari kelas 301-310"/></div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="Views.openRecapDetailModal('${esc(groupKey)}')">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmPenempatan').requestSubmit()">Simpan</button>`);
+  };
+
+  window.Views.savePenempatan = function (e, groupKey) {
+    e.preventDefault();
+    const g = buildAssetGroups()[groupKey];
+    if (!g) return;
+    const jml = Math.max(1, Number(document.getElementById('pnJml').value || 0));
+    const avail = Math.max(0, g.total - g.keluar);
+    if (jml > avail) return App.toast('Jumlah melebihi stok tersedia (' + avail + ' unit).', 'err');
+    const item = {
+      id: 'PNS-' + Date.now().toString().slice(-8),
+      group_key: groupKey,
+      nama: g.nama,
+      merek: g.merek,
+      jumlah: jml,
+      tujuan: document.getElementById('pnTujuan').value.trim(),
+      acara: document.getElementById('pnAcara').value.trim(),
+      tgl_keluar: document.getElementById('pnKeluar').value,
+      tgl_kembali_est: document.getElementById('pnKembali').value,
+      status: 'Keluar',
+      pj: document.getElementById('pnPj').value.trim(),
+      catatan: document.getElementById('pnCatatan').value.trim(),
+      dibuat_oleh: (Store.user && Store.user.nama) || ''
+    };
+    Store.mutate(function (s) { if (!Array.isArray(s.penempatan)) s.penempatan = []; s.penempatan.push(item); });
+    App.rerenderActive();
+    App.toast(jml + ' unit ' + g.nama + ' dicatat keluar untuk ' + item.acara + '.', 'ok');
+    Views.openRecapDetailModal(groupKey);
+    if (API.isLive && Store.token) {
+      API.call('penempatan.create', Object.assign({}, item, { total_group: g.total })).catch(function (err) { if (err && err.message) App.toast(err.message, 'err'); });
+    }
+  };
+
+  window.Views.openReturnPenempatanModal = function (id, groupKey) {
+    const p = (Store.data.penempatan || []).find(x => String(x.id) === String(id));
+    if (!p) return;
+    App.openModal('Cek Kembali — ' + p.nama + (p.merek ? ' ' + p.merek : ''), `
+      <form id="frmReturnPen" onsubmit="Views.saveReturnPenempatan(event,'${esc(id)}','${esc(groupKey || '')}')">
+        <div style="padding:9px 12px;border-radius:9px;background:var(--bg-subtle);margin-bottom:10px;font-size:12.5px;">
+          <strong>${esc(p.acara)}</strong> • ${esc(p.tujuan)}<br/>Dikeluarkan: <strong>${Number(p.jumlah || 0)} unit</strong> pada ${esc(p.tgl_keluar)}
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Jumlah Kembali *</label><input type="number" class="input" id="rtJml" min="0" max="${Number(p.jumlah || 0)}" required value="${Number(p.jumlah || 0)}"/></div>
+          <div class="form-group"><label class="form-label">Dari yang Kembali, Berapa Rusak?</label><input type="number" class="input" id="rtRusak" min="0" placeholder="0"/></div>
+        </div>
+        <div class="form-group"><label class="form-label">Tanggal Kembali</label><input type="date" class="input" id="rtTgl" value="${todayIsoStr()}"/></div>
+        <div class="form-group"><label class="form-label">Catatan Pengecekan</label><input class="input" id="rtCatatan" placeholder="Contoh: 2 kursi patah kaki"/></div>
+        <small style="color:var(--text-muted);">Jumlah kembali yang kurang dari jumlah keluar otomatis tercatat sebagai hilang/kurang.</small>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="${groupKey ? `Views.openRecapDetailModal('${esc(groupKey)}')` : 'App.closeModal()'}">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmReturnPen').requestSubmit()">Selesai Dicek</button>`);
+  };
+
+  window.Views.saveReturnPenempatan = function (e, id, groupKey) {
+    e.preventDefault();
+    const p = (Store.data.penempatan || []).find(x => String(x.id) === String(id));
+    if (!p) return;
+    const jmlKembali = Math.max(0, Math.min(Number(p.jumlah || 0), Number(document.getElementById('rtJml').value || 0)));
+    const rusak = Math.max(0, Math.min(jmlKembali, Number(document.getElementById('rtRusak').value || 0)));
+    const upd = {
+      status: 'Selesai',
+      jumlah_kembali: jmlKembali,
+      jumlah_rusak: rusak,
+      catatan_kembali: document.getElementById('rtCatatan').value.trim(),
+      tgl_kembali: document.getElementById('rtTgl').value || todayIsoStr(),
+      dicek_oleh: (Store.user && Store.user.nama) || ''
+    };
+    Store.mutate(function (s) {
+      const t = (s.penempatan || []).find(x => String(x.id) === String(id));
+      if (t) Object.assign(t, upd);
+    });
+    App.rerenderActive();
+    const kurang = Math.max(0, Number(p.jumlah || 0) - jmlKembali);
+    App.toast('Cek kembali selesai.' + (kurang ? ' ' + kurang + ' unit hilang/kurang tercatat.' : '') + (rusak ? ' ' + rusak + ' unit rusak.' : ''), kurang || rusak ? 'warn' : 'ok');
+    if (groupKey) Views.openRecapDetailModal(groupKey); else App.closeModal();
+    if (API.isLive && Store.token) {
+      API.call('penempatan.return', Object.assign({ id: id }, upd)).catch(function (err) { if (err && err.message) App.toast(err.message, 'err'); });
+    }
+  };
+
+  window.Views.renderMovingAssetCard = function () {
+    const act = penActive();
+    if (!act.length || !canManagePen()) return '';
+    const today = todayIsoStr();
+    const late = act.filter(p => p.tgl_kembali_est && String(p.tgl_kembali_est) < today).length;
+    return `
+      <div class="card mb-24" style="border-left:4px solid ${late ? '#DC2626' : '#F59E0B'};">
+        <div class="sec-head" style="margin-bottom:8px;">
+          <div>
+            <h2 class="sec-title">🚚 Aset Sedang Dipakai di Luar Ruangan (${act.length})</h2>
+            <small style="color:var(--text-muted);">${late ? '<b style="color:var(--err-text);">' + late + ' belum dikembalikan lewat tanggal.</b> ' : ''}Klik "Cek Kembali" saat barang sudah dikembalikan.</small>
+          </div>
+        </div>
+        <div data-lenis-prevent style="max-height:230px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
+          ${act.map(p => `<div><small style="color:var(--navy);font-weight:700;">${esc(p.nama)}${p.merek ? ' — ' + esc(p.merek) : ''}</small>${penRowHtml(p, '')}</div>`).join('')}
+        </div>
+      </div>`;
+  };
+
+  // ---- Validasi Ruangan (staf keliling) ----
+  function roomLastValidated(items) {
+    let max = '';
+    items.forEach(function (a) { const v = String(a.last_opname || '').slice(0, 10); if (v > max) max = v; });
+    return max;
+  }
+  window.Views.roomLastValidated = function (roomName) {
+    const low = String(roomName || '').trim().toLowerCase();
+    return roomLastValidated((Store.data.inventaris || []).filter(a => String(a.lokasi || '').trim().toLowerCase() === low));
+  };
+
+  window.Views.openRoomValidateModal = function (roomName) {
+    const low = String(roomName || '').trim().toLowerCase();
+    const items = (Store.data.inventaris || []).filter(a => String(a.lokasi || '').trim().toLowerCase() === low);
+    const unitMap = buildAcUnitMap();
+    const last = roomLastValidated(items);
+    App.openModal('Validasi Ruangan — ' + roomName, `
+      <div style="padding:9px 12px;border-radius:9px;background:var(--bg-subtle);margin-bottom:10px;font-size:12.5px;">
+        ${items.length} jenis barang • Terakhir divalidasi: <strong>${last ? esc(last) : 'Belum pernah'}</strong><br/>
+        <small style="color:var(--text-muted);">Koreksi jumlah, kondisi, merek, atau label bila perlu, lalu simpan. Perubahan langsung sinkron ke rekap total aset.</small>
+      </div>
+      <datalist id="vrMerekList">${Views.getMerekOptions().map(m => `<option value="${esc(m)}"></option>`).join('')}</datalist>
+      <div id="vrRows" data-lenis-prevent style="max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
+        ${items.map(a => {
+          const u = unitMap[a.kode_aset];
+          const merek = String(a.merek || (u && u.merk) || '');
+          const label = String(a.label || (u && u.label) || '');
+          const kond = a.kondisi === 'Rusak Sedang' ? 'Rusak Ringan' : (a.kondisi || 'Baik');
+          return `
+          <div class="vr-row" data-kode="${esc(a.kode_aset)}" style="padding:9px 10px;border:1px solid var(--border-light);border-radius:9px;background:var(--bg-surface);">
+            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+              <strong style="font-size:13px;">${esc(a.nama)}</strong>
+              <small style="color:var(--text-muted);">${esc(a.kode_aset)}</small>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;">
+              <input class="input vr-merek" list="vrMerekList" autocomplete="off" placeholder="Merek / tipe" value="${esc(merek)}" style="height:34px;font-size:12.5px;"/>
+              <input class="input vr-label" placeholder="Label (mis: AC 1)" value="${esc(label)}" style="height:34px;font-size:12.5px;"/>
+              <input type="number" class="input vr-qty" min="1" value="${Math.max(1, Number(a.jumlah || 1))}" title="Jumlah unit" style="height:34px;font-size:12.5px;"/>
+              <select class="select vr-kond" style="height:34px;font-size:12.5px;">${['Baik', 'Rusak Ringan', 'Rusak Berat'].map(k => `<option ${kond === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
+            </div>
+          </div>`;
+        }).join('') || '<div style="text-align:center;padding:16px;color:var(--text-muted);">Belum ada aset di ruangan ini.</div>'}
+      </div>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="Views.openRoomItemsModal('${esc(roomName)}')">Kembali</button><button type="button" class="btn btn-gold btn-sm" onclick="Views.saveRoomValidation('${esc(roomName)}')">✔ Simpan &amp; Tandai Sudah Dicek</button>`, 'modal-lg');
+  };
+
+  window.Views.saveRoomValidation = function (roomName) {
+    const rows = Array.prototype.slice.call(document.querySelectorAll('#vrRows .vr-row'));
+    if (!rows.length) return App.closeModal();
+    const today = todayIsoStr();
+    const batch = rows.map(function (el) {
+      return {
+        kode_aset: el.getAttribute('data-kode'),
+        merek: Views.canonMerek(el.querySelector('.vr-merek').value),
+        label: el.querySelector('.vr-label').value.trim(),
+        jumlah: Math.max(1, Number(el.querySelector('.vr-qty').value || 1)),
+        kondisi: el.querySelector('.vr-kond').value,
+        last_opname: today
+      };
+    });
+    const acChanged = [];
+    Store.mutate(function (s) {
+      batch.forEach(function (b) {
+        const a = (s.inventaris || []).find(x => x.kode_aset === b.kode_aset);
+        if (a) Object.assign(a, { merek: b.merek, label: b.label, jumlah: b.jumlah, kondisi: b.kondisi, last_opname: b.last_opname });
+      });
+      (s.fasilitas || []).forEach(function (r) {
+        if (String(r.jenis || '').toLowerCase() !== 'ruangan') return;
+        const units = getAcUnits(r);
+        let ch = false;
+        units.forEach(function (u) {
+          const b = batch.find(x => x.kode_aset === u.kode_aset);
+          if (!b) return;
+          if (b.label) u.label = b.label;
+          if (b.merek) u.merk = b.merek;
+          ch = true;
+        });
+        if (ch) { r.ac_units = units; acChanged.push({ id: r.id, ac_units: units }); }
+      });
+    });
+    App.rerenderActive();
+    App.toast('Ruangan ' + roomName + ' divalidasi (' + batch.length + ' jenis barang).', 'ok');
+    Views.openRoomItemsModal(roomName);
+    if (API.isLive && Store.token) {
+      API.call('aset.batchUpdate', { ruang: roomName, items: batch }).catch(function (err) { if (err && err.message) App.toast(err.message, 'err'); });
+      acChanged.forEach(function (c) { API.call('ac.saveUnits', c).catch(function () {}); });
+    }
   };
 
   function isEmergencyAdminUser() {
@@ -554,6 +808,7 @@ window.Views = window.Views || {};
         <div class="card mb-24" id="sarprasUpcomingSlotWrap" style="padding:0;border:none;background:transparent;box-shadow:none;">
           ${Views.renderUpcomingUsageCard({ subtitle: 'Pantau agenda pemakaian ruangan & kendaraan terdekat.' })}
           ${Views.renderVehicleMaintenanceAlertCard()}
+          ${Views.renderMovingAssetCard()}
           ${Views.renderAcAlertCard()}
         </div>
 
@@ -3246,7 +3501,7 @@ window.Views = window.Views || {};
     const totalNilai = items.reduce((s, a) => s + (Number(a.harga || 0) * Math.max(1, Number(a.jumlah || 1))), 0);
     App.openModal('Inventaris Ruangan — ' + roomName, `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-subtle);border-radius:10px;margin-bottom:12px;flex-wrap:wrap;">
-        <span><strong>${items.length} Jenis Barang</strong> • ${totalUnit} Unit Fisik</span>
+        <span><strong>${items.length} Jenis Barang</strong> • ${totalUnit} Unit Fisik • ✔ Divalidasi: <strong>${Views.roomLastValidated(roomName) || 'Belum pernah'}</strong></span>
         <strong style="color:var(--warn-text);">Total Nilai Aset: ${rp(totalNilai)}</strong>
       </div>
       <div style="max-height:55vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
@@ -3269,7 +3524,7 @@ window.Views = window.Views || {};
           `;
         }).join('') || '<div style="text-align:center;padding:18px;color:var(--text-muted);font-size:13px;">Belum ada barang inventaris di ruangan ini.</div>'}
       </div>
-    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`, 'modal-lg');
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>${canManagePen() ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openRoomValidateModal('${esc(roomName)}')">✔ Validasi Ruangan</button>` : ''}`, 'modal-lg');
   };
 
   window.Views.openRoomQrModal = function (roomName) {
