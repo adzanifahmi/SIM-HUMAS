@@ -2013,6 +2013,51 @@ window.Views = window.Views || {};
           </div>
         </div>
 
+        ${isDriver ? (() => {
+          const nowL = new Date();
+          const todayL = nowL.getFullYear() + '-' + String(nowL.getMonth() + 1).padStart(2, '0') + '-' + String(nowL.getDate()).padStart(2, '0');
+          const tomD = new Date(nowL.getFullYear(), nowL.getMonth(), nowL.getDate() + 1);
+          const tomL = tomD.getFullYear() + '-' + String(tomD.getMonth() + 1).padStart(2, '0') + '-' + String(tomD.getDate()).padStart(2, '0');
+          const upcomingVeh = getMonthlyRoomEvents('Khusus Kendaraan')
+            .filter(ev => ev.tgl >= todayL)
+            .sort((a, b) => a.tgl.localeCompare(b.tgl) || String(a.slot || '').localeCompare(String(b.slot || '')))
+            .slice(0, 6);
+          const fmtDayBadge = function (iso) {
+            if (iso === todayL) return '<span class="pill pill-ok" style="font-size:10.5px;padding:1px 7px;">Hari Ini</span>';
+            if (iso === tomL) return '<span class="pill pill-info" style="font-size:10.5px;padding:1px 7px;">Besok</span>';
+            const dt = new Date(iso + 'T00:00:00');
+            return '<span class="pill pill-muted" style="font-size:10.5px;padding:1px 7px;">' + esc(dt.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' })) + '</span>';
+          };
+          return `
+            <div class="card mb-24" id="driverUpcomingCard">
+              <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
+                <div>
+                  <h2 class="sec-title">🚗 Agenda Kendaraan Terdekat (${upcomingVeh.length})</h2>
+                  <small style="color:var(--text-muted);">Daftar jadwal perjalanan kendaraan mulai hari ini ke depan. Klik item untuk melihat detail atau mengelola jadwal.</small>
+                </div>
+                <button type="button" class="btn btn-gold btn-xs" onclick="Views.openVehicleScheduleModal()">${icon('plus')} Tambah Jadwal</button>
+              </div>
+              ${upcomingVeh.length ? `
+                <div class="grid grid-2" style="gap:10px;">
+                  ${upcomingVeh.map(ev => `
+                    <div onclick="Views.openDayBookingModal('${esc(ev.tgl)}')" style="padding:11px 14px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);cursor:pointer;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;" onmouseover="this.style.borderColor='var(--navy)'" onmouseout="this.style.borderColor='var(--border-light)'">
+                      <div style="min-width:0;flex:1;">
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+                          ${fmtDayBadge(ev.tgl)}
+                          <strong style="font-size:13.5px;color:var(--text-primary);">🚗 ${esc(ev.ruang)}</strong>
+                        </div>
+                        <div style="font-size:12.5px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(ev.judul)}</div>
+                        <small style="display:block;color:var(--text-muted);margin-top:2px;">🕒 ${esc(ev.slot)}${ev.unit ? ' • Pemakai: ' + esc(ev.unit) : ''}${ev.pemohon ? ' • Driver: ' + esc(ev.pemohon) : ''}</small>
+                      </div>
+                      <span class="pill ${ev.status === 'Disetujui' ? 'pill-ok' : 'pill-warn'}" style="font-size:10.5px;flex-shrink:0;">${esc(ev.status)}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : '<div style="text-align:center;padding:18px;color:var(--text-muted);font-size:13px;">Belum ada agenda kendaraan terdekat. Klik <strong>+ Tambah Jadwal</strong> untuk membuat jadwal baru.</div>'}
+            </div>
+          `;
+        })() : ''}
+
         <div class="card mb-24" id="procTrackerCard">
           <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
             <div>
