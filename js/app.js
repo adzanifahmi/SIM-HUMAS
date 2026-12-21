@@ -211,10 +211,10 @@
               `).join('')}
             </div>
           </div>
-          <a href="#/lacak-tiket" class="nav-item" data-nav="lacak-tiket">${icon('ticket')} Pelacakan Tiket ${myCount ? `<span class="pill pill-warn" style="padding:1px 7px;font-size:11px;">${myCount}</span>` : ''}</a>
-          ${u ? `<a href="#/booking" class="nav-item" data-nav="booking">${icon('calendar-check')} Kalender Ruangan</a>` : ''}
+          <a href="#/lacak-tiket" class="nav-item" data-nav="lacak-tiket">${icon('ticket')} Lacak Tiket ${myCount ? `<span class="pill pill-warn" style="padding:1px 7px;font-size:11px;">${myCount}</span>` : ''}</a>
+          ${u ? `<a href="#/booking" class="nav-item" data-nav="booking">${icon('calendar-check')} Kalender</a>` : ''}
           <a href="#/masukan" class="nav-item" data-nav="masukan">${icon('mail')} Masukan</a>
-          <button type="button" class="nav-item" style="background:none;border:none;cursor:pointer;" onclick="if(window.SimTour)SimTour.start('public')">${icon('sparkles')} Tur Panduan</button>
+          <button type="button" class="nav-item" style="background:none;border:none;cursor:pointer;" onclick="if(window.SimTour)SimTour.start('public')" title="Tur Panduan">${icon('sparkles')} Panduan</button>
         `;
       } else {
         const allowed = Store.getAllowedAdminModules();
