@@ -517,7 +517,13 @@ window.Views = window.Views || {};
               const lokSet = {};
               (Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan').forEach(r => { const n = String(r.nama || '').trim(); if (n) lokSet[n.toLowerCase()] = n; });
               (list || []).forEach(a => { const n = String(a.lokasi || '').trim(); if (n && !lokSet[n.toLowerCase()]) lokSet[n.toLowerCase()] = n; });
-              return Object.keys(lokSet).sort((a, b) => lokSet[a].localeCompare(lokSet[b], 'id')).map(k => `<option value="${esc(lokSet[k])}">${esc(lokSet[k])}</option>`).join('');
+              const isKelas = n => /^kelas\b/i.test(String(n || '').trim());
+              return Object.keys(lokSet).sort((a, b) => {
+                const ka = isKelas(lokSet[a]) ? 1 : 0;
+                const kb = isKelas(lokSet[b]) ? 1 : 0;
+                if (ka !== kb) return ka - kb;
+                return lokSet[a].localeCompare(lokSet[b], 'id', { numeric: true, sensitivity: 'base' });
+              }).map(k => `<option value="${esc(lokSet[k])}">${esc(lokSet[k])}</option>`).join('');
             })()}
           </select>
           <select class="select" id="asetKondisiFilter" onchange="Views.renderAsetRows(true)">
