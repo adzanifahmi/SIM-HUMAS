@@ -2201,6 +2201,12 @@ window.Views = window.Views || {};
         if (conflict) {
           return App.toast('Bentrok! ' + kendaraan + ' pada ' + dateList[i] + ' (' + conflict.slot + ') sudah terjadwal untuk ' + conflict.pemohon + '.', 'err');
         }
+        if (Views.getEquipmentUsageForDate) {
+          const eqInfo = Views.getEquipmentUsageForDate(kendaraan, dateList[i], dateList[i]);
+          if (eqInfo && eqInfo.remaining <= 0) {
+            return App.toast('Bentrok! ' + kendaraan + ' pada ' + dateList[i] + ' sedang dipinjam/tidak tersedia' + (eqInfo.holders.length ? ' (' + eqInfo.holders.join(', ') + ')' : '') + '.', 'err');
+          }
+        }
       }
     }
     const driverNama = document.getElementById('vhDriver').value.trim();

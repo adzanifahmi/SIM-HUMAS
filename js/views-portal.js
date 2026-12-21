@@ -1321,7 +1321,7 @@ window.Views = window.Views || {};
   Views.getEquipmentUsageForDate = function (barangNama, tglStart, tglEnd) {
     const namaLow = String(barangNama || '').trim().toLowerCase();
     const fac = (Store.data.fasilitas || []).find(f => f.jenis !== 'Ruangan' && String(f.nama || '').trim().toLowerCase() === namaLow);
-    const cap = fac ? Math.max(0, Number(fac.jumlah_unit ?? fac.kapasitas ?? 1)) : 99;
+    const cap = fac ? (fac.jenis === 'Kendaraan' ? 1 : Math.max(0, Number(fac.jumlah_unit ?? fac.kapasitas ?? 1))) : 99;
     const maintCount = fac ? Math.min(cap, Math.max(0, Number(fac.unit_pemeliharaan ?? (String(fac.status || '') === 'Pemeliharaan' ? cap : Math.max(0, cap - Number(fac.layak_pakai ?? cap)))))) : 0;
     const total = fac ? Math.max(0, cap - maintCount) : 99;
     const isMaintenance = Boolean(fac && (String(fac.status || '') === 'Pemeliharaan' || total <= 0));
@@ -1371,6 +1371,17 @@ window.Views = window.Views || {};
             });
           }
         }
+      }
+    });
+
+    (Store.data.booking || []).forEach(function (b) {
+      if (['Dibatalkan', 'Ditolak', 'Selesai'].includes(String(b.status || ''))) return;
+      if (String(b.fasilitas || '').trim().toLowerCase() !== namaLow) return;
+      const bStart = String(b.tanggal || '').slice(0, 10);
+      const bEnd = String(b.tgl_selesai || bStart).slice(0, 10);
+      if (dateOverlap(bStart, bEnd)) {
+        used += 1;
+        holders.push((b.pemohon || 'Terjadwal') + ' (' + (b.slot_jam || 'Kalender') + ')');
       }
     });
 
