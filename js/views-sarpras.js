@@ -1928,38 +1928,22 @@ window.Views = window.Views || {};
       if (!tRooms.length) return;
       const slotM = rawLok.match(/(\d{1,2}[:.]\d{2}\s*[-–]\s*\d{1,2}[:.]\d{2})/);
       const slot = slotM ? slotM[1] : '-';
-      const allDatesInLok = rawLok.match(/\d{4}-\d{2}-\d{2}/g) || [];
-      const endMatchDesk = String(t.deskripsi || '').match(/Tanggal\s*Selesai:\s*(\d{4}-\d{2}-\d{2})/i);
-      const tEnd = (allDatesInLok[1] || (endMatchDesk && endMatchDesk[1]) || tgl);
-      const expandedDates = [];
-      if (tEnd > tgl) {
-        const curD = new Date(tgl + 'T00:00:00');
-        const endD = new Date(tEnd + 'T00:00:00');
-        while (curD <= endD && expandedDates.length < 60) {
-          expandedDates.push(curD.getFullYear() + '-' + String(curD.getMonth() + 1).padStart(2, '0') + '-' + String(curD.getDate()).padStart(2, '0'));
-          curD.setDate(curD.getDate() + 1);
-        }
-      } else {
-        expandedDates.push(tgl);
-      }
       tRooms.forEach(function (tRuang) {
         if (ruangFilter !== 'Semua Ruangan' && ruangFilter !== 'Khusus Ruangan' && ruangFilter !== 'Khusus Kendaraan' && tRuang.toLowerCase() !== ruangFilter.toLowerCase()) return;
         if (ruangFilter === 'Khusus Kendaraan') return;
-        expandedDates.forEach(function (dItem) {
-          const key = tRuang.toLowerCase() + '|' + dItem + '|' + slot;
-          if (seen[key]) return;
-          seen[key] = true;
-          out.push({
-            id: t.no_tiket || '',
-            source: 'tiket',
-            tgl: dItem,
-            ruang: tRuang,
-            slot: slot,
-            judul: t.judul || 'Peminjaman Ruangan',
-            pemohon: t.pemohon || '-',
-            unit: t.unit || '',
-            status: t.status || 'Diproses'
-          });
+        const key = tRuang.toLowerCase() + '|' + tgl + '|' + slot;
+        if (seen[key]) return;
+        seen[key] = true;
+        out.push({
+          id: t.no_tiket || '',
+          source: 'tiket',
+          tgl: tgl,
+          ruang: tRuang,
+          slot: slot,
+          judul: t.judul || 'Peminjaman Ruangan',
+          pemohon: t.pemohon || '-',
+          unit: t.unit || '',
+          status: t.status || 'Diproses'
         });
       });
     });

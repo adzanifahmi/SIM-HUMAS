@@ -1000,18 +1000,14 @@ window.Views = window.Views || {};
             `).join('') || '<small style="color:var(--text-muted);padding:6px;">Belum ada ruangan terdaftar.</small>'}
           </div>
         </div>
-        <div class="grid grid-3" style="margin-bottom:4px;">
+        <div class="grid grid-2" style="margin-bottom:4px;">
           <div class="form-group" style="margin-bottom:8px;">
             <label class="form-label">Estimasi Jumlah Peserta *</label>
             <input type="number" min="1" class="input" id="tkExtra1" data-label="Jumlah Peserta" required placeholder="Contoh: 80" />
           </div>
           <div class="form-group" style="margin-bottom:8px;">
             <label class="form-label">Tanggal Pemakaian *</label>
-            <input type="date" class="input" id="tkTarget" value="${besok}" required onchange="var e=document.getElementById('tkExtra2');if(e){e.min=this.value;if(e.value&&e.value<this.value)e.value=this.value;}Views.liveCheckRoom()" />
-          </div>
-          <div class="form-group" style="margin-bottom:8px;">
-            <label class="form-label">Tanggal Pemakaian Sampai <small style="font-weight:500;color:var(--text-muted);">(Opsional)</small></label>
-            <input type="date" class="input" id="tkExtra2" data-label="Tanggal Selesai" min="${besok}" onchange="Views.liveCheckRoom()" />
+            <input type="date" class="input" id="tkTarget" value="${besok}" required onchange="Views.liveCheckRoom()" />
           </div>
         </div>
         <div class="grid grid-2">
@@ -1604,17 +1600,6 @@ window.Views = window.Views || {};
         : '<small style="color:var(--text-muted);font-size:11.5px;">Belum ada ruangan dipilih.</small>';
     }
     const tgl = document.getElementById('tkTarget')?.value || '';
-    const rawTglEnd = document.getElementById('tkExtra2')?.value || '';
-    const tglEnd = (rawTglEnd && tgl && rawTglEnd >= tgl) ? rawTglEnd : tgl;
-    const dateRange = [];
-    if (tgl) {
-      const curD = new Date(tgl + 'T00:00:00');
-      const endD = new Date((tglEnd || tgl) + 'T00:00:00');
-      while (curD <= endD && dateRange.length < 60) {
-        dateRange.push(curD.getFullYear() + '-' + String(curD.getMonth() + 1).padStart(2, '0') + '-' + String(curD.getDate()).padStart(2, '0'));
-        curD.setDate(curD.getDate() + 1);
-      }
-    }
     const jmMulai = document.getElementById('tkJamMulai')?.value || '';
     const jmSelesai = document.getElementById('tkJamSelesai')?.value || '';
     const slot = (jmMulai && jmSelesai) ? (jmMulai + ' - ' + jmSelesai) : (document.getElementById('tkSlotJam')?.value || '');
@@ -1624,7 +1609,7 @@ window.Views = window.Views || {};
     if (document.getElementById('tkSelectedToolsList')) {
       Views.renderSelectedRoomTools();
       _selectedRoomToolsState.forEach(function (tl) {
-        const info = Views.getEquipmentUsageForDate(tl.nama, tgl, tglEnd);
+        const info = Views.getEquipmentUsageForDate(tl.nama, tgl, tgl);
         if (info.remaining < tl.qty) {
           toolConflicts.push(tl.nama + ' (sisa ' + info.remaining + ' unit)');
         }
@@ -1640,18 +1625,15 @@ window.Views = window.Views || {};
     }
     const conflicts = [];
     selectedRooms.forEach(function (r) {
-      for (let di = 0; di < dateRange.length; di++) {
-        const c = Views.findRoomConflict(r, dateRange[di], jmMulai, jmSelesai);
-        if (c) { conflicts.push({ ruang: r, tgl: dateRange[di], info: c }); break; }
-      }
+      const c = Views.findRoomConflict(r, tgl, jmMulai, jmSelesai);
+      if (c) conflicts.push({ ruang: r, info: c });
     });
-    const tglLabel = (tglEnd && tglEnd > tgl) ? (tgl + ' s/d ' + tglEnd) : tgl;
     if (conflicts.length || toolConflicts.length) {
-      const roomErrs = conflicts.map(x => `<li><strong>${esc(x.ruang)}</strong> pada ${esc(x.tgl)} (${esc(x.info.slot)} WIB) sudah diajukan/dipakai oleh <strong>${esc(x.info.pemohon)}</strong>${x.info.unit ? ' (' + esc(x.info.unit) + ')' : ''} — Status: ${esc(x.info.status)}.</li>`);
-      const toolErrs = toolConflicts.map(t => `<li>Alat <strong>${esc(t)}</strong> melebihi sisa stok tersedia pada ${esc(tglLabel)}.</li>`);
+      const roomErrs = conflicts.map(x => `<li><strong>${esc(x.ruang)}</strong> pada ${esc(tgl)} (${esc(x.info.slot)} WIB) sudah diajukan/dipakai oleh <strong>${esc(x.info.pemohon)}</strong>${x.info.unit ? ' (' + esc(x.info.unit) + ')' : ''} — Status: ${esc(x.info.status)}.</li>`);
+      const toolErrs = toolConflicts.map(t => `<li>Alat <strong>${esc(t)}</strong> melebihi sisa stok tersedia pada ${esc(tgl)}.</li>`);
       box.innerHTML = `<div style="background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);padding:10px 12px;border-radius:8px;border:1px solid #fca5a5;">⛔ <strong>Tidak Tersedia:</strong><ul style="margin:6px 0 0 18px;padding:0;">${roomErrs.concat(toolErrs).join('')}</ul></div>`;
     } else {
-      box.innerHTML = `<div style="background:var(--ok-bg,#dcfce7);color:var(--ok-text,#166534);padding:8px 12px;border-radius:8px;border:1px solid #86efac;">✅ <strong>Tersedia (${selectedRooms.length} ruang):</strong> ${esc(selectedRooms.join(', '))} pada ${esc(tglLabel)} (${esc(slot)} WIB) belum ada pengajuan.</div>`;
+      box.innerHTML = `<div style="background:var(--ok-bg,#dcfce7);color:var(--ok-text,#166534);padding:8px 12px;border-radius:8px;border:1px solid #86efac;">✅ <strong>Tersedia (${selectedRooms.length} ruang):</strong> ${esc(selectedRooms.join(', '))} pada ${esc(tgl)} (${esc(slot)} WIB) belum ada pengajuan.</div>`;
     }
     return;
   };
@@ -1686,39 +1668,23 @@ window.Views = window.Views || {};
     const deskripsiRaw = document.getElementById('tkDesk')?.value.trim() || '';
 
     const selectedTools = jenis === 'Peminjaman Ruangan' && Views.getSelectedRoomTools ? Views.getSelectedRoomTools() : [];
-    const roomTglEndRaw = jenis === 'Peminjaman Ruangan' ? (document.getElementById('tkExtra2')?.value || '') : '';
-    const roomTglEnd = (roomTglEndRaw && tgl && roomTglEndRaw >= tgl) ? roomTglEndRaw : tgl;
     if (jenis === 'Peminjaman Ruangan') {
       if (!selectedRooms.length) {
         return App.toast('Pilih minimal 1 ruangan terlebih dahulu.', 'warn');
       }
-      if (roomTglEndRaw && roomTglEndRaw < tgl) {
-        return App.toast('Tanggal Pemakaian Sampai tidak boleh lebih awal dari Tanggal Pemakaian.', 'warn');
-      }
       if (jmMulai && jmSelesai && jmSelesai <= jmMulai) {
         return App.toast('Jam Selesai harus lebih besar dari Jam Mulai.', 'warn');
       }
-      const roomDates = [];
-      if (tgl) {
-        const curR = new Date(tgl + 'T00:00:00');
-        const endR = new Date((roomTglEnd || tgl) + 'T00:00:00');
-        while (curR <= endR && roomDates.length < 60) {
-          roomDates.push(curR.getFullYear() + '-' + String(curR.getMonth() + 1).padStart(2, '0') + '-' + String(curR.getDate()).padStart(2, '0'));
-          curR.setDate(curR.getDate() + 1);
-        }
-      }
       for (const r of selectedRooms) {
-        for (const dStr of roomDates) {
-          const conflict = Views.findRoomConflict(r, dStr, jmMulai, jmSelesai);
-          if (conflict) {
-            return App.toast('Tidak bisa diajukan! ' + r + ' pada ' + dStr + ' (' + conflict.slot + ') sudah dipakai/diajukan oleh ' + conflict.pemohon + '.', 'err');
-          }
+        const conflict = Views.findRoomConflict(r, tgl, jmMulai, jmSelesai);
+        if (conflict) {
+          return App.toast('Tidak bisa diajukan! ' + r + ' pada ' + tgl + ' (' + conflict.slot + ') sudah dipakai/diajukan oleh ' + conflict.pemohon + '.', 'err');
         }
       }
       for (const tl of selectedTools) {
-        const info = Views.getEquipmentUsageForDate(tl.nama, tgl, roomTglEnd);
+        const info = Views.getEquipmentUsageForDate(tl.nama, tgl, tgl);
         if (info.remaining < tl.qty) {
-          return App.toast('Stok alat "' + tl.nama + '" tidak mencukupi di tanggal ' + tgl + (roomTglEnd > tgl ? (' s/d ' + roomTglEnd) : '') + ' (tersisa ' + info.remaining + ' unit).', 'err');
+          return App.toast('Stok alat "' + tl.nama + '" tidak mencukupi di tanggal ' + tgl + ' (tersisa ' + info.remaining + ' unit).', 'err');
         }
       }
     }
@@ -1785,7 +1751,7 @@ window.Views = window.Views || {};
     const noTiket = seq + '/SH-' + kodeLayanan + '/' + romawiBln + '/' + tahunSkrg;
     const noAgenda = 'AG-' + kodeLayanan + '-' + seq;
     const unitFormatted = '[' + katPemohon + '] ' + rawUnit;
-    const lokasiFormatted = ruang ? (ruang + ' • ' + tgl + (roomTglEnd && roomTglEnd > tgl ? (' s/d ' + roomTglEnd) : '') + ' (' + slot + ')') : (lokasiManual || '-');
+    const lokasiFormatted = ruang ? (ruang + ' • ' + tgl + ' (' + slot + ')') : (lokasiManual || '-');
 
     const newTiket = {
       no_tiket: noTiket,
