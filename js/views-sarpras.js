@@ -508,6 +508,19 @@ window.Views = window.Views || {};
           <h2 class="sec-title">Daftar Aset Terinventarisasi</h2>
           <small id="asetListCountInfo" style="color:var(--text-muted);">Total ${list.length} entri (${total} unit fisik)</small>
         </div>
+        ${(() => {
+          const activeRoomSet = {};
+          (Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan').forEach(r => { activeRoomSet[String(r.nama || '').trim().toLowerCase()] = true; });
+          const orphans = (list || []).filter(a => { const lk = String(a.lokasi || '').trim().toLowerCase(); return lk && !activeRoomSet[lk]; });
+          if (!orphans.length || !Store.canDelete()) return '';
+          const orphanRooms = Array.from(new Set(orphans.map(a => String(a.lokasi || '').trim())));
+          return `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:10px;border:1px solid #fca5a5;background:var(--err-bg,#fee2e2);color:var(--err-text,#991b1b);margin-bottom:12px;font-size:12.5px;">
+              <span>⚠️ Ditemukan <strong>${orphans.length} aset</strong> di ruangan yang sudah dihapus (<strong>${esc(orphanRooms.join(', '))}</strong>).</span>
+              <button type="button" class="btn btn-danger btn-xs" onclick="Views.cleanupOrphanAssets()">🧹 Hapus ${orphans.length} Aset Ruang Terhapus</button>
+            </div>
+          `;
+        })()}
 
         <div class="filter-bar">
           <input type="search" class="input" id="asetSearch" placeholder="Cari kode, nama barang, atau lokasi..." oninput="Views.renderAsetRows(true)" />
@@ -2757,14 +2770,44 @@ window.Views = window.Views || {};
     }
   };
 
-  window.Views.deleteFasilitas = function (id) {
-    if (!Store.canDelete()) return App.toast('Anda tidak memiliki izin menghapus fasilitas.', 'err');
-    if (!confirm('Hapus ruangan / fasilitas ini secara permanen?')) return;
+  window.Views.cleanupOrphanAssets = function () {
+    if (!Store.canDelete()) return App.toast('Anda tidak memiliki izin menghapus aset.', 'err');
+    const activeRoomSet = {};
+    (Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan').forEach(r => { activeRoomSet[String(r.nama || '').trim().toLowerCase()] = true; });
+    const orphans = (Store.data.inventaris || []).filter(a => { const lk = String(a.lokasi || '').trim().toLowerCase(); return lk && !activeRoomSet[lk]; });
+    if (!orphans.length) return App.toast('Semua aset sudah sinkron dengan daftar ruangan aktif.', 'ok');
+    if (!confirm('Hapus permanen ' + orphans.length + ' aset yang berada di ruangan yang sudah dihapus?')) return;
     Store.mutate(function (s) {
-      s.fasilitas = (s.fasilitas || []).filter(function (x) { return x.id !== id; });
+      s.inventaris = (s.inventaris || []).filter(a => { const lk = String(a.lokasi || '').trim().toLowerCase(); return !lk || activeRoomSet[lk]; });
     });
     App.rerenderActive();
-    App.toast('Ruangan / fasilitas dihapus.', 'ok');
+    App.toast(orphans.length + ' aset dari ruangan terhapus telah disinkronkan & dihapus.', 'ok');
+    if (API.isLive) {
+      API.call('aset.cleanupOrphans', {}).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
+  };
+
+  window.Views.deleteFasilitas = function (id) {
+    if (!Store.canDelete()) return App.toast('Anda tidak memiliki izin menghapus fasilitas.', 'err');
+    const target = (Store.data.fasilitas || []).find(function (x) { return x.id === id; });
+    const isRuang = target && target.jenis === 'Ruangan' && target.nama;
+    const roomLow = isRuang ? String(target.nama).trim().toLowerCase() : '';
+    const asetCount = isRuang ? (Store.data.inventaris || []).filter(a => String(a.lokasi || '').trim().toLowerCase() === roomLow).length : 0;
+    const msg = isRuang && asetCount
+      ? 'Hapus permanen ruangan "' + target.nama + '" beserta seluruh ' + asetCount + ' aset di dalamnya?'
+      : 'Hapus ruangan / fasilitas ini secara permanen?';
+    if (!confirm(msg)) return;
+    Store.mutate(function (s) {
+      s.fasilitas = (s.fasilitas || []).filter(function (x) { return x.id !== id; });
+      if (isRuang) {
+        s.inventaris = (s.inventaris || []).filter(a => String(a.lokasi || '').trim().toLowerCase() !== roomLow);
+        s.booking = (s.booking || []).filter(b => String(b.fasilitas || '').trim().toLowerCase() !== roomLow);
+      }
+    });
+    App.rerenderActive();
+    App.toast('Ruangan / fasilitas dihapus' + (asetCount ? ' beserta ' + asetCount + ' aset terkait.' : '.'), 'ok');
     if (API.isLive) {
       API.call('fasilitas.delete', { id: id }).catch(function () {});
     }
