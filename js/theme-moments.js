@@ -59,6 +59,24 @@
 
     syncCustomIconToSW(custom);
 
+    // Picu Chrome Android agar segera mengecek ulang manifest.json saat logo berubah
+    try {
+      const linkManifest = document.querySelector('link[rel="manifest"]');
+      if (linkManifest) {
+        let h = 0;
+        for (let i = 0; i < custom.length; i++) h = ((h << 5) - h + custom.charCodeAt(i)) | 0;
+        const targetHref = 'manifest.json?v=' + (custom ? ('c' + (h >>> 0).toString(36)) : 'normal');
+        if (linkManifest.getAttribute('href') !== targetHref) {
+          linkManifest.setAttribute('href', targetHref);
+        }
+      }
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+        navigator.serviceWorker.getRegistration().then(function (reg) {
+          if (reg && reg.update) reg.update().catch(function () {});
+        }).catch(function () {});
+      }
+    } catch (e) {}
+
     // Logo pojok navbar tetap memakai aset transparan logo-simhumas.png agar tidak tertimpa filter CSS
     const navImg = document.querySelector('.brand-logo-img');
     if (navImg && navImg.getAttribute('src') !== 'assets/logo-simhumas.png') {
