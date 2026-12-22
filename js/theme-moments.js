@@ -54,7 +54,10 @@
     const icon180 = getActiveIconUrl(180);
     const linkFav = document.querySelector('link[rel="icon"]');
     const linkApple = document.querySelector('link[rel="apple-touch-icon"]');
-    if (linkFav) linkFav.href = icon192;
+    // Tab browser tetap memakai logo PNG transparan agar rapi di tab gelap/terang
+    if (linkFav && linkFav.getAttribute('href') !== 'assets/logo-simhumas.png') {
+      linkFav.href = 'assets/logo-simhumas.png';
+    }
     if (linkApple) linkApple.href = icon180;
 
     syncCustomIconToSW(custom);
