@@ -183,11 +183,11 @@ window.Views = window.Views || {};
     if (m.noSurat && !hideNoSurat) {
       html += `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);margin-bottom:10px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span style="color:var(--navy);">${icon('file-text')}</span>
-            <div>
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+            <span style="color:var(--navy);flex-shrink:0;">${icon('file-text')}</span>
+            <div style="min-width:0;flex:1;">
               <small style="display:block;color:var(--text-muted);font-size:11px;">Nomor Surat</small>
-              <strong style="font-size:13.5px;">${esc(m.noSurat)}</strong>
+              <strong style="font-size:13.5px;display:block;overflow-wrap:anywhere;">${esc(m.noSurat)}</strong>
             </div>
           </div>
         </div>
@@ -2422,14 +2422,14 @@ window.Views = window.Views || {};
 
             <div style="display:flex;flex-direction:column;gap:10px;">
               ${filteredMy.map(t => `
-                <div class="decision-row" style="cursor:default;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
-                  <div>
+                <div class="decision-row" style="cursor:default;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                  <div style="min-width:0;flex:1 1 220px;">
                     <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
                       <span class="pill pill-navy tabular">${esc(t.no_tiket)}</span>
                       <small style="color:var(--text-muted);">${esc(t.jenis_layanan)} • Target: ${esc(t.target_selesai)} • PIC: ${esc(t.pic)}</small>
                     </div>
-                    <strong style="font-size:15px;display:block;">${esc(t.judul)}</strong>
-                    ${t.catatan_keputusan ? `<small style="color:var(--text-secondary);display:block;margin-top:3px;">Catatan: ${esc(t.catatan_keputusan)}</small>` : ''}
+                    <strong style="font-size:15px;display:block;overflow-wrap:anywhere;">${esc(t.judul)}</strong>
+                    ${t.catatan_keputusan ? `<small style="color:var(--text-secondary);display:block;margin-top:3px;overflow-wrap:anywhere;">Catatan: ${esc(t.catatan_keputusan)}</small>` : ''}
                   </div>
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                     ${statusPill(t.status)}
@@ -2551,23 +2551,23 @@ window.Views = window.Views || {};
     const hashVerif = 'HMAC-' + t.no_tiket.replace(/[^A-Z0-9]/g, '') + '-OK';
     const verifyDocUrl = (location.origin !== 'null' ? location.origin + location.pathname : 'https://simhumas.vercel.app/') + '#/verifikasi?kode=' + encodeURIComponent(t.no_tiket);
     App.openModal('Surat / Bukti Persetujuan Resmi — ' + t.no_tiket, `
-      <div style="border:1px solid #CBD5E1;padding:24px;border-radius:12px;background:#FFFFFF;color:#0F2334;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:3px double #0B2945;padding-bottom:12px;margin-bottom:16px;">
-          <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+      <div class="approval-letter-box" style="border:1px solid #CBD5E1;padding:24px;border-radius:12px;background:#FFFFFF;color:#0F2334;">
+        <div class="approval-letter-head" style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:3px double #0B2945;padding-bottom:12px;margin-bottom:16px;">
+          <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1;">
             <img src="assets/logo-iaihm.jpg" alt="Logo IAIHM" style="width:52px;height:52px;object-fit:contain;flex-shrink:0;" onerror="this.style.display='none'"/>
-            <div style="min-width:0;">
+            <div style="min-width:0;flex:1;">
               <strong style="font-size:14.5px;line-height:1.25;display:block;color:#0B2945;">${esc(Store.data.settings.NAMA_KAMPUS).replace(/\s+(KH\.\s*)/i, '<br/>$1')}</strong>
               <small style="color:#4B5D6B;display:block;margin-top:2px;">${esc(Store.data.settings.NAMA_UNIT)}</small>
-              <small style="color:#64748B;font-size:9.8px;display:block;white-space:nowrap;">Jl. Cengger Ayam No. 24 Tulusrejo, Lowokwaru, Kota Malang</small>
+              <small class="approval-letter-addr" style="color:#64748B;font-size:9.8px;display:block;white-space:nowrap;">Jl. Cengger Ayam No. 24 Tulusrejo, Lowokwaru, Kota Malang</small>
             </div>
           </div>
           <span class="pill pill-ok" style="flex-shrink:0;">DISETUJUI RESMI</span>
         </div>
         <div style="text-align:center;margin-bottom:16px;">
           <strong style="font-size:15px;text-decoration:underline;display:block;">BUKTI PERSETUJUAN LAYANAN &amp; FASILITAS</strong>
-          <small class="tabular">Nomor Registrasi: ${esc(t.no_tiket)} / Agenda ${esc(t.no_agenda || '-')}</small>
+          <small class="tabular" style="overflow-wrap:anywhere;">Nomor Registrasi: ${esc(t.no_tiket)} / Agenda ${esc(t.no_agenda || '-')}</small>
         </div>
-        <div style="font-size:13px;line-height:1.65;margin-bottom:16px;">
+        <div style="font-size:13px;line-height:1.65;margin-bottom:16px;overflow-wrap:anywhere;">
           <div><strong>Pemohon:</strong> ${esc(t.pemohon)} (${esc(t.unit)})</div>
           <div><strong>Jenis Layanan:</strong> ${esc(t.jenis_layanan)}</div>
           <div><strong>Perihal:</strong> ${esc(t.judul)}</div>
@@ -2577,13 +2577,13 @@ window.Views = window.Views || {};
             ${esc(t.catatan_keputusan || 'Permohonan telah diverifikasi dan disetujui untuk dilaksanakan sesuai prosedur kampus.')}
           </div>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;padding-top:12px;border-top:1px solid #E2E8F0;">
-          <div style="font-size:11.5px;color:#4B5D6B;">
+        <div class="approval-letter-foot" style="display:flex;justify-content:space-between;align-items:center;gap:14px;padding-top:12px;border-top:1px solid #E2E8F0;">
+          <div style="font-size:11.5px;color:#4B5D6B;min-width:0;flex:1 1 180px;">
             <strong>Ditandatangani Secara Elektronik</strong><br/>
             Kepala Unit SIM-HUMAS<br/>
-            <span class="tabular" style="color:#166534;font-weight:700;">Kode Verifikasi: ${esc(hashVerif)}</span>
+            <span class="tabular" style="color:#166534;font-weight:700;overflow-wrap:anywhere;">Kode Verifikasi: ${esc(hashVerif)}</span>
           </div>
-          ${qrSvg(verifyDocUrl, 96, '#0B2945') || makeTicketQrSvg(verifyDocUrl, 4)}
+          <div style="flex-shrink:0;">${qrSvg(verifyDocUrl, 96, '#0B2945') || makeTicketQrSvg(verifyDocUrl, 4)}</div>
         </div>
       </div>
     `, `
@@ -4241,18 +4241,18 @@ window.Views = window.Views || {};
     const canDecide = Store.isInternal() && Store.role !== 'Pimpinan Kampus';
     App.openModal((canDecide ? 'Kelola Tiket ' : 'Rincian Tiket ') + t.no_tiket, `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <span class="pill pill-navy">${esc(t.no_tiket)}</span>
           ${originPill(t)}
         </div>
         ${statusPill(t.status)}
       </div>
-      <h3 style="margin:0 0 8px;">${esc(t.judul)}</h3>
-      <div class="grid grid-2 mb-16" style="background:var(--bg-subtle);padding:12px;border-radius:10px;font-size:13px;">
-        <div><small style="color:var(--text-muted);display:block;">Pemohon</small><strong>${esc(t.pemohon)} (${esc(t.unit)})</strong></div>
-        <div><small style="color:var(--text-muted);display:block;">Lokasi / Jadwal</small><strong>${esc(t.lokasi)}</strong></div>
-        <div><small style="color:var(--text-muted);display:block;">PIC Penangan</small><strong>${esc(t.pic)}</strong></div>
-        <div><small style="color:var(--text-muted);display:block;">Urgensi / Target</small><strong>${esc(t.urgensi)} • ${esc(t.target_selesai)}</strong></div>
+      <h3 style="margin:0 0 10px;overflow-wrap:anywhere;line-height:1.35;">${esc(t.judul)}</h3>
+      <div class="grid grid-2 mb-16" style="background:var(--bg-subtle);padding:12px;border-radius:10px;font-size:13px;gap:10px 14px;">
+        <div style="min-width:0;overflow-wrap:anywhere;"><small style="color:var(--text-muted);display:block;">Pemohon</small><strong>${esc(t.pemohon)} (${esc(t.unit)})</strong></div>
+        <div style="min-width:0;overflow-wrap:anywhere;"><small style="color:var(--text-muted);display:block;">Lokasi / Jadwal</small><strong>${esc(t.lokasi)}</strong></div>
+        <div style="min-width:0;overflow-wrap:anywhere;"><small style="color:var(--text-muted);display:block;">PIC Penangan</small><strong>${esc(t.pic)}</strong></div>
+        <div style="min-width:0;overflow-wrap:anywhere;"><small style="color:var(--text-muted);display:block;">Urgensi / Target</small><strong>${esc(t.urgensi)} • ${esc(t.target_selesai)}</strong></div>
         ${(Store.role === 'Super Admin' || Store.role === 'Kepala Unit') && t.status === 'Disetujui' && t.disetujui_oleh ? `<div style="grid-column:1/-1;"><small style="color:var(--text-muted);display:block;">Disetujui Oleh</small><strong>${esc(t.disetujui_oleh)}</strong></div>` : ''}
       </div>
       ${UIHelpers.renderTiketMetaBox ? UIHelpers.renderTiketMetaBox(t, false) : `<p style="color:var(--text-secondary);margin:0 0 16px;">${esc(t.deskripsi)}</p>`}

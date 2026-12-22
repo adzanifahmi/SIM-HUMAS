@@ -311,8 +311,8 @@ window.Views = window.Views || {};
 
         ${active ? `
           <div class="card">
-            <div class="sec-head">
-              <div style="display:flex;align-items:center;gap:10px;">
+            <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0;">
                 <h2 class="sec-title">Ruang Kerja Keputusan</h2>
                 <span class="pill pill-navy">${esc(active.no_agenda || active.no_tiket)}</span>
               </div>
@@ -320,15 +320,15 @@ window.Views = window.Views || {};
             </div>
 
             <div class="grid grid-3-2">
-              <div>
+              <div style="min-width:0;">
                 ${(() => {
                   const meta = UIHelpers.parseTiketMeta ? UIHelpers.parseTiketMeta(active) : { noSurat: '', lampiranNama: '', lampiranUrl: active.lampiran_url || '', wa: active.hp_pemohon || '', nimNip: '', details: [], cleanDesc: active.deskripsi };
                   return `
                     <div class="grid grid-2 mb-16" style="background:var(--bg-subtle);padding:16px;border-radius:12px;gap:12px 16px;">
-                      <div><small style="color:var(--text-muted);display:block;">Perihal Pengajuan</small><strong style="font-size:15.5px;">${esc(active.judul)}</strong></div>
-                      <div><small style="color:var(--text-muted);display:block;">Pemohon &amp; Organisasi</small><strong>${esc(active.pemohon || '-')}</strong><small style="display:block;color:var(--text-muted);">${esc(active.unit)}${meta.nimNip ? ' • ' + esc(meta.nimNip) : ''}</small></div>
-                      <div><small style="color:var(--text-muted);display:block;">Lokasi &amp; Jadwal</small><strong>${esc(active.lokasi)}</strong></div>
-                      <div><small style="color:var(--text-muted);display:block;">Nomor Surat</small><strong>${meta.noSurat ? esc(meta.noSurat) : '<span style="color:var(--text-muted);font-weight:500;">Tidak dicantumkan</span>'}</strong></div>
+                      <div style="min-width:0;overflow-wrap:anywhere;"><small style="color:var(--text-muted);display:block;">Perihal Pengajuan</small><strong style="font-size:15.5px;">${esc(active.judul)}</strong></div>
+                      <div style="min-width:0;overflow-wrap:anywhere;"><small style="color:var(--text-muted);display:block;">Pemohon &amp; Organisasi</small><strong>${esc(active.pemohon || '-')}</strong><small style="display:block;color:var(--text-muted);">${esc(active.unit)}${meta.nimNip ? ' • ' + esc(meta.nimNip) : ''}</small></div>
+                      <div style="min-width:0;overflow-wrap:anywhere;"><small style="color:var(--text-muted);display:block;">Lokasi &amp; Jadwal</small><strong>${esc(active.lokasi)}</strong></div>
+                      <div style="min-width:0;overflow-wrap:anywhere;"><small style="color:var(--text-muted);display:block;">Nomor Surat</small><strong>${meta.noSurat ? esc(meta.noSurat) : '<span style="color:var(--text-muted);font-weight:500;">Tidak dicantumkan</span>'}</strong></div>
                       <div>
                         <small style="color:var(--text-muted);display:block;margin-bottom:4px;">Penangan Saat Ini (PIC)</small>
                         ${(() => {
@@ -2922,8 +2922,8 @@ window.Views = window.Views || {};
             return `
             <div class="card mb-20">
               <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
-                <div>
-                  <h2 class="sec-title">🏷️ Master Format Kode Aset: <code>IAIHM/INV/[KODE_RUANG]/[KAT]/[URUT]</code></h2>
+                <div style="min-width:0;flex:1 1 220px;">
+                  <h2 class="sec-title" style="overflow-wrap:anywhere;">🏷️ Master Format Kode Aset: <code style="word-break:break-all;font-size:12px;">IAIHM/INV/[KODE_RUANG]/[KAT]/[URUT]</code></h2>
                   <small style="color:var(--text-muted);">Atur singkatan kategori dan singkatan ruangan. Saat aset dipindah ruang, kode QR tetap sama &amp; histori perpindahan tercatat.</small>
                 </div>
                 <button type="button" class="btn btn-gold btn-sm" onclick="Views.bulkRegenerateAssetCodes()">${icon('refresh')} Generate Ulang Semua Kode Aset</button>
