@@ -3857,6 +3857,28 @@ window.Views = window.Views || {};
   // INTERNAL: SEMUA TIKET MASUK 3 PINTU + FILTER SLA (Untuk Kepala Unit & Admin)
   // ==========================================================================
   let _admOriginFilter = 'Semua';
+  let _tkPage = 1;
+  const TK_PER_PAGE = 10;
+
+  function buildTiketPaginationHtml(page, totalPages) {
+    if (totalPages <= 1) return '';
+    const btns = [];
+    const addBtn = function (p, label, active, disabled) {
+      btns.push(`<button type="button" class="btn ${active ? 'btn-navy' : 'btn-outline'} btn-xs" ${disabled ? 'disabled' : `onclick="Views.setTiketPage(${p})"`} style="min-width:32px;">${label}</button>`);
+    };
+    addBtn(page - 1, '‹', false, page <= 1);
+    const pages = [];
+    for (let i = 1; i <= totalPages; i++) {
+      if (i === 1 || i === totalPages || Math.abs(i - page) <= 1) pages.push(i);
+      else if (pages[pages.length - 1] !== '...') pages.push('...');
+    }
+    pages.forEach(function (p) {
+      if (p === '...') btns.push('<span style="padding:0 4px;color:var(--text-muted);">…</span>');
+      else addBtn(p, p, p === page, false);
+    });
+    addBtn(page + 1, '›', false, page >= totalPages);
+    return `<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">${btns.join('')}</div>`;
+  }
 
   window.Views.tiket = function () {
     const r = Store.role;
@@ -3891,15 +3913,15 @@ window.Views = window.Views || {};
         </div>
 
         <div class="filter-bar">
-          <input type="search" class="input" id="tkSearch" placeholder="Cari nomor tiket, judul, instansi, atau pemohon..." oninput="Views.renderTiketRows()" />
-          <select class="select" id="tkFilterStatus" onchange="Views.renderTiketRows()">
+          <input type="search" class="input" id="tkSearch" placeholder="Cari nomor tiket, judul, instansi, atau pemohon..." oninput="Views.renderTiketRows(true)" />
+          <select class="select" id="tkFilterStatus" onchange="Views.renderTiketRows(true)">
             <option value="">Semua Status</option>
             <option value="Diproses">Diproses</option>
             <option value="Disetujui">Disetujui</option>
             <option value="Revisi">Revisi</option>
             <option value="Dibatalkan">Dibatalkan</option>
           </select>
-          <select class="select" id="tkFilterKat" onchange="Views.renderTiketRows()">
+          <select class="select" id="tkFilterKat" onchange="Views.renderTiketRows(true)">
             <option value="">Semua Bidang</option>
             <option value="Media">Media</option>
             <option value="Humas">Humas</option>
@@ -3923,14 +3945,18 @@ window.Views = window.Views || {};
             <tbody id="tiketTableBody"></tbody>
           </table>
         </div>
+        <div id="tiketPagination" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;"></div>
       </div>
     `;
   };
 
-  window.Views.setAdmOriginFilter = function (f) { _admOriginFilter = f; App.rerenderActive(); };
+  window.Views.setAdmOriginFilter = function (f) { _admOriginFilter = f; _tkPage = 1; App.rerenderActive(); };
+  window.Views.setTiketPage = function (p) { _tkPage = Math.max(1, Number(p) || 1); Views.renderTiketRows(false); };
 
-  window.Views.renderTiketRows = function () {
+  window.Views.renderTiketRows = function (resetPage) {
+    if (resetPage) _tkPage = 1;
     const tbody = document.getElementById('tiketTableBody');
+    const pagEl = document.getElementById('tiketPagination');
     if (!tbody) return;
     const q = (document.getElementById('tkSearch')?.value || '').toLowerCase();
     const st = document.getElementById('tkFilterStatus')?.value || '';
@@ -3943,14 +3969,34 @@ window.Views = window.Views || {};
       if (kat && t.kategori !== kat) return false;
       if (q && !(t.no_tiket + ' ' + t.no_agenda + ' ' + t.judul + ' ' + t.pemohon + ' ' + t.unit).toLowerCase().includes(q)) return false;
       return true;
+    }).slice().reverse().sort(function (a, b) {
+      const ca = String(a.created_at || '');
+      const cb = String(b.created_at || '');
+      if (ca && cb && ca !== cb) return cb.localeCompare(ca);
+      const na = Number((String(a.no_tiket || '').match(/(\d+)$/) || [0, 0])[1]);
+      const nb = Number((String(b.no_tiket || '').match(/(\d+)$/) || [0, 0])[1]);
+      if (na !== nb) return nb - na;
+      return 0;
     });
 
     if (!rows.length) {
       tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text-muted);">Tidak ada tiket pada filter ini.</td></tr>';
+      if (pagEl) pagEl.innerHTML = '';
       return;
     }
 
-    tbody.innerHTML = rows.map(t => {
+    const totalPages = Math.max(1, Math.ceil(rows.length / TK_PER_PAGE));
+    if (_tkPage > totalPages) _tkPage = totalPages;
+    const start = (_tkPage - 1) * TK_PER_PAGE;
+    const pageRows = rows.slice(start, start + TK_PER_PAGE);
+
+    if (pagEl) {
+      pagEl.innerHTML = rows.length > TK_PER_PAGE
+        ? `<small style="color:var(--text-muted);">Menampilkan ${start + 1}–${Math.min(start + TK_PER_PAGE, rows.length)} dari ${rows.length} tiket (Halaman ${_tkPage} / ${totalPages})</small>${buildTiketPaginationHtml(_tkPage, totalPages)}`
+        : `<small style="color:var(--text-muted);">Menampilkan ${rows.length} tiket</small>`;
+    }
+
+    tbody.innerHTML = pageRows.map(t => {
       const sla = Store.isSlaAlert(t);
       const canAct = Store.isInternal() && Store.role !== 'Pimpinan Kampus';
       const isOk = t.status === 'Disetujui';
