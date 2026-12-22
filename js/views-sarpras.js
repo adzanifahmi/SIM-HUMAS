@@ -2982,7 +2982,7 @@ window.Views = window.Views || {};
           <div class="form-group"><label class="form-label">Pemakai / Unit / Tamu *</label><input class="input" id="vhUnit" required placeholder="Contoh: Rektorat / Tamu / Prodi PAI" onkeydown="if(event.key==='Enter'){event.preventDefault();Views.vehAdvanceTo('vhKep');}"/></div>
         </div>
         <div class="form-group"><label class="form-label">Tujuan &amp; Keperluan *</label><input class="input" id="vhKep" required placeholder="Contoh: Antar jemput narasumber ke Bandara Juanda"/></div>
-        <div style="font-size:12px;color:var(--text-muted);background:var(--bg-subtle);padding:8px 10px;border-radius:8px;">✓ Jadwal langsung aktif (<strong>Disetujui</strong>), sinkron ke Kalender Jadwal Ruangan &amp; Kendaraan, dan mengirim notifikasi WA otomatis ke Admin.</div>
+        <div style="font-size:12px;color:var(--text-muted);background:var(--bg-subtle);padding:8px 10px;border-radius:8px;">✓ Jadwal langsung aktif (<strong>Disetujui</strong>), sinkron ke Kalender Jadwal Ruangan &amp; Kendaraan, dan mengirim notifikasi WA otomatis ${(Store.role === 'Super Admin' || (Store.user && Store.user.darurat)) ? 'ke Driver (08883131097)' : 'ke Admin'}.</div>
       </form>
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>${kendList.length ? `<button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmVehBook').requestSubmit()">Simpan Jadwal Kendaraan</button>` : ''}`);
   };
