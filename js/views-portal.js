@@ -128,6 +128,7 @@ window.Views = window.Views || {};
     let nimNip = '';
     let noSurat = '';
     let lampiranNama = '';
+    let ringkasanSurat = '';
     let wa = String((t && t.hp_pemohon) || '').trim();
     const details = [];
 
@@ -149,6 +150,7 @@ window.Views = window.Views || {};
         const v = part.slice(idx + 1).trim();
         if (!k || !v) return;
         if (/^no\.?\s*surat$/i.test(k)) noSurat = v;
+        else if (/^ringkasan\s*surat$/i.test(k)) ringkasanSurat = v;
         else if (/^(lampiran\s*surat|surat\s*peminjaman)$/i.test(k)) lampiranNama = v;
         else if (/^file\s*word\s*rilis\s*berita$/i.test(k)) rilisWordNama = v;
         else if (/^(rundown\s*\/?\s*tor|pdf\s*rundown|rundown\s*acara)$/i.test(k)) rundownNama = v;
@@ -167,6 +169,7 @@ window.Views = window.Views || {};
     return {
       nimNip: nimNip,
       noSurat: noSurat,
+      ringkasanSurat: ringkasanSurat,
       lampiranNama: lampiranNama || rilisWordNama,
       isWordRilis: !!rilisWordNama || /\.(docx?|rtf)$/i.test(lampiranNama || rilisWordNama),
       lampiranUrl: String((t && t.lampiran_url) || '').trim(),
@@ -230,6 +233,20 @@ window.Views = window.Views || {};
                      : '';
                  })()}
                </div>`}
+        </div>
+      `;
+    }
+
+    if (m.ringkasanSurat || (m.lampiranUrl && Store.isInternal() && t && t.no_tiket && !m.isWordRilis)) {
+      html += `
+        <div style="padding:11px 14px;border-radius:10px;background:rgba(37,99,235,0.06);border:1px solid rgba(37,99,235,0.22);margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:${m.ringkasanSurat ? '4px' : '0'};">
+            <strong style="font-size:12px;color:var(--navy);">📄 Ringkasan Maksud Surat</strong>
+            ${(!m.ringkasanSurat && m.lampiranUrl && Store.isInternal()) ? `<button type="button" class="btn btn-navy btn-xs" id="btnSumSurat-${esc(t.no_tiket)}" onclick="Views.summarizeSuratAi('${esc(t.no_tiket)}')">✨ Ringkas Surat (AI)</button>` : ''}
+          </div>
+          ${m.ringkasanSurat
+            ? `<p style="margin:0;font-size:12.5px;line-height:1.45;color:var(--text-primary);">${esc(m.ringkasanSurat)}</p>`
+            : `<small style="color:var(--text-muted);font-size:11.5px;">Klik <b>Ringkas Surat (AI)</b> untuk membaca inti isi surat PDF ini secara otomatis tanpa harus membuka file.</small>`}
         </div>
       `;
     }
@@ -393,6 +410,45 @@ window.Views = window.Views || {};
     }
   }
 
+  function buildSuratSummaryFromText(txt, fileName) {
+    const raw = String(txt || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!raw || raw.length < 25) return '';
+    const parts = [];
+    const mHal = raw.match(/\b(?:Perihal|Hal)\s*[:\-]\s*([^.;]{4,110})/i);
+    if (mHal && mHal[1]) parts.push('Perihal: ' + mHal[1].trim());
+    const mIntent = raw.match(/((?:Sehubungan|Dalam rangka|Bermaksud|Dengan ini kami|Melalui surat ini|Mohon (?:izin|bantuan|kesediaan))[^.]{15,200}\.)/i);
+    if (mIntent && mIntent[1]) parts.push(mIntent[1].trim());
+    const mTgl = raw.match(/\b(?:Hari\/Tanggal|Tanggal|Pada tanggal)\s*[:\-]?\s*([^.;]{5,60})/i);
+    if (mTgl && mTgl[1]) parts.push('Jadwal: ' + mTgl[1].trim());
+    let summary = parts.join(' ').replace(/[\[\]|]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!summary) {
+      summary = raw.slice(0, 220).replace(/[\[\]|]/g, ' ').trim() + (raw.length > 220 ? '...' : '');
+    }
+    return summary.slice(0, 280);
+  }
+
+  window.Views.summarizeSuratAi = async function (noTiket) {
+    const btn = document.getElementById('btnSumSurat-' + noTiket);
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Membaca surat...'; }
+    try {
+      const res = await API.call('tiket.summarizeSurat', { no_tiket: noTiket });
+      if (res && res.success && res.data && res.data.summary) {
+        Store.mutate(function (s) {
+          const tk = (s.tiket || []).find(x => x.no_tiket === noTiket);
+          if (tk && res.data.deskripsi) tk.deskripsi = res.data.deskripsi;
+        });
+        App.rerenderActive();
+        App.toast('Ringkasan surat berhasil dibuat!', 'ok');
+      } else {
+        if (btn) { btn.disabled = false; btn.textContent = '✨ Ringkas Surat (AI)'; }
+        App.toast((res && res.message) || 'Gagal meringkas surat.', 'err');
+      }
+    } catch (err) {
+      if (btn) { btn.disabled = false; btn.textContent = '✨ Ringkas Surat (AI)'; }
+      App.toast((err && err.message) ? err.message : 'Gagal meringkas surat.', 'err');
+    }
+  };
+
   window.Views.validateSuratPdf = async function (inp) {
     const f = inp && inp.files && inp.files[0];
     if (!f) return;
@@ -413,6 +469,8 @@ window.Views = window.Views || {};
       if (hintEl) hintEl.textContent = '⏳ Membaca nomor surat dari PDF...';
       const pdfText = await readPdfTextSnippet(f);
       const detected = extractNoSuratFromText(pdfText) || extractNoSuratFromFilename(f.name);
+      const sum = buildSuratSummaryFromText(pdfText, f.name);
+      inp.dataset.autoSummary = sum || '';
       if (detected && (!noEl.value.trim() || noEl.dataset.autoFilled === '1')) {
         noEl.value = detected;
         noEl.dataset.autoFilled = '1';
@@ -1819,7 +1877,9 @@ window.Views = window.Views || {};
     const jmSelesai = document.getElementById('tkJamSelesai')?.value || '';
     const slot = (jmMulai && jmSelesai) ? (jmMulai + ' - ' + jmSelesai) : (document.getElementById('tkSlotJam')?.value || '');
     let noSurat = document.getElementById('tkNoSurat')?.value.trim() || '';
-    const suratFile = document.getElementById('tkSuratFile')?.files?.[0];
+    const suratFileEl = document.getElementById('tkSuratFile');
+    const suratFile = suratFileEl?.files?.[0];
+    const suratSummary = (suratFileEl?.dataset?.autoSummary || '').trim();
     if (!noSurat && suratFile) noSurat = extractNoSuratFromFilename(suratFile.name);
     const rundownFile = document.getElementById('tkRundownFile')?.files?.[0];
     const wordRilisFile = document.getElementById('tkWordRilisFile')?.files?.[0];
@@ -1908,6 +1968,7 @@ window.Views = window.Views || {};
     }
     if (noSurat) extras.push('No. Surat: ' + noSurat);
     if (suratFile) extras.push('Lampiran Surat: ' + suratFile.name);
+    if (suratSummary) extras.push('Ringkasan Surat: ' + suratSummary);
     if (wordRilisFile) extras.push('File Word Rilis Berita: ' + wordRilisFile.name);
     if (beritaPhotoFiles.length) extras.push('Foto Dokumentasi: ' + beritaPhotoFiles.length + ' gambar');
     if (rundownFile) extras.push('Rundown/TOR: ' + rundownFile.name);
