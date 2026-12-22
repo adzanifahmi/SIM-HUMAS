@@ -132,24 +132,19 @@ window.Views = window.Views || {};
     let wa = String((t && t.hp_pemohon) || '').trim();
     const details = [];
 
-    const nimMatch = raw.match(/\[NIM\/NIP:\s*([^\]]+)\]\s*/i);
-    if (nimMatch) {
-      nimNip = nimMatch[1].trim();
-      raw = raw.replace(nimMatch[0], '');
-    }
-
-    const bracketMatch = raw.match(/^\[([^\]]+)\]\s*/);
     let rundownNama = '';
     let rundownUrl = '';
     let rilisWordNama = '';
-    if (bracketMatch) {
-      bracketMatch[1].split('|').forEach(function (part) {
+    let bMatch;
+    while ((bMatch = raw.match(/^\[([^\]]+)\]\s*/)) !== null) {
+      bMatch[1].split('|').forEach(function (part) {
         const idx = part.indexOf(':');
         if (idx === -1) return;
         const k = part.slice(0, idx).trim();
         const v = part.slice(idx + 1).trim();
         if (!k || !v) return;
-        if (/^no\.?\s*surat$/i.test(k)) noSurat = v;
+        if (/^nim\s*\/?\s*nip$/i.test(k)) nimNip = v;
+        else if (/^no\.?\s*surat$/i.test(k)) noSurat = v;
         else if (/^ringkasan\s*surat$/i.test(k)) ringkasanSurat = v;
         else if (/^(lampiran\s*surat|surat\s*peminjaman)$/i.test(k)) lampiranNama = v;
         else if (/^file\s*word\s*rilis\s*berita$/i.test(k)) rilisWordNama = v;
@@ -157,7 +152,7 @@ window.Views = window.Views || {};
         else if (/^link\s*rundown$/i.test(k)) rundownUrl = v;
         else details.push({ label: k, value: v });
       });
-      raw = raw.replace(bracketMatch[0], '');
+      raw = raw.replace(bMatch[0], '');
     }
 
     const waMatch = raw.match(/\s*\(WA:\s*([^)]+)\)\s*$/i);
@@ -239,7 +234,7 @@ window.Views = window.Views || {};
 
     if (m.ringkasanSurat || (m.lampiranUrl && Store.isInternal() && t && t.no_tiket && !m.isWordRilis)) {
       html += `
-        <div style="padding:11px 14px;border-radius:10px;background:rgba(37,99,235,0.06);border:1px solid rgba(37,99,235,0.22);margin-bottom:12px;">
+        <div id="sumSuratBox-${esc(t ? t.no_tiket : '')}" style="padding:11px 14px;border-radius:10px;background:rgba(37,99,235,0.06);border:1px solid rgba(37,99,235,0.22);margin-bottom:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:${m.ringkasanSurat ? '4px' : '0'};">
             <strong style="font-size:12px;color:var(--navy);">📄 Ringkasan Maksud Surat</strong>
             ${(!m.ringkasanSurat && m.lampiranUrl && Store.isInternal()) ? `<button type="button" class="btn btn-navy btn-xs" id="btnSumSurat-${esc(t.no_tiket)}" onclick="Views.summarizeSuratAi('${esc(t.no_tiket)}')">✨ Ringkas Surat (AI)</button>` : ''}
@@ -437,6 +432,10 @@ window.Views = window.Views || {};
           const tk = (s.tiket || []).find(x => x.no_tiket === noTiket);
           if (tk && res.data.deskripsi) tk.deskripsi = res.data.deskripsi;
         });
+        const box = document.getElementById('sumSuratBox-' + noTiket);
+        if (box) {
+          box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;"><strong style="font-size:12px;color:var(--navy);">📄 Ringkasan Maksud Surat</strong></div><p style="margin:0;font-size:12.5px;line-height:1.45;color:var(--text-primary);">${esc(res.data.summary)}</p>`;
+        }
         App.rerenderActive();
         App.toast('Ringkasan surat berhasil dibuat!', 'ok');
       } else {
