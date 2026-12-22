@@ -2741,15 +2741,10 @@ window.Views = window.Views || {};
           </div>
 
           ${isSuper ? (() => {
-            const iconMode = window.SimMoments ? window.SimMoments.getIconMode() : 'auto';
-            const activeMoment = window.SimMoments ? window.SimMoments.getActiveMoment() : null;
+            const iconMode = window.SimMoments ? window.SimMoments.getIconMode() : 'normal';
             const previewUrl = window.SimMoments ? window.SimMoments.getActiveIconUrl(192) : 'assets/app-icon-192.png';
-            const modeLabel = iconMode === 'custom'
-              ? 'Logo Kustom (Upload Admin)'
-              : (iconMode === 'normal'
-                ? 'Logo Normal (Standar)'
-                : ('Otomatis Momen H-15' + (activeMoment ? (' • ' + activeMoment.nama) : '')));
-            const modeBadgeCls = iconMode === 'custom' ? 'pill-green' : (iconMode === 'normal' ? 'pill-blue' : 'pill-gold');
+            const modeLabel = iconMode === 'custom' ? 'Logo Kustom (Upload Admin)' : 'Logo Normal (Standar)';
+            const modeBadgeCls = iconMode === 'custom' ? 'pill-green' : 'pill-blue';
             return `
           <div class="card mb-20" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 20px;border-left:4px solid var(--navy);">
             <div style="display:flex;align-items:center;gap:14px;flex:1;min-width:260px;">
@@ -2761,14 +2756,13 @@ window.Views = window.Views || {};
                   <strong style="font-size:15px;">Logo &amp; Ikon Aplikasi (Khusus Admin Darurat)</strong>
                   <span class="pill ${modeBadgeCls}">${esc(modeLabel)}</span>
                 </div>
-                <div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">Ubah ikon aplikasi (favicon, tab browser, layar utama HP) sesuka hati, atau kembalikan ke <b>Logo Normal</b> / <b>Mode Otomatis Momen H-15</b> kapan saja.</div>
+                <div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">Upload logo kustom untuk ikon aplikasi (favicon, tab browser, layar utama HP) sesuka Anda, atau kembalikan ke <b>Logo Normal</b> kapan saja.</div>
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <input type="file" id="inpCustomAppIcon" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="display:none;" onchange="Views.handleCustomAppIconUpload(this)"/>
               <button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('inpCustomAppIcon')?.click()">${icon('upload')} Upload Logo Baru</button>
               <button type="button" class="btn btn-outline btn-sm" onclick="Views.setCustomAppIconMode('normal')" ${iconMode === 'normal' ? 'disabled' : ''}>Kembalikan Logo Normal</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="Views.setCustomAppIconMode('auto')" ${iconMode === 'auto' ? 'disabled' : ''}>Otomatis Momen H-15</button>
             </div>
           </div>`;
           })() : ''}
@@ -3417,18 +3411,15 @@ window.Views = window.Views || {};
     });
   };
 
-  window.Views.setCustomAppIconMode = function (mode) {
-    const val = mode === 'normal' ? 'normal' : '';
+  window.Views.setCustomAppIconMode = function () {
     Store.mutate(function (s) {
       if (!s.settings) s.settings = {};
-      s.settings.CUSTOM_APP_ICON = val;
+      s.settings.CUSTOM_APP_ICON = '';
     });
     if (window.SimMoments) window.SimMoments.applyActiveMoment();
     App.rerenderActive();
-    App.toast(mode === 'normal'
-      ? 'Ikon aplikasi dikembalikan ke Logo Normal.'
-      : 'Ikon aplikasi disetel ke Mode Otomatis Momen H-15.', 'ok');
-    API.call('admin.savePublicSettings', { CUSTOM_APP_ICON: val }).catch(function (err) {
+    App.toast('Ikon aplikasi dikembalikan ke Logo Normal.', 'ok');
+    API.call('admin.savePublicSettings', { CUSTOM_APP_ICON: '' }).catch(function (err) {
       if (err && err.message) App.toast('Gagal menyimpan ke server: ' + err.message, 'err');
     });
   };

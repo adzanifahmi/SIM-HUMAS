@@ -1,38 +1,6 @@
-// SIM-HUMAS (HUMAS IAIHM) — Service Worker dengan Auto-Update Ikon Momen H-15 & Logo Kustom Admin
-const SW_VERSION = 'humas-iaihm-v5';
+// SIM-HUMAS (HUMAS IAIHM) — Service Worker dengan Dukungan Logo Kustom Admin Darurat
+const SW_VERSION = 'humas-iaihm-v6';
 const ICON_STORE_CACHE = 'humas-iaihm-icon-store';
-
-const SW_MOMENTS = [
-  { key: 'tahun_baru', fixed: '01-01' },
-  { key: 'isra_miraj', dates: ['2026-01-16', '2027-01-06', '2027-12-26', '2028-12-15', '2029-12-04', '2030-11-23', '2031-11-12'] },
-  { key: 'ramadan', dates: ['2026-02-18', '2027-02-08', '2028-01-28', '2029-01-16', '2030-01-05', '2030-12-26', '2031-12-15'] },
-  { key: 'idul_fitri', dates: ['2026-03-20', '2027-03-10', '2028-02-27', '2029-02-15', '2030-02-04', '2031-01-25'] },
-  { key: 'hardiknas', fixed: '05-02' },
-  { key: 'idul_adha', dates: ['2026-05-27', '2027-05-17', '2028-05-05', '2029-04-24', '2030-04-13', '2031-04-03'] },
-  { key: 'tahun_baru_islam', dates: ['2026-06-16', '2027-06-06', '2028-05-26', '2029-05-15', '2030-05-04', '2031-04-23'] },
-  { key: 'kemerdekaan', fixed: '08-17' },
-  { key: 'maulid', dates: ['2026-08-25', '2027-08-15', '2028-08-03', '2029-07-24', '2030-07-13', '2031-07-02'] },
-  { key: 'hari_santri', fixed: '10-22' }
-];
-
-function getSwActiveMomentKey() {
-  const dt = new Date();
-  const todayMs = Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate());
-  const yr = dt.getFullYear();
-  let best = null;
-  SW_MOMENTS.forEach(function (m) {
-    const cands = m.fixed ? [(yr - 1) + '-' + m.fixed, yr + '-' + m.fixed, (yr + 1) + '-' + m.fixed] : (m.dates || []);
-    cands.forEach(function (ds) {
-      const p = ds.split('-').map(Number);
-      const tMs = Date.UTC(p[0], p[1] - 1, p[2]);
-      const diff = Math.round((tMs - todayMs) / 86400000);
-      if (diff <= 15 && diff >= -2) {
-        if (!best || Math.abs(diff) < Math.abs(best.diff)) best = { key: m.key, diff: diff };
-      }
-    });
-  });
-  return best ? best.key : '';
-}
 
 function dataUrlToBlob(dataUrl) {
   const parts = String(dataUrl || '').split(',');
@@ -69,11 +37,6 @@ self.addEventListener('message', function (event) {
         await cache.put('/__custom_icon.bin', new Response(blob, {
           headers: { 'Content-Type': blob.type || 'image/png', 'Cache-Control': 'no-cache' }
         }));
-      } else if (val === 'normal') {
-        await cache.put('/__custom_icon_meta.json', new Response(JSON.stringify({ mode: 'normal' }), {
-          headers: { 'Content-Type': 'application/json' }
-        }));
-        await cache.delete('/__custom_icon.bin');
       } else {
         await cache.delete('/__custom_icon_meta.json');
         await cache.delete('/__custom_icon.bin');
@@ -120,18 +83,12 @@ self.addEventListener('fetch', function (event) {
         const resp = pair[0];
         const customMeta = pair[1];
         return resp.json().then(function (manifest) {
-          let i192, i512;
+          let i192 = 'assets/app-icon-192.png';
+          let i512 = 'assets/app-icon-512.png';
           if (customMeta && customMeta.mode === 'custom') {
             const q = '?v=' + (customMeta.hash || '1');
             i192 = 'assets/custom-app-icon.png' + q;
             i512 = 'assets/custom-app-icon.png' + q;
-          } else if (customMeta && customMeta.mode === 'normal') {
-            i192 = 'assets/app-icon-192.png';
-            i512 = 'assets/app-icon-512.png';
-          } else {
-            const activeKey = getSwActiveMomentKey();
-            i192 = activeKey ? ('assets/moments/' + activeKey + '-192.png?v=20261222b') : 'assets/app-icon-192.png';
-            i512 = activeKey ? ('assets/moments/' + activeKey + '-512.png?v=20261222b') : 'assets/app-icon-512.png';
           }
           manifest.icons = [
             { src: i192, sizes: '192x192', type: 'image/png', purpose: 'any' },
