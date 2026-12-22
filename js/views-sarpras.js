@@ -4233,9 +4233,13 @@ window.Views = window.Views || {};
       const stLabel = m.statusLevel === 'issue' ? 'Ada Kendala' : (m.statusLevel === 'wash' ? 'Waktunya Cuci' : 'Aman / Normal');
       return `<tr><td style="text-align:center;">${idx + 1}</td><td><b>${esc(r.nama)}</b><br/><small>${esc(r.lokasi || '-')}</small></td><td>${unitTxt}</td><td style="text-align:center;">${stLabel}</td><td style="text-align:right;">${rp(m.totalBiaya)}</td></tr>`;
     }).join('');
+    const docCode = 'AC-' + new Date().toISOString().slice(0, 10);
+    const verifyBase = location.origin !== 'null' ? (location.origin + location.pathname) : '';
+    const qrUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent(docCode) + '&view=full';
+    const qrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(qrUrl, 48, '#0B2945') : '';
     const win = window.open('', '_blank', 'width=900,height=700');
     if (!win) return App.toast('Pop-up diblokir browser. Izinkan pop-up untuk mencetak laporan PDF.', 'warn');
-    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Laporan Kondisi &amp; Perawatan AC — SIM-HUMAS</title><style>body{font-family:Segoe UI,Arial,sans-serif;padding:24px;color:#0f172a;font-size:12px;}h2{margin:0 0 4px;}table{width:100%;border-collapse:collapse;margin-top:14px;}th,td{border:1px solid #cbd5e1;padding:6px 8px;vertical-align:top;}th{background:#0B2945;color:#fff;text-align:left;}</style></head><body><h2>LAPORAN KONDISI &amp; PERAWATAN AC RUANGAN</h2><div>SIM-HUMAS • Dicetak pada ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} • Interval Cuci Rutin: 75 Hari (2,5 Bulan)</div><table><thead><tr><th style="width:36px;">No</th><th>Ruangan</th><th>Unit AC, Kondisi &amp; Cuci Terakhir</th><th style="width:105px;">Status</th><th style="width:110px;text-align:right;">Total Biaya</th></tr></thead><tbody>${rowsHtml}</tbody></table><script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script></body></html>`);
+    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Laporan Kondisi &amp; Perawatan AC — SIM-HUMAS</title><style>@page{size:A4 portrait;margin:0;}html,body{margin:0;padding:0;background:#fff;font-family:Segoe UI,Arial,sans-serif;color:#0f172a;font-size:12px;}.print-shell{width:100%;border-collapse:collapse;}.print-shell thead td{height:10mm;padding:0;border:none;}.print-shell tfoot td{height:${qrSvg ? '20mm' : '10mm'};padding:0;border:none;}.print-shell tbody td.print-body{padding:0 13mm;border:none;vertical-align:top;}.print-fixed-qr{position:fixed;bottom:5mm;left:13mm;z-index:99;display:none;align-items:center;gap:6px;background:#fff;}.print-fixed-qr span{font-size:8.5px;color:#475569;line-height:1.25;}@media print{.print-fixed-qr{display:${qrSvg ? 'flex' : 'none'};}th{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}h2{margin:0 0 4px;}table.data{width:100%;border-collapse:collapse;margin-top:14px;}table.data th,table.data td{border:1px solid #cbd5e1;padding:6px 8px;vertical-align:top;}table.data th{background:#0B2945;color:#fff;text-align:left;}</style></head><body>${qrSvg ? `<div class="print-fixed-qr">${qrSvg}<span><strong style="color:#0B2945;display:block;">${esc(docCode)}</strong>Scan QR untuk salinan digital</span></div>` : ''}<table class="print-shell"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td class="print-body"><h2>LAPORAN KONDISI &amp; PERAWATAN AC RUANGAN</h2><div>SIM-HUMAS • Dicetak pada ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} • Interval Cuci Rutin: 75 Hari (2,5 Bulan)</div><table class="data"><thead><tr><th style="width:36px;">No</th><th>Ruangan</th><th>Unit AC, Kondisi &amp; Cuci Terakhir</th><th style="width:105px;">Status</th><th style="width:110px;text-align:right;">Total Biaya</th></tr></thead><tbody>${rowsHtml}</tbody></table></td></tr></tbody></table><script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script></body></html>`);
     win.document.close();
   };
 
@@ -5357,11 +5361,22 @@ window.Views = window.Views || {};
     const totalLain = list.reduce((a, p) => a + (Number(p.biaya_lain) || 0), 0);
     const selesaiCnt = list.filter(p => String(p.tahap || '').indexOf('06') === 0 || String(p.status || '').toLowerCase() === 'selesai').length;
     const tglCetak = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+    const procDocCode = 'PR-' + new Date().toISOString().slice(0, 10);
+    const procVerifyBase = location.origin !== 'null' ? (location.origin + location.pathname) : '';
+    const procQrUrl = procVerifyBase + '#/verifikasi?kode=' + encodeURIComponent(procDocCode) + '&view=full';
+    const procQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(procQrUrl, 48, '#0B2945') : '';
     const win = window.open('', '_blank', 'width=1050,height=780');
     if (!win) return window.print();
     win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Laporan Pengadaan Barang - SIM-HUMAS</title><style>
-      @page { size: A4 landscape; margin: 12mm; }
-      body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; font-size: 11px; }
+      @page { size: A4 landscape; margin: 0; }
+      html, body { margin: 0; padding: 0; background: #fff; font-family: Arial, Helvetica, sans-serif; color: #0f172a; font-size: 11px; }
+      .print-shell { width: 100%; border-collapse: collapse; }
+      .print-shell thead td { height: 10mm; padding: 0; border: none; }
+      .print-shell tfoot td { height: ${procQrSvg ? '20mm' : '10mm'}; padding: 0; border: none; }
+      .print-shell tbody td.print-body { padding: 0 12mm; border: none; vertical-align: top; }
+      .print-fixed-qr { position: fixed; bottom: 5mm; left: 12mm; z-index: 99; display: none; align-items: center; gap: 6px; background: #fff; }
+      .print-fixed-qr span { font-size: 8.5px; color: #475569; line-height: 1.25; }
+      @media print { .print-fixed-qr { display: ${procQrSvg ? 'flex' : 'none'}; } th, .kpi { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
       .kop { display: flex; align-items: center; gap: 14px; border-bottom: 3px double #0B2945; padding-bottom: 10px; margin-bottom: 14px; }
       .kop img { height: 54px; width: auto; }
       .kop h1 { margin: 0; font-size: 16px; color: #0B2945; letter-spacing: .02em; text-transform: uppercase; }
@@ -5380,6 +5395,8 @@ window.Views = window.Views || {};
       .foot { margin-top: 18px; display: flex; justify-content: space-between; align-items: flex-end; page-break-inside: avoid; }
       .sign { text-align: center; min-width: 220px; }
     </style></head><body>
+      ${procQrSvg ? `<div class="print-fixed-qr">${procQrSvg}<span><strong style="color:#0B2945;display:block;">${esc(procDocCode)}</strong>Scan QR untuk salinan digital</span></div>` : ''}
+      <table class="print-shell"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td class="print-body">
       <div class="kop">
         <img src="assets/logo-simhumas.png" alt="Logo" onerror="this.style.display='none'"/>
         <div>
@@ -5443,6 +5460,7 @@ window.Views = window.Views || {};
           <div style="font-weight:700;text-decoration:underline;">Fahmi Rahmatulloh Adzani, S.Pd.</div>
         </div>
       </div>
+      </td></tr></tbody></table>
       <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };<\/script>
     </body></html>`);
     win.document.close();

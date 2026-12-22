@@ -950,7 +950,7 @@ window.Views = window.Views || {};
         }).join('')}
       </tbody></table>` : ''}
       <div class="foot-wrap">
-        <div title="Scan QR untuk membuka laporan KPI lengkap" style="line-height:0;">${fullQrSvg}</div>
+        <div style="min-width:1px;"></div>
         <div class="ttd-box">
           <div>Malang, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
           <div style="margin-top:2px;font-weight:700;">Kepala Unit Media, Humas &amp; Sarpras</div>
@@ -960,12 +960,12 @@ window.Views = window.Views || {};
       </div>
     </div>`;
 
-    return { titleLabel, styles, bodyHtml, kpiDocCode };
+    return { titleLabel, styles, bodyHtml, kpiDocCode, fullQrSvg };
   };
 
   window.Views.downloadKpiPdf = function (mode, periodKey) {
     const rep = Views.buildKpiReportData(mode, periodKey);
-    Views.openPrintableDoc({ titleLabel: rep.titleLabel, docNomor: rep.kpiDocCode, fullQrSvg: '', styles: rep.styles, bodyHtml: rep.bodyHtml });
+    Views.openPrintableDoc({ titleLabel: rep.titleLabel, docNomor: rep.kpiDocCode, fullQrSvg: rep.fullQrSvg, styles: rep.styles, bodyHtml: rep.bodyHtml });
   };
 
   window.Views.buildSopInternalData = function () {
