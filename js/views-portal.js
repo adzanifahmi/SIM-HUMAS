@@ -3973,8 +3973,15 @@ window.Views = window.Views || {};
       const ca = String(a.created_at || '');
       const cb = String(b.created_at || '');
       if (ca && cb && ca !== cb) return cb.localeCompare(ca);
-      const na = Number((String(a.no_tiket || '').match(/(\d+)$/) || [0, 0])[1]);
-      const nb = Number((String(b.no_tiket || '').match(/(\d+)$/) || [0, 0])[1]);
+      const parseTkNum = function (nt) {
+        const s = String(nt || '').trim();
+        const mSlash = s.match(/^(\d+)\//);
+        if (mSlash) return Number(mSlash[1]);
+        const mTail = s.match(/(\d+)$/);
+        return mTail ? Number(mTail[1]) : 0;
+      };
+      const na = parseTkNum(a.no_tiket);
+      const nb = parseTkNum(b.no_tiket);
       if (na !== nb) return nb - na;
       return 0;
     });
