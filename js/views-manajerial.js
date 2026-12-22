@@ -454,6 +454,49 @@ window.Views = window.Views || {};
       if (t && t !== '2020-01-01') return t;
       return String(b.tanggal || b.created_at || '').trim();
     }
+    function collectNonSosmedItems(mCont, tugasList, periodFn) {
+      const byKey = {};
+      const out = [];
+      (mCont || []).filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak').forEach(c => {
+        const title = String(c.title || '-').trim();
+        const k = title.toLowerCase();
+        const item = {
+          title: title,
+          type: c.type || 'Desain & Cetak',
+          pic: c.pic || '-',
+          date: c.date || c.deadline || '-',
+          isTugas: false,
+          isUrgent: /urgent|mendesak/i.test(title + ' ' + String(c.notes || '')),
+          status: c.status || 'Selesai'
+        };
+        if (!byKey[k]) { byKey[k] = item; out.push(item); }
+      });
+      (tugasList || []).filter(t => String(t.bidang || '').toLowerCase() === 'media' && periodFn(t.deadline || t.created_at)).forEach(t => {
+        const title = String(t.judul || '-').trim();
+        const k = title.toLowerCase();
+        const isUrg = Boolean(t.urgent || String(t.prioritas || '').toLowerCase() === 'urgent');
+        if (byKey[k]) {
+          byKey[k].isTugas = true;
+          byKey[k].isUrgent = byKey[k].isUrgent || isUrg;
+          byKey[k].status = t.status || byKey[k].status;
+          if (!byKey[k].pic || byKey[k].pic === '-') byKey[k].pic = t.pic || '-';
+        } else {
+          const item = {
+            title: title,
+            type: t.status ? ('Tugas Media (' + t.status + ')') : 'Tugas Media',
+            pic: t.pic || '-',
+            date: t.deadline || t.created_at || '-',
+            isTugas: true,
+            isUrgent: isUrg,
+            status: t.status || 'Berjalan'
+          };
+          byKey[k] = item;
+          out.push(item);
+        }
+      });
+      return out;
+    }
+
     function calcMediaMonthKpi(ym) {
       const mCont = contents.filter(c => String(c.date || c.deadline || c.updated_at || '').slice(0, 7) === ym);
       const isPub = c => c.status === 'published';
@@ -461,8 +504,7 @@ window.Views = window.Views || {};
       const igKampus = mCont.filter(c => isPub(c) && c.platform === 'Instagram' && !isPmbAcc(c)).length;
       const igPmb = mCont.filter(c => isPub(c) && c.platform === 'Instagram' && isPmbAcc(c)).length;
       const reels = mCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels').length;
-      const desainNonSosmed = mCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak').length +
-        (d.tugas || []).filter(t => String(t.bidang || '').toLowerCase() === 'media' && String(t.deadline || '').slice(0, 7) === ym).length;
+      const desainNonSosmed = collectNonSosmedItems(mCont, d.tugas, dt => String(dt || '').slice(0, 7) === ym).length;
       const beritaBulan = (d.berita || []).filter(b => b.status === 'Terbit' && getBeritaKpiDate(b).slice(0, 7) === ym).length;
       const pIgK = Math.min(100, Math.round((igKampus / 8) * 100));
       const pIgP = Math.min(100, Math.round((igPmb / 8) * 100));
@@ -694,8 +736,46 @@ window.Views = window.Views || {};
     const igKampus = mCont.filter(c => isPub(c) && c.platform === 'Instagram' && !isPmbAcc(c)).length;
     const igPmb = mCont.filter(c => isPub(c) && c.platform === 'Instagram' && isPmbAcc(c)).length;
     const reels = mCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels').length;
-    const desainNonSosmed = mCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak').length +
-      (d.tugas || []).filter(t => String(t.bidang || '').toLowerCase() === 'media' && filterByPeriod(t.deadline)).length;
+    const nonSosmedByKey = {};
+    const nonSosmedItems = [];
+    mCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak').forEach(c => {
+      const title = String(c.title || '-').trim();
+      const k = title.toLowerCase();
+      const item = {
+        title: title,
+        type: c.type || 'Desain & Cetak',
+        pic: c.pic || '-',
+        date: c.date || c.deadline || '-',
+        isTugas: false,
+        isUrgent: /urgent|mendesak/i.test(title + ' ' + String(c.notes || '')),
+        status: c.status || 'Selesai'
+      };
+      if (!nonSosmedByKey[k]) { nonSosmedByKey[k] = item; nonSosmedItems.push(item); }
+    });
+    (d.tugas || []).filter(t => String(t.bidang || '').toLowerCase() === 'media' && filterByPeriod(t.deadline || t.created_at)).forEach(t => {
+      const title = String(t.judul || '-').trim();
+      const k = title.toLowerCase();
+      const isUrg = Boolean(t.urgent || String(t.prioritas || '').toLowerCase() === 'urgent');
+      if (nonSosmedByKey[k]) {
+        nonSosmedByKey[k].isTugas = true;
+        nonSosmedByKey[k].isUrgent = nonSosmedByKey[k].isUrgent || isUrg;
+        nonSosmedByKey[k].status = t.status || nonSosmedByKey[k].status;
+        if (!nonSosmedByKey[k].pic || nonSosmedByKey[k].pic === '-') nonSosmedByKey[k].pic = t.pic || '-';
+      } else {
+        const item = {
+          title: title,
+          type: t.status ? ('Tugas Media (' + t.status + ')') : 'Tugas Media',
+          pic: t.pic || '-',
+          date: t.deadline || t.created_at || '-',
+          isTugas: true,
+          isUrgent: isUrg,
+          status: t.status || 'Berjalan'
+        };
+        nonSosmedByKey[k] = item;
+        nonSosmedItems.push(item);
+      }
+    });
+    const desainNonSosmed = nonSosmedItems.length;
     const beritaCount = (d.berita || []).filter(b => b.status === 'Terbit' && filterByPeriod(getBeritaDt(b))).length;
     const tkPeriod = (d.tiket || []).filter(t => filterByPeriod(t.created_at || t.target_selesai));
     const tkDone = tkPeriod.filter(t => ['Disetujui', 'Selesai'].includes(t.status)).length;
@@ -759,25 +839,7 @@ window.Views = window.Views || {};
       ? ('LAPORAN CAPAIAN KINERJA (KPI) TAHUNAN — TAHUN ' + periodKey)
       : ('LAPORAN CAPAIAN KINERJA (KPI) BULANAN — ' + new Date(periodKey + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }).toUpperCase());
 
-    const nonSosmedCont = mCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak').map(c => ({
-      title: c.title || '-',
-      type: c.type || 'Desain & Cetak',
-      pic: c.pic || '-',
-      date: c.date || c.deadline || '-',
-      isTugas: false,
-      isUrgent: /urgent|mendesak/i.test(String(c.title || '') + ' ' + String(c.notes || '')),
-      status: c.status || 'Selesai'
-    }));
-    const nonSosmedTugas = (d.tugas || []).filter(t => String(t.bidang || '').toLowerCase() === 'media' && filterByPeriod(t.deadline || t.created_at)).map(t => ({
-      title: t.judul || '-',
-      type: t.status ? ('Tugas Media (' + t.status + ')') : 'Tugas Media',
-      pic: t.pic || '-',
-      date: t.deadline || t.created_at || '-',
-      isTugas: true,
-      isUrgent: Boolean(t.urgent || String(t.prioritas || '').toLowerCase() === 'urgent'),
-      status: t.status || 'Berjalan'
-    }));
-    const nonSosmedItems = nonSosmedCont.concat(nonSosmedTugas);
+    // nonSosmedItems sudah didefinisikan & dideduplikasi di atas agar tidak terhitung dobel dengan Tugas Mendesak
     const logoUrl = (location.origin !== 'null' ? location.origin + '/' : '') + 'assets/logo-iaihm.jpg';
     const kpiDocCode = 'KPI-' + String(periodKey || new Date().getFullYear()).toUpperCase();
     const verifyBase = location.origin !== 'null' ? (location.origin + location.pathname) : '';
