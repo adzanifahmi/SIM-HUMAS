@@ -3411,17 +3411,26 @@ window.Views = window.Views || {};
     });
   };
 
-  window.Views.setCustomAppIconMode = function () {
-    Store.mutate(function (s) {
-      if (!s.settings) s.settings = {};
-      s.settings.CUSTOM_APP_ICON = '';
-    });
-    if (window.SimMoments) window.SimMoments.applyActiveMoment();
-    App.rerenderActive();
-    App.toast('Ikon aplikasi dikembalikan ke Logo Normal.', 'ok');
-    API.call('admin.savePublicSettings', { CUSTOM_APP_ICON: '' }).catch(function (err) {
-      if (err && err.message) App.toast('Gagal menyimpan ke server: ' + err.message, 'err');
-    });
+  window.Views.setCustomAppIconMode = async function () {
+    App.toast('Mengembalikan logo normal ke server...', 'info');
+    try {
+      const res = await API.call('admin.savePublicSettings', { CUSTOM_APP_ICON: '' });
+      if (!res || !res.success) {
+        return App.toast('Gagal menyimpan ke server: ' + ((res && res.message) || 'Coba login ulang sebagai Admin Darurat.'), 'err');
+      }
+      if (res.data && Array.isArray(res.data.updated) && res.data.updated.indexOf('CUSTOM_APP_ICON') === -1) {
+        return App.toast('Server GAS belum mengizinkan CUSTOM_APP_ICON. Deploy ulang backend GAS terlebih dahulu.', 'err');
+      }
+      Store.mutate(function (s) {
+        if (!s.settings) s.settings = {};
+        s.settings.CUSTOM_APP_ICON = '';
+      });
+      if (window.SimMoments) window.SimMoments.applyActiveMoment();
+      App.rerenderActive();
+      App.toast('Ikon aplikasi berhasil dikembalikan ke Logo Normal di server!', 'ok');
+    } catch (err) {
+      App.toast('Gagal menyimpan ke server: ' + (err && err.message ? err.message : 'Koneksi terputus'), 'err');
+    }
   };
 
   window.Views.handleCustomAppIconUpload = function (inputEl) {
@@ -3434,7 +3443,7 @@ window.Views = window.Views || {};
     const reader = new FileReader();
     reader.onload = function (ev) {
       const img = new Image();
-      img.onload = function () {
+      img.onload = async function () {
         try {
           const size = 192;
           const canvas = document.createElement('canvas');
@@ -3457,18 +3466,24 @@ window.Views = window.Views || {};
             dataUrl = canvas.toDataURL('image/jpeg', 0.78);
           }
 
+          App.toast('Menyimpan logo baru ke server...', 'info');
+          const res = await API.call('admin.savePublicSettings', { CUSTOM_APP_ICON: dataUrl });
+          if (!res || !res.success) {
+            return App.toast('Gagal menyimpan logo ke server: ' + ((res && res.message) || 'Coba login ulang sebagai Admin Darurat.'), 'err');
+          }
+          if (res.data && Array.isArray(res.data.updated) && res.data.updated.indexOf('CUSTOM_APP_ICON') === -1) {
+            return App.toast('Server GAS belum mengizinkan CUSTOM_APP_ICON. Deploy ulang backend GAS terlebih dahulu.', 'err');
+          }
+
           Store.mutate(function (s) {
             if (!s.settings) s.settings = {};
             s.settings.CUSTOM_APP_ICON = dataUrl;
           });
           if (window.SimMoments) window.SimMoments.applyActiveMoment();
           App.rerenderActive();
-          App.toast('Logo aplikasi kustom berhasil dipasang!', 'ok');
-          API.call('admin.savePublicSettings', { CUSTOM_APP_ICON: dataUrl }).catch(function (err) {
-            if (err && err.message) App.toast('Gagal menyimpan ke server: ' + err.message, 'err');
-          });
+          App.toast('Logo aplikasi kustom berhasil tersimpan di server!', 'ok');
         } catch (err) {
-          App.toast('Gagal memproses gambar: ' + (err && err.message || err), 'err');
+          App.toast('Gagal memproses/menyimpan gambar: ' + (err && err.message || err), 'err');
         } finally {
           inputEl.value = '';
         }

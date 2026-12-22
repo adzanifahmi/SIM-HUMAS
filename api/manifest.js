@@ -13,7 +13,7 @@ async function fetchCustomIcon() {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 6000);
   try {
-    const resp = await fetch(GAS_URL + '?action=public.bootstrap', {
+    const resp = await fetch(GAS_URL + '?action=public.bootstrap&_t=' + Date.now(), {
       method: 'GET',
       redirect: 'follow',
       signal: ctrl.signal
