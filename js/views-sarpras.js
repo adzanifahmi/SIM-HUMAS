@@ -903,6 +903,24 @@ window.Views = window.Views || {};
             <option value="">Semua Kondisi</option>
             <option>Baik</option><option>Rusak Ringan</option><option>Rusak Berat</option>
           </select>
+          <select class="select" id="asetHargaFilter" onchange="Views.renderAsetRows(true)">
+            <option value="">Semua Harga</option>
+            <option value="sort_desc">Harga: Termahal → Termurah</option>
+            <option value="sort_asc">Harga: Termurah → Termahal</option>
+            <option value="0">Belum Ada Harga (Rp 0)</option>
+            <option value="lt500k">&lt; Rp 500 rb</option>
+            <option value="500k_2m">Rp 500 rb – 2 Jt</option>
+            <option value="2m_5m">Rp 2 Jt – 5 Jt</option>
+            <option value="gt5m">&gt; Rp 5 Jt</option>
+          </select>
+          <select class="select" id="asetJumlahFilter" onchange="Views.renderAsetRows(true)">
+            <option value="">Semua Jumlah</option>
+            <option value="sort_desc">Jumlah: Terbanyak → Tersedikit</option>
+            <option value="sort_asc">Jumlah: Tersedikit → Terbanyak</option>
+            <option value="1">1 Unit</option>
+            <option value="2_10">2 – 10 Unit</option>
+            <option value="gt10">&gt; 10 Unit</option>
+          </select>
         </div>
 
         <div class="table-wrap">
@@ -1056,12 +1074,33 @@ window.Views = window.Views || {};
     const q = (document.getElementById('asetSearch')?.value || '').toLowerCase();
     const lokF = (document.getElementById('asetLokasiFilter')?.value || '').trim().toLowerCase();
     const knd = document.getElementById('asetKondisiFilter')?.value || '';
-    const rows = Store.data.inventaris.filter(a => {
+    const hrgF = document.getElementById('asetHargaFilter')?.value || '';
+    const jmlF = document.getElementById('asetJumlahFilter')?.value || '';
+    let rows = Store.data.inventaris.filter(a => {
       if (lokF && String(a.lokasi || '').trim().toLowerCase() !== lokF) return false;
       if (knd && (knd === 'Rusak Ringan' ? (a.kondisi !== 'Rusak Ringan' && a.kondisi !== 'Rusak Sedang') : a.kondisi !== knd)) return false;
+      const h = Number(a.harga || 0);
+      if (hrgF === '0' && h !== 0) return false;
+      if (hrgF === 'lt500k' && !(h > 0 && h < 500000)) return false;
+      if (hrgF === '500k_2m' && !(h >= 500000 && h <= 2000000)) return false;
+      if (hrgF === '2m_5m' && !(h > 2000000 && h <= 5000000)) return false;
+      if (hrgF === 'gt5m' && !(h > 5000000)) return false;
+      const qty = Math.max(1, Number(a.jumlah || 1));
+      if (jmlF === '1' && qty !== 1) return false;
+      if (jmlF === '2_10' && !(qty >= 2 && qty <= 10)) return false;
+      if (jmlF === 'gt10' && !(qty > 10)) return false;
       if (q && !(a.kode_aset + ' ' + a.nama + ' ' + a.lokasi + ' ' + a.penanggung_jawab).toLowerCase().includes(q)) return false;
       return true;
     });
+    if (hrgF === 'sort_desc' || hrgF === 'sort_asc' || jmlF === 'sort_desc' || jmlF === 'sort_asc') {
+      rows = rows.slice().sort(function (a, b) {
+        if (hrgF === 'sort_desc') return Number(b.harga || 0) - Number(a.harga || 0);
+        if (hrgF === 'sort_asc') return Number(a.harga || 0) - Number(b.harga || 0);
+        const qa = Math.max(1, Number(a.jumlah || 1));
+        const qb = Math.max(1, Number(b.jumlah || 1));
+        return jmlF === 'sort_desc' ? (qb - qa) : (qa - qb);
+      });
+    }
     const totalPages = Math.max(1, Math.ceil(rows.length / ASET_PER_PAGE));
     if (_asetPage > totalPages) _asetPage = totalPages;
     const start = (_asetPage - 1) * ASET_PER_PAGE;
