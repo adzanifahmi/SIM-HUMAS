@@ -2410,6 +2410,7 @@ window.Views = window.Views || {};
   // --------------------------------------------------------------------------
   let _selectedRuang = 'Semua Ruangan';
   let _bookingMonth = new Date().toISOString().slice(0, 7);
+  let _bookingViewMode = 'calendar';
 
   function getMonthlyRoomEvents(ruangFilter) {
     const out = [];
@@ -2714,6 +2715,10 @@ window.Views = window.Views || {};
     `;
   };
 
+  window.Views.setBookingViewMode = function (mode) {
+    _bookingViewMode = mode === 'list' ? 'list' : 'calendar';
+    App.rerenderActive();
+  };
   window.Views.shiftBookingMonth = function (delta) {
     const pts = _bookingMonth.split('-').map(Number);
     const d = new Date(pts[0], (pts[1] || 1) - 1 + delta, 1);
@@ -2830,11 +2835,61 @@ window.Views = window.Views || {};
               <h2 class="sec-title">Kalender Bulanan — ${esc(monthLabel)} (${esc(_selectedRuang)})</h2>
               <small style="color:var(--text-muted);">Klik tanggal mana saja untuk melihat atau menambahkan jadwal ruangan.</small>
             </div>
-            <div style="display:flex;gap:6px;align-items:center;">
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <div class="tab-bar" style="margin:0;">
+                <button type="button" class="tab-btn ${_bookingViewMode === 'calendar' ? 'active' : ''}" onclick="Views.setBookingViewMode('calendar')">📅 Kalender</button>
+                <button type="button" class="tab-btn ${_bookingViewMode === 'list' ? 'active' : ''}" onclick="Views.setBookingViewMode('list')">📋 List</button>
+              </div>
               <button type="button" class="btn btn-outline btn-xs" onclick="Views.shiftBookingMonth(-1)">‹ Bulan Sebelumnya</button>
               <button type="button" class="btn btn-outline btn-xs" onclick="Views.shiftBookingMonth(1)">Bulan Berikutnya ›</button>
             </div>
           </div>
+          ${_bookingViewMode === 'list' ? (() => {
+            const monthEvs = events.filter(e => String(e.tgl || '').slice(0, 7) === _bookingMonth);
+            const byDay = {};
+            monthEvs.forEach(ev => {
+              if (!byDay[ev.tgl]) byDay[ev.tgl] = [];
+              byDay[ev.tgl].push(ev);
+            });
+            const dayKeys = Object.keys(byDay).sort();
+            if (!dayKeys.length) {
+              return `<div style="text-align:center;padding:28px 16px;color:var(--text-muted);font-size:13px;">Belum ada jadwal pada bulan ${esc(monthLabel)}.</div>`;
+            }
+            return `<div style="display:flex;flex-direction:column;gap:10px;">
+              ${dayKeys.map(dStr => {
+                const listD = byDay[dStr].slice().sort((a, b) => String(a.slot || '').localeCompare(String(b.slot || '')));
+                const isToday = dStr === todayStr;
+                const dtLbl = new Date(dStr + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+                return `
+                  <div onclick="Views.openDayBookingModal('${esc(dStr)}')" style="border:1px solid ${isToday ? 'var(--gold)' : 'var(--border-light)'};border-radius:12px;padding:12px 14px;background:${isToday ? 'rgba(245,158,11,0.05)' : 'var(--bg-subtle)'};cursor:pointer;" onmouseover="this.style.borderColor='var(--navy)'" onmouseout="this.style.borderColor='${isToday ? 'var(--gold)' : 'var(--border-light)'}'">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <strong style="font-size:14px;color:var(--navy);">${esc(dtLbl)}</strong>
+                        ${isToday ? '<span class="pill pill-gold" style="font-size:10.5px;">Hari Ini</span>' : ''}
+                      </div>
+                      <span class="pill ${listD.length > 1 ? 'pill-warn' : 'pill-info'}" style="font-size:11px;">${listD.length} jadwal</span>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:6px;">
+                      ${listD.map(ev => {
+                        const stCls = ev.status === 'Disetujui' ? 'pill-ok' : (ev.status === 'Kegiatan Internal' ? 'pill-info' : (ev.status === 'Pemeliharaan' ? 'pill-err' : 'pill-warn'));
+                        return `
+                          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:var(--bg-surface);border:1px solid var(--border-light);">
+                            <div style="min-width:0;flex:1 1 240px;">
+                              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;">
+                                <strong style="color:var(--navy);">${ev.isKendaraan ? '🚗 ' : '🏢 '}${esc(ev.ruang)}</strong>
+                                <span style="color:var(--text-muted);">• 🕒 ${esc(ev.slot)}</span>
+                              </div>
+                              <div style="font-size:13px;font-weight:600;margin-top:2px;">${esc(ev.judul)}</div>
+                              ${(ev.pemohon || ev.unit) ? `<small style="color:var(--text-muted);display:block;margin-top:1px;">${ev.pemohon ? '👤 ' + esc(ev.pemohon) : ''}${ev.pemohon && ev.unit ? ' • ' : ''}${ev.unit ? esc(ev.unit) : ''}</small>` : ''}
+                            </div>
+                            <span class="pill ${stCls}" style="font-size:10.5px;flex-shrink:0;">${esc(ev.status)}</span>
+                          </div>`;
+                      }).join('')}
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>`;
+          })() : `
           <div class="table-wrap" style="overflow-x:auto;">
             <div style="display:grid;grid-template-columns:repeat(7,minmax(130px,1fr));gap:6px;min-width:910px;">
               ${['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'].map(h => `<div style="padding:8px;text-align:center;font-weight:700;font-size:12px;background:var(--bg-subtle);border-radius:8px;">${h}</div>`).join('')}
@@ -2866,7 +2921,7 @@ window.Views = window.Views || {};
                 `;
               }).join('')}
             </div>
-          </div>
+          </div>`}
         </div>
 
       </div>
