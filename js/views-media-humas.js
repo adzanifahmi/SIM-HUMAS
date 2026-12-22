@@ -5303,8 +5303,8 @@
                         ${pill(b.status)}
                         <div style="display:flex;align-items:center;gap:6px;"><small style="color:var(--text-muted);">${esc(resolveBeritaDate(b))}</small>${Store.canDelete() ? `<button type="button" class="btn btn-danger-outline btn-xs" style="padding:2px 7px;line-height:1;" title="Hapus Berita" onclick="Views.deleteBerita('${esc(b.id)}')">×</button>` : ''}</div>
                       </div>
-                      <h3 style="margin:0 0 8px;font-size:15.5px;line-height:1.35;">${esc(b.judul)}</h3>
-                      <p style="margin:0;font-size:13px;color:var(--text-secondary);line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">${esc(b.ringkasan)}</p>
+                      <h3 style="margin:0 0 8px;font-size:15.5px;line-height:1.35;">${esc(Views.cleanBeritaTitle(b))}</h3>
+                      <p style="margin:0;font-size:13px;color:var(--text-secondary);line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">${esc(Views.cleanBeritaSummary(b))}</p>
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
                       <small style="color:var(--text-muted);">${b.media_mengutip ? b.media_mengutip + ' Media Mengutip' : 'Unit: ' + esc(b.unit)}</small>
@@ -5493,9 +5493,33 @@
       </form>
     `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" id="btnSaveBerita" onclick="document.getElementById('frmBerita').requestSubmit()">Simpan Rilis</button>`);
   };
+  function normBeritaUrlKey(u) {
+    return String(u || '').trim().replace(/#.*$/, '').replace(/\/+$/, '').toLowerCase();
+  }
+  function slugToBeritaTitle(u) {
+    const path = String(u || '').replace(/^https?:\/\/[^/]+/i, '').replace(/[?#].*$/, '').replace(/\/+$/, '');
+    const seg = path.split('/').filter(Boolean).pop() || '';
+    if (!seg) return 'Berita & Press Release Kampus';
+    return seg.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, c => c.toUpperCase());
+  }
+  window.Views.cleanBeritaTitle = function (b) {
+    const j = String((b && b.judul) || '').trim();
+    if (!j || /^https?:\/\//i.test(j)) return slugToBeritaTitle((b && (b.isi || b.url)) || j);
+    return j;
+  };
+  window.Views.cleanBeritaSummary = function (b) {
+    const r = String((b && b.ringkasan) || '').trim();
+    if (!r || /^https?:\/\//i.test(r)) return 'Baca selengkapnya rilis resmi di portal kampus.';
+    return r;
+  };
+
   window.Views.saveNewBerita = async function (e) {
     e.preventDefault();
     const url = document.getElementById('brUrl').value.trim();
+    const normU = normBeritaUrlKey(url);
+    if (normU && (Store.data.berita || []).some(b => normBeritaUrlKey(b.isi || b.url) === normU)) {
+      return App.toast('Link berita ini sudah ada di daftar rilis.', 'warn');
+    }
     const btn = document.getElementById('btnSaveBerita');
     if (btn) { btn.disabled = true; btn.textContent = 'Mengambil info berita...'; }
     const payload = {
@@ -5509,14 +5533,22 @@
     };
     try {
       const res = await API.call('berita.create', payload);
-      const saved = (res && res.success && res.data) ? res.data : Object.assign({ id: 'BRT-' + Date.now().toString().slice(-3), tgl_terbit: new Date().toISOString().slice(0, 10) }, payload, { judul: payload.judul || url, ringkasan: payload.ringkasan || url });
-      Store.mutate(function (s) { s.berita.unshift(saved); });
+      if (!res || !res.success || !res.data) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Simpan Rilis'; }
+        return App.toast((res && res.message) || 'Gagal mengambil data berita dari server.', 'err');
+      }
+      const saved = res.data;
+      Store.mutate(function (s) {
+        if (!s.berita.some(b => b.id === saved.id || normBeritaUrlKey(b.isi || b.url) === normU)) {
+          s.berita.unshift(saved);
+        }
+      });
       App.closeModal();
       App.rerenderActive();
       App.toast('Berita / Press Release berhasil ditambahkan!', 'ok');
     } catch (err) {
-      if (btn) { btn.disabled = false; btn.textContent = 'Simpan & Terbitkan'; }
-      App.toast('Gagal menyimpan berita.', 'err');
+      if (btn) { btn.disabled = false; btn.textContent = 'Simpan Rilis'; }
+      App.toast((err && err.message) ? err.message : 'Gagal menyimpan berita.', 'err');
     }
   };
 

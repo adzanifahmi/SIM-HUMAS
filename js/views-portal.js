@@ -574,8 +574,8 @@ window.Views = window.Views || {};
                         <span class="pill pill-info" style="font-size:10.5px;">${esc(b.kategori || 'Berita')}</span>
                         <small style="color:var(--text-muted);">${esc(resolveBeritaDate(b))}</small>
                       </div>
-                      <strong style="display:block;font-size:14.5px;line-height:1.35;margin-bottom:6px;">${esc(b.judul)}</strong>
-                      <small style="color:var(--text-secondary);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">${esc(b.ringkasan || '')}</small>
+                      <strong style="display:block;font-size:14.5px;line-height:1.35;margin-bottom:6px;">${esc(Views.cleanBeritaTitle ? Views.cleanBeritaTitle(b) : b.judul)}</strong>
+                      <small style="color:var(--text-secondary);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">${esc(Views.cleanBeritaSummary ? Views.cleanBeritaSummary(b) : (b.ringkasan || ''))}</small>
                     </div>
                     <span style="font-size:12px;font-weight:700;color:var(--info-text,#2563EB);">Baca Berita Selengkapnya ↗</span>
                   </div>
