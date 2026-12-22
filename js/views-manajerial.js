@@ -2762,7 +2762,7 @@ window.Views = window.Views || {};
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <input type="file" id="inpCustomAppIcon" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="display:none;" onchange="Views.handleCustomAppIconUpload(this)"/>
               <button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('inpCustomAppIcon')?.click()">${icon('upload')} Upload Logo Baru</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="Views.setCustomAppIconMode('normal')" ${iconMode === 'normal' ? 'disabled' : ''}>Kembalikan Logo Normal</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="Views.setCustomAppIconMode('normal')">Kembalikan Logo Normal</button>
             </div>
           </div>`;
           })() : ''}
