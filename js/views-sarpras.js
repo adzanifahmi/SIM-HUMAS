@@ -3764,8 +3764,10 @@ window.Views = window.Views || {};
 
   window.Views.openAddAcRoomModal = function () {
     const allRooms = Store.sortRoomList((Store.data.fasilitas || []).filter(f => String(f.jenis || '').toLowerCase() === 'ruangan'));
-    const hiddenOrEmpty = allRooms.filter(r => isAcExcluded(r) || getAcUnits(r).length === 0);
-    const listToShow = hiddenOrEmpty.length ? hiddenOrEmpty : allRooms;
+    const listToShow = allRooms.filter(r => isAcExcluded(r));
+    if (!listToShow.length) {
+      return App.toast('Semua ruangan sudah ada di Pantauan AC. Klik "Kelola / Servis" pada kartu ruangan untuk menambah unit AC.', 'info');
+    }
     App.openModal('Tambah / Pulihkan Ruang Ber-AC', `
       <form id="frmAddAcRoom" onsubmit="Views.saveAddAcRoom(event)">
         <div class="form-group">
