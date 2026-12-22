@@ -759,7 +759,25 @@ window.Views = window.Views || {};
       ? ('LAPORAN CAPAIAN KINERJA (KPI) TAHUNAN — TAHUN ' + periodKey)
       : ('LAPORAN CAPAIAN KINERJA (KPI) BULANAN — ' + new Date(periodKey + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }).toUpperCase());
 
-    const nonSosmedItems = mCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak');
+    const nonSosmedCont = mCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak').map(c => ({
+      title: c.title || '-',
+      type: c.type || 'Desain & Cetak',
+      pic: c.pic || '-',
+      date: c.date || c.deadline || '-',
+      isTugas: false,
+      isUrgent: /urgent|mendesak/i.test(String(c.title || '') + ' ' + String(c.notes || '')),
+      status: c.status || 'Selesai'
+    }));
+    const nonSosmedTugas = (d.tugas || []).filter(t => String(t.bidang || '').toLowerCase() === 'media' && filterByPeriod(t.deadline || t.created_at)).map(t => ({
+      title: t.judul || '-',
+      type: t.status ? ('Tugas Media (' + t.status + ')') : 'Tugas Media',
+      pic: t.pic || '-',
+      date: t.deadline || t.created_at || '-',
+      isTugas: true,
+      isUrgent: Boolean(t.urgent || String(t.prioritas || '').toLowerCase() === 'urgent'),
+      status: t.status || 'Berjalan'
+    }));
+    const nonSosmedItems = nonSosmedCont.concat(nonSosmedTugas);
     const logoUrl = (location.origin !== 'null' ? location.origin + '/' : '') + 'assets/logo-iaihm.jpg';
     const kpiDocCode = 'KPI-' + String(periodKey || new Date().getFullYear()).toUpperCase();
     const verifyBase = location.origin !== 'null' ? (location.origin + location.pathname) : '';
@@ -861,8 +879,13 @@ window.Views = window.Views || {};
         </div>
       </div>
       ${nonSosmedItems.length ? `<strong style="font-size:12px;display:block;margin-bottom:6px;color:#0B2945;">Rincian Desain &amp; Project Non-Sosmed (${nonSosmedItems.length}):</strong>
-      <table><thead><tr><th>Judul Project</th><th>Format</th><th>PIC</th><th>Tanggal</th></tr></thead><tbody>
-        ${nonSosmedItems.map(x => `<tr><td>${esc(x.title)}</td><td>${esc(x.type || '-')}</td><td>${esc(x.pic || '-')}</td><td>${esc(x.date || x.deadline || '-')}</td></tr>`).join('')}
+      <table><thead><tr><th>Judul Project / Pekerjaan</th><th>Kategori</th><th>Format / Status</th><th>PIC</th><th>Tanggal</th></tr></thead><tbody>
+        ${nonSosmedItems.map(x => {
+          const katBadge = x.isUrgent
+            ? pill('🔥 Pekerjaan Mendesak', '#FEE2E2', '#B91C1C')
+            : (x.isTugas ? pill('⚡ Pekerjaan Mendesak / Tugas', '#FEF3C7', '#B45309') : pill('🎨 Desain Non-Sosmed', '#EFF6FF', '#1D4ED8'));
+          return `<tr><td>${esc(x.title)}</td><td>${katBadge}</td><td>${esc(x.type || '-')}</td><td>${esc(x.pic || '-')}</td><td>${esc(x.date || '-')}</td></tr>`;
+        }).join('')}
       </tbody></table>` : ''}
       <div class="foot-wrap">
         <div title="Scan QR untuk membuka laporan KPI lengkap" style="line-height:0;">${fullQrSvg}</div>
