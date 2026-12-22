@@ -2919,14 +2919,21 @@ window.Views = window.Views || {};
           })() : (() => {
             const cats = (Views.getAssetCategories && Views.getAssetCategories()) || [];
             const rooms = Store.sortRoomList((d.fasilitas || []).filter(f => String(f.jenis || '').toLowerCase() === 'ruangan'));
+            const qrLocked = Views.isAsetQrLocked ? Views.isAsetQrLocked() : false;
             return `
             <div class="card mb-20">
               <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
                 <div style="min-width:0;flex:1 1 220px;">
-                  <h2 class="sec-title" style="overflow-wrap:anywhere;">🏷️ Master Format Kode Aset: <code style="word-break:break-all;font-size:12px;">IAIHM/INV/[KODE_RUANG]/[KAT]/[URUT]</code></h2>
-                  <small style="color:var(--text-muted);">Atur singkatan kategori dan singkatan ruangan. Saat aset dipindah ruang, kode QR tetap sama &amp; histori perpindahan tercatat.</small>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                    <h2 class="sec-title" style="overflow-wrap:anywhere;margin:0;">🏷️ Master Format Kode Aset: <code style="word-break:break-all;font-size:12px;">IAIHM/INV/[KODE_RUANG]/[KAT]/[URUT]</code></h2>
+                    <span class="pill ${qrLocked ? 'pill-ok' : 'pill-warn'}" style="font-size:11px;">${qrLocked ? '🔒 Mode QR Terkunci' : '🔓 Mode Validasi Awal'}</span>
+                  </div>
+                  <small style="color:var(--text-muted);">${qrLocked ? 'QR sudah dikunci permanen: pindah ruang mencatat histori perpindahan tanpa mengubah kode.' : 'Mode Validasi Awal aktif: edit ruang/kategori otomatis menyesuaikan kode &amp; hapus aset otomatis merapatkan nomor urut (Opsi A per ruang).'}</small>
                 </div>
-                <button type="button" class="btn btn-gold btn-sm" onclick="Views.bulkRegenerateAssetCodes()">${icon('refresh')} Generate Ulang Semua Kode Aset</button>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  ${!qrLocked ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.bulkRegenerateAssetCodes()">${icon('refresh')} Ganti &amp; Rapikan Semua Kode</button>` : ''}
+                  <button type="button" class="btn ${qrLocked ? 'btn-outline' : 'btn-navy'} btn-sm" onclick="Views.toggleAsetQrLock(${!qrLocked})">${qrLocked ? '🔓 Buka Kunci Validasi' : '🔒 Kunci Kode &amp; QR'}</button>
+                </div>
               </div>
               <form onsubmit="Views.addAssetCategoryMaster(event)" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;padding:10px 12px;background:var(--bg-subtle);border-radius:10px;">
                 <input class="input" id="admCatNama" required placeholder="Tambah Kategori Baru (mis: Perlengkapan Lab)" oninput="var c=document.getElementById('admCatKode');if(c&&Views.autoGenerateCatCode)c.value=Views.autoGenerateCatCode(this.value);" style="flex:1.5;min-width:200px;height:36px;"/>

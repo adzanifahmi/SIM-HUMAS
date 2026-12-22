@@ -723,9 +723,30 @@ window.Views = window.Views || {};
                 <div style="display:flex;gap:6px;flex-wrap:wrap;flex:0 1 auto;max-width:100%;">
                   <button type="button" class="btn btn-gold btn-sm" onclick="Views.openQrScannerModal()">${icon('camera')} Pindai QR</button>
                   <button type="button" class="btn btn-navy btn-sm" onclick="Store.data.inventaris[0] ? Views.openAsetQR(Store.data.inventaris[0].kode_aset) : App.toast('Belum ada aset untuk dicetak QR-nya.','warn')">${icon('qr')} Lihat QR</button>
-                  ${(Store.role === 'Super Admin' || (Store.user && Store.user.darurat)) ? `<button type="button" class="btn btn-outline btn-sm" onclick="Views.bulkRegenerateAssetCodes()" title="Generate ulang semua kode aset ke format IAIHM/INV/RUANG/KAT/URUT">${icon('refresh')} Generate Ulang Kode</button>` : ''}
                 </div>
               </div>
+              ${(() => {
+                const qrLocked = Views.isAsetQrLocked();
+                const legacyCnt = list.filter(a => /^IAIHM\/INV\/\d{2}\/\d{2}\//i.test(String(a.kode_aset || ''))).length;
+                const isSuper = isEmergencyAdminUser();
+                return `
+                  <div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bg-subtle);border:1px solid ${qrLocked ? 'var(--border-light)' : 'rgba(245,158,11,0.4)'};display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                    <div style="min-width:0;flex:1 1 210px;">
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <span class="pill ${qrLocked ? 'pill-ok' : 'pill-warn'}" style="font-size:11px;">${qrLocked ? '🔒 Mode QR Terkunci (Sudah Ditempel)' : '🔓 Mode Validasi Awal (Sebelum Tempel QR)'}</span>
+                        ${(!qrLocked && legacyCnt > 0) ? `<span class="pill pill-err" style="font-size:10.5px;">${legacyCnt} kode format lama</span>` : ''}
+                      </div>
+                      <small style="display:block;color:var(--text-muted);margin-top:3px;font-size:11.5px;line-height:1.35;">${qrLocked ? 'Kode &amp; QR bersifat permanen. Pindah ruang otomatis dicatat ke Histori Perpindahan.' : 'Ubah ruang/kategori otomatis menyesuaikan kode &amp; hapus aset otomatis merapatkan nomor urut (Opsi A per ruang).'}</small>
+                    </div>
+                    ${isSuper ? `
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        ${!qrLocked ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.bulkRegenerateAssetCodes()" title="Ganti semua kode lama & rapikan urutan 001..N per ruangan">${icon('refresh')} ${legacyCnt > 0 ? 'Ganti Semua Kode Lama' : 'Rapikan Nomor Urut'}</button>` : ''}
+                        <button type="button" class="btn ${qrLocked ? 'btn-outline' : 'btn-navy'} btn-xs" onclick="Views.toggleAsetQrLock(${!qrLocked})">${qrLocked ? '🔓 Buka Kunci' : '🔒 Kunci QR'}</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              })()}
             </div>
             <div class="card">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
@@ -1088,13 +1109,19 @@ window.Views = window.Views || {};
   window.Views.deleteAset = async function (kode) {
     if (!Store.canDelete()) return App.toast('Anda tidak memiliki izin menghapus aset.', 'err');
     if (!confirm('Hapus permanen aset ' + kode + ' dari inventaris?')) return;
+    let reseqMappings = [];
     Store.mutate(function (s) {
+      const target = (s.inventaris || []).find(function (x) { return x.kode_aset === kode; });
+      const delLok = target ? String(target.lokasi || '').trim() : '';
       s.inventaris = (s.inventaris || []).filter(function (x) { return x.kode_aset !== kode; });
+      if (!Views.isAsetQrLocked() && delLok) {
+        reseqMappings = Views.resequenceRoomAssetsInState(s, delLok);
+      }
     });
-    Views.renderAsetRows();
-    App.toast('Aset ' + kode + ' dihapus.', 'ok');
+    App.rerenderActive();
+    App.toast('Aset ' + kode + ' dihapus' + (reseqMappings.length ? ' & ' + reseqMappings.length + ' nomor urut dirapatkan.' : '.'), 'ok');
     if (API.isLive) {
-      API.call('aset.delete', { kode_aset: kode }).catch(function (err) {
+      API.call('aset.delete', { kode_aset: kode, resequence_mappings: reseqMappings }).catch(function (err) {
         if (err && err.message) App.toast(err.message, 'err');
       });
     }
@@ -1231,15 +1258,19 @@ window.Views = window.Views || {};
     const pjVal = document.getElementById('edAsPj').value.trim();
     rememberPjName(pjVal);
     const newLok = document.getElementById('edAsLok').value.trim();
+    const newKat = document.getElementById('edAsKat').value;
+    const qrLocked = Views.isAsetQrLocked();
     const curItem = (Store.data.inventaris || []).find(x => x.kode_aset === kode);
+    const oldLok = curItem ? String(curItem.lokasi || '').trim() : '';
+    const roomMoved = Boolean(oldLok && newLok && oldLok.toLowerCase() !== newLok.toLowerCase());
     let histPindah = [];
     if (curItem) {
       try { histPindah = typeof curItem.histori_pindah === 'string' ? JSON.parse(curItem.histori_pindah || '[]') : (Array.isArray(curItem.histori_pindah) ? curItem.histori_pindah : []); } catch (_) { histPindah = []; }
       if (!Array.isArray(histPindah)) histPindah = [];
-      if (curItem.lokasi && newLok && String(curItem.lokasi).trim().toLowerCase() !== newLok.toLowerCase()) {
+      if (qrLocked && roomMoved) {
         histPindah.unshift({
           tanggal: new Date().toISOString().slice(0, 10),
-          dari: curItem.lokasi,
+          dari: oldLok,
           ke: newLok,
           oleh: (Store.user && Store.user.nama) || 'Petugas'
         });
@@ -1248,7 +1279,7 @@ window.Views = window.Views || {};
     const patch = {
       kode_aset: kode,
       nama: document.getElementById('edAsNama').value.trim().toUpperCase(),
-      kategori: document.getElementById('edAsKat').value,
+      kategori: newKat,
       lokasi: newLok,
       kondisi: document.getElementById('edAsKond').value,
       jumlah: Math.max(1, Number(document.getElementById('edAsQty').value || 1)),
@@ -1259,13 +1290,33 @@ window.Views = window.Views || {};
       merek: Views.canonMerek(document.getElementById('edAsMerek')?.value || '')
     };
     if (tahunVal) patch.tahun = Number(tahunVal);
+    let finalKode = kode;
+    let extraMappings = [];
     Store.mutate(function (s) {
       const t = (s.inventaris || []).find(x => x.kode_aset === kode);
-      if (t) Object.assign(t, patch);
+      if (t) {
+        Object.assign(t, patch);
+        if (!qrLocked) {
+          const tempTag = '__MOVING__:' + kode;
+          if (roomMoved) {
+            t.kode_aset = tempTag;
+            extraMappings = extraMappings.concat(Views.resequenceRoomAssetsInState(s, oldLok));
+          }
+          const destMaps = Views.resequenceRoomAssetsInState(s, newLok);
+          finalKode = t.kode_aset;
+          destMaps.forEach(function (m) {
+            if (m.old_kode === tempTag || m.old_kode === kode) return;
+            extraMappings.push(m);
+          });
+        }
+      }
     });
+    patch.kode_aset = finalKode;
+    if (finalKode !== kode) patch.old_kode = kode;
+    if (extraMappings.length) patch.resequence_mappings = extraMappings;
     App.closeModal();
     App.rerenderActive();
-    App.toast('Aset ' + kode + ' diperbarui.', 'ok');
+    App.toast(finalKode !== kode ? ('Aset diperbarui & kode menyesuaikan ke ' + finalKode) : ('Aset ' + finalKode + ' diperbarui.'), 'ok');
     // Sinkron label & merek ke unit AC yang tertaut kode aset ini
     const acChanged = [];
     Store.mutate(function (s) {
@@ -1274,7 +1325,8 @@ window.Views = window.Views || {};
         const units = getAcUnits(r);
         let ch = false;
         units.forEach(function (u) {
-          if (String(u.kode_aset || '') !== String(kode)) return;
+          if (String(u.kode_aset || '') !== String(kode) && String(u.kode_aset || '') !== String(finalKode)) return;
+          u.kode_aset = finalKode;
           if (patch.label) u.label = patch.label;
           if (patch.merek) u.merk = patch.merek;
           ch = true;
@@ -1829,29 +1881,69 @@ window.Views = window.Views || {};
     return Views.autoGenerateRoomCode(roomName || 'UMUM');
   };
 
-  function getCatShortCode(kategori) {
+  window.Views.isAsetQrLocked = function () {
+    return String((Store.data.settings && Store.data.settings.ASET_QR_LOCKED) || 'false') === 'true';
+  };
+
+  window.Views.toggleAsetQrLock = function (locked) {
+    if (!isEmergencyAdminUser()) return App.toast('Hanya Admin Darurat yang dapat mengubah kunci mode QR.', 'err');
+    const msg = locked
+      ? 'Kunci semua kode aset & QR (Mode Sudah Ditempel)?\n\n• Kode aset & QR menjadi permanen.\n• Pindah ruang otomatis dicatat ke Histori Perpindahan Ruang.\n• Nomor aset yang dihapus tidak dipakai ulang.'
+      : 'Buka kembali Mode Validasi Awal (Sebelum Tempel QR)?\n\n• Edit lokasi/kategori otomatis menyesuaikan kode aset.\n• Hapus aset otomatis merapatkan nomor urut 001..N di ruangan tersebut.';
+    if (!confirm(msg)) return;
+    const val = locked ? 'true' : 'false';
+    Store.mutate(function (s) {
+      if (!s.settings) s.settings = {};
+      s.settings.ASET_QR_LOCKED = val;
+    });
+    App.rerenderActive();
+    App.toast(locked ? '🔒 Mode QR Terkunci diaktifkan!' : '🔓 Mode Validasi Awal diaktifkan!', 'ok');
+    if (API.isLive && Store.token) {
+      API.call('admin.savePublicSettings', { ASET_QR_LOCKED: val }).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
+  };
+
+  function getCatShortCode(kategori, namaFallback) {
     const cats = Views.getAssetCategories();
     const kLow = String(kategori || '').trim().toLowerCase();
     const hit = cats.find(c => String(c.nama || '').trim().toLowerCase() === kLow);
     if (hit && hit.kode) return String(hit.kode).toUpperCase();
+    if (namaFallback || kategori) {
+      const detected = detectKatFromName(namaFallback || '', kategori);
+      const hitDet = cats.find(c => String(c.nama || '').trim().toLowerCase() === detected.toLowerCase());
+      if (hitDet && hitDet.kode) return String(hitDet.kode).toUpperCase();
+    }
     return Views.autoGenerateCatCode(kategori, []);
   }
 
-  function buildIaihmAsetCode(kategori, kondisi, lokasi, list) {
+  function buildIaihmAsetCode(kategori, kondisi, lokasi, list, namaFallback) {
     const rmCode = Views.getRoomShortCode(lokasi);
-    const catCode = getCatShortCode(kategori);
+    const catCode = getCatShortCode(kategori, namaFallback);
     const prefix = 'IAIHM/INV/' + rmCode + '/';
     let maxSeq = 0;
     const usedSet = {};
+    const usedSeqs = {};
     (list || []).forEach(function (x) {
       const k = String(x.kode_aset || '');
       usedSet[k] = true;
       if (k.indexOf(prefix) === 0) {
         const m = k.match(/\/(\d{3,4})$/);
-        if (m) maxSeq = Math.max(maxSeq, Number(m[1]));
+        if (m) {
+          const n = Number(m[1]);
+          usedSeqs[n] = true;
+          maxSeq = Math.max(maxSeq, n);
+        }
       }
     });
-    let seq = maxSeq + 1;
+    let seq;
+    if (!Views.isAsetQrLocked()) {
+      seq = 1;
+      while (usedSeqs[seq]) seq++;
+    } else {
+      seq = maxSeq + 1;
+    }
     let cand = prefix + catCode + '/' + String(seq).padStart(3, '0');
     while (usedSet[cand]) {
       seq++;
@@ -1861,10 +1953,76 @@ window.Views = window.Views || {};
   }
   window.Views.buildIaihmAsetCode = buildIaihmAsetCode;
 
+  window.Views.resequenceRoomAssetsInState = function (s, roomName) {
+    const roomLow = String(roomName || '-').trim().toLowerCase();
+    const rmCode = Views.getRoomShortCode(roomName);
+    const prefix = 'IAIHM/INV/' + rmCode + '/';
+    const cats = Views.getAssetCategories();
+    const roomItems = (s.inventaris || []).filter(a => String(a.lokasi || '-').trim().toLowerCase() === roomLow);
+    if (!roomItems.length) return [];
+    const decorated = roomItems.map(function (a, idx) {
+      const k = String(a.kode_aset || '');
+      let curSeq = 0;
+      let legacySeq = 0;
+      if (k.indexOf(prefix) === 0) {
+        const m = k.match(/\/(\d{3,4})$/);
+        if (m) curSeq = Number(m[1]);
+      } else if (/^IAIHM\/INV\/\d{2}\/\d{2}\//i.test(k)) {
+        const ml = k.match(/\/(\d{3,4})$/);
+        if (ml) legacySeq = Number(ml[1]);
+      }
+      return { a: a, idx: idx, curSeq: curSeq, legacySeq: legacySeq };
+    });
+    decorated.sort(function (x, y) {
+      if (x.curSeq && y.curSeq) return x.curSeq - y.curSeq;
+      if (x.curSeq && !y.curSeq) return -1;
+      if (!x.curSeq && y.curSeq) return 1;
+      if (x.legacySeq && y.legacySeq) return x.legacySeq - y.legacySeq;
+      return x.idx - y.idx;
+    });
+    const mappings = [];
+    const mapObj = {};
+    decorated.forEach(function (d, i) {
+      const a = d.a;
+      const oldK = String(a.kode_aset || '');
+      const hasValidCat = cats.some(c => String(c.nama || '').trim().toLowerCase() === String(a.kategori || '').trim().toLowerCase());
+      if (!hasValidCat) {
+        a.kategori = detectKatFromName(a.nama, a.kategori);
+      }
+      const catCode = getCatShortCode(a.kategori, a.nama);
+      const newK = prefix + catCode + '/' + String(i + 1).padStart(3, '0');
+      if (oldK !== newK) {
+        a.kode_aset = newK;
+        if (oldK && oldK.indexOf('__MOVING__:') !== 0) {
+          mappings.push({ old_kode: oldK, new_kode: newK, kategori: a.kategori });
+          mapObj[oldK] = newK;
+        }
+      }
+    });
+    if (Object.keys(mapObj).length) {
+      (s.fasilitas || []).forEach(function (r) {
+        if (String(r.jenis || '').toLowerCase() !== 'ruangan') return;
+        const units = getAcUnits(r);
+        let acCh = false;
+        units.forEach(function (u) {
+          if (u.kode_aset && mapObj[u.kode_aset]) {
+            u.kode_aset = mapObj[u.kode_aset];
+            acCh = true;
+          }
+        });
+        if (acCh) r.ac_units = units;
+      });
+    }
+    return mappings;
+  };
+
   window.Views.bulkRegenerateAssetCodes = function () {
+    if (Views.isAsetQrLocked()) {
+      return App.toast('Mode QR Terkunci sedang aktif. Klik "Buka Kunci" terlebih dahulu jika ingin generate ulang kode.', 'warn');
+    }
     const inv = Store.data.inventaris || [];
     if (!inv.length) return App.toast('Belum ada aset untuk digenerate ulang.', 'warn');
-    if (!confirm('Generate ulang SEMUA (' + inv.length + ') kode aset menjadi format baru IAIHM/INV/[KODE_RUANG]/[KAT]/[URUT]?\n\nPastikan label QR lama belum ditempel permanen karena kode aset akan diperbarui.')) return;
+    if (!confirm('Ganti & rapikan SEMUA (' + inv.length + ') kode aset menjadi format baru Opsi A:\nIAIHM/INV/[KODE_RUANG]/[KAT]/[001..N] per ruangan?\n\nNomor urut tiap ruangan akan dirapatkan mulai dari 001 tanpa lompat.')) return;
     const usedRmCodes = [];
     const roomCodesPayload = [];
     Store.mutate(function (s) {
@@ -1875,37 +2033,22 @@ window.Views = window.Views || {};
         r.kode_ruang = rc;
         roomCodesPayload.push({ id: r.id, kode_ruang: rc });
       });
-      const tempBuilt = [];
-      const mappings = [];
+      const seenLok = {};
+      const allMappings = [];
       (s.inventaris || []).forEach(function (a) {
-        const oldK = a.kode_aset;
-        const newK = buildIaihmAsetCode(a.kategori, a.kondisi, a.lokasi, tempBuilt);
-        tempBuilt.push({ kode_aset: newK });
-        if (oldK !== newK) {
-          mappings.push({ old_kode: oldK, new_kode: newK });
-          a.kode_aset = newK;
-        }
+        const lk = String(a.lokasi || '-').trim();
+        const low = lk.toLowerCase();
+        if (seenLok[low]) return;
+        seenLok[low] = true;
+        const mps = Views.resequenceRoomAssetsInState(s, lk);
+        mps.forEach(m => allMappings.push(m));
       });
-      const mapObj = {};
-      mappings.forEach(m => { mapObj[m.old_kode] = m.new_kode; });
-      (s.fasilitas || []).forEach(function (r) {
-        if (String(r.jenis || '').toLowerCase() !== 'ruangan') return;
-        const units = getAcUnits(r);
-        let acChanged = false;
-        units.forEach(u => {
-          if (u.kode_aset && mapObj[u.kode_aset]) {
-            u.kode_aset = mapObj[u.kode_aset];
-            acChanged = true;
-          }
-        });
-        if (acChanged) r.ac_units = units;
-      });
-      window._lastBulkMappings = mappings;
+      window._lastBulkMappings = allMappings;
     });
     const mappings = window._lastBulkMappings || [];
     App.rerenderActive();
-    App.toast(mappings.length + ' kode aset berhasil digenerate ulang ke format baru!', 'ok');
-    if (API.isLive && Store.token) {
+    App.toast(mappings.length ? (mappings.length + ' kode aset berhasil diperbarui & dirapatkan (001..N per ruangan)!') : 'Semua kode aset sudah sesuai & rapat!', 'ok');
+    if (API.isLive && Store.token && (mappings.length || roomCodesPayload.length)) {
       API.call('aset.bulkRegenerateCodes', { mappings: mappings, room_codes: roomCodesPayload }).catch(function (err) {
         if (err && err.message) App.toast(err.message, 'err');
       });
