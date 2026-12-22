@@ -168,7 +168,7 @@ window.Views = window.Views || {};
 
     return {
       nimNip: nimNip,
-      noSurat: noSurat,
+      noSurat: noSurat || ((lampiranNama && !rilisWordNama) ? extractNoSuratFromFilename(lampiranNama) : ''),
       ringkasanSurat: ringkasanSurat,
       lampiranNama: lampiranNama || rilisWordNama,
       isWordRilis: !!rilisWordNama || /\.(docx?|rtf)$/i.test(lampiranNama || rilisWordNama),
