@@ -887,9 +887,9 @@ window.Views = window.Views || {};
       <div class="kop">
         <img src="${esc(logoUrl)}" onerror="this.style.display='none'"/>
         <div>
-          <strong style="font-size:16px;display:block;color:#0B2945;">${esc(d.settings.NAMA_KAMPUS)}</strong>
-          <div style="font-size:12.5px;font-weight:600;color:#1E3A5F;">${esc(d.settings.NAMA_UNIT)}</div>
-          <div style="font-size:11px;color:#4B5D6B;">Jl. Cengger Ayam No. 24 Tulusrejo, Lowokwaru, Kota Malang</div>
+          <strong style="font-size:15px;line-height:1.25;display:block;color:#0B2945;">${esc(d.settings.NAMA_KAMPUS).replace(/\s+(KH\.\s*)/i, '<br/>$1')}</strong>
+          <div style="font-size:12px;font-weight:600;color:#1E3A5F;margin-top:2px;">${esc(d.settings.NAMA_UNIT)}</div>
+          <div style="font-size:10px;color:#4B5D6B;white-space:nowrap;">Jl. Cengger Ayam No. 24 Tulusrejo, Lowokwaru, Kota Malang</div>
         </div>
       </div>
       <div class="doc-head">
@@ -1178,9 +1178,9 @@ window.Views = window.Views || {};
       <div class="kop">
         <img src="${esc(logoUrl)}" onerror="this.style.display='none'"/>
         <div>
-          <strong style="font-size:16px;display:block;color:#0B2945;">${esc(kampusNama)}</strong>
-          <div style="font-size:12.5px;font-weight:700;color:#1E3A5F;">${esc(unitNama)}</div>
-          <div style="font-size:10.8px;color:#4B5D6B;">Jl. Cengger Ayam No. 24 Tulusrejo, Lowokwaru, Kota Malang</div>
+          <strong style="font-size:15px;line-height:1.25;display:block;color:#0B2945;">${esc(kampusNama).replace(/\s+(KH\.\s*)/i, '<br/>$1')}</strong>
+          <div style="font-size:12px;font-weight:700;color:#1E3A5F;margin-top:2px;">${esc(unitNama)}</div>
+          <div style="font-size:10px;color:#4B5D6B;white-space:nowrap;">Jl. Cengger Ayam No. 24 Tulusrejo, Lowokwaru, Kota Malang</div>
         </div>
       </div>
 
@@ -1844,9 +1844,9 @@ window.Views = window.Views || {};
       <div class="kop">
         <img src="${esc(logoUrl)}" onerror="this.style.display='none'"/>
         <div>
-          <strong style="font-size:16px;display:block;color:#0B2945;">${esc(kampusNama)}</strong>
-          <div style="font-size:12.5px;font-weight:700;color:#1E3A5F;">${esc(unitNama)}</div>
-          <div style="font-size:10.8px;color:#4B5D6B;">Jl. Cengger Ayam No. 24 Tulusrejo, Lowokwaru, Kota Malang</div>
+          <strong style="font-size:15px;line-height:1.25;display:block;color:#0B2945;">${esc(kampusNama).replace(/\s+(KH\.\s*)/i, '<br/>$1')}</strong>
+          <div style="font-size:12px;font-weight:700;color:#1E3A5F;margin-top:2px;">${esc(unitNama)}</div>
+          <div style="font-size:10px;color:#4B5D6B;white-space:nowrap;">Jl. Cengger Ayam No. 24 Tulusrejo, Lowokwaru, Kota Malang</div>
         </div>
       </div>
 

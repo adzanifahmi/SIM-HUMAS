@@ -2407,9 +2407,9 @@ window.Views = window.Views || {};
           <div style="display:flex;align-items:center;gap:12px;min-width:0;">
             <img src="assets/logo-iaihm.jpg" alt="Logo IAIHM" style="width:52px;height:52px;object-fit:contain;flex-shrink:0;" onerror="this.style.display='none'"/>
             <div style="min-width:0;">
-              <strong style="font-size:15px;display:block;color:#0B2945;">${esc(Store.data.settings.NAMA_KAMPUS)}</strong>
-              <small style="color:#4B5D6B;display:block;">${esc(Store.data.settings.NAMA_UNIT)}</small>
-              <small style="color:#64748B;font-size:11px;display:block;">Jl. Cengger Ayam No. 24 Tulusrejo, Lowokwaru, Kota Malang</small>
+              <strong style="font-size:14.5px;line-height:1.25;display:block;color:#0B2945;">${esc(Store.data.settings.NAMA_KAMPUS).replace(/\s+(KH\.\s*)/i, '<br/>$1')}</strong>
+              <small style="color:#4B5D6B;display:block;margin-top:2px;">${esc(Store.data.settings.NAMA_UNIT)}</small>
+              <small style="color:#64748B;font-size:9.8px;display:block;white-space:nowrap;">Jl. Cengger Ayam No. 24 Tulusrejo, Lowokwaru, Kota Malang</small>
             </div>
           </div>
           <span class="pill pill-ok" style="flex-shrink:0;">DISETUJUI RESMI</span>

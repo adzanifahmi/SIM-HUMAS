@@ -5436,8 +5436,8 @@ window.Views = window.Views || {};
       @media print { .print-fixed-qr { display: ${procQrSvg ? 'flex' : 'none'}; } th, .kpi { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
       .kop { display: flex; align-items: center; gap: 14px; border-bottom: 3px double #0B2945; padding-bottom: 10px; margin-bottom: 14px; }
       .kop img { height: 54px; width: auto; }
-      .kop h1 { margin: 0; font-size: 16px; color: #0B2945; letter-spacing: .02em; text-transform: uppercase; }
-      .kop p { margin: 2px 0 0; font-size: 11px; color: #475569; }
+      .kop h1 { margin: 0; font-size: 14.5px; line-height: 1.25; color: #0B2945; letter-spacing: .02em; text-transform: uppercase; }
+      .kop p { margin: 2px 0 0; font-size: 10px; color: #475569; white-space: nowrap; }
       .title-bar { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 12px; }
       .title-bar h2 { margin: 0; font-size: 14px; color: #0B2945; text-transform: uppercase; }
       .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
@@ -5457,7 +5457,7 @@ window.Views = window.Views || {};
       <div class="kop">
         <img src="assets/logo-simhumas.png" alt="Logo" onerror="this.style.display='none'"/>
         <div>
-          <h1>${esc(kampus)}</h1>
+          <h1>${esc(kampus).replace(/\s+(KH\.\s*)/i, '<br/>$1')}</h1>
           <p><strong>Unit Media, Humas &amp; Sarana Prasarana</strong> • Jl. Cengger Ayam No. 24 Tulusrejo, Lowokwaru, Kota Malang</p>
         </div>
       </div>
