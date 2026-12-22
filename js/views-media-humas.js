@@ -4371,7 +4371,7 @@
     const isProposer = !cur || (!auth.nama && !auth.email) ||
       (auth.email && meEmail && auth.email.toLowerCase() === meEmail) ||
       (auth.nama && meNama && auth.nama.toLowerCase() === meNama);
-    const isAdmin = (Store.role === 'Super Admin' || Store.role === 'Kepala Unit');
+    const isAdmin = (Store.role === 'Super Admin' || Store.role === 'Kepala Unit' || Store.role === 'Koordinator Media');
     const canEditCore = !cur || isProposer || isAdmin;
 
     const rawSrc = String(it.source || '').trim();
@@ -4436,7 +4436,7 @@
     const isProposer = !prev || (!prevAuth.nama && !prevAuth.email) ||
       (prevAuth.email && meEmail && prevAuth.email.toLowerCase() === meEmail) ||
       (prevAuth.nama && meNama && prevAuth.nama.toLowerCase() === meNama);
-    const canEditCore = !prev || isProposer || (Store.role === 'Super Admin' || Store.role === 'Kepala Unit');
+    const canEditCore = !prev || isProposer || (Store.role === 'Super Admin' || Store.role === 'Kepala Unit' || Store.role === 'Koordinator Media');
 
     const pickedPlats = Array.prototype.slice.call(document.querySelectorAll('#frmPvIdea input[name="miPlat"]:checked')).map(el => el.value.trim()).filter(Boolean);
     if (canEditCore && !pickedPlats.length) {
@@ -4454,6 +4454,7 @@
       notes: canEditCore ? document.getElementById('miNotes').value.trim() : (prev.notes || ''),
       adaptation: document.getElementById('miAdapt').value.trim(),
       status: document.getElementById('miStatus').value,
+      contentId: (prev && prev.contentId) || '',
       favorite: document.getElementById('miFav').checked,
       created_by: prevAuth.nama || (prev && prev.created_by) || (u.nama || ''),
       created_by_email: prevAuth.email || (prev && prev.created_by_email) || (u.email || ''),
@@ -4475,7 +4476,16 @@
     App.closeModal();
     App.rerenderActive();
     App.toast('Idea disimpan!', 'ok');
-    API.call('media.saveIdea', item).catch(function () {});
+    API.call('media.saveIdea', item).then(function (res) {
+      if (res && res.success && res.data) {
+        Store.mutate(function (s) {
+          const idx = (s.mediaData.ideas || []).findIndex(x => x.id === id);
+          if (idx >= 0) s.mediaData.ideas[idx] = Object.assign({}, s.mediaData.ideas[idx], res.data);
+        });
+      }
+    }).catch(function (err) {
+      if (err && err.message) App.toast('Gagal menyimpan ide ke server: ' + err.message, 'err');
+    });
     API.call('media.saveExtra', { key: 'settings_master', type: 'settings', value: nextSettings }, { silent: true }).catch(function () {});
   };
 
