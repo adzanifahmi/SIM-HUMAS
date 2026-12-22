@@ -2740,6 +2740,39 @@ window.Views = window.Views || {};
             </label>
           </div>
 
+          ${isSuper ? (() => {
+            const iconMode = window.SimMoments ? window.SimMoments.getIconMode() : 'auto';
+            const activeMoment = window.SimMoments ? window.SimMoments.getActiveMoment() : null;
+            const previewUrl = window.SimMoments ? window.SimMoments.getActiveIconUrl(192) : 'assets/app-icon-192.png';
+            const modeLabel = iconMode === 'custom'
+              ? 'Logo Kustom (Upload Admin)'
+              : (iconMode === 'normal'
+                ? 'Logo Normal (Standar)'
+                : ('Otomatis Momen H-15' + (activeMoment ? (' • ' + activeMoment.nama) : '')));
+            const modeBadgeCls = iconMode === 'custom' ? 'pill-green' : (iconMode === 'normal' ? 'pill-blue' : 'pill-gold');
+            return `
+          <div class="card mb-20" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 20px;border-left:4px solid var(--navy);">
+            <div style="display:flex;align-items:center;gap:14px;flex:1;min-width:260px;">
+              <div style="width:60px;height:60px;border-radius:14px;background:#0A0C10;border:1px solid rgba(15,23,42,.18);overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.12);">
+                <img src="${esc(previewUrl)}" alt="Preview Logo Aplikasi" style="width:100%;height:100%;object-fit:cover;display:block;"/>
+              </div>
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <strong style="font-size:15px;">Logo &amp; Ikon Aplikasi (Khusus Admin Darurat)</strong>
+                  <span class="pill ${modeBadgeCls}">${esc(modeLabel)}</span>
+                </div>
+                <div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">Ubah ikon aplikasi (favicon, tab browser, layar utama HP) sesuka hati, atau kembalikan ke <b>Logo Normal</b> / <b>Mode Otomatis Momen H-15</b> kapan saja.</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <input type="file" id="inpCustomAppIcon" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="display:none;" onchange="Views.handleCustomAppIconUpload(this)"/>
+              <button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('inpCustomAppIcon')?.click()">${icon('upload')} Upload Logo Baru</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="Views.setCustomAppIconMode('normal')" ${iconMode === 'normal' ? 'disabled' : ''}>Kembalikan Logo Normal</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="Views.setCustomAppIconMode('auto')" ${iconMode === 'auto' ? 'disabled' : ''}>Otomatis Momen H-15</button>
+            </div>
+          </div>`;
+          })() : ''}
+
           ${isSuper ? `
           <div class="card mb-20" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 20px;border-left:4px solid var(--gold);">
             <div>
@@ -3382,6 +3415,80 @@ window.Views = window.Views || {};
     API.call('admin.savePublicSettings', { LAYANAN_DESAIN_AKTIF: val }).catch(function (err) {
       if (err && err.message) App.toast(err.message, 'err');
     });
+  };
+
+  window.Views.setCustomAppIconMode = function (mode) {
+    const val = mode === 'normal' ? 'normal' : '';
+    Store.mutate(function (s) {
+      if (!s.settings) s.settings = {};
+      s.settings.CUSTOM_APP_ICON = val;
+    });
+    if (window.SimMoments) window.SimMoments.applyActiveMoment();
+    App.rerenderActive();
+    App.toast(mode === 'normal'
+      ? 'Ikon aplikasi dikembalikan ke Logo Normal.'
+      : 'Ikon aplikasi disetel ke Mode Otomatis Momen H-15.', 'ok');
+    API.call('admin.savePublicSettings', { CUSTOM_APP_ICON: val }).catch(function (err) {
+      if (err && err.message) App.toast('Gagal menyimpan ke server: ' + err.message, 'err');
+    });
+  };
+
+  window.Views.handleCustomAppIconUpload = function (inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    if (!/^image\//i.test(file.type || '')) {
+      inputEl.value = '';
+      return App.toast('Pilih file gambar (PNG, JPG, WebP, atau SVG).', 'err');
+    }
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+      const img = new Image();
+      img.onload = function () {
+        try {
+          const size = 192;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#0A0C10';
+          ctx.fillRect(0, 0, size, size);
+          // Cover-crop 1:1 di tengah agar penuh rapi tanpa pinggiran putih
+          const scale = Math.max(size / img.width, size / img.height);
+          const dw = img.width * scale;
+          const dh = img.height * scale;
+          ctx.drawImage(img, (size - dw) / 2, (size - dh) / 2, dw, dh);
+
+          let dataUrl = canvas.toDataURL('image/png');
+          if (dataUrl.length > 44000) {
+            dataUrl = canvas.toDataURL('image/jpeg', 0.90);
+          }
+          if (dataUrl.length > 44000) {
+            dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+          }
+
+          Store.mutate(function (s) {
+            if (!s.settings) s.settings = {};
+            s.settings.CUSTOM_APP_ICON = dataUrl;
+          });
+          if (window.SimMoments) window.SimMoments.applyActiveMoment();
+          App.rerenderActive();
+          App.toast('Logo aplikasi kustom berhasil dipasang!', 'ok');
+          API.call('admin.savePublicSettings', { CUSTOM_APP_ICON: dataUrl }).catch(function (err) {
+            if (err && err.message) App.toast('Gagal menyimpan ke server: ' + err.message, 'err');
+          });
+        } catch (err) {
+          App.toast('Gagal memproses gambar: ' + (err && err.message || err), 'err');
+        } finally {
+          inputEl.value = '';
+        }
+      };
+      img.onerror = function () {
+        inputEl.value = '';
+        App.toast('File gambar tidak dapat dibaca.', 'err');
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
   };
   function updateUsrDirectoryPartial() {
     const bodyEl = document.getElementById('usrDirectoryBody');

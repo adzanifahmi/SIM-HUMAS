@@ -809,6 +809,9 @@
     });
 
     Store.subscribe(function (reason) {
+      if (reason === 'data' && window.SimMoments && typeof window.SimMoments.applyActiveMoment === 'function') {
+        try { window.SimMoments.applyActiveMoment(); } catch (e) {}
+      }
       if (reason === 'auth') {
         renderAuthArea();
         renderNavigationForRole();

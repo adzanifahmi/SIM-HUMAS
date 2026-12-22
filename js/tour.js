@@ -530,7 +530,7 @@
       if (window.App && App.openModal) {
         App.openModal('Pasang Aplikasi HUMAS IAIHM di HP', `
           <div style="text-align:center;margin-bottom:14px;">
-            <img src="assets/logo-simhumas.png" alt="HUMAS IAIHM" style="width:68px;height:68px;border-radius:16px;box-shadow:0 6px 18px rgba(11,41,69,0.2);background:#fff;padding:6px;"/>
+            <img src="${(window.SimMoments && SimMoments.getActiveIconUrl(192)) || 'assets/app-icon-192.png'}" alt="HUMAS IAIHM" style="width:68px;height:68px;border-radius:16px;box-shadow:0 6px 18px rgba(11,41,69,0.2);background:#0A0C10;"/>
             <h3 style="margin:8px 0 2px;">HUMAS IAIHM</h3>
             <small style="color:var(--text-muted);">Akses cepat langsung dari layar beranda HP Anda</small>
           </div>
