@@ -321,7 +321,79 @@ window.Views = window.Views || {};
 
   window.UIHelpers = { esc: esc, statusPill: statusPill, originPill: originPill, makeTicketQrSvg: makeTicketQrSvg, makeBarcodeSvg: makeBarcodeSvg, qrSvg: qrSvg, qrMatrix: qrMatrix, parseTiketMeta: parseTiketMeta, renderTiketMetaBox: renderTiketMetaBox, getLocalTodayStr: getLocalTodayStr, resolveAgendaStatus: resolveAgendaStatus };
 
-  window.Views.validateSuratPdf = function (inp) {
+  function extractNoSuratFromText(txt) {
+    const clean = String(txt || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ');
+    // 1. Cari "Nomor : ..." atau "No. : ..."
+    const mLbl = clean.match(/\b(?:Nomor|No\.?)\s*[:\-]\s*([0-9A-Za-z][0-9A-Za-z./\-]{3,60})/i);
+    if (mLbl && mLbl[1] && !/^(hal|lampiran|perihal|tanggal|tgl)$/i.test(mLbl[1])) {
+      return mLbl[1].replace(/[.,;:]+$/, '').trim();
+    }
+    // 2. Cari pola nomor surat Indonesia ber-slash (mis. 012/HMPS-PAI/IAIHM/XII/2026)
+    const mSlash = clean.match(/\b\d{1,4}(?:\.[A-Za-z0-9]+)?(?:\/[A-Za-z0-9._-]+){2,6}\b/);
+    if (mSlash && mSlash[0]) return mSlash[0].trim();
+    return '';
+  }
+
+  function extractNoSuratFromFilename(name) {
+    const base = String(name || '').replace(/\.pdf$/i, '').trim();
+    if (!base) return '';
+    const mSlash = base.match(/\b\d{1,4}(?:\/[A-Za-z0-9._-]+){2,6}\b/);
+    if (mSlash) return mSlash[0];
+    const mLead = base.match(/^(\d{1,4})\b/);
+    const mOrg = base.match(/\(([^)]{2,40})\)/);
+    if (mLead && mOrg) return mLead[1] + ' / ' + mOrg[1].trim();
+    if (mLead) return mLead[1];
+    return '';
+  }
+
+  async function readPdfTextSnippet(file) {
+    try {
+      const buf = await file.slice(0, 1500000).arrayBuffer();
+      const raw = new TextDecoder('latin1').decode(buf);
+      const chunks = [];
+      const collectTj = function (s) {
+        const re = /\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj/g;
+        let m;
+        while ((m = re.exec(s)) !== null) {
+          chunks.push(m[1].replace(/\\([()\\])/g, '$1'));
+        }
+        const reArr = /\[([^\]]+)\]\s*TJ/g;
+        while ((m = reArr.exec(s)) !== null) {
+          const inner = m[1].match(/\(([^()\\]*(?:\\.[^()\\]*)*)\)/g);
+          if (inner) chunks.push(inner.map(x => x.slice(1, -1).replace(/\\([()\\])/g, '$1')).join(''));
+        }
+      };
+      collectTj(raw);
+      if (!chunks.length && typeof DecompressionStream !== 'undefined') {
+        const u8 = new Uint8Array(buf);
+        const stRe = /stream\r?\n/g;
+        let sm;
+        let tries = 0;
+        while ((sm = stRe.exec(raw)) !== null && tries < 12) {
+          tries++;
+          const start = sm.index + sm[0].length;
+          const end = raw.indexOf('endstream', start);
+          if (end <= start || end - start > 400000) continue;
+          const slice = u8.slice(start, end);
+          try {
+            const ds = new DecompressionStream('deflate');
+            const w = ds.writable.getWriter();
+            w.write(slice);
+            w.close();
+            const outBuf = await new Response(ds.readable).arrayBuffer();
+            const dec = new TextDecoder('latin1').decode(outBuf);
+            collectTj(dec);
+            if (chunks.join(' ').length > 800) break;
+          } catch (_) {}
+        }
+      }
+      return chunks.join(' ');
+    } catch (_) {
+      return '';
+    }
+  }
+
+  window.Views.validateSuratPdf = async function (inp) {
     const f = inp && inp.files && inp.files[0];
     if (!f) return;
     const isPdf = /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf';
@@ -333,6 +405,21 @@ window.Views = window.Views || {};
     if (f.size > 10 * 1024 * 1024) {
       inp.value = '';
       App.toast('Ukuran file PDF maksimal 10 MB.', 'err');
+      return;
+    }
+    const noEl = document.getElementById('tkNoSurat');
+    const hintEl = document.getElementById('tkNoSuratHint');
+    if (noEl && inp.id === 'tkSuratFile') {
+      if (hintEl) hintEl.textContent = '⏳ Membaca nomor surat dari PDF...';
+      const pdfText = await readPdfTextSnippet(f);
+      const detected = extractNoSuratFromText(pdfText) || extractNoSuratFromFilename(f.name);
+      if (detected && (!noEl.value.trim() || noEl.dataset.autoFilled === '1')) {
+        noEl.value = detected;
+        noEl.dataset.autoFilled = '1';
+        if (hintEl) hintEl.innerHTML = '✨ Nomor surat otomatis diisi dari file PDF (ubah jika perlu).';
+      } else if (hintEl) {
+        hintEl.textContent = detected ? ('Terdeteksi: ' + detected) : 'Jika surat belum bernomor otomatis, bisa ketik manual.';
+      }
     }
   };
 
@@ -821,12 +908,13 @@ window.Views = window.Views || {};
             <div id="tkSuratSection" style="background:var(--bg-subtle);padding:14px 16px;border-radius:12px;margin-bottom:14px;border:1px solid var(--border-light);${(selectedJenis === 'Publikasi Berita' || selectedJenis === 'Laporan Kerusakan') ? 'display:none;' : ''}">
               <div class="grid grid-2">
                 <div class="form-group" style="margin-bottom:6px;">
-                  <label class="form-label">Nomor Surat (Opsional)</label>
-                  <input class="input" id="tkNoSurat" placeholder="Contoh: 012/HMPS-PAI/IAIHM/XII/2026" />
-                </div>
-                <div class="form-group" style="margin-bottom:6px;">
                   <label class="form-label">Upload Surat — Wajib PDF (Opsional)</label>
                   <input type="file" class="input" id="tkSuratFile" accept=".pdf,application/pdf" onchange="Views.validateSuratPdf(this)" style="padding:7px 10px;" />
+                </div>
+                <div class="form-group" style="margin-bottom:6px;">
+                  <label class="form-label">Nomor Surat <small style="color:var(--text-muted);font-weight:400;">(Otomatis dari PDF)</small></label>
+                  <input class="input" id="tkNoSurat" oninput="this.dataset.autoFilled='0'" placeholder="Otomatis terisi saat upload surat PDF..." />
+                  <small id="tkNoSuratHint" style="display:block;color:var(--text-muted);font-size:11px;margin-top:3px;">Upload PDF surat agar nomor surat terisi otomatis.</small>
                 </div>
               </div>
               <small style="display:block;color:var(--text-muted);font-size:12px;">💡 Hanya menerima file <strong>PDF (.pdf)</strong> maks. 10 MB. Upload bersifat opsional, namun lebih baik langsung diunggah agar pengajuan lebih cepat diproses.</small>
@@ -1730,8 +1818,9 @@ window.Views = window.Views || {};
     const jmMulai = document.getElementById('tkJamMulai')?.value || '';
     const jmSelesai = document.getElementById('tkJamSelesai')?.value || '';
     const slot = (jmMulai && jmSelesai) ? (jmMulai + ' - ' + jmSelesai) : (document.getElementById('tkSlotJam')?.value || '');
-    const noSurat = document.getElementById('tkNoSurat')?.value.trim() || '';
+    let noSurat = document.getElementById('tkNoSurat')?.value.trim() || '';
     const suratFile = document.getElementById('tkSuratFile')?.files?.[0];
+    if (!noSurat && suratFile) noSurat = extractNoSuratFromFilename(suratFile.name);
     const rundownFile = document.getElementById('tkRundownFile')?.files?.[0];
     const wordRilisFile = document.getElementById('tkWordRilisFile')?.files?.[0];
     const beritaTeks = document.getElementById('tkBeritaTeks')?.value.trim() || '';
