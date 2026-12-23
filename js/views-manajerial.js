@@ -2944,7 +2944,7 @@ window.Views = window.Views || {};
               </table>
             </div>
           </div>`;
-          })() : (() => {
+          })() : _adminTab === 'aset_master' ? (() => {
             const cats = (Views.getAssetCategories && Views.getAssetCategories()) || [];
             const rooms = Store.sortRoomList((d.fasilitas || []).filter(f => String(f.jenis || '').toLowerCase() === 'ruangan'));
             const qrLocked = Views.isAsetQrLocked ? Views.isAsetQrLocked() : false;
