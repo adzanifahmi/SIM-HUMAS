@@ -3529,6 +3529,7 @@ window.Views = window.Views || {};
   const VAM_PROFILE_STORE_KEY = 'simhumas:vam_nota_profile_v1';
   let _vamEditingId = '';
   let _vamSearch = '';
+  let _vamDidAutoSync = false;
 
   function getVamNotas() {
     try {
@@ -3742,6 +3743,10 @@ window.Views = window.Views || {};
     };
   }
   function renderVamNotaAdminTab() {
+    if (!_vamDidAutoSync) {
+      _vamDidAutoSync = true;
+      setTimeout(function () { if (window.Views && Views.syncVamNotasFromServer) Views.syncVamNotasFromServer(true); }, 50);
+    }
     const list = getVamNotas();
     const editing = _vamEditingId ? list.find(x => x.id === _vamEditingId) : null;
     const prof = getVamProfile();
@@ -3896,9 +3901,12 @@ window.Views = window.Views || {};
         <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
           <div>
             <h2 class="sec-title">Riwayat Nota VAM Entertainment (${list.length})</h2>
-            <small style="color:var(--text-muted);">Klik <b>PDF / QR</b> untuk cetak atau unduh PDF, atau <b>Salin Link</b> untuk kirim nota digital ke WhatsApp klien.</small>
+            <small style="color:var(--text-muted);">Klik <b>PDF / QR</b> untuk cetak/PDF, <b>✅ Lunas</b> untuk ubah status tanpa kirim ulang ke klien, atau <b>Salin Link</b> untuk WhatsApp.</small>
           </div>
-          <input type="search" class="input" style="max-width:260px;height:36px;" placeholder="Cari no. nota atau klien..." value="${esc(_vamSearch)}" oninput="Views.filterVamNotas(this.value)"/>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-xs" onclick="Views.syncVamNotasFromServer(false)">🔄 Sinkronkan Server</button>
+            <input type="search" class="input" style="max-width:230px;height:36px;" placeholder="Cari no. nota atau klien..." value="${esc(_vamSearch)}" oninput="Views.filterVamNotas(this.value)"/>
+          </div>
         </div>
         ${filtered.length ? `
           <div class="table-wrap">
@@ -3925,6 +3933,7 @@ window.Views = window.Views || {};
                       <td><strong>Rp ${Math.round(tot).toLocaleString('id-ID')}</strong></td>
                       <td><span class="pill ${stCls}">${esc(n.status || 'Belum Lunas')}</span></td>
                       <td style="text-align:right;white-space:nowrap;">
+                        ${n.status !== 'Lunas' ? `<button type="button" class="btn btn-outline btn-xs" style="color:#059669;border-color:#6EE7B7;" onclick="Views.markVamNotaLunas('${esc(n.id)}')">✅ Lunas</button>` : ''}
                         <button type="button" class="btn btn-gold btn-xs" onclick="Views.previewVamNotaById('${esc(n.id)}')">🧾 PDF / QR</button>
                         <button type="button" class="btn btn-outline btn-xs" onclick="Views.copyVamNotaById('${esc(n.id)}')">🔗 Link</button>
                         <button type="button" class="btn btn-outline btn-xs" onclick="Views.editVamNota('${esc(n.id)}')">✏️ Edit</button>
@@ -3988,6 +3997,39 @@ window.Views = window.Views || {};
     _vamEditingId = id;
     App.rerenderActive();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  window.Views.syncVamNotasFromServer = async function (silent) {
+    try {
+      const gasUrl = (window.SIMHUMAS_CONFIG && window.SIMHUMAS_CONFIG.GAS_URL || '').trim();
+      if (!gasUrl) return;
+      const resp = await fetch(gasUrl + '?action=public.bootstrap&_t=' + Date.now(), { redirect: 'follow' });
+      const json = await resp.json();
+      const raw = json && json.data && json.data.settings && json.data.settings.VAM_NOTAS_JSON;
+      if (raw !== undefined && raw !== null) {
+        const arr = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw;
+        if (Array.isArray(arr)) {
+          saveVamNotas(arr);
+          App.rerenderActive();
+          if (!silent) App.toast('Daftar nota disinkronkan dari server (' + arr.length + ' nota).', 'ok');
+        }
+      }
+    } catch (e) {
+      if (!silent) App.toast('Gagal menyinkronkan dari server.', 'err');
+    }
+  };
+  window.Views.markVamNotaLunas = async function (id) {
+    const list = getVamNotas();
+    const idx = list.findIndex(x => x.id === id);
+    if (idx < 0) return;
+    list[idx] = Object.assign({}, list[idx], { status: 'Lunas', updated_at: new Date().toISOString() });
+    saveVamNotas(list);
+    App.rerenderActive();
+    App.toast('Status nota ' + list[idx].nomor + ' diubah menjadi LUNAS!', 'ok');
+    try {
+      await API.call('admin.savePublicSettings', { VAM_NOTAS_JSON: JSON.stringify(list) });
+    } catch (e) {
+      App.toast('Gagal menyimpan status ke server: ' + (e && e.message || ''), 'err');
+    }
   };
   window.Views.deleteVamNota = async function (id) {
     if (!confirm('Hapus nota ini dari riwayat?')) return;
