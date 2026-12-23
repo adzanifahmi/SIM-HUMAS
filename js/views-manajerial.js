@@ -3602,7 +3602,7 @@ window.Views = window.Views || {};
         <td><input type="number" min="1" step="any" class="input vam-it-qty" placeholder="1" value="${esc(qty)}" oninput="Views.recalcVamNota()" style="text-align:center;"/></td>
         <td>
           <select class="select vam-it-sat">
-            ${['Paket', 'Project', 'Hari', 'Jam', 'Unit', 'Orang', 'Konten'].map(s => `<option value="${s}" ${sat === s ? 'selected' : ''}>${s}</option>`).join('')}
+            ${['Paket', 'Project', 'Hari', 'Jam', 'Pax', 'Unit', 'Orang', 'Konten'].map(s => `<option value="${s}" ${sat === s ? 'selected' : ''}>${s}</option>`).join('')}
           </select>
         </td>
         <td><input type="number" min="0" step="1000" class="input vam-it-harga" placeholder="500000" value="${esc(harga)}" oninput="Views.recalcVamNota()" onfocus="if(this.value==='0')this.value='';"/></td>
@@ -3916,11 +3916,32 @@ window.Views = window.Views || {};
       prompt('Salin link nota:', url);
     }
   };
+  function makeCrispQrSvg(text, px) {
+    try {
+      if (typeof qrcode !== 'function') return '';
+      const qr = qrcode(0, 'L');
+      qr.addData(String(text));
+      qr.make();
+      const n = qr.getModuleCount();
+      const q = 4;
+      let d = '';
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (qr.isDark(r, c)) d += 'M' + (c + q) + ' ' + (r + q) + 'h1v1h-1z';
+        }
+      }
+      const size = n + q * 2;
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${px}" height="${px}" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#ffffff"/><path d="${d}" fill="#000000"/></svg>`;
+    } catch (e) {
+      return (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(text, px, '#000000') : '';
+    }
+  }
   window.Views.openVamNotaPrintable = function (nota) {
     const fullUrl = getVamNotaUrl(nota, false);
     const sigUrl = getVamNotaUrl(nota, true);
-    const fullQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(fullUrl, 72) : '';
-    const sigQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(sigUrl, 86) : '';
+    const fullQrSvg = makeCrispQrSvg(fullUrl, 82);
+    const sigQrSvg = makeCrispQrSvg(sigUrl, 112);
+    const logoUrl = (location.origin && location.origin !== 'null' ? location.origin + '/' : '') + 'assets/vam-logo.png';
 
     let subtotal = 0;
     const rowsHtml = (nota.items || []).map((it, idx) => {
@@ -3948,9 +3969,16 @@ window.Views = window.Views || {};
 
     const styles = `
       .vam-doc{font-family:'Segoe UI',system-ui,sans-serif;color:#0F172A;font-size:12.5px;line-height:1.45;}
-      .vam-head{background:linear-gradient(135deg,#091322 0%,#13294B 100%);color:#fff;padding:18px 22px;border-radius:10px 10px 0 0;border-bottom:4px solid #F59E0B;display:flex;justify-content:space-between;align-items:flex-start;gap:14px;}
-      .vam-brand{font-size:20px;font-weight:800;letter-spacing:.6px;margin:0;}
-      .vam-sub{font-size:11px;color:#CBD5E1;margin-top:3px;}
+      .vam-head{background:linear-gradient(135deg,#091322 0%,#13294B 100%);color:#fff;padding:18px 22px;border-radius:10px 10px 0 0;border-bottom:4px solid #F59E0B;display:flex;justify-content:space-between;align-items:center;gap:14px;}
+      .vam-brand-row{display:flex;align-items:center;gap:12px;}
+      .vam-logo-badge{background:#fff;padding:5px 9px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+      .vam-logo-badge img{height:34px;width:auto;display:block;}
+      .vam-brand{font-size:19px;font-weight:800;letter-spacing:.6px;margin:0;}
+      .vam-sub{font-size:10.5px;color:#CBD5E1;margin-top:3px;}
+      .vam-head-right{display:flex;align-items:center;gap:12px;}
+      .vam-corner-qr{background:#fff;padding:4px;border-radius:8px;text-align:center;flex-shrink:0;}
+      .vam-corner-qr svg{width:82px;height:82px;display:block;}
+      .vam-corner-lbl{font-size:7px;font-weight:700;color:#334155;margin-top:2px;}
       .vam-badge-wrap{text-align:right;}
       .vam-inv-lbl{font-size:10px;letter-spacing:1.6px;color:#FBBF24;font-weight:700;}
       .vam-inv-no{font-size:14px;font-weight:800;margin-top:2px;}
@@ -3968,20 +3996,29 @@ window.Views = window.Views || {};
       .vam-stot{display:flex;justify-content:space-between;font-size:14.5px;font-weight:800;color:#0B1628;border-top:1.5px solid #CBD5E1;margin-top:6px;padding-top:7px;}
       .vam-sig-row{display:flex;justify-content:space-between;align-items:flex-end;margin-top:22px;padding-top:14px;border-top:1px solid #E2E8F0;gap:16px;}
       .vam-sig-card{text-align:center;min-width:200px;}
-      .vam-sig-qr{width:94px;height:94px;margin:6px auto;padding:4px;border:1px solid #CBD5E1;border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;}
-      .vam-sig-qr svg{width:84px;height:84px;display:block;}
+      .vam-sig-qr{width:122px;height:122px;margin:6px auto;padding:4px;border:1px solid #CBD5E1;border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;}
+      .vam-sig-qr svg{width:112px;height:112px;display:block;}
     `;
     const bodyHtml = `
       <div class="vam-doc">
         <div class="vam-head">
-          <div>
-            <div class="vam-brand">VAM ENTERTAINMENT</div>
-            <div class="vam-sub">Creative Media • Event Production • Digital Agency</div>
+          <div class="vam-brand-row">
+            <div class="vam-logo-badge"><img src="${esc(logoUrl)}" alt="VAM Creative Agency"/></div>
+            <div>
+              <div class="vam-brand">VAM ENTERTAINMENT</div>
+              <div class="vam-sub">Creative Media • Event Production • Photobooth • Tour Wisata</div>
+            </div>
           </div>
-          <div class="vam-badge-wrap">
-            <div class="vam-inv-lbl">INVOICE / NOTA TAGIHAN</div>
-            <div class="vam-inv-no">${esc(nota.nomor)}</div>
-            <span class="vam-st">${esc(st)}</span>
+          <div class="vam-head-right">
+            <div class="vam-badge-wrap">
+              <div class="vam-inv-lbl">INVOICE / NOTA TAGIHAN</div>
+              <div class="vam-inv-no">${esc(nota.nomor)}</div>
+              <span class="vam-st">${esc(st)}</span>
+            </div>
+            <div class="vam-corner-qr">
+              ${fullQrSvg}
+              <div class="vam-corner-lbl">Scan Nota Digital</div>
+            </div>
           </div>
         </div>
         <div class="vam-body">
