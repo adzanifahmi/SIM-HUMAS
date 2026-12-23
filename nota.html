@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nota Tagihan Jasa — VAM Entertainment</title>
+  <style>
+    :root {
+      --vam-navy: #0B1628;
+      --vam-slate: #1E293B;
+      --vam-gold: #D97706;
+      --vam-gold-soft: #FEF3C7;
+      --vam-emerald: #059669;
+      --vam-emerald-soft: #D1FAE5;
+      --vam-rose: #E11D48;
+      --vam-rose-soft: #FFE4E6;
+      --vam-border: #E2E8F0;
+      --vam-muted: #64748B;
+      --vam-bg: #F1F5F9;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 14px 48px;
+      background: var(--vam-bg);
+      color: #0F172A;
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .toolbar {
+      max-width: 820px;
+      margin: 0 auto 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .toolbar-brand {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--vam-slate);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      border: 1px solid var(--vam-border);
+      background: #fff;
+      color: #0F172A;
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-primary {
+      background: var(--vam-navy);
+      color: #fff;
+      border-color: var(--vam-navy);
+    }
+    .btn-gold {
+      background: #F59E0B;
+      color: #0B1628;
+      border-color: #F59E0B;
+    }
+    .sig-verify-banner {
+      max-width: 820px;
+      margin: 0 auto 14px;
+      background: #ECFDF5;
+      border: 1px solid #6EE7B7;
+      color: #065F46;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 4px 12px rgba(5,150,105,0.08);
+    }
+    .sheet {
+      max-width: 820px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.10);
+      border: 1px solid #E2E8F0;
+    }
+    .inv-header {
+      background: linear-gradient(135deg, #091322 0%, #13294B 100%);
+      color: #fff;
+      padding: 26px 30px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      flex-wrap: wrap;
+      position: relative;
+    }
+    .inv-header::after {
+      content: '';
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #F59E0B, #FBBF24, #0EA5E9);
+    }
+    .brand-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      margin: 0;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: #CBD5E1;
+      margin-top: 4px;
+      letter-spacing: 0.3px;
+    }
+    .inv-meta-right {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+    }
+    .inv-badge-box {
+      text-align: right;
+    }
+    .inv-word {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.8px;
+      color: #FBBF24;
+      font-weight: 700;
+    }
+    .inv-num {
+      font-size: 16px;
+      font-weight: 800;
+      margin-top: 2px;
+      color: #fff;
+    }
+    .status-pill {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .st-lunas { background: var(--vam-emerald-soft); color: #065F46; }
+    .st-dp { background: var(--vam-gold-soft); color: #92400E; }
+    .st-belum { background: var(--vam-rose-soft); color: #9F1239; }
+    .corner-qr-card {
+      background: #fff;
+      padding: 6px;
+      border-radius: 10px;
+      text-align: center;
+      width: 78px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.22);
+    }
+    .corner-qr-card svg, .corner-qr-card canvas, .corner-qr-card img {
+      width: 66px !important;
+      height: 66px !important;
+      display: block;
+      margin: 0 auto;
+    }
+    .corner-qr-lbl {
+      font-size: 7.5px;
+      font-weight: 700;
+      color: #334155;
+      margin-top: 3px;
+      line-height: 1.15;
+    }
+    .inv-body { padding: 26px 30px 30px; }
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 18px;
+      margin-bottom: 22px;
+      padding-bottom: 18px;
+      border-bottom: 1px dashed var(--vam-border);
+    }
+    .info-lbl {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--vam-muted);
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+    .client-name { font-size: 16px; font-weight: 800; color: #0F172A; }
+    .client-sub { font-size: 12.5px; color: #475569; margin-top: 3px; line-height: 1.45; }
+    .meta-kv {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 5px 14px;
+      font-size: 12.5px;
+      justify-items: end;
+    }
+    .meta-kv .k { color: var(--vam-muted); }
+    .meta-kv .v { font-weight: 700; color: #0F172A; }
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table.items {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 20px;
+      font-size: 13px;
+    }
+    table.items th {
+      background: #F8FAFC;
+      color: #334155;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      padding: 10px 12px;
+      border-top: 1px solid var(--vam-border);
+      border-bottom: 1.5px solid #CBD5E1;
+      text-align: left;
+    }
+    table.items td {
+      padding: 11px 12px;
+      border-bottom: 1px solid #F1F5F9;
+      vertical-align: top;
+    }
+    .num { text-align: right; white-space: nowrap; }
+    .ctr { text-align: center; white-space: nowrap; }
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 24px;
+      align-items: start;
+      margin-top: 10px;
+    }
+    .pay-box {
+      background: #F8FAFC;
+      border: 1px solid var(--vam-border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    .summary-box {
+      background: #F8FAFC;
+      border: 1px solid var(--vam-border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .sum-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      padding: 4px 0;
+      color: #334155;
+    }
+    .sum-total {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1.5px solid #CBD5E1;
+      margin-top: 8px;
+      padding-top: 10px;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--vam-navy);
+    }
+    .sig-row {
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 1px solid var(--vam-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .legal-note {
+      max-width: 420px;
+      font-size: 11px;
+      color: var(--vam-muted);
+      line-height: 1.5;
+    }
+    .sig-card {
+      text-align: center;
+      min-width: 210px;
+    }
+    .sig-head { font-size: 12px; color: #334155; font-weight: 600; }
+    .sig-qr {
+      margin: 8px auto;
+      width: 92px;
+      height: 92px;
+      padding: 5px;
+      border: 1px solid #CBD5E1;
+      border-radius: 10px;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .sig-qr svg, .sig-qr canvas, .sig-qr img {
+      width: 80px !important;
+      height: 80px !important;
+      display: block;
+    }
+    .sig-caption {
+      font-size: 10px;
+      color: var(--vam-emerald);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .sig-name {
+      font-size: 14px;
+      font-weight: 800;
+      color: #0F172A;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .sig-role { font-size: 11.5px; color: var(--vam-muted); margin-top: 2px; }
+    .empty-box {
+      max-width: 520px;
+      margin: 60px auto;
+      background: #fff;
+      border-radius: 16px;
+      padding: 32px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+    }
+    @media (max-width: 640px) {
+      .inv-header { padding: 20px 18px; }
+      .inv-body { padding: 20px 18px; }
+      .info-grid, .bottom-grid { grid-template-columns: 1fr; }
+      .meta-kv { justify-items: start; }
+      .inv-meta-right { width: 100%; justify-content: space-between; }
+      .inv-badge-box { text-align: left; }
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .toolbar, .sig-verify-banner { display: none !important; }
+      .sheet { box-shadow: none; border: none; border-radius: 0; max-width: 100%; }
+      .inv-header, .status-pill, .pay-box, .summary-box, table.items th {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="appRoot"></div>
+  <script src="js/vendor/qrcode.min.js"></script>
+  <script>
+    (function () {
+      function esc(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function rp(n) {
+        return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+      }
+      function decodePayload(b64u) {
+        const b64 = String(b64u || '').replace(/-/g, '+').replace(/_/g, '/');
+        const pad = b64 + '==='.slice((b64.length + 3) % 4);
+        const bin = atob(pad);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return JSON.parse(new TextDecoder().decode(bytes));
+      }
+      function renderQrInto(el, text, size) {
+        if (!el || typeof QRCode === 'undefined') return;
+        el.innerHTML = '';
+        try {
+          new QRCode(el, {
+            text: text,
+            width: size,
+            height: size,
+            colorDark: '#0B1628',
+            colorLight: '#FFFFFF',
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        } catch (e) {}
+      }
+
+      const params = new URLSearchParams(location.search);
+      const raw = params.get('d');
+      const isSigScan = params.get('sig') === '1';
+      const root = document.getElementById('appRoot');
+
+      if (!raw) {
+        root.innerHTML = '<div class="empty-box"><h2 style="margin:0 0 8px;">VAM Entertainment — Nota Digital</h2><p style="color:#64748B;font-size:14px;margin:0;">Pindai QR Code pada dokumen nota resmi untuk menampilkan rincian tagihan dan verifikasi tanda tangan elektronik.</p></div>';
+        return;
+      }
+
+      let d;
+      try {
+        d = decodePayload(raw);
+      } catch (e) {
+        root.innerHTML = '<div class="empty-box"><h2 style="margin:0 0 8px;color:#E11D48;">Data Nota Tidak Valid</h2><p style="color:#64748B;font-size:14px;margin:0;">Tautan QR nota rusak atau tidak lengkap. Silakan minta ulang tautan resmi dari VAM Entertainment.</p></div>';
+        return;
+      }
+
+      const items = Array.isArray(d.it) ? d.it : [];
+      let subtotal = 0;
+      const rowsHtml = items.map(function (it, idx) {
+        const desc = it[0] || '-';
+        const qty = Number(it[1]) || 0;
+        const sat = it[2] || 'Paket';
+        const harga = Number(it[3]) || 0;
+        const lineTotal = qty * harga;
+        subtotal += lineTotal;
+        return `
+          <tr>
+            <td class="ctr">${idx + 1}</td>
+            <td><strong>${esc(desc)}</strong></td>
+            <td class="ctr">${qty} ${esc(sat)}</td>
+            <td class="num">${rp(harga)}</td>
+            <td class="num"><strong>${rp(lineTotal)}</strong></td>
+          </tr>`;
+      }).join('');
+
+      const diskon = Number(d.dis) || 0;
+      const pajak = Number(d.pjk) || 0;
+      const dp = Number(d.dp) || 0;
+      const grandTotal = Math.max(0, subtotal - diskon + pajak);
+      const sisa = Math.max(0, grandTotal - dp);
+
+      const stRaw = String(d.st || 'Belum Lunas');
+      const stCls = stRaw === 'Lunas' ? 'st-lunas' : (stRaw.indexOf('DP') > -1 ? 'st-dp' : 'st-belum');
+      const sigName = d.sig || 'Fahmi Adzani';
+      const sigRole = d.jbt || 'Founder & Creative Director — VAM Entertainment';
+
+      document.title = 'Nota ' + (d.n || '') + ' — VAM Entertainment';
+
+      const baseUrl = location.origin + location.pathname + '?d=' + encodeURIComponent(raw);
+      const sigUrl = baseUrl + '&sig=1';
+
+      root.innerHTML = `
+        <div class="toolbar">
+          <div class="toolbar-brand">🧾 Nota Digital Resmi • VAM Entertainment</div>
+          <div class="toolbar-actions">
+            <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
+          </div>
+        </div>
+
+        ${isSigScan ? `
+        <div class="sig-verify-banner">
+          <span style="font-size:20px;">✅</span>
+          <div>
+            <strong>Tanda Tangan Elektronik Terverifikasi</strong><br/>
+            <span>Dokumen nota <b>${esc(d.n || '-')}</b> disahkan secara digital oleh <b>${esc(sigName)}</b> (${esc(sigRole)}).</span>
+          </div>
+        </div>` : ''}
+
+        <div class="sheet">
+          <div class="inv-header">
+            <div>
+              <h1 class="brand-title">VAM ENTERTAINMENT</h1>
+              <div class="brand-sub">Creative Media • Event Production • Digital Agency</div>
+            </div>
+            <div class="inv-meta-right">
+              <div class="inv-badge-box">
+                <div class="inv-word">INVOICE / NOTA TAGIHAN</div>
+                <div class="inv-num">${esc(d.n || '-')}</div>
+                <span class="status-pill ${stCls}">${esc(stRaw)}</span>
+              </div>
+              <div class="corner-qr-card" title="Pindai untuk membuka nota digital">
+                <div id="qrCornerBox"></div>
+                <div class="corner-qr-lbl">Scan Nota Digital</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="inv-body">
+            <div class="info-grid">
+              <div>
+                <div class="info-lbl">Ditagihkan Kepada</div>
+                <div class="client-name">${esc(d.k || '-')}</div>
+                <div class="client-sub">
+                  ${d.hp ? ('Telp/WA: ' + esc(d.hp) + '<br/>') : ''}
+                  ${d.al ? esc(d.al) : ''}
+                </div>
+              </div>
+              <div class="meta-kv">
+                <span class="k">Tanggal Terbit</span><span class="v">${esc(d.t || '-')}</span>
+                <span class="k">Jatuh Tempo</span><span class="v">${esc(d.jt || '-')}</span>
+                <span class="k">Mata Uang</span><span class="v">IDR (Rupiah)</span>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="items">
+                <thead>
+                  <tr>
+                    <th class="ctr" style="width:42px;">No</th>
+                    <th>Deskripsi Jasa / Layanan</th>
+                    <th class="ctr" style="width:110px;">Qty</th>
+                    <th class="num" style="width:135px;">Harga Satuan</th>
+                    <th class="num" style="width:145px;">Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml || '<tr><td colspan="5" class="ctr" style="color:#64748B;">Belum ada item</td></tr>'}</tbody>
+              </table>
+            </div>
+
+            <div class="bottom-grid">
+              <div class="pay-box">
+                <div class="info-lbl">Informasi Pembayaran &amp; Catatan</div>
+                ${d.bank ? (`<div><strong>Transfer ke:</strong> ${esc(d.bank)}</div>`) : ''}
+                ${d.rek ? (`<div><strong>No. Rekening:</strong> ${esc(d.rek)}${d.an ? (' a.n. <b>' + esc(d.an) + '</b>') : ''}</div>`) : ''}
+                ${d.cat ? (`<div style="margin-top:8px;color:#475569;">${esc(d.cat)}</div>`) : '<div style="margin-top:6px;color:#64748B;">Terima kasih atas kepercayaan Anda bekerja sama dengan VAM Entertainment.</div>'}
+              </div>
+              <div class="summary-box">
+                <div class="sum-row"><span>Subtotal Layanan</span><strong>${rp(subtotal)}</strong></div>
+                ${diskon ? `<div class="sum-row"><span>Diskon</span><strong style="color:#059669;">- ${rp(diskon)}</strong></div>` : ''}
+                ${pajak ? `<div class="sum-row"><span>Biaya Lain / Pajak</span><strong>${rp(pajak)}</strong></div>` : ''}
+                <div class="sum-total"><span>Total Tagihan</span><span>${rp(grandTotal)}</span></div>
+                ${dp ? `<div class="sum-row" style="margin-top:6px;"><span>DP / Sudah Dibayar</span><strong>- ${rp(dp)}</strong></div>
+                <div class="sum-row" style="font-weight:800;color:#B45309;"><span>Sisa Tagihan</span><span>${rp(sisa)}</span></div>` : ''}
+              </div>
+            </div>
+
+            <div class="sig-row">
+              <div class="legal-note">
+                <strong>Catatan Keaslian Dokumen:</strong><br/>
+                Nota tagihan ini diterbitkan secara resmi dan disahkan menggunakan tanda tangan elektronik QR oleh <strong>VAM Entertainment</strong>. Pindai QR di samping atau di pojok kanan atas untuk memverifikasi keaslian nota.
+              </div>
+              <div class="sig-card">
+                <div class="sig-head">Hormat Kami, VAM Entertainment</div>
+                <div class="sig-qr" id="qrSigBox"></div>
+                <div class="sig-caption">✓ Ditandatangani secara elektronik oleh</div>
+                <div class="sig-name">${esc(sigName)}</div>
+                <div class="sig-role">${esc(sigRole)}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      renderQrInto(document.getElementById('qrCornerBox'), baseUrl, 66);
+      renderQrInto(document.getElementById('qrSigBox'), sigUrl, 80);
+    })();
+  </script>
+</body>
+</html>

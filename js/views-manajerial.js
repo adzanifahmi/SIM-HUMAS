@@ -2719,6 +2719,7 @@ window.Views = window.Views || {};
           <button type="button" class="tab-btn ${_adminTab === 'migrasi' ? 'active' : ''}" onclick="Views.setAdminTab('migrasi')">${icon('database')} Migrasi Database</button>
           <button type="button" class="tab-btn ${_adminTab === 'logs' ? 'active' : ''}" onclick="Views.setAdminTab('logs')">${icon('shield-check')} Log Aktivitas &amp; Performa</button>
           <button type="button" class="tab-btn ${_adminTab === 'aset_master' ? 'active' : ''}" onclick="Views.setAdminTab('aset_master')">🏷️ Master Kode Aset &amp; Ruang</button>
+          ${(Store.role === 'Super Admin' || !!(Store.user && Store.user.darurat)) ? `<button type="button" class="tab-btn ${_adminTab === 'vam_nota' ? 'active' : ''}" onclick="Views.setAdminTab('vam_nota')">🧾 Nota VAM Entertainment</button>` : ''}
         </div>
 
         ${_adminTab === 'users' ? (() => {
@@ -2999,6 +3000,8 @@ window.Views = window.Views || {};
               </div>
             </div>
             `;
+          })() : (() => {
+            return renderVamNotaAdminTab();
           })()}
       </div>
     `;
@@ -3514,5 +3517,564 @@ window.Views = window.Views || {};
   window.Views.setUserPage = function (p) {
     _usrF.page = Math.max(1, Number(p) || 1);
     if (!updateUsrDirectoryPartial()) App.rerenderActive();
+  };
+
+  // ============================================================================
+  // NOTA TAGIHAN JASA VAM ENTERTAINMENT (KHUSUS ADMIN DARURAT)
+  // ============================================================================
+  const VAM_NOTA_STORE_KEY = 'simhumas:vam_notas_v1';
+  const VAM_PROFILE_STORE_KEY = 'simhumas:vam_nota_profile_v1';
+  let _vamEditingId = '';
+  let _vamSearch = '';
+
+  function getVamNotas() {
+    try { return JSON.parse(localStorage.getItem(VAM_NOTA_STORE_KEY) || '[]') || []; } catch (e) { return []; }
+  }
+  function saveVamNotas(arr) {
+    try { localStorage.setItem(VAM_NOTA_STORE_KEY, JSON.stringify(arr || [])); } catch (e) {}
+  }
+  function getVamProfile() {
+    try {
+      return Object.assign({
+        bank: '',
+        rek: '',
+        an: 'Fahmi Adzani',
+        sig: 'Fahmi Adzani',
+        jbt: 'Founder & Creative Director — VAM Entertainment'
+      }, JSON.parse(localStorage.getItem(VAM_PROFILE_STORE_KEY) || '{}') || {});
+    } catch (e) {
+      return { bank: '', rek: '', an: 'Fahmi Adzani', sig: 'Fahmi Adzani', jbt: 'Founder & Creative Director — VAM Entertainment' };
+    }
+  }
+  function saveVamProfile(prof) {
+    try { localStorage.setItem(VAM_PROFILE_STORE_KEY, JSON.stringify(prof || {})); } catch (e) {}
+  }
+  function nextVamInvoiceNo() {
+    const now = new Date();
+    const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+    const rom = romans[now.getMonth()] || 'XII';
+    const yr = now.getFullYear();
+    const list = getVamNotas();
+    const num = String(list.length + 1).padStart(3, '0');
+    return 'INV/VAM/' + rom + '/' + yr + '/' + num;
+  }
+  function encodeVamNotaPayload(nota) {
+    const compact = {
+      n: nota.nomor || '',
+      t: nota.tanggal || '',
+      jt: nota.jatuh_tempo || '',
+      k: nota.klien || '',
+      hp: nota.hp || '',
+      al: nota.alamat || '',
+      it: (nota.items || []).map(x => [x.desc || '', Number(x.qty) || 0, x.sat || 'Paket', Number(x.harga) || 0]),
+      dis: Number(nota.diskon) || 0,
+      pjk: Number(nota.pajak) || 0,
+      dp: Number(nota.dp) || 0,
+      cat: nota.catatan || '',
+      st: nota.status || 'Belum Lunas',
+      sig: nota.sig || 'Fahmi Adzani',
+      jbt: nota.jbt || 'Founder & Creative Director — VAM Entertainment',
+      bank: nota.bank || '',
+      rek: nota.rek || '',
+      an: nota.an || ''
+    };
+    const bytes = new TextEncoder().encode(JSON.stringify(compact));
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function getVamNotaUrl(nota, isSig) {
+    const base = (location.origin && location.origin !== 'null')
+      ? (location.origin + '/nota.html')
+      : 'https://simhumas.vercel.app/nota.html';
+    const enc = encodeVamNotaPayload(nota);
+    return base + '?d=' + encodeURIComponent(enc) + (isSig ? '&sig=1' : '');
+  }
+  function renderVamItemRowHtml(it, idx) {
+    const desc = it && it.desc ? it.desc : '';
+    const qty = it && it.qty !== undefined && it.qty !== '' ? it.qty : 1;
+    const sat = it && it.sat ? it.sat : 'Paket';
+    const harga = it && it.harga ? it.harga : '';
+    const sub = (Number(qty) || 0) * (Number(harga) || 0);
+    return `
+      <tr class="vam-item-row">
+        <td><input class="input vam-it-desc" placeholder="Contoh: Video Dokumentasi &amp; Editing" value="${esc(desc)}" required/></td>
+        <td><input type="number" min="1" step="any" class="input vam-it-qty" placeholder="1" value="${esc(qty)}" oninput="Views.recalcVamNota()" style="text-align:center;"/></td>
+        <td>
+          <select class="select vam-it-sat">
+            ${['Paket', 'Project', 'Hari', 'Jam', 'Unit', 'Orang', 'Konten'].map(s => `<option value="${s}" ${sat === s ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+        </td>
+        <td><input type="number" min="0" step="1000" class="input vam-it-harga" placeholder="500000" value="${esc(harga)}" oninput="Views.recalcVamNota()" onfocus="if(this.value==='0')this.value='';"/></td>
+        <td style="text-align:right;font-weight:700;white-space:nowrap;" class="vam-it-sub">Rp ${Math.round(sub).toLocaleString('id-ID')}</td>
+        <td style="text-align:center;"><button type="button" class="adm-btn-danger" style="padding:4px 8px;" onclick="Views.removeVamItemRow(this)">×</button></td>
+      </tr>`;
+  }
+  function readVamNotaFromForm() {
+    const rows = Array.from(document.querySelectorAll('#vamItemsBody .vam-item-row'));
+    const items = rows.map(tr => ({
+      desc: (tr.querySelector('.vam-it-desc')?.value || '').trim(),
+      qty: Number(tr.querySelector('.vam-it-qty')?.value) || 0,
+      sat: tr.querySelector('.vam-it-sat')?.value || 'Paket',
+      harga: Number(tr.querySelector('.vam-it-harga')?.value) || 0
+    })).filter(x => x.desc || x.harga > 0);
+    return {
+      id: _vamEditingId || ('vam_' + Date.now().toString(36)),
+      nomor: (document.getElementById('vamNomor')?.value || '').trim() || nextVamInvoiceNo(),
+      tanggal: document.getElementById('vamTgl')?.value || new Date().toISOString().slice(0, 10),
+      jatuh_tempo: document.getElementById('vamJt')?.value || '',
+      status: document.getElementById('vamStatus')?.value || 'Belum Lunas',
+      klien: (document.getElementById('vamKlien')?.value || '').trim(),
+      hp: (document.getElementById('vamHp')?.value || '').trim(),
+      alamat: (document.getElementById('vamAlamat')?.value || '').trim(),
+      items: items,
+      diskon: Number(document.getElementById('vamDiskon')?.value) || 0,
+      pajak: Number(document.getElementById('vamPajak')?.value) || 0,
+      dp: Number(document.getElementById('vamDp')?.value) || 0,
+      bank: (document.getElementById('vamBank')?.value || '').trim(),
+      rek: (document.getElementById('vamRek')?.value || '').trim(),
+      an: (document.getElementById('vamAn')?.value || '').trim(),
+      catatan: (document.getElementById('vamCatatan')?.value || '').trim(),
+      sig: (document.getElementById('vamSig')?.value || '').trim() || 'Fahmi Adzani',
+      jbt: (document.getElementById('vamJbt')?.value || '').trim() || 'Founder & Creative Director — VAM Entertainment',
+      updated_at: new Date().toISOString()
+    };
+  }
+  function renderVamNotaAdminTab() {
+    const list = getVamNotas();
+    const editing = _vamEditingId ? list.find(x => x.id === _vamEditingId) : null;
+    const prof = getVamProfile();
+    const today = new Date().toISOString().slice(0, 10);
+    const d = editing || {
+      nomor: nextVamInvoiceNo(),
+      tanggal: today,
+      jatuh_tempo: '',
+      status: 'Belum Lunas',
+      klien: '',
+      hp: '',
+      alamat: '',
+      items: [{ desc: '', qty: 1, sat: 'Paket', harga: '' }],
+      diskon: '',
+      pajak: '',
+      dp: '',
+      bank: prof.bank,
+      rek: prof.rek,
+      an: prof.an,
+      catatan: '',
+      sig: prof.sig || 'Fahmi Adzani',
+      jbt: prof.jbt || 'Founder & Creative Director — VAM Entertainment'
+    };
+    const filtered = list.filter(x => {
+      if (!_vamSearch) return true;
+      const q = _vamSearch.toLowerCase();
+      return String(x.nomor || '').toLowerCase().includes(q) || String(x.klien || '').toLowerCase().includes(q);
+    }).slice().reverse();
+
+    let initSub = 0;
+    (d.items || []).forEach(it => { initSub += (Number(it.qty) || 0) * (Number(it.harga) || 0); });
+    const initGrand = Math.max(0, initSub - (Number(d.diskon) || 0) + (Number(d.pajak) || 0));
+    const initSisa = Math.max(0, initGrand - (Number(d.dp) || 0));
+
+    return `
+      <div class="card mb-20" style="border-left:4px solid var(--gold);">
+        <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
+          <div>
+            <div class="page-eyebrow" style="margin-bottom:2px;">VAM ENTERTAINMENT • AGENCY INVOICE BUILDER</div>
+            <h2 class="sec-title">${editing ? ('Edit Nota: ' + esc(d.nomor)) : 'Buat Nota Tagihan Jasa Baru'}</h2>
+            <small style="color:var(--text-muted);">Nota dilengkapi QR Code pojok (pindai langsung buka nota digital) &amp; QR Tanda Tangan Elektronik atas nama <b>Fahmi Adzani</b>.</small>
+          </div>
+          ${editing ? `<button type="button" class="btn btn-outline btn-sm" onclick="Views.resetVamNotaForm()">+ Buat Nota Baru</button>` : ''}
+        </div>
+
+        <form id="frmVamNota" onsubmit="Views.submitVamNota(event)">
+          <div class="grid grid-4" style="gap:12px;margin-bottom:14px;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Nomor Nota / Invoice</label>
+              <input class="input" id="vamNomor" value="${esc(d.nomor)}" required/>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Tanggal Terbit</label>
+              <input type="date" class="input" id="vamTgl" value="${esc(d.tanggal)}" required/>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Jatuh Tempo (Opsional)</label>
+              <input type="date" class="input" id="vamJt" value="${esc(d.jatuh_tempo || '')}"/>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Status Pembayaran</label>
+              <select class="select" id="vamStatus">
+                ${['Belum Lunas', 'DP (Uang Muka)', 'Lunas'].map(s => `<option value="${s}" ${d.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-3" style="gap:12px;margin-bottom:16px;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Kepada (Nama Klien / Instansi)</label>
+              <input class="input" id="vamKlien" placeholder="Contoh: PT Nusantara / Panitia Event..." value="${esc(d.klien)}" required/>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">No. WA / Telepon Klien</label>
+              <input class="input" id="vamHp" placeholder="08xxxxxxxxxx" value="${esc(d.hp || '')}"/>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Alamat / Event / Keterangan Singkat</label>
+              <input class="input" id="vamAlamat" placeholder="Malang / Acara Wisuda..." value="${esc(d.alamat || '')}"/>
+            </div>
+          </div>
+
+          <div style="margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+              <label class="form-label" style="margin:0;">Rincian Item Jasa / Pekerjaan</label>
+              <button type="button" class="btn btn-outline btn-xs" onclick="Views.addVamItemRow()">+ Tambah Item Jasa</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>DESKRIPSI JASA / LAYANAN</th>
+                    <th style="width:90px;text-align:center;">QTY</th>
+                    <th style="width:120px;">SATUAN</th>
+                    <th style="width:155px;">HARGA SATUAN (RP)</th>
+                    <th style="width:140px;text-align:right;">SUBTOTAL</th>
+                    <th style="width:48px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="vamItemsBody">
+                  ${(d.items && d.items.length ? d.items : [{ desc: '', qty: 1, sat: 'Paket', harga: '' }]).map((it, idx) => renderVamItemRowHtml(it, idx)).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="grid grid-2" style="gap:16px;margin-bottom:16px;">
+            <div style="background:var(--bg-subtle);padding:14px;border-radius:12px;border:1px solid var(--border-light);">
+              <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:10px;">💳 Rekening Pembayaran &amp; Tanda Tangan QR</div>
+              <div class="grid grid-3" style="gap:8px;margin-bottom:8px;">
+                <input class="input" id="vamBank" placeholder="Bank (BCA/BRI/BSI)" value="${esc(d.bank || '')}"/>
+                <input class="input" id="vamRek" placeholder="No. Rekening" value="${esc(d.rek || '')}"/>
+                <input class="input" id="vamAn" placeholder="Atas Nama" value="${esc(d.an || '')}"/>
+              </div>
+              <div class="grid grid-2" style="gap:8px;margin-bottom:8px;">
+                <input class="input" id="vamSig" placeholder="Nama Penandatangan" value="${esc(d.sig || 'Fahmi Adzani')}" required/>
+                <input class="input" id="vamJbt" placeholder="Jabatan" value="${esc(d.jbt || 'Founder & Creative Director — VAM Entertainment')}"/>
+              </div>
+              <textarea class="textarea" id="vamCatatan" rows="2" placeholder="Catatan tambahan (opsional, misal: Pembayaran maksimal H+3 setelah acara...)">${esc(d.catatan || '')}</textarea>
+            </div>
+
+            <div style="background:var(--bg-subtle);padding:14px;border-radius:12px;border:1px solid var(--border-light);">
+              <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:10px;">🧮 Ringkasan Tagihan</div>
+              <div class="grid grid-3" style="gap:8px;margin-bottom:12px;">
+                <div>
+                  <label class="form-label" style="font-size:11px;">Diskon (Rp)</label>
+                  <input type="number" min="0" step="1000" class="input" id="vamDiskon" placeholder="0" value="${esc(d.diskon || '')}" oninput="Views.recalcVamNota()" onfocus="if(this.value==='0')this.value='';"/>
+                </div>
+                <div>
+                  <label class="form-label" style="font-size:11px;">Biaya Lain / Pajak</label>
+                  <input type="number" min="0" step="1000" class="input" id="vamPajak" placeholder="0" value="${esc(d.pajak || '')}" oninput="Views.recalcVamNota()" onfocus="if(this.value==='0')this.value='';"/>
+                </div>
+                <div>
+                  <label class="form-label" style="font-size:11px;">DP / Sudah Dibayar</label>
+                  <input type="number" min="0" step="1000" class="input" id="vamDp" placeholder="0" value="${esc(d.dp || '')}" oninput="Views.recalcVamNota()" onfocus="if(this.value==='0')this.value='';"/>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>Subtotal Item:</span><strong id="vamSumSub">Rp ${Math.round(initSub).toLocaleString('id-ID')}</strong></div>
+              <div style="display:flex;justify-content:space-between;font-size:16px;font-weight:800;color:var(--navy);margin-bottom:4px;"><span>Total Tagihan:</span><span id="vamSumGrand">Rp ${Math.round(initGrand).toLocaleString('id-ID')}</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--gold);"><span>Sisa Tagihan:</span><span id="vamSumSisa">Rp ${Math.round(initSisa).toLocaleString('id-ID')}</span></div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="Views.copyVamCurrentLink()">🔗 Salin Link Nota Digital</button>
+            <button type="submit" class="btn btn-gold btn-sm">🧾 Simpan &amp; Terbitkan Nota (PDF + QR)</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
+          <div>
+            <h2 class="sec-title">Riwayat Nota VAM Entertainment (${list.length})</h2>
+            <small style="color:var(--text-muted);">Klik <b>PDF / QR</b> untuk cetak atau unduh PDF, atau <b>Salin Link</b> untuk kirim nota digital ke WhatsApp klien.</small>
+          </div>
+          <input type="search" class="input" style="max-width:260px;height:36px;" placeholder="Cari no. nota atau klien..." value="${esc(_vamSearch)}" oninput="Views.filterVamNotas(this.value)"/>
+        </div>
+        ${filtered.length ? `
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>NO. NOTA &amp; TANGGAL</th>
+                  <th>KLIEN</th>
+                  <th>TOTAL TAGIHAN</th>
+                  <th>STATUS</th>
+                  <th style="text-align:right;">AKSI</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered.map(n => {
+                  let sub = 0;
+                  (n.items || []).forEach(it => { sub += (Number(it.qty) || 0) * (Number(it.harga) || 0); });
+                  const tot = Math.max(0, sub - (Number(n.diskon) || 0) + (Number(n.pajak) || 0));
+                  const stCls = n.status === 'Lunas' ? 'pill-green' : (String(n.status || '').indexOf('DP') > -1 ? 'pill-gold' : 'pill-rose');
+                  return `
+                    <tr>
+                      <td><strong>${esc(n.nomor)}</strong><div style="font-size:11.5px;color:var(--text-muted);">${esc(n.tanggal)}</div></td>
+                      <td><strong>${esc(n.klien)}</strong>${n.hp ? `<div style="font-size:11.5px;color:var(--text-muted);">${esc(n.hp)}</div>` : ''}</td>
+                      <td><strong>Rp ${Math.round(tot).toLocaleString('id-ID')}</strong></td>
+                      <td><span class="pill ${stCls}">${esc(n.status || 'Belum Lunas')}</span></td>
+                      <td style="text-align:right;white-space:nowrap;">
+                        <button type="button" class="btn btn-gold btn-xs" onclick="Views.previewVamNotaById('${esc(n.id)}')">🧾 PDF / QR</button>
+                        <button type="button" class="btn btn-outline btn-xs" onclick="Views.copyVamNotaById('${esc(n.id)}')">🔗 Link</button>
+                        <button type="button" class="btn btn-outline btn-xs" onclick="Views.editVamNota('${esc(n.id)}')">✏️ Edit</button>
+                        <button type="button" class="adm-btn-danger" onclick="Views.deleteVamNota('${esc(n.id)}')">Hapus</button>
+                      </td>
+                    </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : `<div style="text-align:center;padding:24px;color:var(--text-muted);">Belum ada nota VAM Entertainment tersimpan.</div>`}
+      </div>
+    `;
+  }
+
+  window.Views.addVamItemRow = function () {
+    const tbody = document.getElementById('vamItemsBody');
+    if (!tbody) return;
+    tbody.insertAdjacentHTML('beforeend', renderVamItemRowHtml({ desc: '', qty: 1, sat: 'Paket', harga: '' }, tbody.children.length));
+  };
+  window.Views.removeVamItemRow = function (btn) {
+    const tbody = document.getElementById('vamItemsBody');
+    const tr = btn && btn.closest('tr');
+    if (!tbody || !tr) return;
+    if (tbody.children.length <= 1) return App.toast('Minimal 1 baris item jasa.', 'warn');
+    tr.remove();
+    Views.recalcVamNota();
+  };
+  window.Views.recalcVamNota = function () {
+    const rows = Array.from(document.querySelectorAll('#vamItemsBody .vam-item-row'));
+    let sub = 0;
+    rows.forEach(tr => {
+      const q = Number(tr.querySelector('.vam-it-qty')?.value) || 0;
+      const h = Number(tr.querySelector('.vam-it-harga')?.value) || 0;
+      const line = q * h;
+      sub += line;
+      const subEl = tr.querySelector('.vam-it-sub');
+      if (subEl) subEl.textContent = 'Rp ' + Math.round(line).toLocaleString('id-ID');
+    });
+    const dis = Number(document.getElementById('vamDiskon')?.value) || 0;
+    const pjk = Number(document.getElementById('vamPajak')?.value) || 0;
+    const dp = Number(document.getElementById('vamDp')?.value) || 0;
+    const grand = Math.max(0, sub - dis + pjk);
+    const sisa = Math.max(0, grand - dp);
+    const eSub = document.getElementById('vamSumSub');
+    const eGrand = document.getElementById('vamSumGrand');
+    const eSisa = document.getElementById('vamSumSisa');
+    if (eSub) eSub.textContent = 'Rp ' + Math.round(sub).toLocaleString('id-ID');
+    if (eGrand) eGrand.textContent = 'Rp ' + Math.round(grand).toLocaleString('id-ID');
+    if (eSisa) eSisa.textContent = 'Rp ' + Math.round(sisa).toLocaleString('id-ID');
+  };
+  window.Views.resetVamNotaForm = function () {
+    _vamEditingId = '';
+    App.rerenderActive();
+  };
+  window.Views.filterVamNotas = function (q) {
+    _vamSearch = String(q || '').trim();
+    App.rerenderActive();
+  };
+  window.Views.editVamNota = function (id) {
+    _vamEditingId = id;
+    App.rerenderActive();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  window.Views.deleteVamNota = function (id) {
+    if (!confirm('Hapus nota ini dari riwayat?')) return;
+    const list = getVamNotas().filter(x => x.id !== id);
+    saveVamNotas(list);
+    if (_vamEditingId === id) _vamEditingId = '';
+    App.rerenderActive();
+    App.toast('Nota dihapus.', 'ok');
+  };
+  window.Views.copyVamCurrentLink = function () {
+    const nota = readVamNotaFromForm();
+    if (!nota.klien || !nota.items.length) return App.toast('Isi nama klien dan minimal 1 item jasa terlebih dahulu.', 'warn');
+    const url = getVamNotaUrl(nota, false);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(() => App.toast('Link Nota Digital disalin!', 'ok')).catch(() => prompt('Salin link nota:', url));
+    } else {
+      prompt('Salin link nota:', url);
+    }
+  };
+  window.Views.copyVamNotaById = function (id) {
+    const nota = getVamNotas().find(x => x.id === id);
+    if (!nota) return;
+    const url = getVamNotaUrl(nota, false);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(() => App.toast('Link Nota Digital disalin!', 'ok')).catch(() => prompt('Salin link nota:', url));
+    } else {
+      prompt('Salin link nota:', url);
+    }
+  };
+  window.Views.openVamNotaPrintable = function (nota) {
+    const fullUrl = getVamNotaUrl(nota, false);
+    const sigUrl = getVamNotaUrl(nota, true);
+    const fullQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(fullUrl, 72) : '';
+    const sigQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(sigUrl, 86) : '';
+
+    let subtotal = 0;
+    const rowsHtml = (nota.items || []).map((it, idx) => {
+      const q = Number(it.qty) || 0;
+      const h = Number(it.harga) || 0;
+      const line = q * h;
+      subtotal += line;
+      return `
+        <tr>
+          <td style="text-align:center;">${idx + 1}</td>
+          <td><strong>${esc(it.desc)}</strong></td>
+          <td style="text-align:center;white-space:nowrap;">${q} ${esc(it.sat || 'Paket')}</td>
+          <td style="text-align:right;white-space:nowrap;">Rp ${Math.round(h).toLocaleString('id-ID')}</td>
+          <td style="text-align:right;white-space:nowrap;"><strong>Rp ${Math.round(line).toLocaleString('id-ID')}</strong></td>
+        </tr>`;
+    }).join('');
+    const dis = Number(nota.diskon) || 0;
+    const pjk = Number(nota.pajak) || 0;
+    const dp = Number(nota.dp) || 0;
+    const grand = Math.max(0, subtotal - dis + pjk);
+    const sisa = Math.max(0, grand - dp);
+    const st = nota.status || 'Belum Lunas';
+    const stBg = st === 'Lunas' ? '#D1FAE5' : (st.indexOf('DP') > -1 ? '#FEF3C7' : '#FFE4E6');
+    const stCol = st === 'Lunas' ? '#065F46' : (st.indexOf('DP') > -1 ? '#92400E' : '#9F1239');
+
+    const styles = `
+      .vam-doc{font-family:'Segoe UI',system-ui,sans-serif;color:#0F172A;font-size:12.5px;line-height:1.45;}
+      .vam-head{background:linear-gradient(135deg,#091322 0%,#13294B 100%);color:#fff;padding:18px 22px;border-radius:10px 10px 0 0;border-bottom:4px solid #F59E0B;display:flex;justify-content:space-between;align-items:flex-start;gap:14px;}
+      .vam-brand{font-size:20px;font-weight:800;letter-spacing:.6px;margin:0;}
+      .vam-sub{font-size:11px;color:#CBD5E1;margin-top:3px;}
+      .vam-badge-wrap{text-align:right;}
+      .vam-inv-lbl{font-size:10px;letter-spacing:1.6px;color:#FBBF24;font-weight:700;}
+      .vam-inv-no{font-size:14px;font-weight:800;margin-top:2px;}
+      .vam-st{display:inline-block;margin-top:5px;padding:3px 9px;border-radius:999px;font-size:10px;font-weight:800;text-transform:uppercase;background:${stBg};color:${stCol};}
+      .vam-body{border:1px solid #E2E8F0;border-top:none;border-radius:0 0 10px 10px;padding:18px 22px;background:#fff;}
+      .vam-info{display:flex;justify-content:space-between;gap:16px;padding-bottom:14px;margin-bottom:14px;border-bottom:1px dashed #CBD5E1;}
+      .vam-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.9px;color:#64748B;font-weight:700;margin-bottom:3px;}
+      .vam-tbl{width:100%;border-collapse:collapse;margin-bottom:16px;}
+      .vam-tbl th{background:#F8FAFC;color:#334155;font-size:10.5px;text-transform:uppercase;padding:8px 10px;border-top:1px solid #E2E8F0;border-bottom:1.5px solid #CBD5E1;text-align:left;}
+      .vam-tbl td{padding:9px 10px;border-bottom:1px solid #F1F5F9;font-size:12px;}
+      .vam-bot{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;}
+      .vam-box{flex:1;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:11px 13px;font-size:11.5px;}
+      .vam-sum{width:270px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:11px 13px;}
+      .vam-srow{display:flex;justify-content:space-between;font-size:12px;padding:3px 0;}
+      .vam-stot{display:flex;justify-content:space-between;font-size:14.5px;font-weight:800;color:#0B1628;border-top:1.5px solid #CBD5E1;margin-top:6px;padding-top:7px;}
+      .vam-sig-row{display:flex;justify-content:space-between;align-items:flex-end;margin-top:22px;padding-top:14px;border-top:1px solid #E2E8F0;gap:16px;}
+      .vam-sig-card{text-align:center;min-width:200px;}
+      .vam-sig-qr{width:94px;height:94px;margin:6px auto;padding:4px;border:1px solid #CBD5E1;border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;}
+      .vam-sig-qr svg{width:84px;height:84px;display:block;}
+    `;
+    const bodyHtml = `
+      <div class="vam-doc">
+        <div class="vam-head">
+          <div>
+            <div class="vam-brand">VAM ENTERTAINMENT</div>
+            <div class="vam-sub">Creative Media • Event Production • Digital Agency</div>
+          </div>
+          <div class="vam-badge-wrap">
+            <div class="vam-inv-lbl">INVOICE / NOTA TAGIHAN</div>
+            <div class="vam-inv-no">${esc(nota.nomor)}</div>
+            <span class="vam-st">${esc(st)}</span>
+          </div>
+        </div>
+        <div class="vam-body">
+          <div class="vam-info">
+            <div>
+              <div class="vam-lbl">Ditagihkan Kepada</div>
+              <div style="font-size:14.5px;font-weight:800;">${esc(nota.klien)}</div>
+              ${nota.hp ? `<div style="font-size:11.5px;color:#475569;">Telp/WA: ${esc(nota.hp)}</div>` : ''}
+              ${nota.alamat ? `<div style="font-size:11.5px;color:#475569;">${esc(nota.alamat)}</div>` : ''}
+            </div>
+            <div style="text-align:right;font-size:12px;">
+              <div><span style="color:#64748B;">Tanggal Terbit:</span> <strong>${esc(nota.tanggal)}</strong></div>
+              ${nota.jatuh_tempo ? `<div><span style="color:#64748B;">Jatuh Tempo:</span> <strong>${esc(nota.jatuh_tempo)}</strong></div>` : ''}
+              <div><span style="color:#64748B;">Mata Uang:</span> <strong>IDR (Rupiah)</strong></div>
+            </div>
+          </div>
+
+          <table class="vam-tbl">
+            <thead>
+              <tr>
+                <th style="width:36px;text-align:center;">No</th>
+                <th>Deskripsi Jasa / Layanan</th>
+                <th style="width:95px;text-align:center;">Qty</th>
+                <th style="width:120px;text-align:right;">Harga Satuan</th>
+                <th style="width:125px;text-align:right;">Subtotal</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+
+          <div class="vam-bot">
+            <div class="vam-box">
+              <div class="vam-lbl">Informasi Pembayaran &amp; Catatan</div>
+              ${nota.bank ? `<div><strong>Bank:</strong> ${esc(nota.bank)}</div>` : ''}
+              ${nota.rek ? `<div><strong>No. Rek:</strong> ${esc(nota.rek)}${nota.an ? (' a.n. <b>' + esc(nota.an) + '</b>') : ''}</div>` : ''}
+              <div style="margin-top:6px;color:#475569;">${esc(nota.catatan || 'Terima kasih atas kepercayaan Anda bekerja sama dengan VAM Entertainment.')}</div>
+            </div>
+            <div class="vam-sum">
+              <div class="vam-srow"><span>Subtotal Layanan</span><strong>Rp ${Math.round(subtotal).toLocaleString('id-ID')}</strong></div>
+              ${dis ? `<div class="vam-srow"><span>Diskon</span><strong style="color:#059669;">- Rp ${Math.round(dis).toLocaleString('id-ID')}</strong></div>` : ''}
+              ${pjk ? `<div class="vam-srow"><span>Biaya Lain / Pajak</span><strong>Rp ${Math.round(pjk).toLocaleString('id-ID')}</strong></div>` : ''}
+              <div class="vam-stot"><span>Total Tagihan</span><span>Rp ${Math.round(grand).toLocaleString('id-ID')}</span></div>
+              ${dp ? `<div class="vam-srow" style="margin-top:4px;"><span>DP / Dibayar</span><strong>- Rp ${Math.round(dp).toLocaleString('id-ID')}</strong></div>
+              <div class="vam-srow" style="color:#B45309;font-weight:800;"><span>Sisa Tagihan</span><span>Rp ${Math.round(sisa).toLocaleString('id-ID')}</span></div>` : ''}
+            </div>
+          </div>
+
+          <div class="vam-sig-row">
+            <div style="font-size:10.5px;color:#64748B;max-width:390px;">
+              <strong>Dokumen Sah Elektronik:</strong><br/>
+              Nota ini diterbitkan resmi dan disahkan dengan tanda tangan elektronik QR oleh <strong>VAM Entertainment</strong>. Pindai QR di pojok kanan atas untuk membuka nota digital, atau QR tanda tangan untuk verifikasi keaslian.
+            </div>
+            <div class="vam-sig-card">
+              <div style="font-size:11.5px;font-weight:600;color:#334155;">Hormat Kami, VAM Entertainment</div>
+              <div class="vam-sig-qr">${sigQrSvg}</div>
+              <div style="font-size:9.5px;color:#059669;font-weight:700;margin-bottom:2px;">✓ Ditandatangani secara elektronik oleh</div>
+              <div style="font-size:13px;font-weight:800;text-decoration:underline;text-underline-offset:3px;">${esc(nota.sig || 'Fahmi Adzani')}</div>
+              <div style="font-size:10.5px;color:#64748B;margin-top:2px;">${esc(nota.jbt || 'Founder & Creative Director — VAM Entertainment')}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    Views.openPrintableDoc({
+      titleLabel: 'Nota Tagihan VAM Entertainment — ' + (nota.nomor || ''),
+      docNomor: nota.nomor || '',
+      fullQrSvg: fullQrSvg,
+      styles: styles,
+      bodyHtml: bodyHtml,
+      extraPrintBg: '.vam-head,.vam-st,.vam-tbl th,.vam-box,.vam-sum'
+    });
+  };
+  window.Views.previewVamNotaById = function (id) {
+    const nota = getVamNotas().find(x => x.id === id);
+    if (!nota) return;
+    Views.openVamNotaPrintable(nota);
+  };
+  window.Views.submitVamNota = function (e) {
+    e.preventDefault();
+    const nota = readVamNotaFromForm();
+    if (!nota.klien) return App.toast('Nama klien wajib diisi.', 'warn');
+    if (!nota.items.length) return App.toast('Isi minimal 1 item jasa.', 'warn');
+
+    saveVamProfile({ bank: nota.bank, rek: nota.rek, an: nota.an, sig: nota.sig, jbt: nota.jbt });
+    const list = getVamNotas();
+    const idx = list.findIndex(x => x.id === nota.id);
+    if (idx >= 0) list[idx] = nota;
+    else list.push(nota);
+    saveVamNotas(list);
+    _vamEditingId = '';
+    App.rerenderActive();
+    App.toast('Nota ' + nota.nomor + ' berhasil diterbitkan!', 'ok');
+    Views.openVamNotaPrintable(nota);
   };
 })();
