@@ -4154,6 +4154,7 @@ window.Views = window.Views || {};
           <div class="form-group"><label class="form-label">Kondisi Sesudah *</label><select class="select" id="acSvcKondisi"><option value="Normal">Normal / Dingin</option><option value="Kurang Dingin">Kurang Dingin</option><option value="Rusak">Rusak</option></select></div>
         </div>
         <div class="form-group"><label class="form-label">Rincian Tindakan *</label><input class="input" id="acSvcTindakan" required placeholder="Contoh: Cuci evaporator &amp; bersihkan saluran pembuangan"/></div>
+        <div class="form-group"><label class="form-label">Upload Nota / Bukti Perawatan (Opsional — Foto/PDF)</label><input type="file" class="input" id="acSvcNota" accept="image/*,.pdf" style="padding:7px 10px;"/><small style="color:var(--text-muted);display:block;margin-top:3px;">Lampirkan foto nota/kwitansi cuci atau perbaikan AC sebagai arsip bukti.</small></div>
         <div style="display:flex;justify-content:flex-end;">
           <button type="submit" class="btn btn-gold btn-sm">Simpan Perawatan AC</button>
         </div>
@@ -4170,7 +4171,10 @@ window.Views = window.Views || {};
                 <span class="pill ${h.status === 'Selesai' ? 'pill-ok' : 'pill-warn'}" style="font-size:10px;">${esc(h.status || 'Selesai')}</span>
               </div>
               <small style="color:var(--text-muted);display:block;margin-top:2px;">📅 ${esc(h.tanggal)}${h.teknisi && h.teknisi !== '-' ? ' • 🔧 ' + esc(h.teknisi) : ''} • 👤 ${esc(h.pelapor || '-')}</small>
-              ${Views.payRowHtml('ac', r.id, h.unitId || '', h)}
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div style="flex:1 1 auto;">${Views.payRowHtml('ac', r.id, h.unitId || '', h)}</div>
+                ${h.nota_url ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.previewAcNota('${esc(r.id)}','${esc(h.id)}')" title="Lihat bukti nota perawatan">🧾 Lihat Nota</button>` : ''}
+              </div>
             </div>
           `).join('') : '<div style="text-align:center;padding:10px;color:var(--text-muted);font-size:12px;">Belum ada histori perawatan atau laporan kendala.</div>'}
         </div>
@@ -4379,7 +4383,62 @@ window.Views = window.Views || {};
     }
   };
 
-  window.Views.saveAcMaintenance = function (e, roomId) {
+  function readAcNotaFile(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) return resolve({ url: '', name: '' });
+      const isPdf = /\.pdf$/i.test(file.name || '') || file.type === 'application/pdf';
+      if (isPdf) {
+        if (file.size > 400 * 1024) return reject(new Error('File PDF nota maksimal 400 KB. Untuk nota foto, gunakan format JPG/PNG.'));
+        const rd = new FileReader();
+        rd.onload = function () { resolve({ url: String(rd.result || ''), name: file.name || 'nota.pdf' }); };
+        rd.onerror = function () { reject(new Error('Gagal membaca file PDF nota.')); };
+        rd.readAsDataURL(file);
+        return;
+      }
+      const rd = new FileReader();
+      rd.onload = function (ev) {
+        const img = new Image();
+        img.onload = function () {
+          try {
+            const maxDim = 960;
+            const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(img.width * scale));
+            c.height = Math.max(1, Math.round(img.height * scale));
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            let out = c.toDataURL('image/jpeg', 0.78);
+            if (out.length > 48000) out = c.toDataURL('image/jpeg', 0.62);
+            resolve({ url: out, name: file.name || 'nota.jpg' });
+          } catch (ce) { reject(ce); }
+        };
+        img.onerror = function () { reject(new Error('File gambar nota tidak dapat dibaca.')); };
+        img.src = ev.target.result;
+      };
+      rd.onerror = function () { reject(new Error('Gagal membaca file nota.')); };
+      rd.readAsDataURL(file);
+    });
+  }
+
+  window.Views.previewAcNota = function (roomId, histId) {
+    const r = (Store.data.fasilitas || []).find(f => f.id === roomId);
+    if (!r) return;
+    let found = null;
+    getAcUnits(r).forEach(u => {
+      (u.histori || []).forEach(h => { if (String(h.id) === String(histId)) found = Object.assign({ unitLabel: u.label }, h); });
+    });
+    if (!found || !found.nota_url) return App.toast('Nota tidak ditemukan.', 'warn');
+    const isPdf = /^data:application\/pdf/i.test(found.nota_url) || /\.pdf$/i.test(found.nota_name || '');
+    App.openModal('🧾 Bukti Nota Perawatan AC — ' + esc(r.nama), `
+      <div style="margin-bottom:10px;font-size:13px;color:var(--text-secondary);">
+        <strong>${esc(found.unitLabel || '')}</strong> • ${esc(found.jenis)} (${esc(found.tanggal)}) — ${esc(found.tindakan || '')}
+      </div>
+      ${isPdf
+        ? `<iframe src="${esc(found.nota_url)}" style="width:100%;height:460px;border:1px solid var(--border);border-radius:10px;"></iframe>`
+        : `<div style="text-align:center;background:#0F172A;padding:10px;border-radius:10px;"><img src="${esc(found.nota_url)}" alt="Nota Perawatan AC" style="max-width:100%;max-height:480px;border-radius:6px;display:inline-block;"/></div>`}
+    `, `<a href="${esc(found.nota_url)}" download="${esc(found.nota_name || 'nota-ac')}" class="btn btn-gold btn-sm">⬇️ Unduh Nota</a><button type="button" class="btn btn-outline btn-sm" onclick="Views.openRoomAcModal('${esc(roomId)}')">← Kembali</button>`, 'modal-lg');
+  };
+
+  window.Views.saveAcMaintenance = async function (e, roomId) {
     e.preventDefault();
     const acId = document.getElementById('acSvcUnitId').value;
     const jenis = document.getElementById('acSvcJenis').value;
@@ -4388,8 +4447,21 @@ window.Views = window.Views || {};
     const biaya = Math.max(0, Number(document.getElementById('acSvcBiaya').value || 0));
     const kondisi = document.getElementById('acSvcKondisi').value;
     const tindakan = document.getElementById('acSvcTindakan').value.trim();
+    const notaFile = document.getElementById('acSvcNota')?.files?.[0] || null;
     const pic = (Store.user && Store.user.nama) || 'Petugas';
+
+    let notaInfo = { url: '', name: '' };
+    if (notaFile) {
+      try {
+        notaInfo = await readAcNotaFile(notaFile);
+      } catch (err) {
+        return App.toast((err && err.message) || 'Gagal membaca file nota.', 'err');
+      }
+    }
+
     let savedUnit = null;
+    let savedUnits = null;
+    const lunasFlag = biaya > 0 && Boolean(document.getElementById('acSvcLunas')?.checked);
     Store.mutate(function (s) {
       const r = (s.fasilitas || []).find(f => f.id === roomId);
       if (!r) return;
@@ -4400,16 +4472,33 @@ window.Views = window.Views || {};
       if (jenis === 'Cuci Rutin') u.last_cuci = tgl;
       u.kondisi = kondisi;
       u.histori.forEach(h => { if (h.status === 'Dilaporkan' || h.status === 'Diproses') h.status = 'Selesai'; });
-      u.histori.unshift({ id: 'ACH-' + Date.now().toString().slice(-6), tanggal: tgl, jenis: jenis, tindakan: tindakan, teknisi: teknisi, biaya: biaya, lunas: biaya > 0 && Boolean(document.getElementById('acSvcLunas')?.checked), pelapor: pic, status: 'Selesai' });
+      u.histori.unshift({
+        id: 'ACH-' + Date.now().toString().slice(-6),
+        tanggal: tgl,
+        jenis: jenis,
+        tindakan: tindakan,
+        teknisi: teknisi,
+        biaya: biaya,
+        lunas: lunasFlag,
+        pelapor: pic,
+        status: 'Selesai',
+        nota_url: notaInfo.url,
+        nota_name: notaInfo.name
+      });
       r.ac_units = units;
       savedUnit = u;
+      savedUnits = units;
     });
     if (savedUnit) Views.syncAcConditionToInventaris(roomId, savedUnit);
     App.rerenderActive();
     App.toast('Perawatan AC berhasil disimpan!', 'ok');
     Views.openRoomAcModal(roomId);
     if (API.isLive && Store.token) {
-      API.call('ac.logMaintenance', { id: roomId, ac_id: acId, tanggal: tgl, jenis: jenis, tindakan: tindakan, teknisi: teknisi, biaya: biaya, lunas: biaya > 0 && Boolean(document.getElementById('acSvcLunas')?.checked), kondisi: kondisi, status: 'Selesai' }).catch(function () {});
+      if (notaInfo.url && savedUnits) {
+        API.call('ac.saveUnits', { id: roomId, ac_units: savedUnits }).catch(function () {});
+      } else {
+        API.call('ac.logMaintenance', { id: roomId, ac_id: acId, tanggal: tgl, jenis: jenis, tindakan: tindakan, teknisi: teknisi, biaya: biaya, lunas: lunasFlag, kondisi: kondisi, status: 'Selesai', nota_url: notaInfo.url, nota_name: notaInfo.name }).catch(function () {});
+      }
     }
   };
 

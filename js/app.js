@@ -133,10 +133,37 @@
     } catch (e) {}
   }
 
+  let _pendingRestoreScrollRoute = '';
+  let _scrollSaveTimer = null;
+  function saveRouteScroll(route) {
+    if (!route) return;
+    try {
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      sessionStorage.setItem('simhumas:scroll:' + route, String(Math.round(y)));
+    } catch (e) {}
+  }
+  function restoreRouteScrollIfPending(route) {
+    if (!_pendingRestoreScrollRoute || _pendingRestoreScrollRoute !== route) return;
+    _pendingRestoreScrollRoute = '';
+    try {
+      const y = Number(sessionStorage.getItem('simhumas:scroll:' + route) || '0');
+      if (y > 10) {
+        setTimeout(function () {
+          if (window.__lenis && typeof window.__lenis.scrollTo === 'function') {
+            window.__lenis.scrollTo(y, { immediate: true });
+          } else {
+            window.scrollTo(0, y);
+          }
+        }, 60);
+      }
+    } catch (e) {}
+  }
+
   function postRenderHook(route) {
     if (window.__lenis && typeof window.__lenis.resize === 'function') {
       try { window.__lenis.resize(); } catch (e) {}
     }
+    restoreRouteScrollIfPending(route);
     if ((route === 'servicedesk' || route === 'beranda') && Views.initNewsAutoSlide) Views.initNewsAutoSlide();
     if ((route === 'servicedesk' || route === 'beranda') && _activeParams && _activeParams.scroll === 'layanan' && Views.scrollToServices) {
       setTimeout(function () { Views.scrollToServices(); }, 120);
@@ -912,6 +939,15 @@
     });
 
     const init = parseHash();
+    _pendingRestoreScrollRoute = init.route;
+    window.addEventListener('scroll', function () {
+      if (_scrollSaveTimer) return;
+      _scrollSaveTimer = setTimeout(function () {
+        _scrollSaveTimer = null;
+        saveRouteScroll(_activeRoute);
+      }, 150);
+    }, { passive: true });
+    window.addEventListener('beforeunload', function () { saveRouteScroll(_activeRoute); });
     mountAndShow(init.route, init.params);
 
     // Segera tarik bootstrap terbaru dari GAS saat halaman pertama dimuat

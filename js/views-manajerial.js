@@ -2580,7 +2580,7 @@ window.Views = window.Views || {};
   // --------------------------------------------------------------------------
   // 5. SUPER ADMIN: USERS/RBAC, SCRIPT PROPERTIES (R5/R6), MIGRASI & LOG
   // --------------------------------------------------------------------------
-  let _adminTab = 'users';
+  let _adminTab = (function () { try { return sessionStorage.getItem('simhumas:tab:admin') || 'users'; } catch (e) { return 'users'; } })();
   let _migReport = null;
   let _usrF = { q: '', role: '', page: 1 };
   const USR_PAGE_SIZE = 10;
@@ -3082,6 +3082,7 @@ window.Views = window.Views || {};
 
   window.Views.setAdminTab = function (t) {
     _adminTab = t;
+    try { sessionStorage.setItem('simhumas:tab:admin', String(t || 'users')); } catch (e) {}
     App.rerenderActive();
     if (t === 'vam_nota' && API.isLive && API.revalidateIfStale) {
       API.revalidateIfStale(true).catch(function () {});
