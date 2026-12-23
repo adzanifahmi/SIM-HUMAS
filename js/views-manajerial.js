@@ -1655,7 +1655,7 @@ window.Views = window.Views || {};
         html,body{margin:0;padding:0;background:#fff;}
         .print-shell{width:100%;border-collapse:collapse;}
         .print-shell thead td{height:10mm;padding:0;border:none;}
-        .print-shell tfoot td{height:${fullQrSvg ? '28mm' : '10mm'};padding:0;border:none;}
+        .print-shell tfoot td{height:${fullQrSvg ? '34mm' : '10mm'};padding:0;border:none;}
         .print-shell tbody td.print-body{padding:0 13mm;border:none;vertical-align:top;}
         .print-fixed-qr{position:fixed;bottom:6mm;left:13mm;z-index:99;display:flex;align-items:center;gap:6px;background:#fff;}
         .print-fixed-qr span{font-size:8.5px;color:#475569;font-family:Inter,Arial,sans-serif;line-height:1.25;}
@@ -3607,10 +3607,22 @@ window.Views = window.Views || {};
     if (nota.bank) compact.bank = nota.bank;
     if (nota.rek) compact.rek = nota.rek;
     if (nota.an) compact.an = nota.an;
-    const bytes = new TextEncoder().encode(JSON.stringify(compact));
+    const arr = [
+      nota.nomor || '', nota.tanggal || '', nota.jatuh_tempo || '',
+      nota.klien || '', nota.hp || '', nota.alamat || '',
+      Number(nota.diskon) || 0, Number(nota.pajak) || 0, Number(nota.dp) || 0,
+      nota.catatan || '', nota.status || 'Belum Lunas',
+      nota.sig || 'Fahmi Adzani',
+      (nota.jbt && nota.jbt !== 'Founder & Creative Director — VAM Entertainment') ? nota.jbt : '',
+      nota.bank || '', nota.rek || '', nota.an || '',
+      (nota.items || []).map(x => [x.desc || '', Number(x.qty) || 0, x.sat === 'Paket' ? '' : (x.sat || ''), Number(x.harga) || 0])
+    ];
+    const enc = new TextEncoder();
+    const bytes = enc.encode(JSON.stringify(compact));
+    const arrBytes = enc.encode(JSON.stringify(arr));
     let bin = '';
     for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    return { compact, rawBytes: bytes, b64u: btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') };
+    return { compact, rawBytes: bytes, arrBytes: arrBytes, b64u: btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') };
   }
   async function compressBytesDeflateRaw(bytes) {
     if (typeof CompressionStream !== 'function') return null;
@@ -3633,15 +3645,20 @@ window.Views = window.Views || {};
       ? (location.origin + '/nota.html')
       : 'https://simhumas.vercel.app/nota.html';
   }
+  function getVamShortOrigin() {
+    return (location.origin && location.origin !== 'null')
+      ? (location.origin + '/n')
+      : 'https://simhumas.vercel.app/n';
+  }
   function getVamSigVerifyUrl(nota) {
-    const base = getVamNotaBaseOrigin();
+    const base = getVamShortOrigin();
     if (nota && nota.id && (nota._serverSynced || isVamNotaSyncedToServer(nota.id))) {
       return base + '?id=' + encodeURIComponent(nota.id) + '&sig=1';
     }
     let sub = 0;
     (nota.items || []).forEach(it => { sub += (Number(it.qty) || 0) * (Number(it.harga) || 0); });
     const tot = Math.max(0, sub - (Number(nota.diskon) || 0) + (Number(nota.pajak) || 0));
-    return base + '?ver=1&n=' + encodeURIComponent(nota.nomor || '') +
+    return getVamNotaBaseOrigin() + '?ver=1&n=' + encodeURIComponent(nota.nomor || '') +
       '&t=' + encodeURIComponent(nota.tanggal || '') +
       '&k=' + encodeURIComponent(nota.klien || '') +
       '&tot=' + Math.round(tot) +
@@ -3649,16 +3666,16 @@ window.Views = window.Views || {};
       '&sig=' + encodeURIComponent(nota.sig || 'Fahmi Adzani');
   }
   async function getVamNotaUrlAsync(nota) {
-    const base = getVamNotaBaseOrigin();
+    const shortBase = getVamShortOrigin();
     if (nota && nota.id && (nota._serverSynced || isVamNotaSyncedToServer(nota.id))) {
-      return base + '?id=' + encodeURIComponent(nota.id);
+      return shortBase + '?id=' + encodeURIComponent(nota.id);
     }
     const p = encodeVamNotaPayload(nota);
-    const z = await compressBytesDeflateRaw(p.rawBytes);
+    const z = await compressBytesDeflateRaw(p.arrBytes || p.rawBytes);
     if (z && z.length < p.b64u.length) {
-      return base + '?z=' + encodeURIComponent(z);
+      return shortBase + '?z=' + encodeURIComponent(z);
     }
-    return base + '?d=' + encodeURIComponent(p.b64u);
+    return getVamNotaBaseOrigin() + '?d=' + encodeURIComponent(p.b64u);
   }
   function getVamNotaUrl(nota, isSig) {
     if (isSig) return getVamSigVerifyUrl(nota);
@@ -4027,7 +4044,7 @@ window.Views = window.Views || {};
   window.Views.openVamNotaPrintable = async function (nota) {
     const fullUrl = await getVamNotaUrlAsync(nota);
     const sigUrl = getVamSigVerifyUrl(nota);
-    const fullQrSvg = makeCrispQrImgHtml(fullUrl, 92);
+    const fullQrSvg = makeCrispQrImgHtml(fullUrl, 114);
     const sigQrSvg = makeCrispQrImgHtml(sigUrl, 114);
     const logoUrl = (location.origin && location.origin !== 'null' ? location.origin + '/' : '') + 'assets/vam-logo.png';
 

@@ -385,15 +385,29 @@
       }
       async function decodeCompressedPayload(b64u) {
         const bytes = b64uToBytes(b64u);
+        let parsed;
         if (typeof DecompressionStream === 'function') {
           const ds = new DecompressionStream('deflate-raw');
           const writer = ds.writable.getWriter();
           writer.write(bytes);
           writer.close();
           const out = await new Response(ds.readable).text();
-          return JSON.parse(out);
+          parsed = JSON.parse(out);
+        } else {
+          parsed = JSON.parse(new TextDecoder().decode(bytes));
         }
-        return JSON.parse(new TextDecoder().decode(bytes));
+        if (Array.isArray(parsed)) {
+          return {
+            n: parsed[0] || '', t: parsed[1] || '', jt: parsed[2] || '',
+            k: parsed[3] || '', hp: parsed[4] || '', al: parsed[5] || '',
+            dis: parsed[6] || 0, pjk: parsed[7] || 0, dp: parsed[8] || 0,
+            cat: parsed[9] || '', st: parsed[10] || 'Belum Lunas',
+            sig: parsed[11] || 'Fahmi Adzani', jbt: parsed[12] || '',
+            bank: parsed[13] || '', rek: parsed[14] || '', an: parsed[15] || '',
+            it: parsed[16] || []
+          };
+        }
+        return parsed;
       }
       function renderQrInto(el, text, displayPx) {
         if (!el || typeof qrcode !== 'function') return;
