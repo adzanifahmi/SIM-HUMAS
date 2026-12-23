@@ -489,11 +489,19 @@
         try {
           const gasUrl = (window.SIMHUMAS_CONFIG && window.SIMHUMAS_CONFIG.GAS_URL || '').trim();
           if (gasUrl) {
-            const resp = await fetch(gasUrl + '?action=public.bootstrap&_t=' + Date.now(), { redirect: 'follow' });
-            const json = await resp.json();
-            const rawList = json && json.data && json.data.settings && json.data.settings.VAM_NOTAS_JSON;
-            const list = rawList ? JSON.parse(rawList) : [];
-            const found = Array.isArray(list) ? list.find(function (x) { return x && x.id === idParam; }) : null;
+            let found = null;
+            try {
+              const resp1 = await fetch(gasUrl + '?action=public.getVamNota&id=' + encodeURIComponent(idParam) + '&_t=' + Date.now(), { redirect: 'follow' });
+              const json1 = await resp1.json();
+              if (json1 && json1.success && json1.data && json1.data.nota) found = json1.data.nota;
+            } catch (e1) {}
+            if (!found) {
+              const resp = await fetch(gasUrl + '?action=public.bootstrap&_t=' + Date.now(), { redirect: 'follow' });
+              const json = await resp.json();
+              const rawList = json && json.data && json.data.settings && json.data.settings.VAM_NOTAS_JSON;
+              const list = rawList ? JSON.parse(rawList) : [];
+              found = Array.isArray(list) ? list.find(function (x) { return x && x.id === idParam; }) : null;
+            }
             if (found) {
               d = {
                 n: found.nomor, t: found.tanggal, jt: found.jatuh_tempo,

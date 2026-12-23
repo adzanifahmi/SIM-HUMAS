@@ -2707,7 +2707,8 @@ window.Views = window.Views || {};
             <h1 class="page-title">Pengaturan Sistem, Rahasia &amp; Migrasi</h1>
             <p class="page-sub">Kelola 9 peran RBAC, rahasia Script Properties tersamar (R1–R13), migrasi database antar-spreadsheet, dan audit log.</p>
           </div>
-          <div class="page-actions">
+          <div class="page-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${(Store.role === 'Super Admin' || !!(Store.user && Store.user.darurat)) ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.runManualBackup()">💾 Backup Spreadsheet</button>` : ''}
             <button type="button" class="btn btn-outline btn-sm" onclick="Views.resetDemo()">${icon('refresh')} Reset Data Simulasi</button>
           </div>
         </div>
@@ -3999,13 +4000,41 @@ window.Views = window.Views || {};
     App.rerenderActive();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+  window.Views.runManualBackup = async function () {
+    App.toast('Membuat salinan backup spreadsheet ke Google Drive...', 'info');
+    try {
+      const res = await API.call('admin.runBackup', {});
+      if (res && res.success && res.data) {
+        App.toast('Backup berhasil: ' + (res.data.name || 'Selesai'), 'ok');
+        if (res.data.url && confirm('Backup tersimpan di Google Drive ("' + res.data.name + '"). Buka folder/file backup sekarang?')) {
+          window.open(res.data.url, '_blank', 'noopener');
+        }
+      } else {
+        App.toast((res && res.message) || 'Backup hanya tersedia setelah backend GAS terbaru di-deploy.', 'warn');
+      }
+    } catch (e) {
+      App.toast('Gagal menjalankan backup: ' + (e && e.message || ''), 'err');
+    }
+  };
+
   window.Views.syncVamNotasFromServer = async function (silent) {
     try {
-      const gasUrl = (window.SIMHUMAS_CONFIG && window.SIMHUMAS_CONFIG.GAS_URL || '').trim();
-      if (!gasUrl) return;
-      const resp = await fetch(gasUrl + '?action=public.bootstrap&_t=' + Date.now(), { redirect: 'follow' });
-      const json = await resp.json();
-      const raw = json && json.data && json.data.settings && json.data.settings.VAM_NOTAS_JSON;
+      let raw = null;
+      if (API.isLive && Store.token) {
+        try {
+          const resApp = await API.call('app.bootstrap', {}, { silent: true });
+          if (resApp && resApp.success && resApp.data && resApp.data.settings) {
+            raw = resApp.data.settings.VAM_NOTAS_JSON;
+          }
+        } catch (e1) {}
+      }
+      if (raw === undefined || raw === null) {
+        const gasUrl = (window.SIMHUMAS_CONFIG && window.SIMHUMAS_CONFIG.GAS_URL || '').trim();
+        if (!gasUrl) return;
+        const resp = await fetch(gasUrl + '?action=public.bootstrap&_t=' + Date.now(), { redirect: 'follow' });
+        const json = await resp.json();
+        raw = json && json.data && json.data.settings && json.data.settings.VAM_NOTAS_JSON;
+      }
       if (raw !== undefined && raw !== null) {
         const arr = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw;
         if (Array.isArray(arr)) {

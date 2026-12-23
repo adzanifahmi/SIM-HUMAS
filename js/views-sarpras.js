@@ -869,8 +869,11 @@ window.Views = window.Views || {};
           <div id="recapPagination" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-light);"></div>
         </div>
 
-        <div class="sec-head">
-          <h2 class="sec-title">Daftar Aset Terinventarisasi</h2>
+        <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h2 class="sec-title">Daftar Aset Terinventarisasi</h2>
+            ${!navigator.onLine ? `<span class="pill pill-warn" style="font-size:11px;">📡 Mode Offline — Data Lokal Aktif</span>` : ''}
+          </div>
           <small id="asetListCountInfo" style="color:var(--text-muted);">Total ${list.length} entri (${total} unit fisik)</small>
         </div>
         ${(() => {
@@ -4385,12 +4388,12 @@ window.Views = window.Views || {};
 
   function readAcNotaFile(file) {
     return new Promise(function (resolve, reject) {
-      if (!file) return resolve({ url: '', name: '' });
+      if (!file) return resolve({ url: '', name: '', mime: '' });
       const isPdf = /\.pdf$/i.test(file.name || '') || file.type === 'application/pdf';
       if (isPdf) {
-        if (file.size > 400 * 1024) return reject(new Error('File PDF nota maksimal 400 KB. Untuk nota foto, gunakan format JPG/PNG.'));
+        if (file.size > 2 * 1024 * 1024) return reject(new Error('File PDF nota maksimal 2 MB.'));
         const rd = new FileReader();
-        rd.onload = function () { resolve({ url: String(rd.result || ''), name: file.name || 'nota.pdf' }); };
+        rd.onload = function () { resolve({ url: String(rd.result || ''), name: file.name || 'nota.pdf', mime: 'application/pdf' }); };
         rd.onerror = function () { reject(new Error('Gagal membaca file PDF nota.')); };
         rd.readAsDataURL(file);
         return;
@@ -4400,15 +4403,14 @@ window.Views = window.Views || {};
         const img = new Image();
         img.onload = function () {
           try {
-            const maxDim = 960;
+            const maxDim = 1100;
             const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
             const c = document.createElement('canvas');
             c.width = Math.max(1, Math.round(img.width * scale));
             c.height = Math.max(1, Math.round(img.height * scale));
             c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-            let out = c.toDataURL('image/jpeg', 0.78);
-            if (out.length > 48000) out = c.toDataURL('image/jpeg', 0.62);
-            resolve({ url: out, name: file.name || 'nota.jpg' });
+            const out = c.toDataURL('image/jpeg', 0.80);
+            resolve({ url: out, name: file.name || 'nota.jpg', mime: 'image/jpeg' });
           } catch (ce) { reject(ce); }
         };
         img.onerror = function () { reject(new Error('File gambar nota tidak dapat dibaca.')); };
@@ -4427,15 +4429,19 @@ window.Views = window.Views || {};
       (u.histori || []).forEach(h => { if (String(h.id) === String(histId)) found = Object.assign({ unitLabel: u.label }, h); });
     });
     if (!found || !found.nota_url) return App.toast('Nota tidak ditemukan.', 'warn');
-    const isPdf = /^data:application\/pdf/i.test(found.nota_url) || /\.pdf$/i.test(found.nota_name || '');
+    const urlStr = String(found.nota_url);
+    const isPdf = /^data:application\/pdf/i.test(urlStr) || /\.pdf$/i.test(found.nota_name || '');
+    const driveMatch = urlStr.match(/(?:\/d\/|[?&]id=)([A-Za-z0-9_-]{15,})/);
+    const imgSrc = (!isPdf && driveMatch) ? ('https://drive.google.com/thumbnail?id=' + driveMatch[1] + '&sz=w1200') : urlStr;
+    const pdfSrc = (isPdf && driveMatch) ? ('https://drive.google.com/file/d/' + driveMatch[1] + '/preview') : urlStr;
     App.openModal('🧾 Bukti Nota Perawatan AC — ' + esc(r.nama), `
       <div style="margin-bottom:10px;font-size:13px;color:var(--text-secondary);">
         <strong>${esc(found.unitLabel || '')}</strong> • ${esc(found.jenis)} (${esc(found.tanggal)}) — ${esc(found.tindakan || '')}
       </div>
       ${isPdf
-        ? `<iframe src="${esc(found.nota_url)}" style="width:100%;height:460px;border:1px solid var(--border);border-radius:10px;"></iframe>`
-        : `<div style="text-align:center;background:#0F172A;padding:10px;border-radius:10px;"><img src="${esc(found.nota_url)}" alt="Nota Perawatan AC" style="max-width:100%;max-height:480px;border-radius:6px;display:inline-block;"/></div>`}
-    `, `<a href="${esc(found.nota_url)}" download="${esc(found.nota_name || 'nota-ac')}" class="btn btn-gold btn-sm">⬇️ Unduh Nota</a><button type="button" class="btn btn-outline btn-sm" onclick="Views.openRoomAcModal('${esc(roomId)}')">← Kembali</button>`, 'modal-lg');
+        ? `<iframe src="${esc(pdfSrc)}" style="width:100%;height:460px;border:1px solid var(--border);border-radius:10px;"></iframe>`
+        : `<div style="text-align:center;background:#0F172A;padding:10px;border-radius:10px;"><img src="${esc(imgSrc)}" alt="Nota Perawatan AC" style="max-width:100%;max-height:480px;border-radius:6px;display:inline-block;"/></div>`}
+    `, `<a href="${esc(urlStr)}" ${/^data:/i.test(urlStr) ? `download="${esc(found.nota_name || 'nota-ac')}"` : 'target="_blank" rel="noopener"'} class="btn btn-gold btn-sm">⬇️ ${/^data:/i.test(urlStr) ? 'Unduh Nota' : 'Buka di Google Drive'}</a><button type="button" class="btn btn-outline btn-sm" onclick="Views.openRoomAcModal('${esc(roomId)}')">← Kembali</button>`, 'modal-lg');
   };
 
   window.Views.saveAcMaintenance = async function (e, roomId) {
@@ -4450,7 +4456,7 @@ window.Views = window.Views || {};
     const notaFile = document.getElementById('acSvcNota')?.files?.[0] || null;
     const pic = (Store.user && Store.user.nama) || 'Petugas';
 
-    let notaInfo = { url: '', name: '' };
+    let notaInfo = { url: '', name: '', mime: '' };
     if (notaFile) {
       try {
         notaInfo = await readAcNotaFile(notaFile);
@@ -4459,8 +4465,8 @@ window.Views = window.Views || {};
       }
     }
 
+    const entryId = 'ACH-' + Date.now().toString().slice(-6);
     let savedUnit = null;
-    let savedUnits = null;
     const lunasFlag = biaya > 0 && Boolean(document.getElementById('acSvcLunas')?.checked);
     Store.mutate(function (s) {
       const r = (s.fasilitas || []).find(f => f.id === roomId);
@@ -4473,7 +4479,7 @@ window.Views = window.Views || {};
       u.kondisi = kondisi;
       u.histori.forEach(h => { if (h.status === 'Dilaporkan' || h.status === 'Diproses') h.status = 'Selesai'; });
       u.histori.unshift({
-        id: 'ACH-' + Date.now().toString().slice(-6),
+        id: entryId,
         tanggal: tgl,
         jenis: jenis,
         tindakan: tindakan,
@@ -4487,18 +4493,28 @@ window.Views = window.Views || {};
       });
       r.ac_units = units;
       savedUnit = u;
-      savedUnits = units;
     });
     if (savedUnit) Views.syncAcConditionToInventaris(roomId, savedUnit);
     App.rerenderActive();
     App.toast('Perawatan AC berhasil disimpan!', 'ok');
     Views.openRoomAcModal(roomId);
     if (API.isLive && Store.token) {
-      if (notaInfo.url && savedUnits) {
-        API.call('ac.saveUnits', { id: roomId, ac_units: savedUnits }).catch(function () {});
-      } else {
-        API.call('ac.logMaintenance', { id: roomId, ac_id: acId, tanggal: tgl, jenis: jenis, tindakan: tindakan, teknisi: teknisi, biaya: biaya, lunas: lunasFlag, kondisi: kondisi, status: 'Selesai', nota_url: notaInfo.url, nota_name: notaInfo.name }).catch(function () {});
-      }
+      API.call('ac.logMaintenance', {
+        id: roomId, ac_id: acId, entry_id: entryId, tanggal: tgl, jenis: jenis,
+        tindakan: tindakan, teknisi: teknisi, biaya: biaya, lunas: lunasFlag,
+        kondisi: kondisi, status: 'Selesai',
+        nota_base64: notaInfo.url, nota_name: notaInfo.name, nota_mime: notaInfo.mime
+      }).then(function (res) {
+        if (res && res.success && res.data && res.data.entry && res.data.entry.nota_url && /^https?:\/\//i.test(res.data.entry.nota_url)) {
+          Store.mutate(function (s) {
+            const r = (s.fasilitas || []).find(f => f.id === roomId);
+            if (!r) return;
+            const u = getAcUnits(r).find(x => String(x.id) === String(acId));
+            const h = u && (u.histori || []).find(x => String(x.id) === entryId);
+            if (h) h.nota_url = res.data.entry.nota_url;
+          });
+        }
+      }).catch(function () {});
     }
   };
 
