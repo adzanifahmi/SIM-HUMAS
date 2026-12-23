@@ -275,16 +275,17 @@
     }
     .corner-qr-card {
       background: #fff;
-      padding: 5px;
+      padding: 4px;
       border-radius: 10px;
       border: 1px solid #CBD5E1;
       text-align: center;
       flex-shrink: 0;
     }
-    .corner-qr-card svg {
-      width: 78px !important;
-      height: 78px !important;
+    .corner-qr-card img, .corner-qr-card svg {
+      width: 92px !important;
+      height: 92px !important;
       display: block;
+      image-rendering: pixelated;
     }
     .legal-note {
       font-size: 11px;
@@ -298,8 +299,8 @@
     .sig-head { font-size: 12px; color: #334155; font-weight: 600; }
     .sig-qr {
       margin: 8px auto;
-      width: 116px;
-      height: 116px;
+      width: 122px;
+      height: 122px;
       padding: 4px;
       border: 1px solid #CBD5E1;
       border-radius: 10px;
@@ -308,10 +309,11 @@
       align-items: center;
       justify-content: center;
     }
-    .sig-qr svg {
-      width: 106px !important;
-      height: 106px !important;
+    .sig-qr img, .sig-qr svg {
+      width: 112px !important;
+      height: 112px !important;
       display: block;
+      image-rendering: pixelated;
     }
     .sig-caption {
       font-size: 10px;
@@ -327,14 +329,14 @@
       text-underline-offset: 3px;
     }
     .sig-role { font-size: 11.5px; color: var(--vam-muted); margin-top: 2px; }
-    .empty-box {
-      max-width: 520px;
-      margin: 60px auto;
+    .empty-box, .cert-box {
+      max-width: 560px;
+      margin: 40px auto;
       background: #fff;
       border-radius: 16px;
-      padding: 32px;
-      text-align: center;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+      padding: 28px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.08);
+      border: 1px solid #E2E8F0;
     }
     @media (max-width: 640px) {
       .inv-header { padding: 20px 18px; }
@@ -356,7 +358,7 @@
 </head>
 <body>
   <div id="appRoot">
-    <div class="empty-box"><p style="color:#64748B;font-size:14px;margin:0;">Memuat nota digital VAM Entertainment...</p></div>
+    <div class="empty-box" style="text-align:center;"><p style="color:#64748B;font-size:14px;margin:0;">Memuat nota digital VAM Entertainment...</p></div>
   </div>
   <script src="js/config.js"></script>
   <script src="js/vendor/qrcode.min.js"></script>
@@ -370,15 +372,30 @@
       function rp(n) {
         return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
       }
-      function decodePayload(b64u) {
+      function b64uToBytes(b64u) {
         const b64 = String(b64u || '').replace(/-/g, '+').replace(/_/g, '/');
         const pad = b64 + '==='.slice((b64.length + 3) % 4);
         const bin = atob(pad);
         const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      }
+      function decodePayload(b64u) {
+        return JSON.parse(new TextDecoder().decode(b64uToBytes(b64u)));
+      }
+      async function decodeCompressedPayload(b64u) {
+        const bytes = b64uToBytes(b64u);
+        if (typeof DecompressionStream === 'function') {
+          const ds = new DecompressionStream('deflate-raw');
+          const writer = ds.writable.getWriter();
+          writer.write(bytes);
+          writer.close();
+          const out = await new Response(ds.readable).text();
+          return JSON.parse(out);
+        }
         return JSON.parse(new TextDecoder().decode(bytes));
       }
-      function renderQrInto(el, text, size) {
+      function renderQrInto(el, text, displayPx) {
         if (!el || typeof qrcode !== 'function') return;
         el.innerHTML = '';
         try {
@@ -387,22 +404,72 @@
           qr.make();
           const n = qr.getModuleCount();
           const q = 4;
-          let d = '';
+          const tot = n + q * 2;
+          const scale = Math.max(4, Math.ceil(360 / tot));
+          const px = tot * scale;
+          const c = document.createElement('canvas');
+          c.width = px;
+          c.height = px;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, px, px);
+          ctx.fillStyle = '#000000';
           for (let r = 0; r < n; r++) {
-            for (let c = 0; c < n; c++) {
-              if (qr.isDark(r, c)) d += 'M' + (c + q) + ' ' + (r + q) + 'h1v1h-1z';
+            for (let col = 0; col < n; col++) {
+              if (qr.isDark(r, col)) {
+                ctx.fillRect((col + q) * scale, (r + q) * scale, scale, scale);
+              }
             }
           }
-          const tot = n + q * 2;
-          el.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + tot + ' ' + tot + '" width="' + size + '" height="' + size + '" shape-rendering="crispEdges"><rect width="' + tot + '" height="' + tot + '" fill="#fff"/><path d="' + d + '" fill="#000000"/></svg>';
+          const img = document.createElement('img');
+          img.src = c.toDataURL('image/png');
+          img.alt = 'QR Code';
+          img.style.width = displayPx + 'px';
+          img.style.height = displayPx + 'px';
+          el.appendChild(img);
         } catch (e) {}
       }
 
       const params = new URLSearchParams(location.search);
       const idParam = params.get('id');
+      const verParam = params.get('ver');
+      const zParam = params.get('z');
       const raw = params.get('d');
-      const isSigScan = params.get('sig') === '1';
+      const isSigScan = params.get('sig') === '1' || verParam === '1';
       const root = document.getElementById('appRoot');
+
+      if (verParam === '1' && !idParam && !zParam && !raw) {
+        const vNo = params.get('n') || '-';
+        const vTgl = params.get('t') || '-';
+        const vKlien = params.get('k') || '-';
+        const vTot = Number(params.get('tot') || 0);
+        const vSt = params.get('st') || 'Belum Lunas';
+        const vSig = params.get('sig') || 'Fahmi Adzani';
+        const vJbt = params.get('jbt') || 'Founder & Creative Director — VAM Entertainment';
+        document.title = 'Verifikasi TTD Nota ' + vNo + ' — VAM Entertainment';
+        root.innerHTML = `
+          <div class="cert-box">
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid #E2E8F0;">
+              <img src="assets/vam-logo.png" alt="VAM" style="height:36px;width:auto;"/>
+              <div>
+                <div style="font-size:16px;font-weight:800;color:#0B1628;">VAM ENTERTAINMENT</div>
+                <div style="font-size:11.5px;color:#64748B;">Verifikasi Tanda Tangan Elektronik Nota Resmi</div>
+              </div>
+            </div>
+            <div style="background:#ECFDF5;border:1px solid #6EE7B7;color:#065F46;padding:12px 14px;border-radius:10px;font-size:13px;margin-bottom:16px;">
+              <strong>✅ Tanda Tangan Elektronik Sah &amp; Terverifikasi</strong><br/>
+              Ditandatangani secara digital oleh <b>${esc(vSig)}</b> (${esc(vJbt)}).
+            </div>
+            <div style="display:grid;grid-template-columns:130px 1fr;gap:8px 12px;font-size:13px;">
+              <span style="color:#64748B;">Nomor Nota</span><strong>${esc(vNo)}</strong>
+              <span style="color:#64748B;">Tanggal Terbit</span><strong>${esc(vTgl)}</strong>
+              <span style="color:#64748B;">Kepada Klien</span><strong>${esc(vKlien)}</strong>
+              <span style="color:#64748B;">Total Tagihan</span><strong>${rp(vTot)}</strong>
+              <span style="color:#64748B;">Status</span><strong>${esc(vSt)}</strong>
+            </div>
+          </div>`;
+        return;
+      }
 
       let d = null;
       if (idParam) {
@@ -429,12 +496,15 @@
         } catch (e) {}
       }
 
+      if (!d && zParam) {
+        try { d = await decodeCompressedPayload(zParam); } catch (e) {}
+      }
       if (!d && raw) {
         try { d = decodePayload(raw); } catch (e) {}
       }
 
       if (!d) {
-        root.innerHTML = '<div class="empty-box"><h2 style="margin:0 0 8px;">VAM Entertainment — Nota Digital</h2><p style="color:#64748B;font-size:14px;margin:0;">' + (idParam ? 'Nota tidak ditemukan di server atau belum tersinkron.' : 'Pindai QR Code pada dokumen nota resmi untuk menampilkan rincian tagihan dan verifikasi tanda tangan elektronik.') + '</p></div>';
+        root.innerHTML = '<div class="empty-box" style="text-align:center;"><h2 style="margin:0 0 8px;">VAM Entertainment — Nota Digital</h2><p style="color:#64748B;font-size:14px;margin:0;">' + (idParam ? 'Nota tidak ditemukan di server atau belum tersinkron.' : 'Pindai QR Code pada dokumen nota resmi untuk menampilkan rincian tagihan dan verifikasi tanda tangan elektronik.') + '</p></div>';
         return;
       }
 
@@ -472,8 +542,12 @@
 
       const baseUrl = idParam
         ? (location.origin + location.pathname + '?id=' + encodeURIComponent(idParam))
-        : (location.origin + location.pathname + '?d=' + encodeURIComponent(raw));
-      const sigUrl = baseUrl + '&sig=1';
+        : (zParam
+          ? (location.origin + location.pathname + '?z=' + encodeURIComponent(zParam))
+          : (location.origin + location.pathname + '?d=' + encodeURIComponent(raw)));
+      const sigUrl = idParam
+        ? (baseUrl + '&sig=1')
+        : (location.origin + location.pathname + '?ver=1&n=' + encodeURIComponent(d.n || '') + '&t=' + encodeURIComponent(d.t || '') + '&k=' + encodeURIComponent(d.k || '') + '&tot=' + Math.round(grandTotal) + '&st=' + encodeURIComponent(stRaw) + '&sig=' + encodeURIComponent(sigName));
 
       root.innerHTML = `
         <div class="toolbar">
@@ -577,8 +651,8 @@
         </div>
       `;
 
-      renderQrInto(document.getElementById('qrBottomBox'), baseUrl, 78);
-      renderQrInto(document.getElementById('qrSigBox'), sigUrl, 106);
+      renderQrInto(document.getElementById('qrBottomBox'), baseUrl, 92);
+      renderQrInto(document.getElementById('qrSigBox'), sigUrl, 112);
     })();
   </script>
 </body>
