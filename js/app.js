@@ -887,8 +887,10 @@
       return !!(u.darurat || u.id === 'DARURAT' || String(u.email || '').toLowerCase() === 'darurat@simhumas.local' || Store.role === 'Super Admin');
     }
 
+    let _idleChecking = false;
     function recordActivity(force) {
       if (!Store.user || isEmergencyAdmin()) return;
+      if (!force && !_idleChecking && checkIdleLogout()) return;
       const now = Date.now();
       if (!force && (now - _lastTouchSave) < 5000) return;
       _lastTouchSave = now;
@@ -896,24 +898,29 @@
     }
 
     function checkIdleLogout() {
-      if (!Store.user || isEmergencyAdmin()) return false;
-      let lastAt = 0;
-      try { lastAt = Number(localStorage.getItem(IDLE_KEY) || '0'); } catch (e) {}
-      if (!lastAt) {
-        recordActivity(true);
+      if (_idleChecking || !Store.user || isEmergencyAdmin()) return false;
+      _idleChecking = true;
+      try {
+        let lastAt = 0;
+        try { lastAt = Number(localStorage.getItem(IDLE_KEY) || '0'); } catch (e) {}
+        if (!lastAt) {
+          recordActivity(true);
+          return false;
+        }
+        if ((Date.now() - lastAt) >= IDLE_LIMIT_MS) {
+          Store.logout();
+          if (window.App && App.closeModal) App.closeModal();
+          App.go('servicedesk');
+          App.toast('Sesi Anda berakhir otomatis karena tidak ada aktivitas selama 15 menit.', 'warn');
+          return true;
+        }
         return false;
+      } finally {
+        _idleChecking = false;
       }
-      if ((Date.now() - lastAt) >= IDLE_LIMIT_MS) {
-        Store.logout();
-        if (window.App && App.closeModal) App.closeModal();
-        App.go('login');
-        App.toast('Sesi Anda berakhir otomatis karena tidak ada aktivitas selama 15 menit. Silakan masuk kembali.', 'warn');
-        return true;
-      }
-      return false;
     }
 
-    checkIdleLogout();
+    const didIdleLogout = checkIdleLogout();
     if (!window.__numLeadingZeroFix) {
       window.__numLeadingZeroFix = true;
       document.addEventListener('focusin', function (ev) {
@@ -934,11 +941,12 @@
     });
     setInterval(checkIdleLogout, 20000);
     window.addEventListener('focus', checkIdleLogout);
+    window.addEventListener('pageshow', checkIdleLogout);
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible') checkIdleLogout();
     });
 
-    const init = parseHash();
+    const init = didIdleLogout ? { route: 'servicedesk', params: {} } : parseHash();
     _pendingRestoreScrollRoute = init.route;
     window.addEventListener('scroll', function () {
       if (_scrollSaveTimer) return;
