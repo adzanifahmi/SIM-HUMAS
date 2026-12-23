@@ -3083,6 +3083,9 @@ window.Views = window.Views || {};
   window.Views.setAdminTab = function (t) {
     _adminTab = t;
     App.rerenderActive();
+    if (t === 'vam_nota' && API.isLive && API.revalidateIfStale) {
+      API.revalidateIfStale(true).catch(function () {});
+    }
     if (t === 'secrets' && API.isLive) {
       API.call('admin.secrets', {}).then(function (res) {
         if (res && res.success && Array.isArray(res.data)) {
@@ -3528,19 +3531,21 @@ window.Views = window.Views || {};
   let _vamSearch = '';
 
   function getVamNotas() {
-    let local = [];
-    try {
-      const p = JSON.parse(localStorage.getItem(VAM_NOTA_STORE_KEY) || '[]');
-      if (Array.isArray(p)) local = p;
-    } catch (e) { local = []; }
     try {
       const rawSrv = window.Store && Store.data && Store.data.settings && Store.data.settings.VAM_NOTAS_JSON;
-      if (rawSrv) {
+      if (rawSrv !== undefined && rawSrv !== null && String(rawSrv).trim() !== '') {
         const srv = typeof rawSrv === 'string' ? JSON.parse(rawSrv) : rawSrv;
-        if (Array.isArray(srv) && srv.length) return srv;
+        if (Array.isArray(srv)) {
+          try { localStorage.setItem(VAM_NOTA_STORE_KEY, JSON.stringify(srv)); } catch (e) {}
+          return srv;
+        }
       }
     } catch (e) {}
-    return local;
+    try {
+      const p = JSON.parse(localStorage.getItem(VAM_NOTA_STORE_KEY) || '[]');
+      if (Array.isArray(p)) return p;
+    } catch (e) {}
+    return [];
   }
   function saveVamNotas(arr) {
     const clean = Array.isArray(arr) ? arr : [];
@@ -3984,13 +3989,16 @@ window.Views = window.Views || {};
     App.rerenderActive();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  window.Views.deleteVamNota = function (id) {
+  window.Views.deleteVamNota = async function (id) {
     if (!confirm('Hapus nota ini dari riwayat?')) return;
     const list = getVamNotas().filter(x => x.id !== id);
     saveVamNotas(list);
     if (_vamEditingId === id) _vamEditingId = '';
     App.rerenderActive();
     App.toast('Nota dihapus.', 'ok');
+    try {
+      await API.call('admin.savePublicSettings', { VAM_NOTAS_JSON: JSON.stringify(list) });
+    } catch (e) {}
   };
   window.Views.copyVamCurrentLink = async function () {
     const nota = readVamNotaFromForm();
