@@ -2077,23 +2077,88 @@ window.Views = window.Views || {};
         return App.toast('Gagal membaca file Rundown / TOR.', 'err');
       }
     }
-    // 3. Baca 3–5 file gambar dokumentasi untuk Publikasi Berita
+    // 3. Baca 3–5 file gambar dokumentasi untuk Publikasi Berita (tahan banting di HP Android/iOS)
+    async function readAndOptimizeImage(file) {
+      let dataUrl = '';
+      try {
+        dataUrl = await readFileAsBase64(file);
+      } catch (e1) {
+        // Fallback jika FileReader gagal membaca URI content:// di mobile
+        try {
+          const buf = await file.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          let bin = '';
+          const chunk = 0x8000;
+          for (let i = 0; i < bytes.length; i += chunk) {
+            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+          }
+          dataUrl = 'data:' + (file.type || 'image/jpeg') + ';base64,' + btoa(bin);
+        } catch (e2) {
+          dataUrl = await new Promise(function (resolve, reject) {
+            const objUrl = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = function () {
+              try {
+                const maxDim = 1600;
+                const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+                const c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(img.width * scale));
+                c.height = Math.max(1, Math.round(img.height * scale));
+                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                URL.revokeObjectURL(objUrl);
+                resolve(c.toDataURL('image/jpeg', 0.85));
+              } catch (ce) {
+                URL.revokeObjectURL(objUrl);
+                reject(ce);
+              }
+            };
+            img.onerror = function () { URL.revokeObjectURL(objUrl); reject(new Error('Image decode failed')); };
+            img.src = objUrl;
+          });
+        }
+      }
+      // Kompres otomatis jika gambar > 900 KB agar cepat & stabil dikirim ke server GAS
+      if (dataUrl && dataUrl.length > 1200000) {
+        try {
+          dataUrl = await new Promise(function (resolve) {
+            const img = new Image();
+            img.onload = function () {
+              try {
+                const maxDim = 1600;
+                const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+                const c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(img.width * scale));
+                c.height = Math.max(1, Math.round(img.height * scale));
+                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                resolve(c.toDataURL('image/jpeg', 0.85));
+              } catch (e) { resolve(dataUrl); }
+            };
+            img.onerror = function () { resolve(dataUrl); };
+            img.src = dataUrl;
+          });
+        } catch (e) {}
+      }
+      return dataUrl;
+    }
+
     const beritaPhotos = [];
     if (jenis === 'Publikasi Berita' && beritaPhotoFiles.length) {
       if (btnSubmit) btnSubmit.innerHTML = 'Memproses ' + beritaPhotoFiles.length + ' foto...';
-      try {
-        for (let pi = 0; pi < beritaPhotoFiles.length; pi++) {
-          const pf = beritaPhotoFiles[pi];
-          const b64 = await readFileAsBase64(pf);
+      for (let pi = 0; pi < beritaPhotoFiles.length; pi++) {
+        const pf = beritaPhotoFiles[pi];
+        try {
+          const b64 = await readAndOptimizeImage(pf);
+          if (!b64 || b64.indexOf('data:image/') !== 0) throw new Error('Empty image');
+          const mimeMatch = b64.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
           beritaPhotos.push({
             fileBase64: b64,
-            fileName: pf.name,
-            fileMime: pf.type || 'image/jpeg'
+            fileName: pf.name || ('foto_' + (pi + 1) + '.jpg'),
+            fileMime: (mimeMatch && mimeMatch[1]) || pf.type || 'image/jpeg'
           });
+        } catch (err) {
+          if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
+          return App.toast('Gagal membaca Foto ' + (pi + 1) + ' (' + (pf.name || 'gambar') + '). Coba pilih ulang foto tersebut dari galeri/penyimpanan HP.', 'err');
         }
-      } catch (err) {
-        if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
-        return App.toast('Gagal membaca salah satu file gambar.', 'err');
       }
     }
     if (btnSubmit) btnSubmit.innerHTML = 'Mengirim ke server...';
