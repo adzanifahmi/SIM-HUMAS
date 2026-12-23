@@ -3528,10 +3528,35 @@ window.Views = window.Views || {};
   let _vamSearch = '';
 
   function getVamNotas() {
-    try { return JSON.parse(localStorage.getItem(VAM_NOTA_STORE_KEY) || '[]') || []; } catch (e) { return []; }
+    let local = [];
+    try { local = JSON.parse(localStorage.getItem(VAM_NOTA_STORE_KEY) || '[]') || []; } catch (e) { local = []; }
+    try {
+      const rawSrv = window.Store && Store.data && Store.data.settings && Store.data.settings.VAM_NOTAS_JSON;
+      if (rawSrv) {
+        const srv = JSON.parse(rawSrv);
+        if (Array.isArray(srv) && srv.length) return srv;
+      }
+    } catch (e) {}
+    return local;
   }
   function saveVamNotas(arr) {
     try { localStorage.setItem(VAM_NOTA_STORE_KEY, JSON.stringify(arr || [])); } catch (e) {}
+    try {
+      if (window.Store && Store.mutate) {
+        Store.mutate(function (s) {
+          if (!s.settings) s.settings = {};
+          s.settings.VAM_NOTAS_JSON = JSON.stringify(arr || []);
+        });
+      }
+    } catch (e) {}
+  }
+  function isVamNotaSyncedToServer(id) {
+    try {
+      const rawSrv = window.Store && Store.data && Store.data.settings && Store.data.settings.VAM_NOTAS_JSON;
+      if (!rawSrv) return false;
+      const arr = JSON.parse(rawSrv);
+      return Array.isArray(arr) && arr.some(x => x && x.id === id);
+    } catch (e) { return false; }
   }
   function getVamProfile() {
     try {
@@ -3587,6 +3612,9 @@ window.Views = window.Views || {};
     const base = (location.origin && location.origin !== 'null')
       ? (location.origin + '/nota.html')
       : 'https://simhumas.vercel.app/nota.html';
+    if (nota && nota.id && (nota._serverSynced || isVamNotaSyncedToServer(nota.id))) {
+      return base + '?id=' + encodeURIComponent(nota.id) + (isSig ? '&sig=1' : '');
+    }
     const enc = encodeVamNotaPayload(nota);
     return base + '?d=' + encodeURIComponent(enc) + (isSig ? '&sig=1' : '');
   }
@@ -3939,8 +3967,8 @@ window.Views = window.Views || {};
   window.Views.openVamNotaPrintable = function (nota) {
     const fullUrl = getVamNotaUrl(nota, false);
     const sigUrl = getVamNotaUrl(nota, true);
-    const fullQrSvg = makeCrispQrSvg(fullUrl, 82);
-    const sigQrSvg = makeCrispQrSvg(sigUrl, 112);
+    const fullQrSvg = makeCrispQrSvg(fullUrl, 76);
+    const sigQrSvg = makeCrispQrSvg(sigUrl, 114);
     const logoUrl = (location.origin && location.origin !== 'null' ? location.origin + '/' : '') + 'assets/vam-logo.png';
 
     let subtotal = 0;
@@ -3975,10 +4003,6 @@ window.Views = window.Views || {};
       .vam-logo-badge img{height:34px;width:auto;display:block;}
       .vam-brand{font-size:19px;font-weight:800;letter-spacing:.6px;margin:0;}
       .vam-sub{font-size:10.5px;color:#CBD5E1;margin-top:3px;}
-      .vam-head-right{display:flex;align-items:center;gap:12px;}
-      .vam-corner-qr{background:#fff;padding:4px;border-radius:8px;text-align:center;flex-shrink:0;}
-      .vam-corner-qr svg{width:82px;height:82px;display:block;}
-      .vam-corner-lbl{font-size:7px;font-weight:700;color:#334155;margin-top:2px;}
       .vam-badge-wrap{text-align:right;}
       .vam-inv-lbl{font-size:10px;letter-spacing:1.6px;color:#FBBF24;font-weight:700;}
       .vam-inv-no{font-size:14px;font-weight:800;margin-top:2px;}
@@ -4014,10 +4038,6 @@ window.Views = window.Views || {};
               <div class="vam-inv-lbl">INVOICE / NOTA TAGIHAN</div>
               <div class="vam-inv-no">${esc(nota.nomor)}</div>
               <span class="vam-st">${esc(st)}</span>
-            </div>
-            <div class="vam-corner-qr">
-              ${fullQrSvg}
-              <div class="vam-corner-lbl">Scan Nota Digital</div>
             </div>
           </div>
         </div>
@@ -4069,7 +4089,7 @@ window.Views = window.Views || {};
           <div class="vam-sig-row">
             <div style="font-size:10.5px;color:#64748B;max-width:390px;">
               <strong>Dokumen Sah Elektronik:</strong><br/>
-              Nota ini diterbitkan resmi dan disahkan dengan tanda tangan elektronik QR oleh <strong>VAM Entertainment</strong>. Pindai QR di pojok kanan atas untuk membuka nota digital, atau QR tanda tangan untuk verifikasi keaslian.
+              Nota ini diterbitkan resmi dan disahkan dengan tanda tangan elektronik QR oleh <strong>VAM Entertainment</strong>. Pindai QR di pojok kiri bawah untuk membuka nota digital, atau QR tanda tangan untuk verifikasi keaslian.
             </div>
             <div class="vam-sig-card">
               <div style="font-size:11.5px;font-weight:600;color:#334155;">Hormat Kami, VAM Entertainment</div>
@@ -4097,7 +4117,7 @@ window.Views = window.Views || {};
     if (!nota) return;
     Views.openVamNotaPrintable(nota);
   };
-  window.Views.submitVamNota = function (e) {
+  window.Views.submitVamNota = async function (e) {
     e.preventDefault();
     const nota = readVamNotaFromForm();
     if (!nota.klien) return App.toast('Nama klien wajib diisi.', 'warn');
@@ -4109,6 +4129,16 @@ window.Views = window.Views || {};
     if (idx >= 0) list[idx] = nota;
     else list.push(nota);
     saveVamNotas(list);
+
+    try {
+      const res = await API.call('admin.savePublicSettings', { VAM_NOTAS_JSON: JSON.stringify(list) });
+      if (res && res.success && res.data && Array.isArray(res.data.updated) && res.data.updated.indexOf('VAM_NOTAS_JSON') > -1) {
+        nota._serverSynced = true;
+      } else {
+        App.toast('Info: Deploy ulang 01_Config_DB.gs di GAS agar QR memakai link super pendek.', 'warn');
+      }
+    } catch (err) {}
+
     _vamEditingId = '';
     App.rerenderActive();
     App.toast('Nota ' + nota.nomor + ' berhasil diterbitkan!', 'ok');
