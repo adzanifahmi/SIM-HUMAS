@@ -282,10 +282,9 @@
       flex-shrink: 0;
     }
     .corner-qr-card img, .corner-qr-card svg {
-      width: 92px !important;
-      height: 92px !important;
+      width: 68px !important;
+      height: 68px !important;
       display: block;
-      image-rendering: pixelated;
     }
     .legal-note {
       font-size: 11px;
@@ -299,21 +298,18 @@
     .sig-head { font-size: 12px; color: #334155; font-weight: 600; }
     .sig-qr {
       margin: 8px auto;
-      width: 122px;
-      height: 122px;
-      padding: 4px;
-      border: 1px solid #CBD5E1;
-      border-radius: 10px;
-      background: #fff;
+      width: 112px;
+      height: 112px;
+      padding: 0;
+      background: transparent;
       display: flex;
       align-items: center;
       justify-content: center;
     }
     .sig-qr img, .sig-qr svg {
-      width: 112px !important;
-      height: 112px !important;
+      width: 110px !important;
+      height: 110px !important;
       display: block;
-      image-rendering: pixelated;
     }
     .sig-caption {
       font-size: 10px;
@@ -344,6 +340,9 @@
       .info-grid, .bottom-grid { grid-template-columns: 1fr; }
       .meta-kv { justify-items: start; }
       .inv-badge-box { text-align: left; }
+      .sig-row { flex-direction: column; align-items: stretch; gap: 18px; }
+      .sig-card { order: 1; margin: 0 auto; width: 100%; }
+      .bottom-left-qr { order: 2; padding-top: 14px; border-top: 1px dashed var(--vam-border); max-width: 100%; align-items: center; }
     }
     @media print {
       body { background: #fff; padding: 0; }
@@ -552,13 +551,44 @@
       const sigName = d.sig || 'Fahmi Adzani';
       const sigRole = d.jbt || 'Founder & Creative Director — VAM Entertainment';
 
-      document.title = 'Nota ' + (d.n || '') + ' — VAM Entertainment';
-
       const baseUrl = idParam
         ? (location.origin + location.pathname + '?id=' + encodeURIComponent(idParam))
         : (zParam
           ? (location.origin + location.pathname + '?z=' + encodeURIComponent(zParam))
           : (location.origin + location.pathname + '?d=' + encodeURIComponent(raw)));
+
+      if (isSigScan) {
+        document.title = 'Verifikasi TTD Nota ' + (d.n || '') + ' — VAM Entertainment';
+        root.innerHTML = `
+          <div class="cert-box">
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid #E2E8F0;">
+              <img src="assets/vam-logo.png" alt="VAM" style="height:36px;width:auto;"/>
+              <div>
+                <div style="font-size:16px;font-weight:800;color:#0B1628;">VAM ENTERTAINMENT</div>
+                <div style="font-size:11.5px;color:#64748B;">Verifikasi Tanda Tangan Elektronik Nota Resmi</div>
+              </div>
+            </div>
+            <div style="background:#ECFDF5;border:1px solid #6EE7B7;color:#065F46;padding:12px 14px;border-radius:10px;font-size:13px;margin-bottom:16px;">
+              <strong>✅ Tanda Tangan Elektronik Sah &amp; Terverifikasi</strong><br/>
+              Ditandatangani secara digital oleh <b>${esc(sigName)}</b> (${esc(sigRole)}).
+            </div>
+            <div style="display:grid;grid-template-columns:130px 1fr;gap:8px 12px;font-size:13px;margin-bottom:18px;">
+              <span style="color:#64748B;">Nomor Nota</span><strong>${esc(d.n || '-')}</strong>
+              <span style="color:#64748B;">Tanggal Terbit</span><strong>${esc(d.t || '-')}</strong>
+              <span style="color:#64748B;">Kepada Klien</span><strong>${esc(d.k || '-')}</strong>
+              <span style="color:#64748B;">Total Tagihan</span><strong>${rp(grandTotal)}</strong>
+              ${dp ? `<span style="color:#64748B;">Sisa Tagihan</span><strong style="color:#B45309;">${rp(sisa)}</strong>` : ''}
+              <span style="color:#64748B;">Status</span><span><span class="status-pill ${stCls}" style="margin-top:0;">${esc(stRaw)}</span></span>
+            </div>
+            <div style="text-align:center;">
+              <a href="${esc(baseUrl)}" class="btn btn-primary" style="text-decoration:none;">📄 Lihat Rincian Nota Lengkap</a>
+            </div>
+          </div>`;
+        return;
+      }
+
+      document.title = 'Nota ' + (d.n || '') + ' — VAM Entertainment';
+
       const sigUrl = idParam
         ? (baseUrl + '&sig=1')
         : (location.origin + location.pathname + '?ver=1&n=' + encodeURIComponent(d.n || '') + '&t=' + encodeURIComponent(d.t || '') + '&k=' + encodeURIComponent(d.k || '') + '&tot=' + Math.round(grandTotal) + '&st=' + encodeURIComponent(stRaw) + '&sig=' + encodeURIComponent(sigName));
@@ -665,8 +695,8 @@
         </div>
       `;
 
-      renderQrInto(document.getElementById('qrBottomBox'), baseUrl, 92);
-      renderQrInto(document.getElementById('qrSigBox'), sigUrl, 112);
+      renderQrInto(document.getElementById('qrBottomBox'), baseUrl, 68);
+      renderQrInto(document.getElementById('qrSigBox'), sigUrl, 110);
     })();
   </script>
 </body>

@@ -1655,7 +1655,7 @@ window.Views = window.Views || {};
         html,body{margin:0;padding:0;background:#fff;}
         .print-shell{width:100%;border-collapse:collapse;}
         .print-shell thead td{height:10mm;padding:0;border:none;}
-        .print-shell tfoot td{height:${fullQrSvg ? '34mm' : '10mm'};padding:0;border:none;}
+        .print-shell tfoot td{height:${fullQrSvg ? '24mm' : '10mm'};padding:0;border:none;}
         .print-shell tbody td.print-body{padding:0 13mm;border:none;vertical-align:top;}
         .print-fixed-qr{position:fixed;bottom:6mm;left:13mm;z-index:99;display:flex;align-items:center;gap:6px;background:#fff;}
         .print-fixed-qr span{font-size:8.5px;color:#475569;font-family:Inter,Arial,sans-serif;line-height:1.25;}
@@ -4044,8 +4044,8 @@ window.Views = window.Views || {};
   window.Views.openVamNotaPrintable = async function (nota) {
     const fullUrl = await getVamNotaUrlAsync(nota);
     const sigUrl = getVamSigVerifyUrl(nota);
-    const fullQrSvg = makeCrispQrImgHtml(fullUrl, 118);
-    const sigQrSvg = makeCrispQrImgHtml(sigUrl, 114);
+    const fullQrSvg = makeCrispQrImgHtml(fullUrl, 68);
+    const sigQrSvg = makeCrispQrImgHtml(sigUrl, 112);
     const logoUrl = (location.origin && location.origin !== 'null' ? location.origin + '/' : '') + 'assets/vam-logo.png';
 
     let subtotal = 0;
@@ -4097,8 +4097,8 @@ window.Views = window.Views || {};
       .vam-stot{display:flex;justify-content:space-between;font-size:14.5px;font-weight:800;color:#0B1628;border-top:1.5px solid #CBD5E1;margin-top:6px;padding-top:7px;}
       .vam-sig-row{display:flex;justify-content:space-between;align-items:flex-end;margin-top:22px;padding-top:14px;border-top:1px solid #E2E8F0;gap:16px;}
       .vam-sig-card{text-align:center;min-width:200px;}
-      .vam-sig-qr{width:124px;height:124px;margin:6px auto;padding:4px;border:1px solid #CBD5E1;border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;}
-      .vam-sig-qr svg,.vam-sig-qr img{width:114px;height:114px;display:block;}
+      .vam-sig-qr{width:116px;height:116px;margin:6px auto;padding:0;background:transparent;display:flex;align-items:center;justify-content:center;}
+      .vam-sig-qr svg,.vam-sig-qr img{width:112px;height:112px;display:block;}
     `;
     const bodyHtml = `
       <div class="vam-doc">
