@@ -4021,7 +4021,7 @@ window.Views = window.Views || {};
       const n = qr.getModuleCount();
       const q = 4;
       const tot = n + q * 2;
-      const scale = Math.max(4, Math.ceil(360 / tot));
+      const scale = Math.max(8, Math.ceil(720 / tot));
       const px = tot * scale;
       const c = document.createElement('canvas');
       c.width = px;
@@ -4036,7 +4036,7 @@ window.Views = window.Views || {};
         }
       }
       const dataUrl = c.toDataURL('image/png');
-      return `<img src="${dataUrl}" alt="QR Code" width="${displayPx}" height="${displayPx}" style="width:${displayPx}px;height:${displayPx}px;display:block;image-rendering:pixelated;"/>`;
+      return `<img src="${dataUrl}" alt="QR Code" width="${displayPx}" height="${displayPx}" style="width:${displayPx}px;height:${displayPx}px;display:block;"/>`;
     } catch (e) {
       return (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(text, displayPx, '#000000') : '';
     }
@@ -4044,7 +4044,7 @@ window.Views = window.Views || {};
   window.Views.openVamNotaPrintable = async function (nota) {
     const fullUrl = await getVamNotaUrlAsync(nota);
     const sigUrl = getVamSigVerifyUrl(nota);
-    const fullQrSvg = makeCrispQrImgHtml(fullUrl, 114);
+    const fullQrSvg = makeCrispQrImgHtml(fullUrl, 118);
     const sigQrSvg = makeCrispQrImgHtml(sigUrl, 114);
     const logoUrl = (location.origin && location.origin !== 'null' ? location.origin + '/' : '') + 'assets/vam-logo.png';
 
@@ -4098,7 +4098,7 @@ window.Views = window.Views || {};
       .vam-sig-row{display:flex;justify-content:space-between;align-items:flex-end;margin-top:22px;padding-top:14px;border-top:1px solid #E2E8F0;gap:16px;}
       .vam-sig-card{text-align:center;min-width:200px;}
       .vam-sig-qr{width:124px;height:124px;margin:6px auto;padding:4px;border:1px solid #CBD5E1;border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;}
-      .vam-sig-qr svg,.vam-sig-qr img{width:114px;height:114px;display:block;image-rendering:pixelated;}
+      .vam-sig-qr svg,.vam-sig-qr img{width:114px;height:114px;display:block;}
     `;
     const bodyHtml = `
       <div class="vam-doc">

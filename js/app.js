@@ -80,8 +80,9 @@
                 el.classList.contains('pv-chat-box')
               )) return true;
               try {
+                if (el.classList && el.classList.contains('table-wrap')) { el = el.parentElement; continue; }
                 const oy = window.getComputedStyle(el).overflowY;
-                if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 1) return true;
+                if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 12) return true;
               } catch (e) {}
               el = el.parentElement;
             }
@@ -133,6 +134,9 @@
   }
 
   function postRenderHook(route) {
+    if (window.__lenis && typeof window.__lenis.resize === 'function') {
+      try { window.__lenis.resize(); } catch (e) {}
+    }
     if ((route === 'servicedesk' || route === 'beranda') && Views.initNewsAutoSlide) Views.initNewsAutoSlide();
     if ((route === 'servicedesk' || route === 'beranda') && _activeParams && _activeParams.scroll === 'layanan' && Views.scrollToServices) {
       setTimeout(function () { Views.scrollToServices(); }, 120);
