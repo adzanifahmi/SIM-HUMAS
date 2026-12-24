@@ -3090,7 +3090,7 @@ window.Views = window.Views || {};
                 const firstBg = first ? (first.status === 'Disetujui' ? 'var(--ok-bg,#dcfce7);color:var(--ok-text,#166534)' : first.status === 'Kegiatan Internal' ? 'var(--info-bg,#dbeafe);color:var(--info-text,#1d4ed8)' : first.status === 'Pemeliharaan' ? 'var(--err-bg,#fee2e2);color:var(--err-text,#991b1b)' : 'var(--warn-bg,#fef3c7);color:var(--warn-text,#92400e)') : '';
                 const clickAttr = dayEvs.length
                   ? `Views.openDayBookingModal('${dStr}')`
-                  : (isDriver ? `Views.openVehicleScheduleModal('${dStr}')` : `Views.goToPublicAjukanFromCalendar('${dStr}')`);
+                  : (isDriver ? `Views.openVehicleScheduleModal('${dStr}')` : `Views.openBookSlotModal('${esc(defaultRuang)}','${dStr}','08:00 - 10:00')`);
                 return `
                   <div onclick="${clickAttr}" style="height:112px;padding:8px;border-radius:10px;border:1px solid ${isToday ? 'var(--gold)' : 'var(--border-light)'};background:${isToday ? 'rgba(245,158,11,0.06)' : 'var(--bg-surface)'};cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -3147,17 +3147,8 @@ window.Views = window.Views || {};
     `, `
       <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
       ${canScheduleVehicle ? `<button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal();Views.openVehicleScheduleModal('${dStr}')">+ Jadwalkan Kendaraan</button>` : ''}
-      ${!isDriver ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.goToPublicAjukanFromCalendar('${dStr}')">+ Ajukan Layanan di Tanggal Ini</button>` : ''}
+      ${!isDriver ? `<button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal();Views.openBookSlotModal('${esc(defaultRuang)}','${dStr}','08:00 - 10:00')">+ Ajukan Booking di Tanggal Ini</button>` : ''}
     `);
-  };
-  window.Views.goToPublicAjukanFromCalendar = function (dStr) {
-    Views._prefillAjukanDate = /^\d{4}-\d{2}-\d{2}$/.test(String(dStr || '')) ? dStr : '';
-    App.closeModal();
-    App.go('publik');
-    setTimeout(function () {
-      const el = document.getElementById('layananTersediaSec');
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 80);
   };
   window.Views.syncOrphanBookingToTiket = async function (bookingId, dStr) {
     const b = (Store.data.booking || []).find(function (x) { return String(x.id) === String(bookingId); });
@@ -3428,10 +3419,22 @@ window.Views = window.Views || {};
         </div>
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Organisasi / Unit / Instansi *</label><input class="input" id="bkUnit" value="${esc(u ? String(u.unit || '').replace(/^\[[^\]]+\]\s*/, '') : '')}" required placeholder="Contoh: DEMA / HMPS / SMA Negeri 1"/></div>
-          <div class="form-group"><label class="form-label">No. WhatsApp Pemohon *</label><input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="bkHp" required placeholder="081234567890"/></div>
+          <div class="form-group"><label class="form-label">No. WhatsApp Pemohon *</label><input type="tel" inputmode="numeric" pattern="[0-9]*" class="input" id="bkHp" value="${esc(u ? (u.hp || u.no_wa || '') : '')}" required placeholder="081234567890"/></div>
         </div>
         <div class="form-group"><label class="form-label">Keperluan Kegiatan *</label><input class="input" id="bkKep" required placeholder="Contoh: Seminar / Rapat Kerja"/></div>
-        <div class="form-group"><label class="form-label">Peralatan Tambahan</label><input class="input" id="bkAlat" placeholder="Proyektor, Mikrofon Nirkabel"/></div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Peralatan Tambahan</label><input class="input" id="bkAlat" placeholder="Proyektor, Mikrofon Nirkabel"/></div>
+          <div class="form-group">
+            <label class="form-label">Nomor Surat (Otomatis dari PDF)</label>
+            <input class="input" id="bkNoSurat" placeholder="Otomatis terisi saat upload PDF" />
+            <small id="bkNoSuratHint" style="display:block;margin-top:3px;color:var(--text-muted);font-size:11px;">Opsional — terisi otomatis dari file PDF.</small>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:4px;">
+          <label class="form-label">Upload Surat Permohonan (PDF) *</label>
+          <input type="file" class="input" id="bkSuratFile" accept=".pdf,application/pdf" required onchange="Views.validateSuratPdf(this)" style="padding:7px 10px;" />
+          <small style="display:block;margin-top:4px;color:var(--text-muted);font-size:11.5px;">Wajib file <strong>PDF (.pdf)</strong> maks. 10 MB yang sudah ditandatangani.</small>
+        </div>
       </form>
     `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmBook').requestSubmit()">Kirim Booking &amp; Buat Tiket</button>`);
   };
@@ -3448,6 +3451,17 @@ window.Views = window.Views || {};
         return App.toast('Tidak bisa diajukan! ' + ruang + ' pada ' + tgl + ' (' + conflict.slot + ') sudah dipakai/diajukan oleh ' + conflict.pemohon + '.', 'err');
       }
     }
+    const suratInp = document.getElementById('bkSuratFile');
+    const suratFile = suratInp && suratInp.files && suratInp.files[0];
+    if (!suratFile) {
+      return App.toast('Harap unggah Surat Permohonan dalam format PDF (.pdf).', 'err');
+    }
+    if (!(/\.pdf$/i.test(suratFile.name || '') || suratFile.type === 'application/pdf')) {
+      return App.toast('Format dokumen wajib PDF (.pdf).', 'err');
+    }
+    if (suratFile.size > 10 * 1024 * 1024) {
+      return App.toast('Ukuran file PDF maksimal 10 MB.', 'err');
+    }
     const hari = new Date(tgl + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long' });
     const nama = document.getElementById('bkNama').value.trim();
     const katP = document.getElementById('bkKatPemohon').value;
@@ -3455,6 +3469,8 @@ window.Views = window.Views || {};
     const hp = document.getElementById('bkHp').value.trim();
     const kep = document.getElementById('bkKep').value.trim();
     const alat = document.getElementById('bkAlat').value.trim() || '-';
+    const noSurat = (document.getElementById('bkNoSurat') && document.getElementById('bkNoSurat').value.trim()) || '';
+    const autoSum = (suratInp && suratInp.dataset && suratInp.dataset.autoSummary) || '';
     const seq = String(Store.data.tiket.length + 150).padStart(4, '0');
     const noTiket = 'SH-2026-' + seq;
     const noAgenda = 'AG-PR-' + seq;
@@ -3463,7 +3479,28 @@ window.Views = window.Views || {};
 
     const btnSubmit = document.querySelector('#modalBackdrop .modal-foot .btn-gold');
     const origBtnHtml = btnSubmit ? btnSubmit.innerHTML : '';
-    if (btnSubmit) { btnSubmit.disabled = true; btnSubmit.innerHTML = 'Mengirim ke server...'; }
+    if (btnSubmit) { btnSubmit.disabled = true; btnSubmit.innerHTML = 'Membaca PDF & Mengirim...'; }
+
+    let fileBase64 = '';
+    const fileName = suratFile.name || '';
+    const fileMime = suratFile.type || 'application/pdf';
+    try {
+      fileBase64 = await new Promise(function (resolve, reject) {
+        const reader = new FileReader();
+        reader.onload = function () { resolve(String(reader.result || '')); };
+        reader.onerror = function () { reject(new Error('Gagal membaca file PDF')); };
+        reader.readAsDataURL(suratFile);
+      });
+    } catch (err) {
+      if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
+      return App.toast('Gagal membaca file PDF. Coba pilih ulang.', 'err');
+    }
+
+    const metaParts = [];
+    if (noSurat) metaParts.push('No. Surat: ' + noSurat);
+    if (fileName) metaParts.push('Lampiran Surat: ' + fileName);
+    if (autoSum) metaParts.push('Ringkasan Surat: ' + autoSum);
+    const metaPrefix = metaParts.length ? ('[' + metaParts.join(' | ') + '] ') : '';
 
     const item = {
       id: 'BKG-' + seq,
@@ -3489,7 +3526,7 @@ window.Views = window.Views || {};
       hp_pemohon: hp,
       unit: unitFormatted,
       judul: 'Booking ' + ruang + ' — ' + kep,
-      deskripsi: 'Reservasi ' + ruang + ' (' + hari + ', ' + tgl + ', ' + slot + '). Alat: ' + alat + ' (WA: ' + hp + ')',
+      deskripsi: metaPrefix + 'Reservasi ' + ruang + ' (' + hari + ', ' + tgl + ', ' + slot + '). Alat: ' + alat + ' (WA: ' + hp + ')',
       lokasi: lokasiFormatted,
       urgensi: 'Sedang',
       target_selesai: tgl,
@@ -3513,7 +3550,10 @@ window.Views = window.Views || {};
           judul: newTiket.judul,
           lokasi: lokasiFormatted,
           target_selesai: tgl,
-          deskripsi: newTiket.deskripsi
+          deskripsi: newTiket.deskripsi,
+          fileBase64: fileBase64,
+          fileName: fileName,
+          fileMime: fileMime
         });
         if (!res || !res.success) {
           if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
@@ -3523,6 +3563,8 @@ window.Views = window.Views || {};
           newTiket.no_tiket = res.data.no_tiket;
           newTiket.no_agenda = res.data.no_agenda || newTiket.no_agenda;
           item.no_agenda = newTiket.no_agenda;
+          if (res.data.lampiran_url) newTiket.lampiran_url = res.data.lampiran_url;
+          if (res.data.deskripsi) newTiket.deskripsi = res.data.deskripsi;
         }
         if (Store.token) {
           await API.call('booking.create', item).catch(function () {});

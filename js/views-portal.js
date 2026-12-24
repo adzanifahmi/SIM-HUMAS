@@ -462,9 +462,10 @@ window.Views = window.Views || {};
       App.toast('Ukuran file PDF maksimal 10 MB.', 'err');
       return;
     }
-    const noEl = document.getElementById('tkNoSurat');
-    const hintEl = document.getElementById('tkNoSuratHint');
-    if (noEl && inp.id === 'tkSuratFile') {
+    const isBk = inp && inp.id === 'bkSuratFile';
+    const noEl = document.getElementById(isBk ? 'bkNoSurat' : 'tkNoSurat');
+    const hintEl = document.getElementById(isBk ? 'bkNoSuratHint' : 'tkNoSuratHint');
+    if (noEl && (inp.id === 'tkSuratFile' || isBk)) {
       if (hintEl) hintEl.textContent = '⏳ Membaca nomor surat dari PDF...';
       const pdfText = await readPdfTextSnippet(f);
       const detected = extractNoSuratFromText(pdfText) || extractNoSuratFromFilename(f.name);
