@@ -3334,7 +3334,7 @@ window.Views = window.Views || {};
     `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button class="btn btn-gold btn-sm" onclick="document.getElementById('frmBook').requestSubmit()">Kirim Booking &amp; Buat Tiket</button>`);
   };
 
-  window.Views.confirmBooking = function (e) {
+  window.Views.confirmBooking = async function (e) {
     e.preventDefault();
     const ruang = document.getElementById('bkRuang').value;
     const tgl = document.getElementById('bkTgl').value;
@@ -3355,7 +3355,13 @@ window.Views = window.Views || {};
     const alat = document.getElementById('bkAlat').value.trim() || '-';
     const seq = String(Store.data.tiket.length + 150).padStart(4, '0');
     const noTiket = 'SH-2026-' + seq;
-    const noAgenda = 'AG-' + seq;
+    const noAgenda = 'AG-PR-' + seq;
+    const lokasiFormatted = ruang + ' • ' + tgl + ' (' + slot + ')';
+    const unitFormatted = '[' + katP + '] ' + rawUnit;
+
+    const btnSubmit = document.querySelector('#modalBackdrop .modal-foot .btn-gold');
+    const origBtnHtml = btnSubmit ? btnSubmit.innerHTML : '';
+    if (btnSubmit) { btnSubmit.disabled = true; btnSubmit.innerHTML = 'Mengirim ke server...'; }
 
     const item = {
       id: 'BKG-' + seq,
@@ -3368,7 +3374,7 @@ window.Views = window.Views || {};
       unit: rawUnit,
       keperluan: kep,
       peralatan: alat,
-      status: 'Menunggu'
+      status: 'Diproses'
     };
     const newTiket = {
       no_tiket: noTiket,
@@ -3379,16 +3385,51 @@ window.Views = window.Views || {};
       pemohon: nama,
       email_pemohon: (Store.user && Store.user.email) || hp,
       hp_pemohon: hp,
-      unit: '[' + katP + '] ' + rawUnit,
+      unit: unitFormatted,
       judul: 'Booking ' + ruang + ' — ' + kep,
-      deskripsi: 'Reservasi ' + ruang + ' (' + hari + ', ' + slot + '). Alat: ' + alat + ' (WA: ' + hp + ')',
-      lokasi: ruang + ' • ' + hari + ', ' + slot,
+      deskripsi: 'Reservasi ' + ruang + ' (' + hari + ', ' + tgl + ', ' + slot + '). Alat: ' + alat + ' (WA: ' + hp + ')',
+      lokasi: lokasiFormatted,
       urgensi: 'Sedang',
-      target_selesai: hari,
-      pic: 'Staf Sarpras',
-      status: 'Menunggu',
+      target_selesai: tgl,
+      pic: 'Belum Ditugaskan',
+      status: 'Diproses',
       created_at: new Date().toISOString()
     };
+
+    const apiAction = Store.token ? 'tiket.create' : 'public.createTiket';
+    try {
+      if (API.isLive) {
+        const res = await API.call(apiAction, {
+          kategori_pemohon: katP,
+          jenis_layanan: 'Peminjaman Ruangan',
+          kategori: 'Sarpras',
+          urgensi: 'Sedang',
+          pemohon: nama,
+          kontak: (Store.user && Store.user.email) || hp,
+          hp: hp,
+          unit: Store.token ? unitFormatted : rawUnit,
+          judul: newTiket.judul,
+          lokasi: lokasiFormatted,
+          target_selesai: tgl,
+          deskripsi: newTiket.deskripsi
+        });
+        if (!res || !res.success) {
+          if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
+          return App.toast((res && res.message) || 'Gagal menyimpan pengajuan ke server. Silakan coba lagi.', 'err');
+        }
+        if (res.data && res.data.no_tiket) {
+          newTiket.no_tiket = res.data.no_tiket;
+          newTiket.no_agenda = res.data.no_agenda || newTiket.no_agenda;
+          item.no_agenda = newTiket.no_agenda;
+        }
+        if (Store.token) {
+          await API.call('booking.create', item).catch(function () {});
+        }
+      }
+    } catch (err) {
+      if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origBtnHtml; }
+      return App.toast('Gagal terhubung ke server GAS: ' + (err && err.message ? err.message : 'Coba lagi'), 'err');
+    }
 
     Store.mutate(function (s) {
       s.booking.push(item);
@@ -3397,8 +3438,6 @@ window.Views = window.Views || {};
     try { localStorage.setItem('simhumas:last_submitted', JSON.stringify(newTiket)); } catch (err) {}
     App.closeModal();
     App.rerenderActive();
-    if (Store.token) API.call('booking.create', item).catch(function () {});
-    else API.call('public.createTiket', { kategori_pemohon: katP, jenis_layanan: 'Peminjaman Ruangan', kategori: 'Sarpras', pemohon: nama, kontak: hp, hp: hp, unit: rawUnit, judul: newTiket.judul, lokasi: newTiket.lokasi, target_selesai: tgl, deskripsi: newTiket.deskripsi }).catch(function () {});
     setTimeout(function () { Views.openReceiptModal(newTiket); }, 80);
   };
 
