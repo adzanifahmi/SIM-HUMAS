@@ -5172,6 +5172,17 @@
   // ==========================================================================
   let _humasTab = 'berita';
   let _humasBeritaPage = 1;
+  let _humasChartMode = (function () {
+    try {
+      const v = localStorage.getItem('simhumas:humas_chart_mode');
+      return (v === 'trend' || v === 'category') ? v : 'trend';
+    } catch (_) { return 'trend'; }
+  })();
+  window.Views.setHumasChartMode = function (mode) {
+    _humasChartMode = mode === 'category' ? 'category' : 'trend';
+    try { localStorage.setItem('simhumas:humas_chart_mode', _humasChartMode); } catch (_) {}
+    App.rerenderActive();
+  };
 
   window.Views.humas = function () {
     const d = Store.data;
@@ -5216,54 +5227,103 @@
 
         <div class="grid grid-2-1 mb-24">
           <div class="card">
-            <div class="sec-head" style="margin-bottom:10px;">
+            <div class="sec-head" style="margin-bottom:12px;">
               <div>
-                <h2 class="sec-title">Tren Eksposur &amp; Sentimen Media</h2>
-                <small style="color:var(--text-muted);">Perbandingan rilis berita, status terbit &amp; tiket layanan humas secara real-time</small>
+                <h2 class="sec-title">${_humasChartMode === 'trend' ? 'Tren Publikasi Berita Bulanan' : 'Sebaran Kategori Berita'}</h2>
+                <small style="color:var(--text-muted);">${_humasChartMode === 'trend' ? 'Perkembangan jumlah rilis berita terbit per bulan' : 'Proporsi topik berita yang paling banyak dipublikasikan'}</small>
               </div>
-              <span class="pill pill-ok" style="font-size:11px;">● Live</span>
+              <div class="tab-bar">
+                <button type="button" class="tab-btn ${_humasChartMode === 'trend' ? 'active' : ''}" onclick="Views.setHumasChartMode('trend')">📈 Tren Bulanan</button>
+                <button type="button" class="tab-btn ${_humasChartMode === 'category' ? 'active' : ''}" onclick="Views.setHumasChartMode('category')">🏷️ Per Kategori</button>
+              </div>
             </div>
-            ${beritaList.length || humasAll.length ? (() => {
-              const barItems = [
-                { lbl: 'Total Berita', sub: 'Naskah masuk', val: beritaList.length, col: 'linear-gradient(180deg,#38BDF8 0%,#0284C7 100%)', txtCol: '#0284C7' },
-                { lbl: 'Sudah Terbit', sub: (beritaList.length ? Math.round((terbitCnt / beritaList.length) * 100) : 0) + '% rasio tayang', val: terbitCnt, col: 'linear-gradient(180deg,#34D399 0%,#059669 100%)', txtCol: '#059669' },
-                { lbl: 'Tiket Publikasi', sub: 'Pengajuan SH-BR', val: pubTiket.length, col: 'linear-gradient(180deg,#FBBF24 0%,#D97706 100%)', txtCol: '#D97706' },
-                { lbl: 'Tiket Kegiatan', sub: 'Liputan SH-DK', val: docTiket.length, col: 'linear-gradient(180deg,#818CF8 0%,#4F46E5 100%)', txtCol: '#4F46E5' }
-              ];
-              const maxBarVal = Math.max(1, ...barItems.map(x => x.val));
-              const maxH = 112;
-              return `
-                <div style="position:relative;height:186px;background:var(--bg-subtle);border-radius:12px;padding:18px 18px 12px;display:flex;flex-direction:column;justify-content:flex-end;border:1px solid var(--border-light);">
-                  <div style="position:absolute;inset:18px 18px 46px 18px;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;">
-                    <div style="border-top:1px dashed rgba(148,163,184,0.28);width:100%;"></div>
-                    <div style="border-top:1px dashed rgba(148,163,184,0.22);width:100%;"></div>
-                    <div style="border-top:1px dashed rgba(148,163,184,0.22);width:100%;"></div>
-                    <div style="border-top:1px solid rgba(148,163,184,0.35);width:100%;"></div>
+            ${beritaList.length ? (() => {
+              if (_humasChartMode === 'trend') {
+                const monthMap = {};
+                beritaList.forEach(function (b) {
+                  const dt = String(resolveBeritaDate(b) || '').slice(0, 7);
+                  if (!/^\d{4}-\d{2}$/.test(dt)) return;
+                  monthMap[dt] = (monthMap[dt] || 0) + 1;
+                });
+                const keys = Object.keys(monthMap).sort().slice(-6);
+                if (!keys.length) {
+                  return '<div style="height:175px;background:var(--bg-subtle);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:13px;">Belum ada tanggal publikasi pada berita.</div>';
+                }
+                const maxVal = Math.max(1, ...keys.map(k => monthMap[k]));
+                const svgW = 540, svgH = 166, padL = 36, padR = 36, padT = 24, padB = 28;
+                const plotW = svgW - padL - padR;
+                const plotH = svgH - padT - padB;
+                const pts = keys.map(function (k, idx) {
+                  const x = keys.length === 1 ? (svgW / 2) : Math.round(padL + (idx / (keys.length - 1)) * plotW);
+                  const y = Math.round(padT + plotH - (monthMap[k] / maxVal) * plotH);
+                  const dtLbl = new Date(k + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'short', year: '2-digit' });
+                  return { k: k, lbl: dtLbl, v: monthMap[k], x: x, y: y };
+                });
+                const linePath = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p.x + ' ' + p.y).join(' ');
+                const areaPath = pts.length > 1 ? (linePath + ' L' + pts[pts.length - 1].x + ' ' + (svgH - padB) + ' L' + pts[0].x + ' ' + (svgH - padB) + ' Z') : '';
+                const peak = pts.slice().sort((a, b) => b.v - a.v)[0];
+                return `
+                  <div style="background:var(--bg-subtle);border-radius:12px;padding:10px 12px;border:1px solid var(--border-light);">
+                    <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%;max-height:170px;display:block;">
+                      <defs>
+                        <linearGradient id="humasTrendGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#087E85" stop-opacity="0.28"/>
+                          <stop offset="100%" stop-color="#087E85" stop-opacity="0.02"/>
+                        </linearGradient>
+                      </defs>
+                      ${[0, 0.5, 1].map(f => {
+                        const gy = Math.round(padT + plotH * (1 - f));
+                        return `<line x1="${padL}" y1="${gy}" x2="${svgW - padR}" y2="${gy}" stroke="rgba(148,163,184,0.28)" stroke-dasharray="${f === 0 ? '' : '4 4'}" stroke-width="1"/>`;
+                      }).join('')}
+                      ${areaPath ? `<path d="${areaPath}" fill="url(#humasTrendGrad)"/>` : ''}
+                      ${pts.length > 1 ? `<path d="${linePath}" fill="none" stroke="#0B2945" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+                      ${pts.map(p => `
+                        <circle cx="${p.x}" cy="${p.y}" r="5" fill="#F5C443" stroke="#0B2945" stroke-width="2.2"/>
+                        <text x="${p.x}" y="${p.y - 10}" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--text-primary)">${p.v}</text>
+                        <text x="${p.x}" y="${svgH - 8}" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">${esc(p.lbl)}</text>
+                      `).join('')}
+                    </svg>
                   </div>
-                  <div style="position:relative;z-index:2;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:end;height:100%;">
-                    ${barItems.map(b => {
-                      const hPx = b.val > 0 ? Math.max(14, Math.round((b.val / maxBarVal) * maxH)) : 6;
+                  <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:12.5px;flex-wrap:wrap;gap:8px;align-items:center;">
+                    <span>Puncak Publikasi: <strong>${esc(peak.lbl)} (${peak.v} berita)</strong> • Bulan Ini: <strong>${terbitBulanIni} berita</strong></span>
+                    <strong style="color:var(--ok-text);">✓ Sinkron Real-Time</strong>
+                  </div>
+                `;
+              } else {
+                const catMap = {};
+                beritaList.forEach(function (b) {
+                  const kat = String(b.kategori || 'Umum').trim() || 'Umum';
+                  catMap[kat] = (catMap[kat] || 0) + 1;
+                });
+                const cats = Object.keys(catMap).map(k => ({ name: k, cnt: catMap[k] })).sort((a, b) => b.cnt - a.cnt);
+                const maxCat = Math.max(1, ...cats.map(c => c.cnt));
+                const barCols = ['#0B2945', '#087E85', '#D97706', '#15803D', '#2563EB', '#6366F1'];
+                return `
+                  <div style="display:flex;flex-direction:column;gap:10px;max-height:190px;overflow-y:auto;padding-right:4px;">
+                    ${cats.map((c, idx) => {
+                      const pctShare = Math.round((c.cnt / beritaList.length) * 100);
+                      const pctBar = Math.max(6, Math.round((c.cnt / maxCat) * 100));
+                      const col = barCols[idx % barCols.length];
                       return `
-                        <div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;" title="${b.lbl}: ${b.val} (${b.sub})">
-                          <span data-countup="1" class="tabular" style="font-size:13.5px;font-weight:800;color:${b.txtCol};margin-bottom:5px;">${b.val}</span>
-                          <div data-sim-vbar-target="${hPx}px" style="width:48px;max-width:72%;height:${hPx}px;background:${b.col};border-radius:8px 8px 3px 3px;box-shadow:0 6px 14px rgba(15,23,42,0.10);"></div>
-                          <div style="text-align:center;margin-top:8px;line-height:1.2;">
-                            <strong style="display:block;font-size:11.5px;color:var(--text-primary);">${b.lbl}</strong>
-                            <small style="display:block;font-size:10px;color:var(--text-muted);">${b.sub}</small>
+                        <div>
+                          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;margin-bottom:4px;">
+                            <strong>${esc(c.name)}</strong>
+                            <span class="tabular" style="color:var(--text-secondary);"><strong>${c.cnt} berita</strong> (${pctShare}%)</span>
                           </div>
+                          <div class="pv-prog-bar" style="height:8px;"><i style="width:${pctBar}%;background:${col};"></i></div>
                         </div>
                       `;
                     }).join('')}
                   </div>
-                </div>
-                <div style="display:flex;justify-content:space-between;margin-top:12px;font-size:12.5px;flex-wrap:wrap;gap:8px;align-items:center;">
-                  <span>Total Rilis: <strong>${beritaList.length}</strong> • Terbit: <strong style="color:var(--ok-text);">${terbitCnt}</strong> • Tiket Humas: <strong>${humasAll.length}</strong></span>
-                  <strong style="color:var(--ok-text);">✓ Sinkron Real-Time</strong>
-                </div>
-              `;
+                  <div style="display:flex;justify-content:space-between;margin-top:12px;font-size:12.5px;flex-wrap:wrap;gap:8px;align-items:center;">
+                    <span>Kategori Teratas: <strong>${esc(cats[0] ? cats[0].name : '-')}</strong> (${cats[0] ? cats[0].cnt : 0} rilis) • Total: <strong>${beritaList.length}</strong></span>
+                    <strong style="color:var(--ok-text);">✓ ${cats.length} Kategori Aktif</strong>
+                  </div>
+                `;
+              }
             })() : `
-              <div style="height:165px;background:var(--bg-subtle);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:13px;">
-                Belum ada data pemberitaan atau tiket publikasi.
+              <div style="height:175px;background:var(--bg-subtle);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:13px;">
+                Belum ada data pemberitaan untuk ditampilkan.
               </div>
             `}
           </div>
