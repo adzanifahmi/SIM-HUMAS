@@ -748,9 +748,9 @@
     closeMobileDrawer();
     if (window.__lenis) {
       window.__lenis.resize();
-      window.__lenis.scrollTo(0, { immediate: true, force: true });
+      if (!skipAnim) window.__lenis.scrollTo(0, { immediate: true, force: true });
     }
-    window.scrollTo(0, 0);
+    if (!skipAnim) window.scrollTo(0, 0);
 
     const elapsed = Math.max(1, Math.round(performance.now() - t0));
     if (!API.isLive) {
@@ -881,7 +881,8 @@
     },
 
     rerenderActive: function () {
-      const sx = window.scrollX, sy = window.scrollY;
+      const sx = window.scrollX || window.pageXOffset || 0;
+      const sy = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
       // Simpan fokus & posisi kursor kolom ketik agar pengguna bisa mengetik berkelanjutan
       let snap = null;
       const ae = document.activeElement;
@@ -913,6 +914,12 @@
       }
       if (window.__lenis) window.__lenis.scrollTo(sy, { immediate: true, force: true });
       window.scrollTo(sx, sy);
+      if (sy > 0) {
+        requestAnimationFrame(function () {
+          if (window.__lenis) window.__lenis.scrollTo(sy, { immediate: true, force: true });
+          window.scrollTo(sx, sy);
+        });
+      }
       const isTypingInput = !!(snap && (snap.tag === 'TEXTAREA' || ['button', 'submit', 'checkbox', 'radio', 'date'].indexOf((snap.type || '').toLowerCase()) === -1));
       if (!isTypingInput && _activeRoute && _viewNodes[_activeRoute]) {
         runPageMotion(_viewNodes[_activeRoute], true);
