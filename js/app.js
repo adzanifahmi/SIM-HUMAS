@@ -431,7 +431,7 @@
     if (brandLink) brandLink.setAttribute('href', '#/' + ((isInternal || (u && u.role === 'Driver')) ? Store.getHomeRoute() : 'servicedesk'));
     if (brandText) {
       brandText.innerHTML = isInternal
-        ? 'SIM-HUMAS <small style="font-size:10.5px;background:var(--gold);color:var(--navy-deep);padding:2px 6px;border-radius:5px;margin-left:4px;vertical-align:middle;">INTERNAL</small>'
+        ? 'SIM-HUMAS <small class="brand-int-badge" style="font-size:10.5px;background:var(--gold);color:var(--navy-deep);padding:2px 6px;border-radius:5px;margin-left:4px;vertical-align:middle;">INTERNAL</small>'
         : 'SIM-HUMAS';
     }
 

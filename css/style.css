@@ -1319,15 +1319,21 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   .container { padding: 0 14px; }
   .hide-sm { display: none !important; }
   .top-strip { height: auto; padding: 5px 0; font-size: 11px; }
-  .top-strip-inner > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 58%; }
-  .conn-pill { padding: 2px 8px; font-size: 10.5px; white-space: nowrap; }
-  .navbar-inner { height: 56px; gap: 8px; }
-  .navbar-left { gap: 8px; min-width: 0; flex: 1; }
-  .navbar-right { gap: 4px; flex-shrink: 0; }
-  .brand { gap: 6px; min-width: 0; }
-  .brand-logo-img { height: 26px; }
-  .brand-text { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .role-badge-pill { display: none !important; }
+  .top-strip-inner { gap: 8px; }
+  .top-strip-inner > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 56%; }
+  .conn-pill { padding: 2px 8px; font-size: 10.5px; white-space: nowrap; flex-shrink: 0; }
+  .navbar-inner { height: 56px; gap: 6px; padding: 0 12px; }
+  .navbar-left { gap: 8px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
+  .navbar-right { gap: 5px; flex-shrink: 0; }
+  .brand { gap: 6px; min-width: 0; flex: 0 1 auto; overflow: hidden; }
+  .brand-logo { display: inline-flex; align-items: center; flex-shrink: 0; }
+  .brand-logo-img { height: 24px; max-width: 28px; }
+  .brand-text { display: inline-block; font-size: 14px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand-int-badge, .role-badge-pill { display: none !important; }
+  #btnGlobalSearch { display: none !important; }
+  .navbar .icon-btn { width: 34px; height: 34px; padding: 0; flex-shrink: 0; }
+  .user-pill { padding: 2px; gap: 0; border-radius: 50%; }
+  .user-avatar { width: 30px; height: 30px; }
   .grid-2, .grid-3, .grid-4, .grid-5 { grid-template-columns: 1fr; }
   .app-tile-grid-mobile { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .hero-banner { padding: 22px 16px; }
@@ -1472,16 +1478,16 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
 .navbar-right #primaryCtaSlot .btn { white-space: nowrap; }
 @media (max-width: 640px) {
   .navbar-inner { gap: 6px; padding: 0 10px; }
-  .navbar-left { gap: 6px; min-width: 0; }
-  .navbar-right { gap: 5px; flex-shrink: 0; }
-  .brand { gap: 6px; }
-  .brand-logo-img { height: 24px; max-width: 28px; }
-  .brand-text { font-size: 13px; white-space: nowrap; }
-  #btnGlobalSearch { display: none; }
+  .navbar-left { gap: 7px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
+  .navbar-right { gap: 4px; flex-shrink: 0; }
+  .brand { gap: 6px; min-width: 0; flex: 0 1 auto; overflow: hidden; }
+  .brand-logo-img { height: 22px; max-width: 26px; }
+  .brand-text { font-size: 13.5px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #btnGlobalSearch { display: none !important; }
   .navbar .icon-btn { width: 32px; height: 32px; padding: 0; }
   .navbar-right .lang-toggle { padding: 2px; }
-  .navbar-right .lang-btn { padding: 4px 7px; font-size: 11px; }
-  #authArea .btn { padding: 6px 10px; font-size: 12px; }
+  .navbar-right .lang-btn { padding: 4px 6px; font-size: 11px; }
+  #authArea .btn { padding: 0 10px; height: 32px; font-size: 12px; }
 }
 @media (max-width: 1100px) {
   .dropdown-menu.dropdown-mega { grid-template-columns: 1fr; min-width: 300px; max-height: 70vh; overflow-y: auto; }

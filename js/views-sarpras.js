@@ -251,7 +251,7 @@ window.Views = window.Views || {};
         </div>
       </div>
       ${penPanelHtml(g)}
-      <div style="max-height:48vh;overflow-y:auto;border:1px solid var(--border);border-radius:10px;">
+      <div style="max-height:48vh;overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--border);border-radius:10px;">
         <table class="data-table" style="font-size:12.5px;">
           <thead><tr><th>Ruangan / Lokasi</th><th>Jumlah</th><th>Baik / Rusak</th><th>Nilai Aset</th><th>Kode Aset</th></tr></thead>
           <tbody>

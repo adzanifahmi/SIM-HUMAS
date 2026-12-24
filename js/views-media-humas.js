@@ -4352,7 +4352,7 @@
       }
     }).catch(function () {});
     if (revNoteText) {
-      API.call('media.addNote', { contentId: id, text: '[REVISI] ' + revNoteText }, { silent: true }).catch(function () {});
+      API.call('media.saveNote', { contentId: id, text: '[REVISI] ' + revNoteText }, { silent: true }).catch(function () {});
     }
   };
 
