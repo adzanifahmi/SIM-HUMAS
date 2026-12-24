@@ -5216,27 +5216,53 @@
 
         <div class="grid grid-2-1 mb-24">
           <div class="card">
-            <div class="sec-head"><h2 class="sec-title">Tren Eksposur &amp; Sentimen Media</h2><small style="color:var(--text-muted);">Data Real-Time</small></div>
-            ${beritaList.length || humasAll.length ? `
-              <div style="display:flex;align-items:flex-end;justify-content:space-around;height:145px;background:var(--bg-subtle);border-radius:10px;padding:16px;">
-                ${[
-                  ['Berita', Math.min(100, Math.max(14, beritaList.length * 18)), '#38BDF8'],
-                  ['Terbit', Math.min(100, Math.max(14, terbitCnt * 18)), '#10B981'],
-                  ['Publikasi', Math.min(100, Math.max(14, pubTiket.length * 18)), '#F5C443'],
-                  ['Kegiatan', Math.min(100, Math.max(14, docTiket.length * 18)), '#6366F1']
-                ].map(b => `
-                  <div style="text-align:center;">
-                    <div style="width:42px;height:${b[1]}px;background:${b[2]};border-radius:6px 6px 2px 2px;margin:0 auto 6px;"></div>
-                    <small style="font-size:11px;color:var(--text-muted);">${b[0]}</small>
+            <div class="sec-head" style="margin-bottom:10px;">
+              <div>
+                <h2 class="sec-title">Tren Eksposur &amp; Sentimen Media</h2>
+                <small style="color:var(--text-muted);">Perbandingan rilis berita, status terbit &amp; tiket layanan humas secara real-time</small>
+              </div>
+              <span class="pill pill-ok" style="font-size:11px;">● Live</span>
+            </div>
+            ${beritaList.length || humasAll.length ? (() => {
+              const barItems = [
+                { lbl: 'Total Berita', sub: 'Naskah masuk', val: beritaList.length, col: 'linear-gradient(180deg,#38BDF8 0%,#0284C7 100%)', txtCol: '#0284C7' },
+                { lbl: 'Sudah Terbit', sub: (beritaList.length ? Math.round((terbitCnt / beritaList.length) * 100) : 0) + '% rasio tayang', val: terbitCnt, col: 'linear-gradient(180deg,#34D399 0%,#059669 100%)', txtCol: '#059669' },
+                { lbl: 'Tiket Publikasi', sub: 'Pengajuan SH-BR', val: pubTiket.length, col: 'linear-gradient(180deg,#FBBF24 0%,#D97706 100%)', txtCol: '#D97706' },
+                { lbl: 'Tiket Kegiatan', sub: 'Liputan SH-DK', val: docTiket.length, col: 'linear-gradient(180deg,#818CF8 0%,#4F46E5 100%)', txtCol: '#4F46E5' }
+              ];
+              const maxBarVal = Math.max(1, ...barItems.map(x => x.val));
+              const maxH = 112;
+              return `
+                <div style="position:relative;height:186px;background:var(--bg-subtle);border-radius:12px;padding:18px 18px 12px;display:flex;flex-direction:column;justify-content:flex-end;border:1px solid var(--border-light);">
+                  <div style="position:absolute;inset:18px 18px 46px 18px;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;">
+                    <div style="border-top:1px dashed rgba(148,163,184,0.28);width:100%;"></div>
+                    <div style="border-top:1px dashed rgba(148,163,184,0.22);width:100%;"></div>
+                    <div style="border-top:1px dashed rgba(148,163,184,0.22);width:100%;"></div>
+                    <div style="border-top:1px solid rgba(148,163,184,0.35);width:100%;"></div>
                   </div>
-                `).join('')}
-              </div>
-              <div style="display:flex;justify-content:space-between;margin-top:12px;font-size:12.5px;flex-wrap:wrap;gap:8px;">
-                <span>Total Rilis: <strong>${beritaList.length}</strong> • Tiket Humas: <strong>${humasAll.length}</strong></span>
-                <strong style="color:var(--ok-text);">Sinkron Real-Time</strong>
-              </div>
-            ` : `
-              <div style="height:145px;background:var(--bg-subtle);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:13px;">
+                  <div style="position:relative;z-index:2;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:end;height:100%;">
+                    ${barItems.map(b => {
+                      const hPx = b.val > 0 ? Math.max(14, Math.round((b.val / maxBarVal) * maxH)) : 6;
+                      return `
+                        <div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;" title="${b.lbl}: ${b.val} (${b.sub})">
+                          <span data-countup="1" class="tabular" style="font-size:13.5px;font-weight:800;color:${b.txtCol};margin-bottom:5px;">${b.val}</span>
+                          <div data-sim-vbar-target="${hPx}px" style="width:48px;max-width:72%;height:${hPx}px;background:${b.col};border-radius:8px 8px 3px 3px;box-shadow:0 6px 14px rgba(15,23,42,0.10);"></div>
+                          <div style="text-align:center;margin-top:8px;line-height:1.2;">
+                            <strong style="display:block;font-size:11.5px;color:var(--text-primary);">${b.lbl}</strong>
+                            <small style="display:block;font-size:10px;color:var(--text-muted);">${b.sub}</small>
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+                <div style="display:flex;justify-content:space-between;margin-top:12px;font-size:12.5px;flex-wrap:wrap;gap:8px;align-items:center;">
+                  <span>Total Rilis: <strong>${beritaList.length}</strong> • Terbit: <strong style="color:var(--ok-text);">${terbitCnt}</strong> • Tiket Humas: <strong>${humasAll.length}</strong></span>
+                  <strong style="color:var(--ok-text);">✓ Sinkron Real-Time</strong>
+                </div>
+              `;
+            })() : `
+              <div style="height:165px;background:var(--bg-subtle);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:13px;">
                 Belum ada data pemberitaan atau tiket publikasi.
               </div>
             `}

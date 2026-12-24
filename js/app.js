@@ -188,7 +188,7 @@
       }
     });
 
-    // 2. Horizontal bars & progress fills (0% -> target%)
+    // 2. Horizontal & vertical bars (0 -> target)
     const bars = el.querySelectorAll('[data-sim-bar-target]');
     bars.forEach(function (bar, idx) {
       const targetW = bar.dataset.simBarTarget;
@@ -197,6 +197,15 @@
         bar.classList.add('sim-bar-anim');
         bar.style.width = targetW;
       }, 45 + Math.min(idx, 12) * 45);
+    });
+    const vbars = el.querySelectorAll('[data-sim-vbar-target]');
+    vbars.forEach(function (bar, idx) {
+      const targetH = bar.dataset.simVbarTarget;
+      if (!targetH) return;
+      setTimeout(function () {
+        bar.classList.add('sim-bar-anim');
+        bar.style.height = targetH;
+      }, 65 + Math.min(idx, 12) * 70);
     });
 
     // 3. SVG Donut / Ring circles (stroke-dasharray)
@@ -245,7 +254,7 @@
   }
 
   function prepareDataVizInitialState(el) {
-    // Prepare bars at 0% width before reveal
+    // Prepare horizontal & vertical bars at 0 before reveal
     const barSelectors = '.prog-fill, .pv-prog-bar > i, div[style*="height:100%"][style*="width:"]';
     el.querySelectorAll(barSelectors).forEach(function (bar) {
       const w = bar.style.width;
@@ -254,6 +263,10 @@
         bar.style.transition = 'none';
         bar.style.width = '0%';
       }
+    });
+    el.querySelectorAll('[data-sim-vbar-target]').forEach(function (bar) {
+      bar.style.transition = 'none';
+      bar.style.height = '0px';
     });
     // Prepare SVG donut/ring circles at 0 length
     el.querySelectorAll('svg circle[stroke-dasharray]').forEach(function (c) {
