@@ -2713,8 +2713,18 @@
   // 7. MEDIA ANALYTICS (Filter, KPI + Target, Tren, Platform/Campaign, Top/Bottom 5)
   // ==========================================================================
   let _anF = { camp: '', acc: '', plat: '', from: '', to: '' };
-  let _anGran = 'month';
-  let _anTab = 'overview'; // 'overview' | 'profiles'
+  let _anGran = (function () {
+    try {
+      const v = localStorage.getItem('simhumas:an_gran');
+      return (v === 'day' || v === 'week' || v === 'month') ? v : 'month';
+    } catch (_) { return 'month'; }
+  })();
+  let _anTab = (function () {
+    try {
+      const v = localStorage.getItem('simhumas:an_tab');
+      return (v === 'overview' || v === 'profiles') ? v : 'overview';
+    } catch (_) { return 'overview'; }
+  })(); // 'overview' | 'profiles'
 
   window.Views.analytics = function () {
     const d = md();
@@ -3206,8 +3216,16 @@
 
   window.Views.setAnFilter = function (k, v) { _anF[k] = v; App.rerenderActive(); };
   window.Views.resetAnFilter = function () { _anF = { camp: '', acc: '', plat: '', from: '', to: '' }; App.rerenderActive(); };
-  window.Views.setAnGran = function (g) { _anGran = g; App.rerenderActive(); };
-  window.Views.setAnTab = function (t) { _anTab = t; App.rerenderActive(); };
+  window.Views.setAnGran = function (g) {
+    _anGran = g;
+    try { localStorage.setItem('simhumas:an_gran', String(g || 'month')); } catch (_) {}
+    App.rerenderActive();
+  };
+  window.Views.setAnTab = function (t) {
+    _anTab = t;
+    try { localStorage.setItem('simhumas:an_tab', String(t || 'overview')); } catch (_) {}
+    App.rerenderActive();
+  };
 
   window.Views.openSocialProfileModal = function (editId) {
     const s = mSet();
@@ -3273,6 +3291,7 @@
       else s.mediaData.profiles.unshift(item);
     });
     _anTab = 'profiles';
+    try { localStorage.setItem('simhumas:an_tab', 'profiles'); } catch (_) {}
     App.closeModal();
     App.rerenderActive();
     App.toast('Profil ' + item.handle + ' berhasil disimpan! Memulai sinkronisasi...', 'ok');
