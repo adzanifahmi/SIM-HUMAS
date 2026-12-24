@@ -3091,9 +3091,7 @@ window.Views = window.Views || {};
                 const defaultRuang = _selectedRuang !== 'Semua Ruangan' ? _selectedRuang : ((ruangList[0] && ruangList[0].nama) || 'Aula Utama');
                 const first = dayEvs[0];
                 const firstBg = first ? (first.status === 'Disetujui' ? 'var(--ok-bg,#dcfce7);color:var(--ok-text,#166534)' : first.status === 'Kegiatan Internal' ? 'var(--info-bg,#dbeafe);color:var(--info-text,#1d4ed8)' : first.status === 'Pemeliharaan' ? 'var(--err-bg,#fee2e2);color:var(--err-text,#991b1b)' : 'var(--warn-bg,#fef3c7);color:var(--warn-text,#92400e)') : '';
-                const clickAttr = dayEvs.length
-                  ? `Views.openDayBookingModal('${dStr}')`
-                  : (isDriver ? `Views.openVehicleScheduleModal('${dStr}')` : `Views.goToAjukanFromCalendar('${dStr}')`);
+                const clickAttr = `Views.openDayBookingModal('${dStr}')`;
                 return `
                   <div onclick="${clickAttr}" style="height:112px;padding:8px;border-radius:10px;border:1px solid ${isToday ? 'var(--gold)' : 'var(--border-light)'};background:${isToday ? 'rgba(245,158,11,0.06)' : 'var(--bg-surface)'};cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -3150,18 +3148,21 @@ window.Views = window.Views || {};
     `, `
       <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
       ${canScheduleVehicle ? `<button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal();Views.openVehicleScheduleModal('${dStr}')">+ Jadwalkan Kendaraan</button>` : ''}
-      ${!isDriver ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.goToAjukanFromCalendar('${dStr}')">+ Ajukan di Tanggal Ini</button>` : ''}
+      ${!isDriver ? `<button type="button" class="btn btn-outline btn-sm" style="border-color:var(--navy);color:var(--navy);font-weight:700;" onclick="Views.goToAjukanFromCalendar('${dStr}','Peminjaman Barang')">🚐 Pinjam Kendaraan / Barang</button>` : ''}
+      ${!isDriver ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.goToAjukanFromCalendar('${dStr}','Peminjaman Ruangan')">🏢 Ajukan Peminjaman Ruangan</button>` : ''}
     `);
   };
-  window.Views.goToAjukanFromCalendar = function (dStr) {
+  window.Views.goToAjukanFromCalendar = function (dStr, jenisOverride) {
     Views._prefillAjukanDate = /^\d{4}-\d{2}-\d{2}$/.test(String(dStr || '')) ? dStr : '';
-    const isKendaraanFilter = _selectedRuang === 'Khusus Kendaraan' ||
-      (Store.data.fasilitas || []).some(function (f) {
-        return f.jenis === 'Kendaraan' && String(f.nama || '').trim().toLowerCase() === String(_selectedRuang || '').trim().toLowerCase();
-      });
+    const isKendaraanFilter = jenisOverride
+      ? (jenisOverride === 'Peminjaman Barang')
+      : (_selectedRuang === 'Khusus Kendaraan' ||
+        (Store.data.fasilitas || []).some(function (f) {
+          return f.jenis === 'Kendaraan' && String(f.nama || '').trim().toLowerCase() === String(_selectedRuang || '').trim().toLowerCase();
+        }));
     const isSpecificRoom = !isKendaraanFilter && _selectedRuang && _selectedRuang !== 'Semua Ruangan' && _selectedRuang !== 'Khusus Ruangan';
     Views._prefillAjukanRuang = isSpecificRoom ? _selectedRuang : '';
-    const targetJenis = isKendaraanFilter ? 'Peminjaman Barang' : 'Peminjaman Ruangan';
+    const targetJenis = jenisOverride || (isKendaraanFilter ? 'Peminjaman Barang' : 'Peminjaman Ruangan');
     App.closeModal();
     App.go('ajukan', { jenis: targetJenis });
   };
