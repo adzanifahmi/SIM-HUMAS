@@ -3153,6 +3153,7 @@ window.Views = window.Views || {};
   window.Views.syncOrphanBookingToTiket = async function (bookingId, dStr) {
     const b = (Store.data.booking || []).find(function (x) { return String(x.id) === String(bookingId); });
     if (!b) return App.toast('Data booking tidak ditemukan.', 'err');
+    const backupB = Object.assign({}, b);
     const tgl = String(b.tanggal || dStr || '').slice(0, 10);
     const ruang = b.fasilitas || 'Ruangan';
     const slot = b.slot_jam || '-';
@@ -3180,6 +3181,8 @@ window.Views = window.Views || {};
     };
     try {
       if (API.isLive) {
+        // Hapus sementara baris booking lama agar cekKonflikRuang_ tidak bentrok dengan dirinya sendiri
+        await API.call('booking.delete', { id: bookingId }).catch(function () {});
         const res = await API.call('tiket.create', {
           kategori_pemohon: 'Mahasiswa',
           jenis_layanan: 'Peminjaman Ruangan',
@@ -3195,21 +3198,35 @@ window.Views = window.Views || {};
           deskripsi: newTiket.deskripsi
         });
         if (!res || !res.success) {
+          await API.call('booking.create', backupB).catch(function () {});
           return App.toast((res && res.message) || 'Gagal menyinkronkan ke server.', 'err');
         }
         if (res.data && res.data.no_tiket) {
           newTiket.no_tiket = res.data.no_tiket;
           newTiket.no_agenda = res.data.no_agenda || newTiket.no_agenda;
         }
+        const reB = Object.assign({}, backupB, { no_agenda: newTiket.no_agenda, status: 'Diproses' });
+        const bRes = await API.call('booking.create', reB).catch(function () { return null; });
+        if (bRes && bRes.success && bRes.data && bRes.data.id) {
+          reB.id = bRes.data.id;
+          reB.no_agenda = bRes.data.no_agenda || newTiket.no_agenda;
+        }
+        Store.mutate(function (s) {
+          s.booking = (s.booking || []).filter(function (x) { return String(x.id) !== String(bookingId); });
+          s.booking.push(reB);
+          s.tiket.unshift(newTiket);
+        });
+      } else {
+        Store.mutate(function (s) {
+          const targetB = (s.booking || []).find(function (x) { return String(x.id) === String(bookingId); });
+          if (targetB) targetB.no_agenda = newTiket.no_agenda;
+          s.tiket.unshift(newTiket);
+        });
       }
     } catch (err) {
+      await API.call('booking.create', backupB).catch(function () {});
       return App.toast('Gagal terhubung ke server: ' + (err && err.message ? err.message : 'Coba lagi'), 'err');
     }
-    Store.mutate(function (s) {
-      const targetB = (s.booking || []).find(function (x) { return String(x.id) === String(bookingId); });
-      if (targetB) targetB.no_agenda = newTiket.no_agenda;
-      s.tiket.unshift(newTiket);
-    });
     App.toast('Booking berhasil disinkronkan ke Tiket ' + newTiket.no_tiket + '!', 'ok');
     App.rerenderActive();
     if (dStr) Views.openDayBookingModal(dStr);
