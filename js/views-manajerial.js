@@ -347,7 +347,18 @@ window.Views = window.Views || {};
                           </select>`;
                         })()}
                       </div>
-                      <div><small style="color:var(--text-muted);display:block;">No. WhatsApp Pemohon</small><strong class="tabular">${esc(meta.wa || '-')}</strong></div>
+                      <div>
+                        <small style="color:var(--text-muted);display:block;">No. WhatsApp Pemohon</small>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px;">
+                          <strong class="tabular">${esc(meta.wa || '-')}</strong>
+                          ${(() => {
+                            let d = String(meta.wa || '').replace(/\D/g, '');
+                            if (d.startsWith('0')) d = '62' + d.slice(1);
+                            else if (d.startsWith('8')) d = '62' + d;
+                            return d.length >= 9 ? `<a href="https://wa.me/${d}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs" style="padding:3px 9px;border-radius:7px;border-color:#16A34A;color:#15803D;background:rgba(22,163,74,0.08);font-weight:700;text-decoration:none;font-size:11.5px;">💬 Chat WA</a>` : '';
+                          })()}
+                        </div>
+                      </div>
                     </div>
                     ${UIHelpers.renderTiketMetaBox ? UIHelpers.renderTiketMetaBox(active, true) : ''}
                   `;

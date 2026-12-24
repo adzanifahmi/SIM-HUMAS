@@ -4225,6 +4225,17 @@ window.Views = window.Views || {};
       const isLocked = isOk || isDone;
       const isRev = t.status === 'Revisi';
       const isCancel = t.status === 'Dibatalkan' || t.status === 'Ditolak';
+      const metaWa = parseTiketMeta(t).wa || '';
+      const userMatch = !metaWa && Store.data && Array.isArray(Store.data.users)
+        ? Store.data.users.find(function (u) {
+            return (t.email_pemohon && u.email && u.email === t.email_pemohon) || (t.pemohon && u.nama && u.nama === t.pemohon);
+          })
+        : null;
+      const rawWa = String(metaWa || (userMatch && (userMatch.hp || userMatch.no_wa)) || '').trim();
+      let waDigits = rawWa.replace(/\D/g, '');
+      if (waDigits.startsWith('0')) waDigits = '62' + waDigits.slice(1);
+      else if (waDigits.startsWith('8')) waDigits = '62' + waDigits;
+      const waHref = waDigits.length >= 9 ? 'https://wa.me/' + waDigits : '';
       return `
         <tr>
           <td class="tabular" style="white-space:nowrap;">
@@ -4254,6 +4265,7 @@ window.Views = window.Views || {};
               ` : ''}
               ${isLocked ? `<button type="button" class="btn btn-gold btn-xs" style="padding:5px 10px;border-radius:8px;" onclick="Views.openApprovalLetter('${esc(t.no_tiket)}')" title="Lihat / Unduh QR Tiket">${icon('qr')} QR Tiket</button>` : ''}
               ${isOk && (t.jenis_layanan === 'Peminjaman Barang' || (t.jenis_layanan === 'Peminjaman Ruangan' && /Peralatan Tambahan:/i.test(t.deskripsi || ''))) && Views.openReturnCheckModal ? `<button type="button" class="btn btn-outline btn-xs" style="padding:5px 10px;border-radius:8px;border-color:#087E85;color:#087E85;" onclick="Views.openReturnCheckModal('${esc(t.no_tiket)}')" title="Pengecekan kondisi barang saat kembali">📦 Cek Kembali</button>` : ''}
+              ${waHref ? `<a href="${waHref}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs" style="padding:5px 10px;border-radius:8px;border-color:#16A34A;color:#15803D;background:rgba(22,163,74,0.08);font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Chat WhatsApp pemohon (${esc(rawWa)})">💬 WA</a>` : ''}
               <button type="button" class="btn btn-outline btn-xs" style="padding:5px 9px;border-radius:8px;" onclick="Views.openTiketDetail('${esc(t.no_tiket)}')" title="Lihat detail & lampiran surat">${icon('eye')}</button>
               ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" style="padding:5px 10px;font-size:11.5px;border-radius:8px;" onclick="Views.deleteTicket('${esc(t.no_tiket)}')" title="Hapus tiket permanen">${icon('trash')} Hapus</button>` : ''}
             </div>
