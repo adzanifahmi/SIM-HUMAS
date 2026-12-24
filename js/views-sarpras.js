@@ -3160,18 +3160,24 @@ window.Views = window.Views || {};
     const kep = b.keperluan || 'Peminjaman Ruangan';
     const lokasiFormatted = ruang + ' • ' + tgl + ' (' + slot + ')';
     const seq = String((Store.data.tiket || []).length + 150).padStart(4, '0');
+    const pemohonName = String(b.pemohon || '-').trim();
+    const matchedUser = (Store.data.users || []).find(function (u) {
+      return u.nama && String(u.nama).trim().toLowerCase() === pemohonName.toLowerCase();
+    });
+    const foundHp = String(b.hp_pemohon || b.hp || b.no_wa || (matchedUser && (matchedUser.hp || matchedUser.no_wa)) || '').trim();
+    const foundEmail = String((matchedUser && matchedUser.email) || '').trim();
     const newTiket = {
       no_tiket: 'SH-2026-' + seq,
       no_agenda: b.no_agenda || ('AG-PR-' + seq),
       jenis_layanan: 'Peminjaman Ruangan',
       kategori: 'Sarpras',
-      kategori_pemohon: 'Mahasiswa',
-      pemohon: b.pemohon || '-',
-      email_pemohon: (Store.user && Store.user.email) || '',
-      hp_pemohon: '',
+      kategori_pemohon: (matchedUser && matchedUser.peran) || 'Mahasiswa',
+      pemohon: pemohonName,
+      email_pemohon: foundEmail,
+      hp_pemohon: foundHp,
       unit: b.unit || '-',
       judul: 'Booking ' + ruang + ' — ' + kep,
-      deskripsi: 'Sinkronisasi booking kalender ' + ruang + ' (' + tgl + ', ' + slot + '). Alat: ' + (b.peralatan || '-'),
+      deskripsi: 'Sinkronisasi booking kalender ' + ruang + ' (' + tgl + ', ' + slot + '). Alat: ' + (b.peralatan || '-') + (foundHp ? ' (WA: ' + foundHp + ')' : ''),
       lokasi: lokasiFormatted,
       urgensi: 'Sedang',
       target_selesai: tgl,
@@ -3184,13 +3190,13 @@ window.Views = window.Views || {};
         // Hapus sementara baris booking lama agar cekKonflikRuang_ tidak bentrok dengan dirinya sendiri
         await API.call('booking.delete', { id: bookingId }).catch(function () {});
         const res = await API.call('tiket.create', {
-          kategori_pemohon: 'Mahasiswa',
+          kategori_pemohon: newTiket.kategori_pemohon,
           jenis_layanan: 'Peminjaman Ruangan',
           kategori: 'Sarpras',
           urgensi: 'Sedang',
           pemohon: newTiket.pemohon,
-          kontak: newTiket.email_pemohon,
-          hp: '',
+          kontak: foundEmail || foundHp,
+          hp: foundHp,
           unit: newTiket.unit,
           judul: newTiket.judul,
           lokasi: lokasiFormatted,

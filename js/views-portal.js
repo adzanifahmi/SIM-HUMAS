@@ -4227,9 +4227,11 @@ window.Views = window.Views || {};
       const isCancel = t.status === 'Dibatalkan' || t.status === 'Ditolak';
       const metaWa = parseTiketMeta(t).wa || '';
       const userMatch = !metaWa && Store.data && Array.isArray(Store.data.users)
-        ? Store.data.users.find(function (u) {
-            return (t.email_pemohon && u.email && u.email === t.email_pemohon) || (t.pemohon && u.nama && u.nama === t.pemohon);
-          })
+        ? (Store.data.users.find(function (u) {
+            return t.pemohon && u.nama && String(u.nama).trim().toLowerCase() === String(t.pemohon).trim().toLowerCase();
+          }) || Store.data.users.find(function (u) {
+            return t.email_pemohon && u.email && String(u.email).trim().toLowerCase() === String(t.email_pemohon).trim().toLowerCase();
+          }))
         : null;
       const rawWa = String(metaWa || (userMatch && (userMatch.hp || userMatch.no_wa)) || '').trim();
       let waDigits = rawWa.replace(/\D/g, '');

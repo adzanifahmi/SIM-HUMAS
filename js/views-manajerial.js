@@ -350,12 +350,22 @@ window.Views = window.Views || {};
                       <div>
                         <small style="color:var(--text-muted);display:block;">No. WhatsApp Pemohon</small>
                         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px;">
-                          <strong class="tabular">${esc(meta.wa || '-')}</strong>
                           ${(() => {
-                            let d = String(meta.wa || '').replace(/\D/g, '');
+                            let waVal = String(meta.wa || '').trim();
+                            if (!waVal && Store.data && Array.isArray(Store.data.users)) {
+                              const pName = String(active.pemohon || '').trim().toLowerCase();
+                              const pEmail = String(active.email_pemohon || '').trim().toLowerCase();
+                              const uMatch = Store.data.users.find(function (u) {
+                                return (pName && u.nama && String(u.nama).trim().toLowerCase() === pName);
+                              }) || Store.data.users.find(function (u) {
+                                return (pEmail && u.email && String(u.email).trim().toLowerCase() === pEmail);
+                              });
+                              if (uMatch) waVal = String(uMatch.hp || uMatch.no_wa || '').trim();
+                            }
+                            let d = waVal.replace(/\D/g, '');
                             if (d.startsWith('0')) d = '62' + d.slice(1);
                             else if (d.startsWith('8')) d = '62' + d;
-                            return d.length >= 9 ? `<a href="https://wa.me/${d}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs" style="padding:3px 9px;border-radius:7px;border-color:#16A34A;color:#15803D;background:rgba(22,163,74,0.08);font-weight:700;text-decoration:none;font-size:11.5px;">💬 Chat WA</a>` : '';
+                            return `<strong class="tabular">${esc(waVal || '-')}</strong>` + (d.length >= 9 ? `<a href="https://wa.me/${d}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs" style="padding:3px 9px;border-radius:7px;border-color:#16A34A;color:#15803D;background:rgba(22,163,74,0.08);font-weight:700;text-decoration:none;font-size:11.5px;">💬 Chat WA</a>` : '');
                           })()}
                         </div>
                       </div>
