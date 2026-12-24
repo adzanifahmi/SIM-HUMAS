@@ -642,6 +642,12 @@ window.Views = window.Views || {};
           </div>
           ${u && !isInternal ? `<span class="pill pill-ok">✓ Masuk sebagai ${esc(u.nama)} (${esc(u.role)})</span>` : ''}
         </div>
+        ${Views._prefillAjukanDate ? `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.45);margin-bottom:14px;flex-wrap:wrap;">
+            <span style="font-size:13px;font-weight:700;color:var(--text-primary);">📅 Tanggal dipilih dari Kalender: <strong>${esc(new Date(Views._prefillAjukanDate + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</strong> — pilih layanan di bawah, tanggal otomatis terisi (tetap dapat diubah).</span>
+            <button type="button" class="btn btn-outline btn-xs" onclick="Views._prefillAjukanDate='';App.rerenderActive();">Hapus Tanggal</button>
+          </div>
+        ` : ''}
 
         <div class="grid grid-3 mb-24" id="serviceCardsGrid">
           ${services.map(name => {
@@ -1116,8 +1122,9 @@ window.Views = window.Views || {};
     }
 
     _selectedRoomToolsState = [];
-    const besok = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-    const lusa = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+    const prefillTgl = (Views._prefillAjukanDate && /^\d{4}-\d{2}-\d{2}$/.test(Views._prefillAjukanDate)) ? Views._prefillAjukanDate : '';
+    const besok = prefillTgl || new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    const lusa = prefillTgl || new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
     const ruangList = Store.data.fasilitas.filter(f => f.jenis === 'Ruangan');
     const barangList = Store.data.fasilitas.filter(f => f.jenis !== 'Ruangan');
 
