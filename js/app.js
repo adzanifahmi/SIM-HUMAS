@@ -134,7 +134,7 @@
       target = Number(numStr);
     }
     if (!isFinite(target) || target <= 0) return;
-    const dur = duration || 850;
+    const dur = duration || 1050;
     const t0 = performance.now();
     const fmtVal = function (val) {
       if (isThousandDots) {
@@ -148,7 +148,7 @@
     textNode.nodeValue = prefix + fmtVal(0) + suffix;
     function step(now) {
       const p = Math.min(1, (now - t0) / dur);
-      const eased = p === 1 ? 1 : (1 - Math.pow(2, -10 * p));
+      const eased = 1 - Math.pow(1 - p, 4);
       if (p < 1) {
         textNode.nodeValue = prefix + fmtVal(target * eased) + suffix;
         requestAnimationFrame(step);
@@ -205,13 +205,13 @@
       const targetLen = parseFloat(c.dataset.simDashLen || '0');
       const circ = parseFloat(c.dataset.simDashCirc || '151');
       const targetOff = parseFloat(c.dataset.simDashOff || '0');
-      const dur = 980;
-      const delay = idx * 110;
+      const dur = 1150;
+      const delay = idx * 100;
       setTimeout(function () {
         const t0 = performance.now();
         function step(now) {
           const p = Math.min(1, (now - t0) / dur);
-          const eased = 1 - Math.pow(1 - p, 3);
+          const eased = 1 - Math.pow(1 - p, 4);
           c.setAttribute('stroke-dasharray', (targetLen * eased).toFixed(2) + ' ' + circ);
           if (targetOff) c.setAttribute('stroke-dashoffset', (targetOff * eased).toFixed(2));
           if (p < 1) requestAnimationFrame(step);
@@ -231,14 +231,16 @@
     paths.forEach(function (pth) {
       const len = parseFloat(pth.dataset.simPathlen || '0');
       if (!len) return;
-      pth.style.transition = 'stroke-dashoffset 1.05s cubic-bezier(0.22, 1, 0.36, 1)';
+      pth.style.transition = 'stroke-dashoffset 1.18s cubic-bezier(0.16, 1, 0.3, 1)';
       requestAnimationFrame(function () {
-        pth.style.strokeDashoffset = '0';
+        requestAnimationFrame(function () {
+          pth.style.strokeDashoffset = '0';
+        });
       });
     });
     const dots = el.querySelectorAll('.sim-svg-dot');
     dots.forEach(function (d, idx) {
-      setTimeout(function () { d.classList.add('sim-dot-in'); }, 160 + Math.min(idx, 15) * 55);
+      setTimeout(function () { d.classList.add('sim-dot-in'); }, 180 + Math.min(idx, 15) * 65);
     });
   }
 
@@ -288,7 +290,7 @@
     });
   }
 
-  function runPageMotion(node) {
+  function runPageMotion(node, vizOnly) {
     if (!node) return;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     try {
@@ -312,14 +314,14 @@
       if (!topBlocks.length) return;
 
       topBlocks.forEach(function (el) {
-        el.classList.add('sim-reveal');
+        if (!vizOnly) el.classList.add('sim-reveal');
         prepareDataVizInitialState(el);
       });
 
       const revealEl = function (el, idx) {
-        const delay = Math.min(idx, 8) * 45;
+        const delay = vizOnly ? Math.min(idx, 6) * 28 : Math.min(idx, 8) * 52;
         setTimeout(function () {
-          el.classList.add('sim-revealed');
+          if (!vizOnly) el.classList.add('sim-revealed');
           animateContainerDataViz(el);
         }, delay);
       };
@@ -898,6 +900,10 @@
       }
       if (window.__lenis) window.__lenis.scrollTo(sy, { immediate: true, force: true });
       window.scrollTo(sx, sy);
+      const isTypingInput = !!(snap && (snap.tag === 'TEXTAREA' || ['button', 'submit', 'checkbox', 'radio', 'date'].indexOf((snap.type || '').toLowerCase()) === -1));
+      if (!isTypingInput && _activeRoute && _viewNodes[_activeRoute]) {
+        runPageMotion(_viewNodes[_activeRoute], true);
+      }
     },
 
     doLogout: function () {
