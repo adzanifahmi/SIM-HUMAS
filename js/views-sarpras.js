@@ -3093,7 +3093,7 @@ window.Views = window.Views || {};
                 const firstBg = first ? (first.status === 'Disetujui' ? 'var(--ok-bg,#dcfce7);color:var(--ok-text,#166534)' : first.status === 'Kegiatan Internal' ? 'var(--info-bg,#dbeafe);color:var(--info-text,#1d4ed8)' : first.status === 'Pemeliharaan' ? 'var(--err-bg,#fee2e2);color:var(--err-text,#991b1b)' : 'var(--warn-bg,#fef3c7);color:var(--warn-text,#92400e)') : '';
                 const clickAttr = dayEvs.length
                   ? `Views.openDayBookingModal('${dStr}')`
-                  : (isDriver ? `Views.openVehicleScheduleModal('${dStr}')` : `Views.openBookSlotModal('${esc(defaultRuang)}','${dStr}','08:00 - 10:00')`);
+                  : (isDriver ? `Views.openVehicleScheduleModal('${dStr}')` : `Views.goToAjukanFromCalendar('${dStr}')`);
                 return `
                   <div onclick="${clickAttr}" style="height:112px;padding:8px;border-radius:10px;border:1px solid ${isToday ? 'var(--gold)' : 'var(--border-light)'};background:${isToday ? 'rgba(245,158,11,0.06)' : 'var(--bg-surface)'};cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -3150,8 +3150,20 @@ window.Views = window.Views || {};
     `, `
       <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
       ${canScheduleVehicle ? `<button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal();Views.openVehicleScheduleModal('${dStr}')">+ Jadwalkan Kendaraan</button>` : ''}
-      ${!isDriver ? `<button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal();Views.openBookSlotModal('${esc(defaultRuang)}','${dStr}','08:00 - 10:00')">+ Ajukan Booking di Tanggal Ini</button>` : ''}
+      ${!isDriver ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.goToAjukanFromCalendar('${dStr}')">+ Ajukan di Tanggal Ini</button>` : ''}
     `);
+  };
+  window.Views.goToAjukanFromCalendar = function (dStr) {
+    Views._prefillAjukanDate = /^\d{4}-\d{2}-\d{2}$/.test(String(dStr || '')) ? dStr : '';
+    const isKendaraanFilter = _selectedRuang === 'Khusus Kendaraan' ||
+      (Store.data.fasilitas || []).some(function (f) {
+        return f.jenis === 'Kendaraan' && String(f.nama || '').trim().toLowerCase() === String(_selectedRuang || '').trim().toLowerCase();
+      });
+    const isSpecificRoom = !isKendaraanFilter && _selectedRuang && _selectedRuang !== 'Semua Ruangan' && _selectedRuang !== 'Khusus Ruangan';
+    Views._prefillAjukanRuang = isSpecificRoom ? _selectedRuang : '';
+    const targetJenis = isKendaraanFilter ? 'Peminjaman Barang' : 'Peminjaman Ruangan';
+    App.closeModal();
+    App.go('ajukan', { jenis: targetJenis });
   };
   window.Views.syncOrphanBookingToTiket = async function (bookingId, dStr) {
     const b = (Store.data.booking || []).find(function (x) { return String(x.id) === String(bookingId); });

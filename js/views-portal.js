@@ -1142,15 +1142,18 @@ window.Views = window.Views || {};
           </div>
           <div id="tkSelectedRoomsPills" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;"></div>
           <div id="tkRuangListBox" style="max-height:175px;overflow-y:auto;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--bg-surface);display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;">
-            ${sortedRuang.map(r => `
+            ${sortedRuang.map(r => {
+              const isPreChecked = Views._prefillAjukanRuang && String(Views._prefillAjukanRuang).trim().toLowerCase() === String(r.nama || '').trim().toLowerCase();
+              return `
               <label class="tk-ruang-item" data-name="${esc(r.nama)}" style="display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-subtle);cursor:pointer;font-size:13px;">
-                <input type="checkbox" name="tkRuangChk" value="${esc(r.nama)}" onchange="Views.liveCheckRoom()" style="width:16px;height:16px;accent-color:var(--navy);flex-shrink:0;cursor:pointer;" />
+                <input type="checkbox" name="tkRuangChk" value="${esc(r.nama)}" ${isPreChecked ? 'checked' : ''} onchange="Views.liveCheckRoom()" style="width:16px;height:16px;accent-color:var(--navy);flex-shrink:0;cursor:pointer;" />
                 <span style="min-width:0;line-height:1.3;">
                   <strong style="display:block;color:var(--text-primary);font-size:12.5px;">${esc(r.nama)}</strong>
                   <small style="color:var(--text-muted);font-size:11px;">Kap. ${esc(r.kapasitas || 30)} org</small>
                 </span>
               </label>
-            `).join('') || '<small style="color:var(--text-muted);padding:6px;">Belum ada ruangan terdaftar.</small>'}
+            `;
+            }).join('') || '<small style="color:var(--text-muted);padding:6px;">Belum ada ruangan terdaftar.</small>'}
           </div>
         </div>
         <div class="grid grid-2" style="margin-bottom:4px;">
