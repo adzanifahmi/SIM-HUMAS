@@ -103,32 +103,246 @@
     } catch (e) {}
   }
 
+  let _pageAnimObserver = null;
+
+  function animateTextNodeCountUp(textNode, duration) {
+    if (!textNode || !textNode.nodeValue) return;
+    const orig = textNode.nodeValue;
+    const trimmed = orig.trim();
+    if (!trimmed) return;
+    // Skip dates, times, ticket IDs, phones
+    if (/\d{4}-\d{2}-\d{2}|\d{2}:\d{2}|\/SH-|^08\d{6,}/i.test(trimmed)) return;
+    // Match optional prefix (e.g. "Rp "), number (with . thousand sep or decimal), optional suffix (%, /100, Terisi, etc.)
+    const m = orig.match(/^(\s*(?:Rp\.?\s*)?)(\d{1,3}(?:\.\d{3})+|\d+(?:[.,]\d+)?)([\s\S]*)$/);
+    if (!m) return;
+    const prefix = m[1] || '';
+    const numStr = m[2] || '';
+    const suffix = m[3] || '';
+    // Determine if dots are thousand separators (e.g. 16.496 or 1.546.346.334) or decimal (3.38)
+    const isThousandDots = /^\d{1,3}(?:\.\d{3})+$/.test(numStr);
+    let decimals = 0;
+    let decChar = '.';
+    let target = 0;
+    if (isThousandDots) {
+      target = Number(numStr.replace(/\./g, ''));
+    } else if (/[.,]/.test(numStr)) {
+      decChar = numStr.indexOf(',') > -1 ? ',' : '.';
+      const pts = numStr.split(decChar);
+      decimals = pts[1] ? pts[1].length : 0;
+      target = Number(pts[0] + '.' + (pts[1] || '0'));
+    } else {
+      target = Number(numStr);
+    }
+    if (!isFinite(target) || target <= 0) return;
+    const dur = duration || 850;
+    const t0 = performance.now();
+    const fmtVal = function (val) {
+      if (isThousandDots) {
+        return Math.round(val).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      }
+      if (decimals > 0) {
+        return val.toFixed(decimals).replace('.', decChar);
+      }
+      return String(Math.round(val));
+    };
+    textNode.nodeValue = prefix + fmtVal(0) + suffix;
+    function step(now) {
+      const p = Math.min(1, (now - t0) / dur);
+      const eased = p === 1 ? 1 : (1 - Math.pow(2, -10 * p));
+      if (p < 1) {
+        textNode.nodeValue = prefix + fmtVal(target * eased) + suffix;
+        requestAnimationFrame(step);
+      } else {
+        textNode.nodeValue = orig;
+      }
+    }
+    requestAnimationFrame(step);
+  }
+
+  function animateContainerDataViz(el) {
+    if (!el || el.dataset.simVizDone === '1') return;
+    el.dataset.simVizDone = '1';
+
+    // 1. Count-up numbers & percentages (KPI values, pills, SVG numbers, ratios, ER%)
+    const numTargets = el.querySelectorAll('.stat-val, .pv-stat-val, .stat-top .pill, .card-navy div[style*="font-size:22px"], svg text, [data-countup]');
+    numTargets.forEach(function (nt) {
+      if (nt.dataset.simCounted === '1') return;
+      nt.dataset.simCounted = '1';
+      for (let i = 0; i < nt.childNodes.length; i++) {
+        const cn = nt.childNodes[i];
+        if (cn.nodeType === 3 && /\d/.test(cn.nodeValue || '')) {
+          animateTextNodeCountUp(cn, 880);
+          break;
+        }
+      }
+    });
+    // Also animate campaign progress ratios (e.g., 4/100) & ER% cells in tables
+    el.querySelectorAll('strong, td, span.tabular').forEach(function (tEl) {
+      if (tEl.dataset.simCounted === '1' || tEl.children.length > 0) return;
+      const txt = (tEl.textContent || '').trim();
+      if (/^\d+\s*\/\s*\d+$/.test(txt) || /^\d+(?:[.,]\d+)?%$/.test(txt) || /^Rp\s*[\d.]+$/.test(txt)) {
+        tEl.dataset.simCounted = '1';
+        if (tEl.firstChild && tEl.firstChild.nodeType === 3) {
+          animateTextNodeCountUp(tEl.firstChild, 820);
+        }
+      }
+    });
+
+    // 2. Horizontal bars & progress fills (0% -> target%)
+    const bars = el.querySelectorAll('[data-sim-bar-target]');
+    bars.forEach(function (bar, idx) {
+      const targetW = bar.dataset.simBarTarget;
+      if (!targetW) return;
+      setTimeout(function () {
+        bar.classList.add('sim-bar-anim');
+        bar.style.width = targetW;
+      }, 45 + Math.min(idx, 12) * 45);
+    });
+
+    // 3. SVG Donut / Ring circles (stroke-dasharray)
+    const rings = el.querySelectorAll('circle[data-sim-dash]');
+    rings.forEach(function (c, idx) {
+      const targetLen = parseFloat(c.dataset.simDashLen || '0');
+      const circ = parseFloat(c.dataset.simDashCirc || '151');
+      const targetOff = parseFloat(c.dataset.simDashOff || '0');
+      const dur = 980;
+      const delay = idx * 110;
+      setTimeout(function () {
+        const t0 = performance.now();
+        function step(now) {
+          const p = Math.min(1, (now - t0) / dur);
+          const eased = 1 - Math.pow(1 - p, 3);
+          c.setAttribute('stroke-dasharray', (targetLen * eased).toFixed(2) + ' ' + circ);
+          if (targetOff) c.setAttribute('stroke-dashoffset', (targetOff * eased).toFixed(2));
+          if (p < 1) requestAnimationFrame(step);
+          else {
+            c.setAttribute('stroke-dasharray', c.dataset.simDash);
+            if (c.dataset.simDashOffOrig !== undefined && c.dataset.simDashOffOrig !== '') {
+              c.setAttribute('stroke-dashoffset', c.dataset.simDashOffOrig);
+            }
+          }
+        }
+        requestAnimationFrame(step);
+      }, delay);
+    });
+
+    // 4. SVG Line chart paths (draw from left to right) & data-point dots
+    const paths = el.querySelectorAll('path[data-sim-pathlen]');
+    paths.forEach(function (pth) {
+      const len = parseFloat(pth.dataset.simPathlen || '0');
+      if (!len) return;
+      pth.style.transition = 'stroke-dashoffset 1.05s cubic-bezier(0.22, 1, 0.36, 1)';
+      requestAnimationFrame(function () {
+        pth.style.strokeDashoffset = '0';
+      });
+    });
+    const dots = el.querySelectorAll('.sim-svg-dot');
+    dots.forEach(function (d, idx) {
+      setTimeout(function () { d.classList.add('sim-dot-in'); }, 160 + Math.min(idx, 15) * 55);
+    });
+  }
+
+  function prepareDataVizInitialState(el) {
+    // Prepare bars at 0% width before reveal
+    const barSelectors = '.prog-fill, .pv-prog-bar > i, div[style*="height:100%"][style*="width:"]';
+    el.querySelectorAll(barSelectors).forEach(function (bar) {
+      const w = bar.style.width;
+      if (w && /%$/.test(w.trim()) && parseFloat(w) > 0) {
+        bar.dataset.simBarTarget = w;
+        bar.style.transition = 'none';
+        bar.style.width = '0%';
+      }
+    });
+    // Prepare SVG donut/ring circles at 0 length
+    el.querySelectorAll('svg circle[stroke-dasharray]').forEach(function (c) {
+      const raw = String(c.getAttribute('stroke-dasharray') || '').trim();
+      const pts = raw.split(/[\s,]+/).map(Number);
+      if (pts.length >= 2 && isFinite(pts[0]) && isFinite(pts[1]) && pts[0] > 0) {
+        c.dataset.simDash = raw;
+        c.dataset.simDashLen = String(pts[0]);
+        c.dataset.simDashCirc = String(pts[1]);
+        const off = c.getAttribute('stroke-dashoffset');
+        c.dataset.simDashOffOrig = off !== null ? String(off) : '';
+        c.dataset.simDashOff = off !== null ? String(parseFloat(off) || 0) : '0';
+        c.setAttribute('stroke-dasharray', '0 ' + pts[1]);
+        if (off !== null) c.setAttribute('stroke-dashoffset', '0');
+      }
+    });
+    // Prepare SVG line chart paths & dots
+    el.querySelectorAll('svg path[fill="none"][stroke]').forEach(function (pth) {
+      try {
+        const len = pth.getTotalLength();
+        if (len && len > 24) {
+          pth.dataset.simPathlen = String(len);
+          pth.style.strokeDasharray = String(len);
+          pth.style.strokeDashoffset = String(len);
+        }
+      } catch (_) {}
+    });
+    el.querySelectorAll('svg circle[r]').forEach(function (c) {
+      if (c.hasAttribute('stroke-dasharray') || c.dataset.simDash) return;
+      const r = parseFloat(c.getAttribute('r') || '0');
+      if (r > 0 && r <= 8) {
+        c.classList.add('sim-svg-dot');
+      }
+    });
+  }
+
   function runPageMotion(node) {
-    if (!node || typeof gsap === 'undefined') return;
+    if (!node) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     try {
+      if (_pageAnimObserver) {
+        _pageAnimObserver.disconnect();
+        _pageAnimObserver = null;
+      }
       if (typeof ScrollTrigger !== 'undefined') {
         ScrollTrigger.getAll().forEach(function (st) { st.kill(); });
       }
-      const headers = node.querySelectorAll('.page-header, .hero-card, .ecard');
-      if (headers.length) {
-        gsap.fromTo(headers, { y: 12, opacity: 0.9 }, { y: 0, opacity: 1, duration: 0.38, stagger: 0.05, ease: 'power3.out', clearProps: 'transform,opacity' });
-      }
-      const cards = Array.from(node.querySelectorAll('.card, .kpi-card, .service-card')).filter(function (el) {
-        return !el.classList.contains('hero-card');
-      });
-      if (cards.length) {
-        if (typeof ScrollTrigger !== 'undefined') {
-          ScrollTrigger.batch(cards, {
-            start: 'top 95%',
-            once: true,
-            onEnter: function (batch) {
-              gsap.fromTo(batch, { y: 14, opacity: 0.85 }, { y: 0, opacity: 1, duration: 0.36, stagger: 0.04, ease: 'power2.out', clearProps: 'transform,opacity' });
-            }
-          });
-          ScrollTrigger.refresh();
-        } else {
-          gsap.fromTo(cards, { y: 12, opacity: 0.9 }, { y: 0, opacity: 1, duration: 0.35, stagger: 0.03, ease: 'power2.out', clearProps: 'transform,opacity' });
+      const blocks = Array.from(node.querySelectorAll('.page-header, .hero-card, .ecard, .card, .kpi-card, .service-card, .pv-stat'));
+      // Filter out nested cards inside already-tracked cards so stagger stays crisp
+      const topBlocks = blocks.filter(function (el) {
+        let p = el.parentElement;
+        while (p && p !== node) {
+          if (blocks.indexOf(p) > -1) return false;
+          p = p.parentElement;
         }
+        return true;
+      });
+      if (!topBlocks.length) return;
+
+      topBlocks.forEach(function (el) {
+        el.classList.add('sim-reveal');
+        prepareDataVizInitialState(el);
+      });
+
+      const revealEl = function (el, idx) {
+        const delay = Math.min(idx, 8) * 45;
+        setTimeout(function () {
+          el.classList.add('sim-revealed');
+          animateContainerDataViz(el);
+        }, delay);
+      };
+
+      if (typeof IntersectionObserver !== 'undefined') {
+        let batchIdx = 0;
+        let batchTimer = null;
+        _pageAnimObserver = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            const target = entry.target;
+            _pageAnimObserver.unobserve(target);
+            revealEl(target, batchIdx++);
+            clearTimeout(batchTimer);
+            batchTimer = setTimeout(function () { batchIdx = 0; }, 120);
+          });
+        }, { threshold: 0.05, rootMargin: '0px 0px -15px 0px' });
+
+        topBlocks.forEach(function (el) {
+          _pageAnimObserver.observe(el);
+        });
+      } else {
+        topBlocks.forEach(function (el, i) { revealEl(el, i); });
       }
     } catch (e) {}
   }
@@ -505,7 +719,7 @@
     node.innerHTML = renderer ? renderer(_activeParams) : '<div class="container"><div class="card">Halaman belum tersedia.</div></div>';
     node.classList.add('active');
     postRenderHook(route);
-    if (!skipAnim && !_hasAnimatedInitial) {
+    if (!skipAnim) {
       _hasAnimatedInitial = true;
       runPageMotion(node);
     }

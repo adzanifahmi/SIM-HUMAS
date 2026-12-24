@@ -2350,3 +2350,34 @@ body.pimpinan-readonly .modal-card .btn-gold[onclick*="save"],
 body.pimpinan-readonly .modal-card .btn-danger-outline {
   display: none !important;
 }
+
+/* ===== SCROLL-TRIGGERED DATA-VIZ & KPI ANIMATIONS ===== */
+.sim-reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.46s cubic-bezier(0.22, 1, 0.36, 1), transform 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+.sim-reveal.sim-revealed {
+  opacity: 1;
+  transform: translateY(0);
+  will-change: auto;
+}
+.sim-bar-anim {
+  transition: width 0.92s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+.sim-svg-dot {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0.4);
+  transition: opacity 0.35s ease, transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.sim-svg-dot.sim-dot-in {
+  opacity: 1;
+  transform: scale(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sim-reveal, .sim-svg-dot { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .sim-bar-anim { transition: none !important; }
+}
