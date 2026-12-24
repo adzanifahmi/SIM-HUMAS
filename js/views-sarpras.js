@@ -2626,6 +2626,9 @@ window.Views = window.Views || {};
       const tgl = String(b.tanggal || '').slice(0, 10);
       if (!tgl) return;
       seen[String(b.fasilitas || '').toLowerCase() + '|' + tgl + '|' + String(b.slot_jam || '')] = true;
+      if (String(b.jenis_booking || '') === 'Barang' && b.id) {
+        seen['barang|' + String(b.id) + '|' + tgl] = true;
+      }
       out.push({
         id: b.id || '',
         no_agenda: b.no_agenda || '',

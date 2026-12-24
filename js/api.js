@@ -342,6 +342,28 @@
         const res = await this.call(act, {}, { silent: true });
         if (epochAtStart !== _writeEpoch || (window.__pendingWrites || 0) > 0) return;
         if (res && res.success && res.data) {
+          if (Store.token && !Store.isInternal()) {
+            try {
+              const pubRes = await this.call('public.bootstrap', {}, { silent: true });
+              if (pubRes && pubRes.success && pubRes.data && Array.isArray(pubRes.data.booking)) {
+                const curB = Array.isArray(res.data.booking) ? res.data.booking.slice() : [];
+                const seenIds = {};
+                const seenSlots = {};
+                curB.forEach(function (b) {
+                  if (b.id) seenIds[String(b.id)] = true;
+                  seenSlots[String(b.fasilitas || '').toLowerCase() + '|' + String(b.tanggal || '').slice(0, 10) + '|' + String(b.slot_jam || '')] = true;
+                });
+                pubRes.data.booking.forEach(function (pb) {
+                  const sk = String(pb.fasilitas || '').toLowerCase() + '|' + String(pb.tanggal || '').slice(0, 10) + '|' + String(pb.slot_jam || '');
+                  if ((pb.id && seenIds[String(pb.id)]) || seenSlots[sk]) return;
+                  if (pb.id) seenIds[String(pb.id)] = true;
+                  seenSlots[sk] = true;
+                  curB.push(pb);
+                });
+                res.data.booking = curB;
+              }
+            } catch (_) {}
+          }
           if (res.data.ver) this._lastVer = String(res.data.ver);
           if (res.data.refreshedSession && res.data.refreshedSession.token && res.data.refreshedSession.user) {
             const oldRole = Store.role;
