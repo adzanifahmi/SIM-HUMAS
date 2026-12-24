@@ -870,6 +870,14 @@
     localStorage.setItem('simhumas:theme', theme);
   }
 
+  function instantScrollTo(x, y) {
+    try {
+      window.scrollTo({ left: x, top: y, behavior: 'instant' });
+    } catch (e) {
+      window.scrollTo(x, y);
+    }
+  }
+
   window.App = {
     go: function (route, query) {
       const target = '#/' + route + (query ? '?' + query : '');
@@ -883,6 +891,9 @@
     rerenderActive: function () {
       const sx = window.scrollX || window.pageXOffset || 0;
       const sy = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+      const curNode = _activeRoute ? _viewNodes[_activeRoute] : null;
+      const prevH = curNode ? curNode.offsetHeight : 0;
+      if (curNode && prevH > 0) curNode.style.minHeight = prevH + 'px';
       // Simpan fokus & posisi kursor kolom ketik agar pengguna bisa mengetik berkelanjutan
       let snap = null;
       const ae = document.activeElement;
@@ -913,13 +924,14 @@
         }
       }
       if (window.__lenis) window.__lenis.scrollTo(sy, { immediate: true, force: true });
-      window.scrollTo(sx, sy);
-      if (sy > 0) {
-        requestAnimationFrame(function () {
+      instantScrollTo(sx, sy);
+      requestAnimationFrame(function () {
+        if (sy > 0) {
           if (window.__lenis) window.__lenis.scrollTo(sy, { immediate: true, force: true });
-          window.scrollTo(sx, sy);
-        });
-      }
+          instantScrollTo(sx, sy);
+        }
+        if (curNode) curNode.style.minHeight = '';
+      });
       const isTypingInput = !!(snap && (snap.tag === 'TEXTAREA' || ['button', 'submit', 'checkbox', 'radio', 'date'].indexOf((snap.type || '').toLowerCase()) === -1));
       if (!isTypingInput && _activeRoute && _viewNodes[_activeRoute]) {
         runPageMotion(_viewNodes[_activeRoute], true);

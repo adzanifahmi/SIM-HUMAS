@@ -310,7 +310,7 @@ window.Views = window.Views || {};
         </div>
 
         ${active ? `
-          <div class="card">
+          <div class="card" id="decWorkspacePanel" style="scroll-margin-top:76px;">
             <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0;">
                 <h2 class="sec-title">Ruang Kerja Keputusan</h2>
@@ -413,7 +413,16 @@ window.Views = window.Views || {};
   };
 
   window.Views.setDecFilter = function (f) { _decFilter = f; App.rerenderActive(); };
-  window.Views.selectDec = function (id) { _selectedDecId = id; App.rerenderActive(); };
+  window.Views.selectDec = function (id) {
+    _selectedDecId = id;
+    App.rerenderActive();
+    if (window.innerWidth <= 960) {
+      setTimeout(function () {
+        const panel = document.getElementById('decWorkspacePanel');
+        if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+  };
   window.Views.assignDecPic = function (noTiket, picVal) {
     // Hanya simpan pilihan sementara di form; WA & server update baru dikirim saat tombol keputusan diklik.
     const pic = String(picVal || '').trim() || 'Belum Ditugaskan';
