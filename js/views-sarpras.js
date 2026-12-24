@@ -3164,7 +3164,7 @@ window.Views = window.Views || {};
     Views._prefillAjukanRuang = isSpecificRoom ? _selectedRuang : '';
     const targetJenis = jenisOverride || (isKendaraanFilter ? 'Peminjaman Barang' : 'Peminjaman Ruangan');
     App.closeModal();
-    App.go('ajukan', { jenis: targetJenis });
+    App.go('ajukan', 'jenis=' + encodeURIComponent(targetJenis));
   };
   window.Views.syncOrphanBookingToTiket = async function (bookingId, dStr) {
     const b = (Store.data.booking || []).find(function (x) { return String(x.id) === String(bookingId); });
