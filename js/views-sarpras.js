@@ -2628,6 +2628,8 @@ window.Views = window.Views || {};
       seen[String(b.fasilitas || '').toLowerCase() + '|' + tgl + '|' + String(b.slot_jam || '')] = true;
       out.push({
         id: b.id || '',
+        no_agenda: b.no_agenda || '',
+        hasTiket: Boolean(linkedTk),
         source: 'booking',
         isKendaraan: isKend,
         tgl: tgl,
@@ -3126,6 +3128,7 @@ window.Views = window.Views || {};
       <div style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;">
         ${dayEvs.length ? dayEvs.map(ev => {
           const pillCls = ev.status === 'Disetujui' ? 'pill-ok' : ev.status === 'Kegiatan Internal' ? 'pill-info' : ev.status === 'Pemeliharaan' ? 'pill-err' : 'pill-warn';
+          const needsTiketSync = ev.source === 'booking' && !ev.isKendaraan && !ev.hasTiket && (ev.status === 'Diproses' || ev.status === 'Menunggu') && Store.isInternal();
           return `
             <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);display:flex;justify-content:space-between;align-items:center;gap:10px;">
               <div>
@@ -3133,7 +3136,10 @@ window.Views = window.Views || {};
                 <div style="font-size:13px;margin-top:2px;">${esc(ev.judul)}</div>
                 <small style="color:var(--text-muted);">${ev.isKendaraan ? 'Driver / Pemohon' : 'Pemohon'}: ${esc(ev.pemohon)}${ev.unit ? ' (' + esc(ev.unit) + ')' : ''}</small>
               </div>
-              ${(canDel || (isDriver && ev.isKendaraan)) && ev.source === 'booking' && ev.id ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteBookingItem('${esc(ev.id)}','${dStr}')">${icon('trash')} Hapus</button>` : ''}
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+                ${needsTiketSync && ev.id ? `<button type="button" class="btn btn-outline btn-xs" style="border-color:#D97706;color:#B45309;background:rgba(245,158,11,0.10);" onclick="Views.syncOrphanBookingToTiket('${esc(ev.id)}','${dStr}')">+ Sinkronkan ke Tiket</button>` : ''}
+                ${(canDel || (isDriver && ev.isKendaraan)) && ev.source === 'booking' && ev.id ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteBookingItem('${esc(ev.id)}','${dStr}')">${icon('trash')} Hapus</button>` : ''}
+              </div>
             </div>
           `;
         }).join('') : '<div style="padding:14px;text-align:center;color:var(--text-muted);">Belum ada jadwal pada tanggal ini.</div>'}
@@ -3143,6 +3149,70 @@ window.Views = window.Views || {};
       ${canScheduleVehicle ? `<button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal();Views.openVehicleScheduleModal('${dStr}')">+ Jadwalkan Kendaraan</button>` : ''}
       ${!isDriver ? `<button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal();Views.openBookSlotModal('${esc(defaultRuang)}','${dStr}','08:00 - 10:00')">+ Ajukan Booking di Tanggal Ini</button>` : ''}
     `);
+  };
+  window.Views.syncOrphanBookingToTiket = async function (bookingId, dStr) {
+    const b = (Store.data.booking || []).find(function (x) { return String(x.id) === String(bookingId); });
+    if (!b) return App.toast('Data booking tidak ditemukan.', 'err');
+    const tgl = String(b.tanggal || dStr || '').slice(0, 10);
+    const ruang = b.fasilitas || 'Ruangan';
+    const slot = b.slot_jam || '-';
+    const kep = b.keperluan || 'Peminjaman Ruangan';
+    const lokasiFormatted = ruang + ' • ' + tgl + ' (' + slot + ')';
+    const seq = String((Store.data.tiket || []).length + 150).padStart(4, '0');
+    const newTiket = {
+      no_tiket: 'SH-2026-' + seq,
+      no_agenda: b.no_agenda || ('AG-PR-' + seq),
+      jenis_layanan: 'Peminjaman Ruangan',
+      kategori: 'Sarpras',
+      kategori_pemohon: 'Mahasiswa',
+      pemohon: b.pemohon || '-',
+      email_pemohon: (Store.user && Store.user.email) || '',
+      hp_pemohon: '',
+      unit: b.unit || '-',
+      judul: 'Booking ' + ruang + ' — ' + kep,
+      deskripsi: 'Sinkronisasi booking kalender ' + ruang + ' (' + tgl + ', ' + slot + '). Alat: ' + (b.peralatan || '-'),
+      lokasi: lokasiFormatted,
+      urgensi: 'Sedang',
+      target_selesai: tgl,
+      pic: 'Belum Ditugaskan',
+      status: 'Diproses',
+      created_at: new Date().toISOString()
+    };
+    try {
+      if (API.isLive) {
+        const res = await API.call('tiket.create', {
+          kategori_pemohon: 'Mahasiswa',
+          jenis_layanan: 'Peminjaman Ruangan',
+          kategori: 'Sarpras',
+          urgensi: 'Sedang',
+          pemohon: newTiket.pemohon,
+          kontak: newTiket.email_pemohon,
+          hp: '',
+          unit: newTiket.unit,
+          judul: newTiket.judul,
+          lokasi: lokasiFormatted,
+          target_selesai: tgl,
+          deskripsi: newTiket.deskripsi
+        });
+        if (!res || !res.success) {
+          return App.toast((res && res.message) || 'Gagal menyinkronkan ke server.', 'err');
+        }
+        if (res.data && res.data.no_tiket) {
+          newTiket.no_tiket = res.data.no_tiket;
+          newTiket.no_agenda = res.data.no_agenda || newTiket.no_agenda;
+        }
+      }
+    } catch (err) {
+      return App.toast('Gagal terhubung ke server: ' + (err && err.message ? err.message : 'Coba lagi'), 'err');
+    }
+    Store.mutate(function (s) {
+      const targetB = (s.booking || []).find(function (x) { return String(x.id) === String(bookingId); });
+      if (targetB) targetB.no_agenda = newTiket.no_agenda;
+      s.tiket.unshift(newTiket);
+    });
+    App.toast('Booking berhasil disinkronkan ke Tiket ' + newTiket.no_tiket + '!', 'ok');
+    App.rerenderActive();
+    if (dStr) Views.openDayBookingModal(dStr);
   };
   window.Views.vehAdvanceTo = function (nextId) {
     setTimeout(function () {
