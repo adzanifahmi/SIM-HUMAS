@@ -543,13 +543,29 @@ window.Views = window.Views || {};
           r.onerror = function () { reject(new Error('Gagal membaca PDF.')); };
           r.readAsDataURL(f);
         });
-        const res = await API.call('tiket.uploadLampiran', { no_tiket: noTiket, fileName: f.name, fileBase64: b64, is_revisi: !!isRevisi });
+        const revTglEl = isRevisi ? document.getElementById('revTiketTgl') : null;
+        const revTgl = (revTglEl && /^\d{4}-\d{2}-\d{2}$/.test(revTglEl.value.trim())) ? revTglEl.value.trim() : '';
+        const res = await API.call('tiket.uploadLampiran', { no_tiket: noTiket, fileName: f.name, fileBase64: b64, is_revisi: !!isRevisi, target_selesai: revTgl });
         if (res && res.success && res.data && res.data.lampiran_url) {
           Store.mutate(function (s) {
             const tk = (s.tiket || []).find(function (x) { return x.no_tiket === noTiket; });
             if (tk) {
               tk.lampiran_url = res.data.lampiran_url;
               if (isRevisi) tk.status = 'Diproses';
+              if (revTgl) {
+                tk.target_selesai = revTgl;
+                if (tk.lokasi && /\d{4}-\d{2}-\d{2}/.test(String(tk.lokasi))) {
+                  tk.lokasi = String(tk.lokasi).replace(/\d{4}-\d{2}-\d{2}/, revTgl);
+                }
+                if (tk.no_agenda && Array.isArray(s.booking)) {
+                  s.booking.forEach(function (b) {
+                    if (String(b.no_agenda || '').trim() === String(tk.no_agenda || '').trim()) {
+                      b.tanggal = revTgl;
+                      if (isRevisi) b.status = 'Diproses';
+                    }
+                  });
+                }
+              }
             }
           });
           App.closeModal();
@@ -4350,6 +4366,10 @@ window.Views = window.Views || {};
         <div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.45);border-radius:12px;padding:14px 16px;margin-bottom:14px;">
           <strong style="display:block;margin-bottom:4px;">⚠️ Perlu Revisi — Unggah Ulang Surat Pengajuan (PDF)</strong>
           ${t.catatan_keputusan ? `<div style="font-size:13px;color:var(--text-secondary);margin-bottom:10px;">Catatan Petugas: <strong>${esc(t.catatan_keputusan)}</strong></div>` : ''}
+          <div class="form-group" style="margin:8px 0 10px;">
+            <label class="form-label" style="font-size:12px;">Tanggal Kegiatan / Target Baru (Ubah jika tanggal direvisi)</label>
+            <input type="date" class="input" id="revTiketTgl" value="${esc(String(t.target_selesai || '').slice(0, 10))}" style="max-width:220px;height:36px;" />
+          </div>
           <button type="button" class="btn btn-gold btn-sm" onclick="Views.uploadLampiranTiket('${esc(t.no_tiket)}', true)">${icon('upload')} Upload Ulang Surat Pengajuan (PDF)</button>
         </div>
       ` : ''}
@@ -4366,12 +4386,16 @@ window.Views = window.Views || {};
             <input class="input" id="mdTiketPemohon" value="${esc(t.pemohon || '')}" />
           </div>
         </div>
-        <div class="grid grid-2">
+        <div class="grid grid-3">
           <div class="form-group">
             <label class="form-label">Keputusan Status</label>
             <select class="select" id="mdTiketStatus">
               ${['Diproses','Disetujui','Selesai','Revisi','Dibatalkan'].map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}
             </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Ubah Tanggal Kegiatan / Target</label>
+            <input type="date" class="input" id="mdTiketTgl" value="${esc(String(t.target_selesai || '').slice(0, 10))}" />
           </div>
           <div class="form-group">
             <label class="form-label">Tugaskan PIC</label>
@@ -4432,14 +4456,30 @@ window.Views = window.Views || {};
     const pic = document.getElementById('mdTiketPic')?.value.trim() || '';
     const origin = document.getElementById('mdTiketOrigin')?.value.trim() || '';
     const pemohonBaru = document.getElementById('mdTiketPemohon')?.value.trim() || '';
+    const tglBaru = document.getElementById('mdTiketTgl')?.value.trim() || '';
     const catatan = document.getElementById('mdTiketNote').value.trim();
     let updatedUnit = '';
+    let updatedLokasi = '';
     Store.mutate(function (s) {
       const t = s.tiket.find(x => x.no_tiket === noTiket);
       if (t) {
         t.status = status;
         if (pic) t.pic = pic;
         if (pemohonBaru) t.pemohon = pemohonBaru;
+        if (tglBaru && /^\d{4}-\d{2}-\d{2}$/.test(tglBaru)) {
+          t.target_selesai = tglBaru;
+          if (t.lokasi && /\d{4}-\d{2}-\d{2}/.test(String(t.lokasi))) {
+            t.lokasi = String(t.lokasi).replace(/\d{4}-\d{2}-\d{2}/, tglBaru);
+          }
+          updatedLokasi = t.lokasi;
+          if (t.no_agenda && Array.isArray(s.booking)) {
+            s.booking.forEach(function (b) {
+              if (String(b.no_agenda || '').trim() === String(t.no_agenda || '').trim()) {
+                b.tanggal = tglBaru;
+              }
+            });
+          }
+        }
         if (origin) {
           t.kategori_pemohon = origin;
           const rawU = String(t.unit || '').replace(/^\[[^\]]+\]\s*/, '').trim();
@@ -4457,6 +4497,10 @@ window.Views = window.Views || {};
     const payload = { no_tiket: noTiket, status: status, pic: pic, catatan_keputusan: catatan };
     if (origin) { payload.kategori_pemohon = origin; payload.unit = updatedUnit; }
     if (pemohonBaru) payload.pemohon = pemohonBaru;
+    if (tglBaru && /^\d{4}-\d{2}-\d{2}$/.test(tglBaru)) {
+      payload.target_selesai = tglBaru;
+      if (updatedLokasi) payload.lokasi = updatedLokasi;
+    }
     API.call('tiket.updateStatus', payload).catch(function (err) {
       if (err && err.message) App.toast(err.message, 'err');
     });
