@@ -1011,19 +1011,42 @@
 
         <!-- Panel KPI Interaktif (Khusus Koordinator Media & Staf Media — Progres Pribadi + Target Tim) -->
         ${(() => {
-          const period = window._mediaKpiPeriod || (function () {
-            try {
-              const v = localStorage.getItem('simhumas:media_kpi_period');
-              return (v === 'year' || v === 'month') ? v : 'month';
-            } catch (_) { return 'month'; }
-          })();
-          window._mediaKpiPeriod = period;
+          const isStafOnly = Store.role === 'Staf Media';
+          const period = isStafOnly
+            ? (window._stafKpiPeriod || (function () {
+                try {
+                  const v = localStorage.getItem('simhumas:staf_kpi_period');
+                  return (v === 'year' || v === 'semester') ? v : 'semester';
+                } catch (_) { return 'semester'; }
+              })())
+            : (window._mediaKpiPeriod || (function () {
+                try {
+                  const v = localStorage.getItem('simhumas:media_kpi_period');
+                  return (v === 'year' || v === 'month') ? v : 'month';
+                } catch (_) { return 'month'; }
+              })());
+          if (isStafOnly) window._stafKpiPeriod = period;
+          else window._mediaKpiPeriod = period;
+
           const isYear = period === 'year';
+          const isSem = isStafOnly && period === 'semester';
           const curYr = ym.slice(0, 4);
-          const periodLabel = isYear ? ('Tahun ' + curYr) : new Date(ym + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+          const curMo = Number(ym.slice(5, 7)) || 1;
+          const semHalf = curMo <= 6 ? 1 : 2;
+          const periodLabel = isYear
+            ? ('Tahun ' + curYr)
+            : (isSem
+              ? ('6 Bulan • ' + (semHalf === 1 ? 'Jan–Jun ' : 'Jul–Des ') + curYr)
+              : new Date(ym + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }));
           const matchPeriod = function (dt) {
             const s = String(dt || '');
-            return isYear ? s.startsWith(curYr) : s.startsWith(ym);
+            if (isYear) return s.startsWith(curYr);
+            if (isSem) {
+              if (!s.startsWith(curYr + '-')) return false;
+              const m = Number(s.slice(5, 7));
+              return semHalf === 1 ? (m >= 1 && m <= 6) : (m >= 7 && m <= 12);
+            }
+            return s.startsWith(ym);
           };
           const pCont = contents.filter(c => matchPeriod(c.date || c.deadline || c.updated_at || ''));
           const isPub = c => c.status === 'published';
@@ -1033,14 +1056,13 @@
           const reels = pCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels').length;
           const nonSosmed = pCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak').length;
           const beritaPeriod = (Store.data.berita || []).filter(b => b.status === 'Terbit' && matchPeriod(resolveBeritaDate(b))).length;
-          const mult = isYear ? 12 : 1;
+          const mult = isYear ? 12 : (isSem ? 6 : 1);
           const tgtIgK = 8 * mult, tgtIgP = 8 * mult, tgtReels = 4 * mult;
           const pIgK = Math.min(100, Math.round((igKampus / tgtIgK) * 100));
           const pIgP = Math.min(100, Math.round((igPmb / tgtIgP) * 100));
           const pReels = Math.min(100, Math.round((reels / tgtReels) * 100));
           const teamKpiPct = Math.round((pIgK + pIgP + pReels) / 3);
 
-          const isStafOnly = Store.role === 'Staf Media';
           const donutCirc = 2 * Math.PI * 42; // ~263.89
 
           const isVideoCont = c => {
@@ -1064,7 +1086,7 @@
             const myLate = myWithDl.filter(c => c.status !== 'published' && c.deadline < todayStr).length;
             const myOnTimePct = myWithDl.length ? Math.round(((myWithDl.length - myLate) / myWithDl.length) * 100) : (myCont.length ? 100 : 0);
 
-            // Target Karya & Kontribusi Lintas Bidang (3 karya/bulan — Desain, Video, Berita, Ide, Admin/Tugas setara)
+            // Target Karya & Kontribusi Lintas Bidang (3 karya/bulan -> 18/6 bln, 36/tahun)
             const myVideoCont = myCont.filter(isVideoCont);
             const myDesignCont = myCont.filter(c => !isVideoCont(c));
             const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && String(b.penulis || '').toLowerCase().includes(myNameLow));
@@ -1122,9 +1144,12 @@
                       <h2 class="sec-title">Capaian Progres Pribadi &amp; Target Tim</h2>
                       <small style="color:var(--text-muted);">Otomatis terhitung dari kontribusi lintas bidang atas nama <strong>${esc(u.nama)}</strong> • ${esc(periodLabel)}</small>
                     </div>
-                    <div class="tab-bar">
-                      <button type="button" class="tab-btn ${!isYear ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('month')">Bulan Ini</button>
-                      <button type="button" class="tab-btn ${isYear ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('year')">Tahun Ini</button>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <div class="tab-bar">
+                        <button type="button" class="tab-btn ${!isYear ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('semester')">6 Bulan</button>
+                        <button type="button" class="tab-btn ${isYear ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('year')">Tahun Ini</button>
+                      </div>
+                      <button type="button" class="btn btn-navy btn-xs" onclick="Views.exportStafKpiPdf()" title="Unduh Laporan Kinerja PDF (${esc(periodLabel)})">${icon('file-text')} Export PDF</button>
                     </div>
                   </div>
                   <div style="display:flex;flex-direction:column;gap:14px;">
@@ -3943,9 +3968,221 @@
   };
 
   window.Views.setMediaKpiPeriod = function (p) {
-    window._mediaKpiPeriod = p === 'year' ? 'year' : 'month';
-    try { localStorage.setItem('simhumas:media_kpi_period', window._mediaKpiPeriod); } catch (_) {}
+    if (Store.role === 'Staf Media') {
+      window._stafKpiPeriod = p === 'year' ? 'year' : 'semester';
+      try { localStorage.setItem('simhumas:staf_kpi_period', window._stafKpiPeriod); } catch (_) {}
+    } else {
+      window._mediaKpiPeriod = p === 'year' ? 'year' : 'month';
+      try { localStorage.setItem('simhumas:media_kpi_period', window._mediaKpiPeriod); } catch (_) {}
+    }
     App.rerenderActive();
+  };
+
+  window.Views.exportStafKpiPdf = function () {
+    const d = md();
+    const contents = d.contents || [];
+    const u = Store.user || { nama: 'Staf Media', email: '', unit: 'Media Center' };
+    const period = window._stafKpiPeriod || (function () {
+      try {
+        const v = localStorage.getItem('simhumas:staf_kpi_period');
+        return (v === 'year' || v === 'semester') ? v : 'semester';
+      } catch (_) { return 'semester'; }
+    })();
+    const isYear = period === 'year';
+    const todayStr = todayIso();
+    const ym = todayStr.slice(0, 7);
+    const curYr = ym.slice(0, 4);
+    const curMo = Number(ym.slice(5, 7)) || 1;
+    const semHalf = curMo <= 6 ? 1 : 2;
+    const periodLabel = isYear
+      ? ('1 Tahun (Tahun ' + curYr + ')')
+      : ('6 Bulan (Semester ' + semHalf + ' • ' + (semHalf === 1 ? 'Jan–Jun ' : 'Jul–Des ') + curYr + ')');
+    const mult = isYear ? 12 : 6;
+    const matchPeriod = function (dt) {
+      const s = String(dt || '');
+      if (isYear) return s.startsWith(curYr);
+      if (!s.startsWith(curYr + '-')) return false;
+      const m = Number(s.slice(5, 7));
+      return semHalf === 1 ? (m >= 1 && m <= 6) : (m >= 7 && m <= 12);
+    };
+    const isVideoCont = c => {
+      const t = String(c.type || '').toLowerCase();
+      const pl = String(c.platform || '').toLowerCase();
+      return t === 'reels' || t === 'video' || t.indexOf('video') > -1 || pl === 'youtube' || pl === 'tiktok';
+    };
+
+    const pCont = contents.filter(c => matchPeriod(c.date || c.deadline || c.updated_at || ''));
+    const myNameLow = String(u.nama || '').trim().toLowerCase();
+    const myEmailLow = String(u.email || '').trim().toLowerCase();
+    const myCont = pCont.filter(c => isUserInContentTeam(c, u.nama));
+    const myDone = myCont.filter(c => ['content_done', 'scheduled', 'published'].includes(c.status)).length;
+    const myPub = myCont.filter(c => c.status === 'published').length;
+    const myPctDone = myCont.length ? Math.round((myDone / myCont.length) * 100) : 0;
+    const myWithDl = myCont.filter(c => c.deadline);
+    const myLate = myWithDl.filter(c => c.status !== 'published' && c.deadline < todayStr).length;
+    const myOnTimePct = myWithDl.length ? Math.round(((myWithDl.length - myLate) / myWithDl.length) * 100) : (myCont.length ? 100 : 0);
+
+    const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && String(b.penulis || '').toLowerCase().includes(myNameLow));
+    const myIdeas = (d.ideas || []).filter(id => {
+      const au = getIdeaAuthor(id);
+      const by = String(au.nama || id.pic || '').trim().toLowerCase();
+      const byEm = String(au.email || '').trim().toLowerCase();
+      const dt = id.created_at || id.date || '';
+      const inPeriod = dt ? matchPeriod(dt) : true;
+      return inPeriod && ((myEmailLow && byEm === myEmailLow) || (myNameLow && by === myNameLow));
+    });
+    const myUploadVerifs = pCont.filter(c => {
+      if (isUserInContentTeam(c, u.nama)) return false;
+      const ch = getPublishChecks(c);
+      return Object.keys(ch).some(k => ch[k] && ch[k].done && myNameLow && String(ch[k].by || '').trim().toLowerCase() === myNameLow);
+    });
+    const myTugasAdmin = (Store.data.tugas || []).filter(t => {
+      if (String(t.status || '').toLowerCase() !== 'selesai') return false;
+      const dt = t.deadline || t.updated_at || '';
+      if (dt && !matchPeriod(dt)) return false;
+      if (myCont.some(c => c.id === ('KTGS-' + t.id))) return false;
+      return myNameLow && String(t.pic || '').trim().toLowerCase() === myNameLow;
+    });
+
+    const karyaRows = [];
+    myCont.forEach(c => karyaRows.push({
+      jenis: isVideoCont(c) ? 'Project Video' : 'Desain Konten',
+      judul: c.title || '-',
+      kanal: (c.account || '-') + ' (' + (c.platform || '-') + ')',
+      tanggal: c.date || c.deadline || '-',
+      status: STATUS_LABELS[c.status] || c.status
+    }));
+    myBerita.forEach(b => karyaRows.push({
+      jenis: 'Berita Humas',
+      judul: b.judul || '-',
+      kanal: 'Humas Center',
+      tanggal: resolveBeritaDate(b) || '-',
+      status: b.status || 'Terbit'
+    }));
+    myIdeas.forEach(i => karyaRows.push({
+      jenis: 'Bank Ide',
+      judul: i.title || '-',
+      kanal: i.platform || 'Konsep',
+      tanggal: String(i.created_at || i.date || '-').slice(0, 10),
+      status: i.status || 'Tercatat'
+    }));
+    myUploadVerifs.forEach(c => karyaRows.push({
+      jenis: 'Verifikasi Upload',
+      judul: c.title || '-',
+      kanal: c.platform || '-',
+      tanggal: c.date || '-',
+      status: 'Tercentang'
+    }));
+    myTugasAdmin.forEach(t => karyaRows.push({
+      jenis: 'Tugas Admin',
+      judul: t.judul || '-',
+      kanal: t.bidang || 'Media',
+      tanggal: t.deadline || '-',
+      status: 'Selesai'
+    }));
+
+    const tgtKarya = 3 * mult;
+    const myKaryaPct = Math.min(100, Math.round((karyaRows.length / tgtKarya) * 100));
+    const hasPersonalWork = myCont.length > 0 || karyaRows.length > 0;
+    const myScore = !hasPersonalWork
+      ? 0
+      : (myCont.length > 0
+        ? Math.round((myPctDone * 0.45) + (myOnTimePct * 0.20) + (myKaryaPct * 0.35))
+        : myKaryaPct);
+    const predikat = !hasPersonalWork
+      ? 'Belum Ada Karya Periode Ini'
+      : (myScore >= 80 ? 'Performa Sangat Baik' : (myScore >= 55 ? 'Progres Berjalan Baik' : 'Perlu Percepatan'));
+
+    const settings = (Store.data && Store.data.settings) || {};
+    const kampusNama = (settings.NAMA_KAMPUS && settings.NAMA_KAMPUS !== 'Universitas Negeri Nusantara')
+      ? settings.NAMA_KAMPUS
+      : 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
+    const unitNama = settings.NAMA_UNIT || 'Unit Media, Humas & Sarana Prasarana';
+    const kepalaNama = settings.KEPALA_UNIT_NAMA || 'Fahmi Rahmatulloh Adzani, S.Pd.';
+    const tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    const logoUrl = (location.origin !== 'null' ? location.origin + '/' : '') + 'assets/logo-iaihm.jpg';
+    const docNomor = 'KPI-STAF/' + (isYear ? '1TH' : ('S' + semHalf)) + '/' + curYr;
+    const verifyBase = location.origin !== 'null' ? (location.origin + location.pathname) : '';
+    const qrUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent(docNomor + '-' + (u.nama || 'STAF'));
+    const qrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(qrUrl, 68, '#0B2945') : '';
+
+    const styles = `
+      .staf-rep{font-family:Inter,'Segoe UI',Arial,sans-serif;color:#0F2334;font-size:11.5px;line-height:1.45;}
+      .staf-rep .kop{display:flex;align-items:center;gap:14px;border-bottom:3px double #0B2945;padding-bottom:10px;margin-bottom:14px;}
+      .staf-rep .kop img{width:58px;height:58px;object-fit:contain;flex-shrink:0;}
+      .staf-rep .banner{background:#0B2945;color:#fff;border-radius:10px;padding:14px 18px;border-left:5px solid #F5C443;margin-bottom:14px;}
+      .staf-rep .banner h1{margin:0 0 3px;font-size:16px;color:#fff;}
+      .staf-rep .banner small{color:#FDE68A;font-size:11px;font-weight:700;}
+      .staf-rep .meta{width:100%;border-collapse:collapse;margin-bottom:14px;font-size:11px;}
+      .staf-rep .meta td{border:1px solid #CBD5E1;padding:6px 9px;}
+      .staf-rep .meta td.lbl{background:#F1F5F9;font-weight:700;color:#0B2945;width:19%;}
+      .staf-rep .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;}
+      .staf-rep .kbox{border:1px solid #CBD5E1;border-top:3px solid #0B2945;border-radius:8px;padding:9px;text-align:center;background:#F8FAFC;}
+      .staf-rep .kbox b{display:block;font-size:16px;color:#0B2945;}
+      .staf-rep .kbox span{font-size:10px;color:#475569;font-weight:600;}
+      .staf-rep table.tbl{width:100%;border-collapse:collapse;font-size:10.8px;margin-bottom:16px;}
+      .staf-rep table.tbl th{background:#0B2945;color:#fff;padding:7px 8px;text-align:left;}
+      .staf-rep table.tbl td{border:1px solid #CBD5E1;padding:6px 8px;vertical-align:top;}
+      .staf-rep table.tbl tr:nth-child(even) td{background:#F8FAFC;}
+      .staf-rep .signs{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:20px;page-break-inside:avoid;}
+      .staf-rep .sbox{text-align:center;font-size:11px;}
+      .staf-rep .sqr{margin:6px auto;display:flex;justify-content:center;}
+    `;
+    const bodyHtml = `<div class="staf-rep">
+      <div class="kop">
+        <img src="${esc(logoUrl)}" onerror="this.style.display='none'"/>
+        <div>
+          <strong style="font-size:14.5px;display:block;color:#0B2945;">${esc(kampusNama)}</strong>
+          <div style="font-size:11.5px;font-weight:700;color:#1E3A5F;">${esc(unitNama)}</div>
+          <div style="font-size:10px;color:#475569;">Sistem Informasi Media, Humas, Sarana &amp; Prasarana (SIM-HUMAS)</div>
+        </div>
+      </div>
+      <div class="banner">
+        <small>LAPORAN KINERJA INDIVIDU STAF MEDIA • ${esc(periodLabel.toUpperCase())}</small>
+        <h1>REKAPITULASI CAPAIAN &amp; KONTRIBUSI KARYA STAF</h1>
+      </div>
+      <table class="meta">
+        <tr><td class="lbl">Nama Staf</td><td><strong>${esc(u.nama || '-')}</strong></td><td class="lbl">Periode Penilaian</td><td><strong>${esc(periodLabel)}</strong></td></tr>
+        <tr><td class="lbl">Jabatan / Peran</td><td>Staf Media (${esc(u.unit || 'Media Center')})</td><td class="lbl">Nomor &amp; Tgl Cetak</td><td>${esc(docNomor)} • ${esc(tglCetak)}</td></tr>
+        <tr><td class="lbl">Predikat Kinerja</td><td colspan="3"><strong>${myScore}% — ${esc(predikat)}</strong> (Bobot: 45% Ketuntasan Tugas + 20% On-Time + 35% Karya Lintas Bidang)</td></tr>
+      </table>
+      <div class="kpis">
+        <div class="kbox"><b>${myScore}%</b><span>Skor Kinerja Pribadi</span></div>
+        <div class="kbox"><b>${myDone}/${myCont.length}</b><span>Tugas Tuntas (${myPub} Terbit)</span></div>
+        <div class="kbox"><b>${myOnTimePct}%</b><span>Ketepatan Deadline</span></div>
+        <div class="kbox"><b>${karyaRows.length}/${tgtKarya}</b><span>Karya Lintas Bidang</span></div>
+      </div>
+      <strong style="display:block;margin-bottom:6px;color:#0B2945;font-size:12px;">Rincian Karya &amp; Kontribusi (${karyaRows.length} Item)</strong>
+      <table class="tbl">
+        <thead><tr><th style="width:5%;">No</th><th style="width:17%;">Jalur Karya</th><th style="width:36%;">Judul / Aktivitas</th><th style="width:20%;">Kanal / Platform</th><th style="width:11%;">Tanggal</th><th style="width:11%;">Status</th></tr></thead>
+        <tbody>
+          ${karyaRows.length ? karyaRows.map((r, i) => `
+            <tr><td>${i + 1}</td><td><strong>${esc(r.jenis)}</strong></td><td>${esc(r.judul)}</td><td>${esc(r.kanal)}</td><td>${esc(r.tanggal)}</td><td>${esc(r.status)}</td></tr>
+          `).join('') : '<tr><td colspan="6" style="text-align:center;color:#64748B;padding:14px;">Belum ada karya tercatat pada periode ini.</td></tr>'}
+        </tbody>
+      </table>
+      <div class="signs">
+        <div class="sbox">
+          <div>Staf Media yang Bersangkutan,</div>
+          <div class="sqr">${qrSvg}</div>
+          <strong style="text-decoration:underline;">${esc(u.nama || '-')}</strong>
+        </div>
+        <div class="sbox">
+          <div>Malang, ${esc(tglCetak)}<br/>Mengetahui, Atasan / Kepala Unit</div>
+          <div class="sqr">${qrSvg}</div>
+          <strong style="text-decoration:underline;">${esc(kepalaNama)}</strong>
+        </div>
+      </div>
+    </div>`;
+
+    if (typeof Views.openPrintableDoc === 'function') {
+      Views.openPrintableDoc({ titleLabel: 'Laporan Kinerja Staf Media — ' + periodLabel, docNomor: docNomor, fullQrSvg: qrSvg, styles: styles, bodyHtml: bodyHtml });
+    } else {
+      const w = window.open('', '_blank');
+      if (!w) return App.toast('Izinkan pop-up browser untuk mengunduh PDF.', 'warn');
+      w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Laporan Kinerja Staf</title><style>' + styles + '</style></head><body>' + bodyHtml + '<script>window.onload=function(){window.print();};<\/script></body></html>');
+      w.document.close();
+    }
   };
 
   window.Views.filterTeamKpiModal = function (secKey, btn) {
@@ -3971,10 +4208,21 @@
     const u = Store.user || { nama: '', email: '' };
     const ym = new Date().toISOString().slice(0, 7);
     const curYr = ym.slice(0, 4);
-    const isYear = window._mediaKpiPeriod === 'year';
+    const curMo = Number(ym.slice(5, 7)) || 1;
+    const semHalf = curMo <= 6 ? 1 : 2;
+    const isStafOnly = Store.role === 'Staf Media';
+    const activePeriod = isStafOnly ? (window._stafKpiPeriod || 'semester') : (window._mediaKpiPeriod || 'month');
+    const isYear = activePeriod === 'year';
+    const isSem = isStafOnly && activePeriod === 'semester';
     const matchPeriod = function (dt) {
       const s = String(dt || '');
-      return isYear ? s.startsWith(curYr) : s.startsWith(ym);
+      if (isYear) return s.startsWith(curYr);
+      if (isSem) {
+        if (!s.startsWith(curYr + '-')) return false;
+        const m = Number(s.slice(5, 7));
+        return semHalf === 1 ? (m >= 1 && m <= 6) : (m >= 7 && m <= 12);
+      }
+      return s.startsWith(ym);
     };
     const pCont = contents.filter(c => matchPeriod(c.date || c.deadline || c.updated_at || ''));
     const isPub = c => c.status === 'published';
@@ -4087,7 +4335,7 @@
         pillCls: 'pill-ok',
         onclick: `App.closeModal();App.go('tugas')`
       }));
-      const tgtKarya = isYear ? 36 : 3;
+      const tgtKarya = isYear ? 36 : (isSem ? 18 : 3);
       const vidCnt = myCont.filter(isVideoCont).length;
       const desCnt = myCont.length - vidCnt;
       return App.openModal('Karya & Kontribusi Lintas Bidang (' + rows.length + '/' + tgtKarya + ')', `
@@ -4113,7 +4361,7 @@
     }
 
     if (kind === 'team_all') {
-      const mult = isYear ? 12 : 1;
+      const mult = isYear ? 12 : (isSem ? 6 : 1);
       const listIgK = pCont.filter(c => isPub(c) && c.platform === 'Instagram' && !isPmbAcc(c));
       const listIgP = pCont.filter(c => isPub(c) && c.platform === 'Instagram' && isPmbAcc(c));
       const listReels = pCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels');
