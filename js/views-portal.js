@@ -4522,8 +4522,8 @@ window.Views = window.Views || {};
     _verifParamsView = (params && params.view) ? String(params.view).trim().toLowerCase() : '';
 
     // Jika dibuka dari scan QR (?kode=...), tampilkan kartu Verifikasi Dokumen/Kartu Resmi publik (ala E-Sujiva)
-    if (_verifParamsKode && (_verifParamsView === 'full' || _verifParamsKode.indexOf('KPI-STAF-FULL-') === 0 || !Store.isInternal())) {
-      const maxW = (_verifParamsView === 'full' || _verifParamsKode.indexOf('KPI-STAF-FULL-') === 0) ? '960px' : '560px';
+    if (_verifParamsKode && (_verifParamsView === 'full' || _verifParamsKode.indexOf('KPI-STAF-FULL-') === 0 || _verifParamsKode.indexOf('KPI-F-') === 0 || !Store.isInternal())) {
+      const maxW = (_verifParamsView === 'full' || _verifParamsKode.indexOf('KPI-STAF-FULL-') === 0 || _verifParamsKode.indexOf('KPI-F-') === 0) ? '960px' : '560px';
       return `
         <div class="container" style="max-width:${maxW};">
           <div id="verifResultBox">
@@ -4729,16 +4729,18 @@ window.Views = window.Views || {};
       return;
     }
 
-    const stafKpiMatch = kode.match(/^KPI-STAF-(ID|ATASAN|FULL)-(S1|S2|1TH)-(\d{4})$/);
+    const stafKpiMatch = kode.match(/^KPI-(?:STAF-(ID|ATASAN|FULL)|F)-(S1|S2|1TH)-(\d{4})$/);
     if (stafKpiMatch) {
-      const kindStaf = stafKpiMatch[1];
+      const kindStaf = stafKpiMatch[1] || 'FULL';
       const perTag = stafKpiMatch[2];
       const yrStaf = stafKpiMatch[3];
       const qp = window._verifQueryParams || {};
-      const stafName = String(qp.nm || 'Staf Media').trim();
-      const stafUnit = String(qp.un || 'Media Center').trim();
+      const idParam = String(qp.id || '').trim();
+      const matchedById = idParam ? (Store.data.users || []).find(x => String(x.id || '').trim().toLowerCase() === idParam.toLowerCase()) : null;
+      const stafName = String(qp.nm || (matchedById && matchedById.nama) || 'Staf Media').trim();
+      const stafUnit = String(qp.un || (matchedById && matchedById.unit) || 'Media Center').trim();
       const stafSkor = qp.sc !== undefined ? String(qp.sc) : '';
-      const matchedUser = (Store.data.users || []).find(x => String(x.nama || '').trim().toLowerCase() === stafName.toLowerCase()) || null;
+      const matchedUser = matchedById || (Store.data.users || []).find(x => String(x.nama || '').trim().toLowerCase() === stafName.toLowerCase()) || null;
       const periodMode = perTag === '1TH' ? 'year' : perTag.toLowerCase();
       const periodText = perTag === '1TH' ? ('1 Tahun (Tahun ' + yrStaf + ')') : ('6 Bulan (Semester ' + perTag.slice(1) + ' ' + yrStaf + ')');
       const kepalaNama = (Store.data.settings && Store.data.settings.KEPALA_UNIT_NAMA) || 'Fahmi Rahmatulloh Adzani, S.Pd.';

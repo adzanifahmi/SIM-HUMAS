@@ -4127,13 +4127,14 @@
     const nmQ = encodeURIComponent(u.nama || 'Staf Media');
     const unQ = encodeURIComponent(u.unit || 'Media Center');
 
+    const uidQ = u.id ? ('&id=' + encodeURIComponent(u.id)) : ('&nm=' + nmQ);
     const stafQrUrl = verifyBase + '#/verifikasi?kode=KPI-STAF-ID-' + perTag + '-' + curYr + '&nm=' + nmQ + '&un=' + unQ + '&sc=' + myScore;
     const atasanQrUrl = verifyBase + '#/verifikasi?kode=KPI-STAF-ATASAN-' + perTag + '-' + curYr + '&nm=' + nmQ + '&sc=' + myScore;
-    const fullQrUrl = verifyBase + '#/verifikasi?kode=KPI-STAF-FULL-' + perTag + '-' + curYr + '&nm=' + nmQ + '&s=' + [myDone, myTotalCont, myOnTimePct, karyaCnt, tgtKarya, myScore].join('-');
+    const fullQrUrl = verifyBase + '#/verifikasi?kode=KPI-F-' + perTag + '-' + curYr + uidQ + '&s=' + [myDone, myTotalCont, myOnTimePct, karyaCnt, tgtKarya, myScore].join('-');
 
-    const stafQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(stafQrUrl, 84, '#0B2945') : '';
-    const atasanQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(atasanQrUrl, 84, '#0B2945') : '';
-    const fullQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(fullQrUrl, 74, '#0B2945') : '';
+    const stafQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(stafQrUrl, 88, '#0B2945') : '';
+    const atasanQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(atasanQrUrl, 88, '#0B2945') : '';
+    const fullQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(fullQrUrl, 52, '#0B2945') : '';
 
     const styles = `
       .staf-rep{font-family:Inter,'Segoe UI',Arial,sans-serif;color:#0F2334;font-size:11.5px;line-height:1.45;}
@@ -4153,10 +4154,11 @@
       .staf-rep table.tbl th{background:#0B2945;color:#fff;padding:7px 8px;text-align:left;}
       .staf-rep table.tbl td{border:1px solid #CBD5E1;padding:6px 8px;vertical-align:top;}
       .staf-rep table.tbl tr:nth-child(even) td{background:#F8FAFC;}
-      .staf-rep .signs{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:20px;align-items:start;page-break-inside:avoid;}
-      .staf-rep .sbox{text-align:center;font-size:11px;}
-      .staf-rep .shead{min-height:34px;line-height:1.45;}
-      .staf-rep .sqr{margin:8px auto;display:inline-flex;justify-content:center;}
+      .staf-rep .signs{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px;align-items:stretch;page-break-inside:avoid;}
+      .staf-rep .sbox{text-align:center;font-size:clamp(9.5px,2.4vw,11px);display:flex;flex-direction:column;align-items:center;}
+      .staf-rep .shead{height:42px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;line-height:1.35;}
+      .staf-rep .sqr{margin:8px auto;display:inline-flex;justify-content:center;align-items:center;height:88px;}
+      .staf-rep .sname{min-height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;text-decoration:underline;line-height:1.25;}
     `;
     const bodyHtml = `<div class="staf-rep">
       <div class="kop">
@@ -4193,15 +4195,15 @@
       </table>
       <div class="signs">
         <div class="sbox">
-          <div class="shead">&nbsp;<br/>Staf Media yang Bersangkutan,</div>
+          <div class="shead"><span>Staf Media yang Bersangkutan,</span></div>
           <div class="sqr">${stafQrSvg}</div>
-          <div><strong style="text-decoration:underline;">${esc(u.nama || '-')}</strong></div>
+          <div class="sname">${esc(u.nama || '-')}</div>
           <small style="color:#64748B;font-size:9px;">Scan QR untuk Kartu Identitas Staf</small>
         </div>
         <div class="sbox">
-          <div class="shead">Malang, ${esc(tglCetak)}<br/>Mengetahui, Atasan / Kepala Unit</div>
+          <div class="shead"><span>Malang, ${esc(tglCetak)}</span><span>Mengetahui, Atasan / Kepala Unit</span></div>
           <div class="sqr">${atasanQrSvg}</div>
-          <div><strong style="text-decoration:underline;">${esc(kepalaNama)}</strong></div>
+          <div class="sname">${esc(kepalaNama)}</div>
           <small style="color:#64748B;font-size:9px;">Scan QR untuk Verifikasi Pengesahan</small>
         </div>
       </div>
