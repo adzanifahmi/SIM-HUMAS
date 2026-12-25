@@ -989,6 +989,208 @@
           `;
         })()}
 
+        <!-- Panel KPI Interaktif (Khusus Koordinator Media & Staf Media — Progres Pribadi + Target Tim) -->
+        ${(() => {
+          const period = window._mediaKpiPeriod || (function () {
+            try {
+              const v = localStorage.getItem('simhumas:media_kpi_period');
+              return (v === 'year' || v === 'month') ? v : 'month';
+            } catch (_) { return 'month'; }
+          })();
+          window._mediaKpiPeriod = period;
+          const isYear = period === 'year';
+          const curYr = ym.slice(0, 4);
+          const periodLabel = isYear ? ('Tahun ' + curYr) : new Date(ym + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+          const matchPeriod = function (dt) {
+            const s = String(dt || '');
+            return isYear ? s.startsWith(curYr) : s.startsWith(ym);
+          };
+          const pCont = contents.filter(c => matchPeriod(c.date || c.deadline || c.updated_at || ''));
+          const isPub = c => c.status === 'published';
+          const isPmbAcc = c => /pmb/i.test(String(c.account || c.brand || ''));
+          const igKampus = pCont.filter(c => isPub(c) && c.platform === 'Instagram' && !isPmbAcc(c)).length;
+          const igPmb = pCont.filter(c => isPub(c) && c.platform === 'Instagram' && isPmbAcc(c)).length;
+          const reels = pCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels').length;
+          const nonSosmed = pCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak').length;
+          const beritaPeriod = (Store.data.berita || []).filter(b => b.status === 'Terbit' && matchPeriod(resolveBeritaDate(b))).length;
+          const mult = isYear ? 12 : 1;
+          const tgtIgK = 8 * mult, tgtIgP = 8 * mult, tgtReels = 4 * mult;
+          const pIgK = Math.min(100, Math.round((igKampus / tgtIgK) * 100));
+          const pIgP = Math.min(100, Math.round((igPmb / tgtIgP) * 100));
+          const pReels = Math.min(100, Math.round((reels / tgtReels) * 100));
+          const teamKpiPct = Math.round((pIgK + pIgP + pReels) / 3);
+
+          const isStafOnly = Store.role === 'Staf Media';
+          const donutCirc = 2 * Math.PI * 42; // ~263.89
+
+          if (isStafOnly) {
+            const myCont = pCont.filter(c => isUserInContentTeam(c, u.nama));
+            const myDone = myCont.filter(c => ['content_done', 'scheduled', 'published'].includes(c.status)).length;
+            const myPub = myCont.filter(c => c.status === 'published').length;
+            const myRev = myCont.filter(c => c.status === 'revision').length;
+            const myDraft = myCont.filter(c => c.status === 'draft').length;
+            const myPctDone = myCont.length ? Math.round((myDone / myCont.length) * 100) : 0;
+
+            const myWithDl = myCont.filter(c => c.deadline);
+            const myLate = myWithDl.filter(c => c.status !== 'published' && c.deadline < todayStr).length;
+            const myOnTimePct = myWithDl.length ? Math.round(((myWithDl.length - myLate) / myWithDl.length) * 100) : (myCont.length ? 100 : 0);
+
+            const myNonSosmed = myCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak').length;
+            const myIdeas = (d.ideas || []).filter(id => {
+              const by = String(id.createdBy || id.pic || '').trim().toLowerCase();
+              const myN = String(u.nama || '').trim().toLowerCase();
+              return myN && by && (by === myN || by.indexOf(myN.split(' ')[0]) > -1);
+            }).length;
+            const myContribPct = Math.min(100, (myNonSosmed + myIdeas) * 25);
+
+            const myScore = myCont.length ? Math.round((myPctDone * 0.65) + (myOnTimePct * 0.35)) : teamKpiPct;
+            const dLen = Math.round((myScore / 100) * donutCirc);
+            const predikat = myCont.length === 0
+              ? 'Belum Ada Tugas Periode Ini'
+              : (myScore >= 80 ? 'Performa Sangat Baik' : (myScore >= 55 ? 'Progres Berjalan Baik' : 'Perlu Percepatan'));
+            const donutColor = myScore >= 80 ? '#15803D' : (myScore >= 55 ? '#0B2945' : '#D97706');
+
+            return `
+              <div class="grid grid-2-1 mb-20">
+                <div class="card">
+                  <div class="sec-head" style="margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+                    <div>
+                      <h2 class="sec-title">Capaian Progres Pribadi &amp; Target Tim</h2>
+                      <small style="color:var(--text-muted);">Otomatis terhitung dari tugas atas nama <strong>${esc(u.nama)}</strong> • ${esc(periodLabel)}</small>
+                    </div>
+                    <div class="tab-bar">
+                      <button type="button" class="tab-btn ${!isYear ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('month')">Bulan Ini</button>
+                      <button type="button" class="tab-btn ${isYear ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('year')">Tahun Ini</button>
+                    </div>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:14px;">
+                    <div onclick="Views.openMediaKpiListModal('my_all')" style="cursor:pointer;" title="Klik lihat daftar tugas konten saya">
+                      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
+                        <span style="font-size:13px;"><strong>Tugas Konten Saya Tuntas</strong> <small style="color:var(--text-muted);">• ${myDone}/${myCont.length} selesai (${myPub} terbit${myRev ? ', ' + myRev + ' revisi' : ''})</small></span>
+                        <strong class="tabular" style="font-size:13.5px;color:#15803D;">${myPctDone}%</strong>
+                      </div>
+                      <div class="prog-track" style="height:9px;"><div class="prog-fill" style="width:${myPctDone}%;background:#15803D;"></div></div>
+                    </div>
+                    <div>
+                      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
+                        <span style="font-size:13px;"><strong>Ketepatan Deadline (On-Time)</strong> <small style="color:var(--text-muted);">• ${myWithDl.length ? ((myWithDl.length - myLate) + '/' + myWithDl.length + ' tepat waktu') : 'Tidak ada keterlambatan'}</small></span>
+                        <strong class="tabular" style="font-size:13.5px;color:#2563EB;">${myOnTimePct}%</strong>
+                      </div>
+                      <div class="prog-track" style="height:9px;"><div class="prog-fill" style="width:${myOnTimePct}%;background:#2563EB;"></div></div>
+                    </div>
+                    <div onclick="Views.openMediaKpiListModal('my_nonsosmed')" style="cursor:pointer;" title="Klik lihat kontribusi desain non-sosmed saya">
+                      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
+                        <span style="font-size:13px;"><strong>Kontribusi Desain Non-Sosmed &amp; Bank Ide</strong> <small style="color:var(--text-muted);">• ${myNonSosmed} desain cetak/poster • ${myIdeas} ide tercatat</small></span>
+                        <strong class="tabular" style="font-size:13.5px;color:#D97706;">${myNonSosmed + myIdeas} karya</strong>
+                      </div>
+                      <div class="prog-track" style="height:9px;"><div class="prog-fill" style="width:${myContribPct}%;background:#D97706;"></div></div>
+                    </div>
+                    <div onclick="Views.openMediaKpiListModal('team_all')" style="cursor:pointer;" title="Klik lihat daftar target wajib tim media">
+                      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
+                        <span style="font-size:13px;"><strong>Target Wajib Tim Media (SOP Pola A)</strong> <small style="color:var(--text-muted);">• IG Kampus ${igKampus}/${tgtIgK} • IG PMB ${igPmb}/${tgtIgP} • Reels ${reels}/${tgtReels} • Berita ${beritaPeriod}</small></span>
+                        <strong class="tabular" style="font-size:13.5px;color:var(--navy);">${teamKpiPct}%</strong>
+                      </div>
+                      <div class="prog-track" style="height:9px;"><div class="prog-fill" style="width:${teamKpiPct}%;background:var(--navy);"></div></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;">
+                  <svg width="124" height="124" viewBox="0 0 110 110">
+                    <circle cx="55" cy="55" r="42" fill="none" stroke="var(--border-light)" stroke-width="11"/>
+                    <circle cx="55" cy="55" r="42" fill="none" stroke="${donutColor}" stroke-width="11" stroke-dasharray="${dLen} ${donutCirc.toFixed(1)}" stroke-linecap="round" transform="rotate(-90 55 55)"/>
+                    <text x="55" y="54" text-anchor="middle" font-size="21" font-weight="800" fill="currentColor">${myScore}%</text>
+                    <text x="55" y="69" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">Skor Pribadi</text>
+                  </svg>
+                  <div>
+                    <strong style="display:block;font-size:15px;">${predikat}</strong>
+                    <small style="color:var(--text-muted);display:block;margin-top:2px;">Target Tim Media: <strong>${teamKpiPct}%</strong> (${esc(periodLabel)})</small>
+                  </div>
+                  ${(myRev > 0 || myDraft > 0) ? `
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:2px;">
+                      ${myRev > 0 ? `<span class="pill pill-warn" style="cursor:pointer;" onclick="Views.openMediaStatModal('revision')">⚠️ ${myRev} Perlu Revisi</span>` : ''}
+                      ${myDraft > 0 ? `<span class="pill pill-info" style="cursor:pointer;" onclick="Views.openMediaStatModal('working')">📝 ${myDraft} Draft Aktif</span>` : ''}
+                    </div>
+                  ` : `<span class="pill pill-ok">✓ Semua Tugas Terkendali</span>`}
+                </div>
+              </div>
+            `;
+          }
+
+          // Tampilan Koordinator Media / Kabag / Super Admin (Target Kanal & KPI Tim Media)
+          const pubSosmed = pCont.filter(c => isPub(c) && c.platform !== 'Desain & Cetak' && c.account !== 'Internal Kampus / Cetak');
+          const verifCnt = pubSosmed.filter(c => {
+            const v = c.uploadVerified || {};
+            return Object.keys(v).some(k => v[k]);
+          }).length;
+          const pVerif = pubSosmed.length ? Math.round((verifCnt / pubSosmed.length) * 100) : 0;
+          const dLenTeam = Math.round((teamKpiPct / 100) * donutCirc);
+          const teamPredikat = teamKpiPct >= 80 ? 'Performa Sangat Baik' : (teamKpiPct >= 50 ? 'On Track (Berjalan)' : 'Perlu Percepatan Target');
+          const teamColor = teamKpiPct >= 80 ? '#15803D' : (teamKpiPct >= 50 ? '#0B2945' : '#D97706');
+
+          return `
+            <div class="grid grid-2-1 mb-20">
+              <div class="card">
+                <div class="sec-head" style="margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+                  <div>
+                    <h2 class="sec-title">Capaian Target Wajib &amp; KPI Tim Media</h2>
+                    <small style="color:var(--text-muted);">SOP Pola A • ${esc(periodLabel)} • Klik baris untuk lihat daftar konten</small>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span class="pill pill-info" style="font-size:11px;">Target KPI: 80%</span>
+                    <div class="tab-bar">
+                      <button type="button" class="tab-btn ${!isYear ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('month')">Bulan Ini</button>
+                      <button type="button" class="tab-btn ${isYear ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('year')">Tahun Ini</button>
+                    </div>
+                  </div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:14px;">
+                  <div onclick="Views.openMediaKpiListModal('ig_kampus')" style="cursor:pointer;" title="Klik lihat konten IG Kampus">
+                    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
+                      <span style="font-size:13px;"><strong>IG Kampus (@ihm_campus)</strong> <small style="color:var(--text-muted);">• ${igKampus}/${tgtIgK} konten terbit</small></span>
+                      <strong class="tabular" style="font-size:13.5px;color:var(--navy);">${pIgK}%</strong>
+                    </div>
+                    <div class="prog-track" style="height:9px;"><div class="prog-fill" style="width:${pIgK}%;background:var(--navy);"></div></div>
+                  </div>
+                  <div onclick="Views.openMediaKpiListModal('ig_pmb')" style="cursor:pointer;" title="Klik lihat konten IG PMB">
+                    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
+                      <span style="font-size:13px;"><strong>IG PMB (@pmb_ihm)</strong> <small style="color:var(--text-muted);">• ${igPmb}/${tgtIgP} konten terbit</small></span>
+                      <strong class="tabular" style="font-size:13.5px;color:#15803D;">${pIgP}%</strong>
+                    </div>
+                    <div class="prog-track" style="height:9px;"><div class="prog-fill" style="width:${pIgP}%;background:#15803D;"></div></div>
+                  </div>
+                  <div onclick="Views.openMediaKpiListModal('reels')" style="cursor:pointer;" title="Klik lihat konten Video Reels">
+                    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
+                      <span style="font-size:13px;"><strong>Video Reels Gabungan</strong> <small style="color:var(--text-muted);">• ${reels}/${tgtReels} video reels terbit</small></span>
+                      <strong class="tabular" style="font-size:13.5px;color:#D97706;">${pReels}%</strong>
+                    </div>
+                    <div class="prog-track" style="height:9px;"><div class="prog-fill" style="width:${pReels}%;background:#D97706;"></div></div>
+                  </div>
+                  <div onclick="Views.openMediaKpiListModal('nonsosmed')" style="cursor:pointer;" title="Klik lihat desain non-sosmed">
+                    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
+                      <span style="font-size:13px;"><strong>Verifikasi Upload &amp; Output Non-Sosmed</strong> <small style="color:var(--text-muted);">• ${verifCnt}/${pubSosmed.length} tercentang • Berita ${beritaPeriod} • Desain Non-Sosmed ${nonSosmed}</small></span>
+                      <strong class="tabular" style="font-size:13.5px;color:#2563EB;">${pVerif}%</strong>
+                    </div>
+                    <div class="prog-track" style="height:9px;"><div class="prog-fill" style="width:${pVerif}%;background:#2563EB;"></div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;">
+                <svg width="124" height="124" viewBox="0 0 110 110">
+                  <circle cx="55" cy="55" r="42" fill="none" stroke="var(--border-light)" stroke-width="11"/>
+                  <circle cx="55" cy="55" r="42" fill="none" stroke="${teamColor}" stroke-width="11" stroke-dasharray="${dLenTeam} ${donutCirc.toFixed(1)}" stroke-linecap="round" transform="rotate(-90 55 55)"/>
+                  <text x="55" y="54" text-anchor="middle" font-size="21" font-weight="800" fill="currentColor">${teamKpiPct}%</text>
+                  <text x="55" y="69" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">Rata-rata KPI</text>
+                </svg>
+                <div>
+                  <strong style="display:block;font-size:15px;">${teamPredikat}</strong>
+                  <small style="color:var(--text-muted);display:block;margin-top:2px;">Dihitung otomatis dari capaian IG Kampus, IG PMB &amp; Reels (${esc(periodLabel)}).</small>
+                </div>
+                ${doneCnt > 0 ? `<span class="pill pill-warn" style="cursor:pointer;" onclick="Views.openMediaStatModal('content_done')">👀 ${doneCnt} Konten Siap Review</span>` : `<span class="pill pill-ok">✓ Target Terpantau Real-Time</span>`}
+              </div>
+            </div>
+          `;
+        })()}
+
         <!-- Total Deadline & Urutan Deadline Terdekat -->
         <div class="card mb-20">
           <div class="sec-head">
@@ -3670,6 +3872,50 @@
     else if (refreshStatKind) Views.openMediaStatModal(refreshStatKind);
     else App.rerenderActive();
     API.call('media.saveContent', updatedItem, { silent: true }).catch(function () {});
+  };
+
+  window.Views.setMediaKpiPeriod = function (p) {
+    window._mediaKpiPeriod = p === 'year' ? 'year' : 'month';
+    try { localStorage.setItem('simhumas:media_kpi_period', window._mediaKpiPeriod); } catch (_) {}
+    App.rerenderActive();
+  };
+
+  window.Views.openMediaKpiListModal = function (kind) {
+    const contents = md().contents || [];
+    const u = Store.user || { nama: '' };
+    const ym = new Date().toISOString().slice(0, 7);
+    const curYr = ym.slice(0, 4);
+    const isYear = window._mediaKpiPeriod === 'year';
+    const matchPeriod = function (dt) {
+      const s = String(dt || '');
+      return isYear ? s.startsWith(curYr) : s.startsWith(ym);
+    };
+    const pCont = contents.filter(c => matchPeriod(c.date || c.deadline || c.updated_at || ''));
+    const isPub = c => c.status === 'published';
+    const isPmbAcc = c => /pmb/i.test(String(c.account || c.brand || ''));
+    const map = {
+      ig_kampus: { title: 'Konten IG Kampus Terbit', list: pCont.filter(c => isPub(c) && c.platform === 'Instagram' && !isPmbAcc(c)) },
+      ig_pmb: { title: 'Konten IG PMB Terbit', list: pCont.filter(c => isPub(c) && c.platform === 'Instagram' && isPmbAcc(c)) },
+      reels: { title: 'Video Reels Gabungan Terbit', list: pCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels') },
+      nonsosmed: { title: 'Desain Non-Sosmed / Cetak', list: pCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak') },
+      my_all: { title: 'Tugas Konten Saya (' + (u.nama || '-') + ')', list: pCont.filter(c => isUserInContentTeam(c, u.nama)) },
+      my_nonsosmed: { title: 'Desain Non-Sosmed Saya', list: pCont.filter(c => isUserInContentTeam(c, u.nama) && (c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak')) },
+      team_all: { title: 'Konten Target Wajib Tim Media (Terbit)', list: pCont.filter(c => isPub(c) && (c.platform === 'Instagram' || String(c.type || '').toLowerCase() === 'reels')) }
+    };
+    const info = map[kind] || { title: 'Daftar Konten', list: pCont };
+    App.openModal(info.title + ' (' + info.list.length + ')', `
+      <div style="display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto;">
+        ${info.list.length ? info.list.map(c => `
+          <div onclick="App.closeModal();Views.openContentModal('${esc(c.id)}')" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div style="min-width:0;flex:1;">
+              <strong style="display:block;font-size:13.5px;">${esc(c.title)}</strong>
+              <small style="color:var(--text-muted);">${esc(c.account || '-')} • ${esc(c.platform || '-')} • ${esc(c.type || '-')} • PIC: ${esc(c.pic || '-')}</small>
+            </div>
+            <span class="pill ${c.status === 'published' ? 'pill-ok' : (c.status === 'revision' ? 'pill-warn' : 'pill-info')}">${esc(STATUS_LABELS[c.status] || c.status)}</span>
+          </div>
+        `).join('') : '<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:13px;">Belum ada konten pada kategori ini untuk periode yang dipilih.</div>'}
+      </div>
+    `, '<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>');
   };
 
   window.Views.openMediaStatModal = function (kind) {
