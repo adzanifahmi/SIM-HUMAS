@@ -4770,8 +4770,8 @@ window.Views = window.Views || {};
               ${icon('check')}
             </div>
             <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">IDENTITAS &amp; TANDA TANGAN STAF TERVERIFIKASI</span></div>
-            <h2 style="margin:10px 0 6px;font-size:21px;">Kartu Identitas Staf Media Resmi</h2>
-            <p style="margin:0 0 16px;font-size:12.5px;color:var(--text-muted);">Penandatangan Laporan Kinerja <strong>${esc(periodText)}</strong>${stafSkor !== '' ? ' • Skor: <strong>' + esc(stafSkor) + '%</strong>' : ''}</p>
+            <h2 style="margin:10px 0 4px;font-size:21px;">${esc(uObj.nama || stafName)}</h2>
+            <p style="margin:0 0 16px;font-size:12.5px;color:var(--text-muted);">Staf Media (${esc(uObj.unit || stafUnit)}) • Penandatangan Laporan Kinerja <strong>${esc(periodText)}</strong>${stafSkor !== '' ? ' • Skor: <strong>' + esc(stafSkor) + '%</strong>' : ''}</p>
             <div style="margin:0 auto 16px;">
               ${buildECardHtml({
                 kode: cardKode,
