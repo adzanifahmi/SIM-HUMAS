@@ -3282,18 +3282,11 @@
                 ? '✅ Update: ' + esc(c.metrics_updated_at)
                 : (hasMetrics ? '✅ Metrik terisi' : (isOverdueH7 ? '🔴 Terlambat Update H+' + daysSince : '🕒 Wajib update H+7 pasca upload'));
               const pub = String(c.publishedUrl || '').trim();
-              let autoThumb = c.thumb_url || '';
-              if (!autoThumb && pub) {
-                const ytM = pub.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
-                const igM = pub.match(/instagram\.com\/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/);
-                if (ytM) autoThumb = 'https://i.ytimg.com/vi/' + ytM[1] + '/hqdefault.jpg';
-                else if (igM) autoThumb = 'https://www.instagram.com/p/' + igM[1] + '/media/?size=m';
-                else if (/\.(jpg|jpeg|png|webp)(\?|$)/i.test(pub)) autoThumb = pub;
-              }
+              const autoThumb = resolveContentThumb(c);
               return `
               <div onclick="Views.openMetricUpdateModal('${esc(c.id)}')" style="min-width:218px;max-width:218px;border:1px solid var(--border-light);border-radius:12px;overflow:hidden;background:var(--bg-surface);cursor:pointer;flex-shrink:0;">
                 <div style="height:110px;background:linear-gradient(135deg,#0B2945,#1A4B7A);color:#fff;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;">
-                  ${autoThumb ? `<img src="${esc(autoThumb)}" alt="" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';"/>` : ''}
+                  ${autoThumb ? `<img src="${esc(autoThumb)}" referrerpolicy="no-referrer" alt="" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';"/>` : ''}
                   <strong style="font-size:12px;padding:10px;text-align:center;display:${autoThumb ? 'none' : 'flex'};align-items:center;justify-content:center;">${esc(c.type || 'Konten')}</strong>
                   <span class="pill pill-gold" style="position:absolute;top:8px;left:8px;font-size:10px;">${esc(c.platform)}</span>
                   ${pub ? `<a href="${esc(pub)}" target="_blank" rel="noopener" onclick="event.stopPropagation();" style="position:absolute;top:8px;right:8px;font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,0.6);color:#fff;font-weight:700;">↗ Post</a>` : ''}
@@ -3971,6 +3964,34 @@
       return t === 'reels' || t === 'video' || t.indexOf('video') > -1 || pl === 'youtube' || pl === 'tiktok';
     };
 
+    const renderKpiCard = function (c, accent, extraBadge, withChecksKind) {
+      const picNm = normalizeMediaName(c.pic) || '-';
+      const collabCnt = getContentCollaborators(c).length;
+      const tLow = String(c.type || '').toLowerCase();
+      const fmtIco = (tLow === 'reels' || tLow === 'video' || tLow.indexOf('video') > -1) ? '🎬' : (c.platform === 'Desain & Cetak' ? '🖼️' : '🎨');
+      const stCls = c.status === 'published' ? 'pill-ok' : (c.status === 'revision' ? 'pill-warn' : 'pill-info');
+      const dtStr = c.date || c.deadline || '-';
+      const reachNum = Number(c.reach || 0);
+      return `
+        <div onclick="App.closeModal();Views.openContentModal('${esc(c.id)}')" style="padding:11px 13px;border-radius:10px;border:1px solid var(--border-light);border-left:4px solid ${accent};background:var(--bg-surface);cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:transform .12s ease;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--bg-subtle);border:1px solid var(--border-light);color:var(--text-primary);">${fmtIco} ${esc(c.type || c.platform || 'Konten')}</span>
+              <span style="font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:999px;background:${accent}18;color:${accent};">${esc(c.account || c.platform || '-')}</span>
+              ${extraBadge ? `<span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(217,119,6,0.14);color:#B45309;">${esc(extraBadge)}</span>` : ''}
+            </div>
+            <span class="pill ${stCls}" style="font-size:10.5px;">${esc(STATUS_LABELS[c.status] || c.status)}</span>
+          </div>
+          <strong style="font-size:13.5px;line-height:1.35;color:var(--text-primary);">${esc(c.title)}</strong>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--text-muted);">
+            <span>📅 ${esc(dtStr)} • 👤 ${esc(picNm)}${collabCnt ? ' (+' + collabCnt + ' tim)' : ''}</span>
+            ${reachNum > 0 ? `<span class="tabular" style="font-weight:700;color:var(--text-secondary);">👁 ${reachNum.toLocaleString('id-ID')}</span>` : ''}
+          </div>
+          ${withChecksKind && c.status === 'published' ? renderPublishCheckButtons(c, withChecksKind) : ''}
+        </div>
+      `;
+    };
+
     if (kind === 'my_karya') {
       const myNameLow = String(u.nama || '').trim().toLowerCase();
       const myEmailLow = String(u.email || '').trim().toLowerCase();
@@ -3997,23 +4018,29 @@
         return myNameLow && String(t.pic || '').trim().toLowerCase() === myNameLow;
       });
       const rows = [];
-      myCont.forEach(c => rows.push({
-        badge: isVideoCont(c) ? '🎬 Video' : '🎨 Desain',
-        title: c.title,
-        sub: (c.account || '-') + ' • ' + (c.platform || '-') + ' • ' + (c.type || '-'),
-        pillText: STATUS_LABELS[c.status] || c.status,
-        pillCls: c.status === 'published' ? 'pill-ok' : (c.status === 'revision' ? 'pill-warn' : 'pill-info'),
-        onclick: `App.closeModal();Views.openContentModal('${esc(c.id)}')`
-      }));
+      myCont.forEach(c => {
+        const isVid = isVideoCont(c);
+        rows.push({
+          accent: isVid ? '#D97706' : '#0B2945',
+          badge: isVid ? '🎬 Project Video' : '🎨 Desain Konten',
+          title: c.title,
+          sub: (c.date || c.deadline || '-') + ' • ' + (c.account || '-') + ' • ' + (c.type || '-'),
+          pillText: STATUS_LABELS[c.status] || c.status,
+          pillCls: c.status === 'published' ? 'pill-ok' : (c.status === 'revision' ? 'pill-warn' : 'pill-info'),
+          onclick: `App.closeModal();Views.openContentModal('${esc(c.id)}')`
+        });
+      });
       myBerita.forEach(b => rows.push({
-        badge: '📰 Berita',
+        accent: '#2563EB',
+        badge: '📰 Berita Humas',
         title: b.judul || 'Berita Humas',
-        sub: 'Humas Center • ' + resolveBeritaDate(b),
+        sub: resolveBeritaDate(b) + ' • Humas Center',
         pillText: b.status || 'Terbit',
         pillCls: b.status === 'Terbit' ? 'pill-ok' : 'pill-info',
         onclick: `App.closeModal();App.go('humas')`
       }));
       myIdeas.forEach(i => rows.push({
+        accent: '#7C3AED',
         badge: '💡 Bank Ide',
         title: i.title || 'Ide Konten',
         sub: (i.pillar || 'Umum') + ' • ' + (i.platform || '-'),
@@ -4022,29 +4049,39 @@
         onclick: `App.closeModal();App.go('media-ideas')`
       }));
       myUploadVerifs.forEach(c => rows.push({
-        badge: '✅ Verif Upload',
+        accent: '#15803D',
+        badge: '✅ Verifikasi Upload',
         title: c.title,
-        sub: 'Verifikasi upload admin • ' + (c.platform || '-'),
+        sub: (c.date || '-') + ' • Admin sosmed (' + (c.platform || '-') + ')',
         pillText: 'Tercentang',
         pillCls: 'pill-ok',
         onclick: `App.closeModal();Views.openContentModal('${esc(c.id)}')`
       }));
       myTugasAdmin.forEach(t => rows.push({
+        accent: '#087E85',
         badge: '📋 Tugas Admin',
         title: t.judul || 'Tugas Staf',
-        sub: (t.bidang || 'Media') + ' • ' + (t.deadline || '-'),
+        sub: (t.deadline || '-') + ' • ' + (t.bidang || 'Media'),
         pillText: 'Selesai',
         pillCls: 'pill-ok',
         onclick: `App.closeModal();App.go('tugas')`
       }));
       const tgtKarya = isYear ? 36 : 3;
+      const vidCnt = myCont.filter(isVideoCont).length;
+      const desCnt = myCont.length - vidCnt;
       return App.openModal('Karya & Kontribusi Lintas Bidang (' + rows.length + '/' + tgtKarya + ')', `
-        <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">Semua jalur keahlian (Desain, Video/Kolaborasi, Berita, Bank Ide, dan Verifikasi/Tugas Admin) dihitung setara menuju target <strong>${tgtKarya} karya</strong>.</div>
-        <div style="display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:8px;margin-bottom:12px;">
+          <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border-left:3px solid #0B2945;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">🎨 Desain</small><strong class="tabular" style="font-size:15px;">${desCnt}</strong></div>
+          <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border-left:3px solid #D97706;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">🎬 Video</small><strong class="tabular" style="font-size:15px;">${vidCnt}</strong></div>
+          <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border-left:3px solid #2563EB;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">📰 Berita</small><strong class="tabular" style="font-size:15px;">${myBerita.length}</strong></div>
+          <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border-left:3px solid #15803D;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">💡 Ide/Admin</small><strong class="tabular" style="font-size:15px;">${myIdeas.length + myUploadVerifs.length + myTugasAdmin.length}</strong></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;">
           ${rows.length ? rows.map(r => `
-            <div onclick="${r.onclick}" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div onclick="${r.onclick}" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);border-left:4px solid ${r.accent};background:var(--bg-surface);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;">
               <div style="min-width:0;flex:1;">
-                <strong style="display:block;font-size:13.5px;">${r.badge} — ${esc(r.title)}</strong>
+                <span style="display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:${r.accent}18;color:${r.accent};margin-bottom:3px;">${r.badge}</span>
+                <strong style="display:block;font-size:13.5px;">${esc(r.title)}</strong>
                 <small style="color:var(--text-muted);">${esc(r.sub)}</small>
               </div>
               <span class="pill ${r.pillCls}">${esc(r.pillText)}</span>
@@ -4054,29 +4091,78 @@
       `, '<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>');
     }
 
-    const map = {
-      ig_kampus: { title: 'Konten IG Kampus Terbit', list: pCont.filter(c => isPub(c) && c.platform === 'Instagram' && !isPmbAcc(c)) },
-      ig_pmb: { title: 'Konten IG PMB Terbit', list: pCont.filter(c => isPub(c) && c.platform === 'Instagram' && isPmbAcc(c)) },
-      reels: { title: 'Video Reels Gabungan Terbit', list: pCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels') },
-      nonsosmed: { title: 'Desain Non-Sosmed / Cetak', list: pCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak') },
-      verif_upload: { title: 'Verifikasi Upload & Desain Non-Sosmed', list: pCont.filter(c => isPub(c) || c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak') },
-      my_all: { title: 'Tugas Konten & Kolaborasi Saya (' + (u.nama || '-') + ')', list: pCont.filter(c => isUserInContentTeam(c, u.nama)) },
-      my_nonsosmed: { title: 'Desain Non-Sosmed Saya', list: pCont.filter(c => isUserInContentTeam(c, u.nama) && (c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak')) },
-      team_all: { title: 'Konten Target Wajib Tim Media (Terbit)', list: pCont.filter(c => isPub(c) && (c.platform === 'Instagram' || String(c.type || '').toLowerCase() === 'reels')) }
-    };
-    const info = map[kind] || { title: 'Daftar Konten', list: pCont };
-    App.openModal(info.title + ' (' + info.list.length + ')', `
-      <div style="display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto;">
-        ${info.list.length ? info.list.map(c => `
-          <div onclick="App.closeModal();Views.openContentModal('${esc(c.id)}')" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;">
-            <div style="min-width:0;flex:1;">
-              <strong style="display:block;font-size:13.5px;">${esc(c.title)}</strong>
-              <small style="color:var(--text-muted);">${esc(c.account || '-')} • ${esc(c.platform || '-')} • ${esc(c.type || '-')} • PIC: ${esc(normalizeMediaName(c.pic) || '-')}</small>
-              ${kind === 'verif_upload' && c.status === 'published' ? renderPublishCheckButtons(c, 'kpi:verif_upload') : ''}
+    if (kind === 'team_all') {
+      const mult = isYear ? 12 : 1;
+      const listIgK = pCont.filter(c => isPub(c) && c.platform === 'Instagram' && !isPmbAcc(c));
+      const listIgP = pCont.filter(c => isPub(c) && c.platform === 'Instagram' && isPmbAcc(c));
+      const listReels = pCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels');
+      const listBerita = (Store.data.berita || []).filter(b => b.status === 'Terbit' && matchPeriod(resolveBeritaDate(b)));
+      const tgtK = 8 * mult, tgtP = 8 * mult, tgtR = 4 * mult;
+      const secBox = function (title, badgeTxt, accent, bodyHtml) {
+        return `
+          <div style="border:1px solid var(--border-light);border-radius:12px;overflow:hidden;background:var(--bg-subtle);">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;background:${accent}14;border-bottom:1px solid var(--border-light);">
+              <strong style="font-size:12.5px;color:${accent};">${title}</strong>
+              <span class="tabular" style="font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:${accent};color:#fff;">${badgeTxt}</span>
             </div>
-            <span class="pill ${c.status === 'published' ? 'pill-ok' : (c.status === 'revision' ? 'pill-warn' : 'pill-info')}">${esc(STATUS_LABELS[c.status] || c.status)}</span>
+            <div style="padding:8px;display:flex;flex-direction:column;gap:7px;">${bodyHtml}</div>
           </div>
-        `).join('') : '<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:13px;">Belum ada konten pada kategori ini untuk periode yang dipilih.</div>'}
+        `;
+      };
+      return App.openModal('Rincian Target Wajib Tim Media (SOP Pola A)', `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin-bottom:12px;">
+          <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border-left:3px solid #0B2945;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">🏛️ IG Kampus</small><strong class="tabular" style="font-size:15px;">${listIgK.length}/${tgtK}</strong></div>
+          <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border-left:3px solid #15803D;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">🎓 IG PMB</small><strong class="tabular" style="font-size:15px;">${listIgP.length}/${tgtP}</strong></div>
+          <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border-left:3px solid #D97706;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">🎬 Video Reels</small><strong class="tabular" style="font-size:15px;">${listReels.length}/${tgtR}</strong></div>
+          <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border-left:3px solid #2563EB;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">📰 Berita</small><strong class="tabular" style="font-size:15px;">${listBerita.length}</strong></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;max-height:56vh;overflow-y:auto;padding-right:2px;">
+          ${secBox('🏛️ IG Kampus (@ihm_campus)', listIgK.length + '/' + tgtK, '#0B2945',
+            listIgK.length ? listIgK.map(c => renderKpiCard(c, '#0B2945', String(c.type || '').toLowerCase() === 'reels' ? 'Masuk Target Reels' : '', '')).join('') : '<div style="padding:10px;text-align:center;color:var(--text-muted);font-size:12px;">Belum ada konten IG Kampus terbit di periode ini.</div>'
+          )}
+          ${secBox('🎓 IG PMB (@pmb_ihm)', listIgP.length + '/' + tgtP, '#15803D',
+            listIgP.length ? listIgP.map(c => renderKpiCard(c, '#15803D', String(c.type || '').toLowerCase() === 'reels' ? 'Masuk Target Reels' : '', '')).join('') : '<div style="padding:10px;text-align:center;color:var(--text-muted);font-size:12px;">Belum ada konten IG PMB terbit di periode ini.</div>'
+          )}
+          ${secBox('🎬 Video Reels Gabungan', listReels.length + '/' + tgtR, '#D97706',
+            listReels.length ? listReels.map(c => renderKpiCard(c, '#D97706', '', '')).join('') : '<div style="padding:10px;text-align:center;color:var(--text-muted);font-size:12px;">Belum ada Video Reels terbit di periode ini.</div>'
+          )}
+          ${secBox('📰 Berita Humas Center (Terbit)', listBerita.length + ' Rilis', '#2563EB',
+            listBerita.length ? listBerita.map(b => `
+              <div onclick="App.closeModal();App.go('humas')" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);border-left:4px solid #2563EB;background:var(--bg-surface);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <div style="min-width:0;flex:1;">
+                  <strong style="display:block;font-size:13px;">${esc(b.judul || 'Berita Humas')}</strong>
+                  <small style="color:var(--text-muted);">📅 ${esc(resolveBeritaDate(b))} • ✍️ ${esc(b.penulis || 'Humas')}</small>
+                </div>
+                <span class="pill pill-ok" style="font-size:10.5px;">Terbit</span>
+              </div>
+            `).join('') : '<div style="padding:10px;text-align:center;color:var(--text-muted);font-size:12px;">Belum ada rilis berita terbit di periode ini.</div>'
+          )}
+        </div>
+      `, '<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>');
+    }
+
+    const map = {
+      ig_kampus: { title: 'Konten IG Kampus Terbit', accent: '#0B2945', list: pCont.filter(c => isPub(c) && c.platform === 'Instagram' && !isPmbAcc(c)) },
+      ig_pmb: { title: 'Konten IG PMB Terbit', accent: '#15803D', list: pCont.filter(c => isPub(c) && c.platform === 'Instagram' && isPmbAcc(c)) },
+      reels: { title: 'Video Reels Gabungan Terbit', accent: '#D97706', list: pCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels') },
+      nonsosmed: { title: 'Desain Non-Sosmed / Cetak', accent: '#6D28D9', list: pCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak') },
+      verif_upload: { title: 'Verifikasi Upload & Desain Non-Sosmed', accent: '#2563EB', list: pCont.filter(c => isPub(c) || c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak') },
+      my_all: { title: 'Tugas Konten & Kolaborasi Saya (' + (u.nama || '-') + ')', accent: '#15803D', list: pCont.filter(c => isUserInContentTeam(c, u.nama)) },
+      my_nonsosmed: { title: 'Desain Non-Sosmed Saya', accent: '#D97706', list: pCont.filter(c => isUserInContentTeam(c, u.nama) && (c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak')) }
+    };
+    const info = map[kind] || { title: 'Daftar Konten', accent: '#0B2945', list: pCont };
+    const pubInList = info.list.filter(isPub).length;
+    const progInList = info.list.length - pubInList;
+    App.openModal(info.title + ' (' + info.list.length + ')', `
+      ${info.list.length ? `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--bg-subtle);font-size:12px;">
+          <span class="pill pill-info">Total: <strong>${info.list.length}</strong></span>
+          <span class="pill pill-ok">Terbit: <strong>${pubInList}</strong></span>
+          ${progInList ? `<span class="pill pill-warn">Proses/Review: <strong>${progInList}</strong></span>` : ''}
+        </div>
+      ` : ''}
+      <div style="display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow-y:auto;">
+        ${info.list.length ? info.list.map(c => renderKpiCard(c, info.accent, '', kind === 'verif_upload' ? 'kpi:verif_upload' : '')).join('') : '<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:13px;">Belum ada konten pada kategori ini untuk periode yang dipilih.</div>'}
       </div>
     `, '<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>');
   };
@@ -4123,15 +4209,23 @@
 
   let _metricImgs = [];
 
+  function normalizeDriveImgUrl(u) {
+    const s = String(u || '').trim();
+    if (!s) return '';
+    const m = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([A-Za-z0-9_-]{15,})/);
+    if (m && m[1]) return 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1000';
+    return s;
+  }
+
   function resolveContentThumb(c) {
     if (!c) return '';
-    if (c.thumb_url) return c.thumb_url;
+    if (c.thumb_url) return normalizeDriveImgUrl(c.thumb_url);
     const pub = String(c.publishedUrl || '').trim();
     if (!pub) return '';
     const ytM = pub.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
     const igM = pub.match(/instagram\.com\/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/);
     if (ytM) return 'https://i.ytimg.com/vi/' + ytM[1] + '/hqdefault.jpg';
-    if (igM) return 'https://www.instagram.com/p/' + igM[1] + '/media/?size=m';
+    if (igM) return '/api/ig-thumb?code=' + encodeURIComponent(igM[1]);
     if (/\.(jpg|jpeg|png|webp)(\?|$)/i.test(pub)) return pub;
     return '';
   }
@@ -4145,7 +4239,7 @@
       <div id="muPasteZone" tabindex="0" onpaste="Views.onMetricImgPaste(event)" style="outline:none;">
         ${thumb ? `
           <div style="display:flex;align-items:center;gap:12px;padding:10px;background:var(--bg-subtle);border-radius:10px;margin-bottom:12px;">
-            <img src="${esc(thumb)}" alt="" style="width:68px;height:68px;object-fit:cover;border-radius:8px;flex-shrink:0;border:1px solid var(--border);" onerror="this.style.display='none';"/>
+            <img src="${esc(thumb)}" referrerpolicy="no-referrer" alt="" style="width:68px;height:68px;object-fit:cover;border-radius:8px;flex-shrink:0;border:1px solid var(--border);" onerror="this.style.display='none';"/>
             <div style="min-width:0;flex:1;">
               <strong style="display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.title)}</strong>
               <small style="color:var(--text-muted);display:block;">${esc(c.platform)} • ${esc(c.date || '-')}</small>
