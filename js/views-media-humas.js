@@ -4127,10 +4127,9 @@
     const nmQ = encodeURIComponent(u.nama || 'Staf Media');
     const unQ = encodeURIComponent(u.unit || 'Media Center');
 
-    const uidQ = u.id ? ('&id=' + encodeURIComponent(u.id)) : ('&nm=' + nmQ);
     const stafQrUrl = verifyBase + '#/verifikasi?kode=KPI-STAF-ID-' + perTag + '-' + curYr + '&nm=' + nmQ + '&un=' + unQ + '&sc=' + myScore;
     const atasanQrUrl = verifyBase + '#/verifikasi?kode=KPI-STAF-ATASAN-' + perTag + '-' + curYr + '&nm=' + nmQ + '&sc=' + myScore;
-    const fullQrUrl = verifyBase + '#/verifikasi?kode=KPI-F-' + perTag + '-' + curYr + uidQ + '&s=' + [myDone, myTotalCont, myOnTimePct, karyaCnt, tgtKarya, myScore].join('-');
+    const fullQrUrl = verifyBase + '#/verifikasi?kode=KPI-F-' + perTag + '-' + curYr + '&nm=' + nmQ + '&s=' + [myDone, myTotalCont, myOnTimePct, karyaCnt, tgtKarya, myScore].join('-');
 
     const stafQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(stafQrUrl, 88, '#0B2945') : '';
     const atasanQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(atasanQrUrl, 88, '#0B2945') : '';
@@ -4158,7 +4157,7 @@
       .staf-rep .sbox{text-align:center;font-size:clamp(9.5px,2.4vw,11px);display:flex;flex-direction:column;align-items:center;}
       .staf-rep .shead{height:42px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;line-height:1.35;}
       .staf-rep .sqr{margin:8px auto;display:inline-flex;justify-content:center;align-items:center;height:88px;}
-      .staf-rep .sname{min-height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;text-decoration:underline;line-height:1.25;}
+      .staf-rep .sname{height:36px;display:flex;align-items:center;justify-content:center;font-weight:700;text-decoration:underline;line-height:1.25;}
     `;
     const bodyHtml = `<div class="staf-rep">
       <div class="kop">
