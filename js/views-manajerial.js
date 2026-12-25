@@ -1083,13 +1083,13 @@ window.Views = window.Views || {};
         <text x="410" y="42" text-anchor="middle" fill="#CBD5E1" font-size="9.5">Arahan Strategis &amp; Monitoring Ekosistem</text>
         <line x1="410" y1="52" x2="410" y2="74" stroke="#0B2945" stroke-width="2" marker-end="url(#arrNavy)"/>
 
-        <!-- Level 2: Kabag -->
+        <!-- Level 2: Atasan -->
         <rect x="145" y="76" width="530" height="58" rx="10" fill="#0B2945" stroke="#F5C443" stroke-width="2"/>
-        <text x="410" y="96" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="800">KABAG / KEPALA UNIT MEDIA, HUMAS &amp; SARPRAS</text>
+        <text x="410" y="96" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="800">ATASAN / KEPALA UNIT MEDIA, HUMAS &amp; SARPRAS</text>
         <text x="410" y="112" text-anchor="middle" fill="#FDE68A" font-size="9.2" font-weight="700">Penanggung Jawab Penuh Teknis Acara • Pemberitaan • Sortir/Edit Foto • Kendali Sarpras</text>
         <text x="410" y="126" text-anchor="middle" fill="#CBD5E1" font-size="8.8">Titik Keputusan Satu Pintu (Ruang Kerja Keputusan &amp; Evaluasi KPI)</text>
 
-        <!-- Branches from Kabag -->
+        <!-- Branches from Atasan -->
         <line x1="410" y1="134" x2="410" y2="154" stroke="#0B2945" stroke-width="2"/>
         <line x1="135" y1="154" x2="685" y2="154" stroke="#0B2945" stroke-width="2"/>
         <line x1="135" y1="154" x2="135" y2="174" stroke="#0B2945" stroke-width="2" marker-end="url(#arrNavy)"/>
@@ -1098,15 +1098,15 @@ window.Views = window.Views || {};
 
         <!-- Level 3A: Koor Media Kampus -->
         <rect x="18" y="176" width="234" height="60" rx="9" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.8"/>
-        <text x="135" y="195" text-anchor="middle" fill="#1E3A8A" font-size="11.5" font-weight="800">KOORDINATOR MEDIA KAMPUS</text>
-        <text x="135" y="210" text-anchor="middle" fill="#1D4ED8" font-size="9.5" font-weight="700">POLA A: Lead Grafis Acara &amp; Foto</text>
-        <text x="135" y="224" text-anchor="middle" fill="#334155" font-size="9">IG Kampus (8/bln) • Publikasi Pasca-Acara H+2</text>
+        <text x="135" y="194" text-anchor="middle" fill="#1E3A8A" font-size="11" font-weight="800">KOORDINATOR MEDIA KAMPUS</text>
+        <text x="135" y="209" text-anchor="middle" fill="#1D4ED8" font-size="9" font-weight="700">PJ Konten Kampus • Lead Grafis &amp; Foto</text>
+        <text x="135" y="224" text-anchor="middle" fill="#334155" font-size="8.8">IG Kampus (8/bln) • Publikasi Pasca-Acara H+2</text>
 
         <!-- Level 3B: Koor Media PMB -->
         <rect x="293" y="176" width="234" height="60" rx="9" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.8"/>
-        <text x="410" y="195" text-anchor="middle" fill="#115E59" font-size="11.5" font-weight="800">KOORDINATOR MEDIA PMB</text>
-        <text x="410" y="210" text-anchor="middle" fill="#0F766E" font-size="9.5" font-weight="700">POLA A: Lead Video / Reels &amp; Promosi</text>
-        <text x="410" y="224" text-anchor="middle" fill="#334155" font-size="9">IG PMB (8/bln) • Reels (4/bln) • Branding PMB</text>
+        <text x="410" y="194" text-anchor="middle" fill="#115E59" font-size="11" font-weight="800">KOORDINATOR MEDIA PMB</text>
+        <text x="410" y="209" text-anchor="middle" fill="#0F766E" font-size="9" font-weight="700">PJ Konten PMB • Lead Video / Reels</text>
+        <text x="410" y="224" text-anchor="middle" fill="#334155" font-size="8.8">IG PMB (8/bln) • Reels (4/bln) • Branding PMB</text>
 
         <!-- Level 3C: Staf Sarpras -->
         <rect x="568" y="176" width="234" height="60" rx="9" fill="#ECFDF5" stroke="#15803D" stroke-width="1.8"/>
@@ -1140,8 +1140,8 @@ window.Views = window.Views || {};
         <text x="79" y="31" text-anchor="middle" fill="#F5C443" font-size="10" font-weight="800">1. H-7 s.d. H-3</text>
         <text x="79" y="55" text-anchor="middle" fill="#0B2945" font-size="10.5" font-weight="800">Pengajuan &amp; Disposisi</text>
         <text x="79" y="72" text-anchor="middle" fill="#334155" font-size="9">Tiket masuk SIM-HUMAS</text>
-        <text x="79" y="86" text-anchor="middle" fill="#334155" font-size="9">(WA ke Pemohon &amp; Kabag).</text>
-        <text x="79" y="103" text-anchor="middle" fill="#0B2945" font-size="9" font-weight="700">Kabag tetapkan PIC</text>
+        <text x="79" y="86" text-anchor="middle" fill="#334155" font-size="9">(WA ke Pemohon &amp; Atasan).</text>
+        <text x="79" y="103" text-anchor="middle" fill="#0B2945" font-size="9" font-weight="700">Atasan tetapkan PIC</text>
         <text x="79" y="117" text-anchor="middle" fill="#334155" font-size="9">di Ruang Kerja Keputusan</text>
         <text x="79" y="131" text-anchor="middle" fill="#15803D" font-size="8.8" font-weight="700">→ WA Otomatis ke PIC</text>
 
@@ -1165,7 +1165,7 @@ window.Views = window.Views || {};
         <rect x="338" y="14" width="146" height="26" rx="8" fill="#D97706"/>
         <text x="411" y="31" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="800">3. HARI-H ACARA</text>
         <text x="411" y="55" text-anchor="middle" fill="#92400E" font-size="10.5" font-weight="800">Eksekusi Pola A</text>
-        <text x="411" y="72" text-anchor="middle" fill="#0B2945" font-size="9" font-weight="700">Kabag: Teknis Penuh</text>
+        <text x="411" y="72" text-anchor="middle" fill="#0B2945" font-size="9" font-weight="700">Atasan: Teknis Penuh</text>
         <text x="411" y="88" text-anchor="middle" fill="#1D4ED8" font-size="9" font-weight="700">Koor Kampus: Tim Foto</text>
         <text x="411" y="104" text-anchor="middle" fill="#0F766E" font-size="9" font-weight="700">Koor PMB: Video &amp; Reels</text>
         <text x="411" y="120" text-anchor="middle" fill="#15803D" font-size="9" font-weight="700">Sarpras: Standby Alat</text>
@@ -1179,8 +1179,8 @@ window.Views = window.Views || {};
         <text x="577" y="31" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="800">4. HARI-H / H+1 PAGI</text>
         <text x="577" y="55" text-anchor="middle" fill="#115E59" font-size="10.5" font-weight="800">Handover &amp; Kurasi</text>
         <text x="577" y="72" text-anchor="middle" fill="#334155" font-size="9">Koor Kampus setor folder</text>
-        <text x="577" y="85" text-anchor="middle" fill="#334155" font-size="9">foto dokumentasi ke Kabag.</text>
-        <text x="577" y="102" text-anchor="middle" fill="#0B2945" font-size="9" font-weight="700">Kabag menyortir &amp; edit</text>
+        <text x="577" y="85" text-anchor="middle" fill="#334155" font-size="9">foto dokumentasi ke Atasan.</text>
+        <text x="577" y="102" text-anchor="middle" fill="#0B2945" font-size="9" font-weight="700">Atasan menyortir &amp; edit</text>
         <text x="577" y="115" text-anchor="middle" fill="#0B2945" font-size="9" font-weight="700">foto + sunting berita</text>
         <text x="577" y="133" text-anchor="middle" fill="#B91C1C" font-size="8.5" font-weight="700">Eskalasi kendala: H+1 13.00</text>
 
@@ -1199,7 +1199,7 @@ window.Views = window.Views || {};
 
         <!-- Bottom bar -->
         <rect x="6" y="166" width="808" height="24" rx="6" fill="#0B2945"/>
-        <text x="410" y="182" text-anchor="middle" fill="#FDE68A" font-size="9.5" font-weight="700">PRINSIP UTAMA: Kabag pegang 3 titik kunci (H-2 ACC Grafis • H+1 Sortir Foto &amp; Berita • H+2 Cek Published) — Operasional lapangan 100% dikendalikan Koordinator.</text>
+        <text x="410" y="182" text-anchor="middle" fill="#FDE68A" font-size="9.5" font-weight="700">PRINSIP UTAMA: Atasan pegang 3 titik kunci (H-2 ACC Grafis • H+1 Sortir Foto &amp; Berita • H+2 Cek Published) — Operasional lapangan 100% dikendalikan Koordinator.</text>
       </svg>
     `;
 
@@ -1227,7 +1227,7 @@ window.Views = window.Views || {};
         </tr>
         <tr>
           <td class="lbl">Status / Versi</td><td>Rev. 01 — Model Koordinasi <strong>Pola A (Spesialisasi Event)</strong></td>
-          <td class="lbl">Berlaku Untuk</td><td>Kabag, Koor Media Kampus, Koor Media PMB, Staf Media, Staf Sarpras</td>
+          <td class="lbl">Berlaku Untuk</td><td>Atasan, Koor Media Kampus (PJ Konten Kampus), Koor Media PMB (PJ Konten PMB), Staf Media, Staf Sarpras</td>
         </tr>
         <tr>
           <td class="lbl">Tujuan SOP</td><td colspan="3">Menjamin keselarasan kerja seluruh unsur internal Unit Media, Humas &amp; Sarpras agar layanan kampus, dokumentasi acara, pemberitaan, publikasi media sosial (maks. H+2), dan tata kelola sarpras berjalan cepat, terukur, dan harmonis.</td>
@@ -1241,7 +1241,7 @@ window.Views = window.Views || {};
       </div>
 
       <div class="note-box">
-        <strong>Aturan Emas Garis Komando:</strong> Untuk urusan teknis produksi harian (desain, pengambilan foto, editing video/Reels, caption), <strong>Staf Media melapor langsung kepada Koordinator masing-masing</strong>. Kabag berfokus pada kendali strategis, teknis acara, penyuntingan berita, sortir akhir foto, dan evaluasi KPI sehingga tata kelola unit berjalan efektif.
+        <strong>Aturan Emas Garis Komando:</strong> Untuk urusan teknis produksi harian (desain, pengambilan foto, editing video/Reels, caption), <strong>Staf Media melapor langsung kepada Koordinator masing-masing</strong>. Atasan berfokus pada kendali strategis, teknis acara, penyuntingan berita, sortir akhir foto, dan evaluasi KPI sehingga tata kelola unit berjalan efektif.
       </div>
 
       <!-- HALAMAN 2: TUGAS POKOK & TANGGUNG JAWAB PER JABATAN -->
@@ -1250,7 +1250,7 @@ window.Views = window.Views || {};
       <div class="role-grid">
         <div class="role-card" style="border-left-color:#0B2945;">
           <div class="role-head">
-            <span class="role-title">A. Kabag / Kepala Unit Media, Humas &amp; Sarpras</span>
+            <span class="role-title">A. Atasan / Kepala Unit Media, Humas &amp; Sarpras</span>
             <span class="role-tag" style="background:#0B2945;color:#F5C443;">Kendali Unit • Teknis Acara • Pemberitaan</span>
           </div>
           <ol class="role-list">
@@ -1263,21 +1263,21 @@ window.Views = window.Views || {};
 
         <div class="role-card" style="border-left-color:#1D4ED8;">
           <div class="role-head">
-            <span class="role-title">B. Koordinator Media Kampus (Kanal IG Kampus)</span>
-            <span class="role-tag">Pola A: Lead Grafis &amp; Foto • Publikasi H+2</span>
+            <span class="role-title">B. Koordinator Media Kampus (PJ Konten Kampus • Kanal IG Kampus)</span>
+            <span class="role-tag">PJ Konten Kampus • Lead Grafis &amp; Foto • H+2</span>
           </div>
           <ol class="role-list">
             <li><strong>Memantau &amp; Membina Anggota Tim:</strong> Mengoordinasikan pembagian kerja harian staf media, memantau progres &amp; kehadiran di <em>Media Center</em>, serta memberikan <strong>pendampingan rutin 2× sebulan</strong>.</li>
             <li><strong>Memastikan Informasi Kampus Terupdate di Media Sosial:</strong> Menjaga konsistensi unggahan resmi <strong>IG Kampus (Target Wajib: 8 konten/bulan + porsi Reels)</strong> serta menghasilkan karya yang dapat dipertanggungjawabkan kepada lembaga.</li>
-            <li><strong>Lead Grafis Acara &amp; Dokumentasi Foto (Pola A):</strong> Mengendalikan penyiapan seluruh kebutuhan grafis kegiatan kampus (banner, backdrop, flyer, sertifikat) maksimal <strong>H-2</strong>, mengendalikan pengambilan foto hari-H, dan menyetorkan folder foto terkurasi awal ke Kabag maksimal <strong>Hari-H malam / H+1 pagi</strong>.</li>
+            <li><strong>Lead Grafis Acara &amp; Dokumentasi Foto (Pola A):</strong> Mengendalikan penyiapan seluruh kebutuhan grafis kegiatan kampus (banner, backdrop, flyer, sertifikat) maksimal <strong>H-2</strong>, mengendalikan pengambilan foto hari-H, dan menyetorkan folder foto terkurasi awal ke Atasan maksimal <strong>Hari-H malam / H+1 pagi</strong>.</li>
             <li><strong>Penanggung Jawab Publikasi Pasca-Kegiatan Maksimal H+2:</strong> Memastikan dokumentasi dan rekap pasca-kegiatan kampus terpublikasi di sosmed kampus maksimal <strong>H+2 pukul 21.00 WIB</strong> serta memastikan tombol verifikasi upload sosmed tercentang di SIM-HUMAS.</li>
           </ol>
         </div>
 
         <div class="role-card" style="border-left-color:#0F766E;">
           <div class="role-head">
-            <span class="role-title">C. Koordinator Media PMB (Kanal IG PMB)</span>
-            <span class="role-tag" style="background:#F0FDFA;color:#0F766E;">Pola A: Lead Video / Reels &amp; Promosi</span>
+            <span class="role-title">C. Koordinator Media PMB (PJ Konten PMB • Kanal IG PMB)</span>
+            <span class="role-tag" style="background:#F0FDFA;color:#0F766E;">PJ Konten PMB • Lead Video / Reels</span>
           </div>
           <ol class="role-list">
             <li><strong>Memantau &amp; Membina Anggota Tim:</strong> Membagi tugas konten promosi &amp; video kepada staf, memantau kualitas produksi, serta menyelenggarakan <strong>pendampingan rutin 2× sebulan</strong> bersama Koordinator Media Kampus.</li>
@@ -1294,7 +1294,7 @@ window.Views = window.Views || {};
           </div>
           <ol class="role-list">
             <li><strong>Komitmen Tugas &amp; Ketepatan Status:</strong> Menindaklanjuti penugasan baru di hari yang sama (mengubah status <em>Draft → In Progress</em> di SIM-HUMAS agar tidak memicu pengingat otomatis harian) dan menyelesaikan karya sebelum tenggat.</li>
-            <li><strong>Mengikuti Pendampingan Rutin:</strong> Wajib menghadiri sesi pendampingan tim <strong>2× sebulan</strong> serta menerapkan arahan revisi Koordinator/Kabag dengan cepat dan profesional.</li>
+            <li><strong>Mengikuti Pendampingan Rutin:</strong> Wajib menghadiri sesi pendampingan tim <strong>2× sebulan</strong> serta menerapkan arahan revisi Koordinator/Atasan dengan cepat dan profesional.</li>
             <li><strong>Kontribusi Karya &amp; Bank Ide:</strong> Aktif menyumbang ide di <em>Bank Ide</em>, memproduksi konten grafis/foto/video/desain non-sosmed, serta memproses permohonan berita di <em>Humas Center</em> saat ditunjuk sebagai PIC.</li>
             <li><strong>Disiplin Jalur Pelaporan:</strong> Mengunggah pratinjau/hasil karya di SIM-HUMAS, melapor kendala produksi kepada Koordinator terkait, dan mencentang verifikasi publikasi setelah tayang.</li>
           </ol>
@@ -1308,8 +1308,8 @@ window.Views = window.Views || {};
           <ol class="role-list">
             <li><strong>Pendataan, Kodefikasi &amp; Pelabelan QR Aset:</strong> Mengelola database aset di SIM-HUMAS (kode otomatis <code>IAIHM/INV/...</code>, foto barang, tahun perolehan, penanggung jawab) serta memasang stiker <strong>QR Aset</strong> dan <strong>QR Ruangan (KIR)</strong>.</li>
             <li><strong>Penanganan Kerusakan &amp; Maintenance:</strong> Merespons laporan kerusakan fasilitas melalui papan <em>Maintenance</em>, mengeksekusi perbaikan (<em>Dalam Pengerjaan → Selesai</em>), dan mendokumentasikan bukti penyelesaian.</li>
-            <li><strong>Pengelolaan Ruang &amp; Dukungan Teknis Acara:</strong> Mengatur jadwal peminjaman ruang/alat agar bebas bentrok (<em>Kalender Ruangan</em>), menyiapkan perangkat acara sesuai arahan Kabag, dan memastikan fasilitas kembali rapi pasca-acara.</li>
-            <li><strong>Audit Kelayakan &amp; Usulan Pengadaan:</strong> Memutakhirkan kondisi unit (<em>Baik / Rusak Ringan / Rusak Berat</em>), mencatat mutasi pemegang barang, dan mengajukan kebutuhan pengadaan/perbaikan kepada Kabag.</li>
+            <li><strong>Pengelolaan Ruang &amp; Dukungan Teknis Acara:</strong> Mengatur jadwal peminjaman ruang/alat agar bebas bentrok (<em>Kalender Ruangan</em>), menyiapkan perangkat acara sesuai arahan Atasan, dan memastikan fasilitas kembali rapi pasca-acara.</li>
+            <li><strong>Audit Kelayakan &amp; Usulan Pengadaan:</strong> Memutakhirkan kondisi unit (<em>Baik / Rusak Ringan / Rusak Berat</em>), mencatat mutasi pemegang barang, dan mengajukan kebutuhan pengadaan/perbaikan kepada Atasan.</li>
           </ol>
         </div>
       </div>
@@ -1322,14 +1322,14 @@ window.Views = window.Views || {};
         <div class="diagram-cap">Gambar 2. Alur Kerja Terpadu Pra-Acara, Hari-H (Pola A), Handover Kurasi, hingga Publikasi Maksimal H+2</div>
       </div>
 
-      <div class="sec-h"><span class="sec-num">04</span><h2>Matriks Pembagian Tugas &amp; Wewenang (RACI Pola A)</h2></div>
+      <div class="sec-h"><span class="sec-num">04</span><h2>Matriks Pembagian Tugas &amp; Wewenang (RACI Pola A — 11 Aktivitas)</h2></div>
       <table class="std">
         <thead>
           <tr>
             <th style="width:28%;">Aktivitas / Tahapan Kerja</th>
-            <th class="c" style="width:13%;">Kabag</th>
-            <th class="c" style="width:15%;">Koor Kampus</th>
-            <th class="c" style="width:14%;">Koor PMB</th>
+            <th class="c" style="width:13%;">Atasan</th>
+            <th class="c" style="width:15%;">Koor Kampus<br/><small style="font-weight:500;">(PJ Konten Kampus)</small></th>
+            <th class="c" style="width:14%;">Koor PMB<br/><small style="font-weight:500;">(PJ Konten PMB)</small></th>
             <th class="c" style="width:15%;">Staf Media</th>
             <th class="c" style="width:15%;">Staf Sarpras</th>
           </tr>
@@ -1343,34 +1343,39 @@ window.Views = window.Views || {};
           <tr><td><strong>6. Pengambilan Video, Reels &amp; Angle PMB</strong></td><td class="c"><span class="b-a">A</span></td><td class="c"><span class="b-s">Sinergi</span></td><td class="c"><span class="b-r">R (Lead)</span></td><td class="c"><span class="b-s">Eksekusi</span></td><td class="c"><span class="b-s">Support</span></td></tr>
           <tr><td><strong>7. Penyuntingan Draf Rilis Berita (.docx)</strong></td><td class="c"><span class="b-r">R (Penuh)</span></td><td class="c"><span class="b-s">Koordinasi</span></td><td class="c"><span class="b-s">Support</span></td><td class="c"><span class="b-s">Input/Upload</span></td><td class="c"><span class="b-s">Support</span></td></tr>
           <tr><td><strong>8. Publikasi Pasca-Acara Sosmed (Maks. H+2)</strong></td><td class="c"><span class="b-a">A (Cek KPI)</span></td><td class="c"><span class="b-r">R (IG Kampus)</span></td><td class="c"><span class="b-r">R (Reels/PMB)</span></td><td class="c"><span class="b-s">Admin Upload</span></td><td class="c"><span class="b-s">Support</span></td></tr>
-          <tr><td><strong>9. Inventaris, QR Aset &amp; Perbaikan Fasilitas</strong></td><td class="c"><span class="b-a">A (Anggaran)</span></td><td class="c"><span class="b-s">Support</span></td><td class="c"><span class="b-s">Support</span></td><td class="c"><span class="b-s">Support</span></td><td class="c"><span class="b-r">R (Penuh)</span></td></tr>
+          <tr><td><strong>9. Konten PMB (Feed, Promosi &amp; Branding)</strong></td><td class="c"><span class="b-a">A (ACC H-2)</span></td><td class="c"><span class="b-s">Support</span></td><td class="c"><span class="b-r">R (Lead)</span></td><td class="c"><span class="b-s">Support</span></td><td class="c"><span class="b-s">Support</span></td></tr>
+          <tr><td><strong>10. Konten Kampus (Feed, Info &amp; Edukasi)</strong></td><td class="c"><span class="b-a">A (ACC H-2)</span></td><td class="c"><span class="b-r">R (Lead)</span></td><td class="c"><span class="b-s">Support</span></td><td class="c"><span class="b-s">Support</span></td><td class="c"><span class="b-s">Support</span></td></tr>
+          <tr><td><strong>11. Inventaris, QR Aset &amp; Perbaikan Fasilitas</strong></td><td class="c"><span class="b-a">A (Anggaran)</span></td><td class="c"><span class="b-s">Support</span></td><td class="c"><span class="b-s">Support</span></td><td class="c"><span class="b-s">Support</span></td><td class="c"><span class="b-r">R (Penuh)</span></td></tr>
         </tbody>
       </table>
-      <div style="font-size:10px;color:#475569;margin:-8px 0 12px;">Keterangan: <span class="b-r">R</span> = <em>Responsible</em> (Pemegang Komando &amp; Pelaksana Utama) &nbsp;•&nbsp; <span class="b-a">A</span> = <em>Accountable</em> (Pengesah / Penentu Akhir) &nbsp;•&nbsp; <span class="b-s">Support</span> = Pelaksana Pendukung</div>
+      <div style="font-size:10px;color:#475569;margin:-8px 0 12px;">Keterangan RACI: <span class="b-r">R</span> = <em>Responsible</em> (Pelaksana Utama / Lead) &nbsp;•&nbsp; <span class="b-a">A</span> = <em>Accountable</em> (Pengesah / ACC Akhir) &nbsp;•&nbsp; <span class="b-s">Support / Koordinasi (C)</span> &nbsp;•&nbsp; <span class="b-s">Info / Terima WA (I)</span></div>
 
       <div class="rule-grid">
         <div class="rule-card">
-          <strong>1. Aturan 3 Titik Serah Kabag</strong>
-          <p>Kabag tidak mengatur teknis bawah. Cukup serah terima di 3 titik: <b>H-2</b> (Grafis Final), <b>H+1 Pagi</b> (Folder Foto &amp; Draf Berita), dan <b>H+2</b> (Cek status Published).</p>
+          <strong>1. Aturan 3 Titik Serah Atasan</strong>
+          <p>Atasan tidak mengatur teknis bawah. Cukup serah terima di 3 titik: <b>H-2</b> (Grafis Final), <b>H+1 Pagi</b> (Folder Foto &amp; Draf Berita), dan <b>H+2</b> (Cek status Published).</p>
         </div>
         <div class="rule-card">
           <strong>2. Batas Eskalasi Kendala (H+1 13.00)</strong>
-          <p>Jika materi foto/video/berita terancam melewati target H+2, Koordinator wajib melapor ke Kabag maksimal <b>H+1 pukul 13.00 WIB</b> untuk solusi cepat.</p>
+          <p>Jika materi foto/video/berita terancam melewati target H+2, Koordinator wajib melapor ke Atasan maksimal <b>H+1 pukul 13.00 WIB</b> untuk solusi cepat.</p>
         </div>
         <div class="rule-card">
           <strong>3. Sistem Satu Pintu &amp; WA Otomatis</strong>
-          <p>Semua tugas wajib dicatat di SIM-HUMAS. WA otomatis mengirim pengingat <b>Draft (08.00 &amp; 12.00)</b>, <b>H-7 deadline</b>, <b>Agenda H-1 (12.00)</b>, dan tembusan ke Kabag.</p>
+          <p>Semua tugas wajib dicatat di SIM-HUMAS. WA otomatis mengirim pengingat <b>Draft (08.00 &amp; 12.00)</b>, <b>H-7 deadline</b>, <b>Agenda H-1 (12.00)</b>, dan tembusan ke Atasan.</p>
         </div>
       </div>
 
-      <div class="sec-h"><span class="sec-num">05</span><h2>Standar Target KPI Bulanan &amp; SLA Layanan</h2></div>
+      <div class="sec-h"><span class="sec-num">05</span><h2>Standar Batas Waktu (SLA) &amp; Target KPI Bulanan</h2></div>
       <div class="kpi-strip">
         <div class="kpi-pill"><b>8 Konten</b><span>Target Wajib IG Kampus / Bulan</span></div>
         <div class="kpi-pill"><b>8 Konten</b><span>Target Wajib IG PMB / Bulan</span></div>
         <div class="kpi-pill"><b>4 Reels</b><span>Target Wajib Reels / Bulan</span></div>
-        <div class="kpi-pill"><b>Maks. H+2</b><span>SLA Publikasi Pasca-Acara</span></div>
+        <div class="kpi-pill"><b>3 Karya/Bln</b><span>KPI Pribadi Staf (Lintas Bidang)</span></div>
       </div>
-      <div style="font-size:10.8px;color:#334155;margin-bottom:6px;">• <strong>Berita Kampus &amp; Desain Non-Sosmed</strong> (poster, sertifikat, spanduk, tugas internal) tercatat otomatis pada laporan KPI Bulanan &amp; Tahunan tanpa target angka minimum, namun wajib diukur terhadap jumlah pengajuan masuk. • <strong>Pendampingan Tim Media</strong> dilaksanakan rutin minimal <strong>2× per bulan</strong> oleh Koordinator Media.</div>
+      <div style="font-size:10.5px;color:#334155;margin-bottom:6px;line-height:1.5;">
+        • <strong>SLA Standar Layanan:</strong> Respon Tiket <strong>Maks. 1×24 Jam</strong> • Grafis Acara <strong>Maks. H-2</strong> • Setor Foto <strong>H+1 Pagi</strong> • Eskalasi Kendala <strong>H+1 Pkl 13.00</strong> • Publikasi Sosmed <strong>Maks. H+2 Pkl 21.00</strong> • Update Metrik <strong>H+7</strong> • Perbaikan Urgent <strong>H+0</strong> (Normal 2–3 hari kerja).<br/>
+        • <strong>KPI Pribadi Staf Media (Adil Lintas Keahlian):</strong> 45% Ketuntasan Tugas &amp; Kolaborasi + 20% Ketepatan Deadline (On-Time) + 35% Target <strong>3 Karya/Bulan</strong> (Desain, Project Video, Berita Humas, Bank Ide, atau Verifikasi/Tugas Admin dihitung setara). • <strong>Pendampingan Tim Media</strong> rutin minimal <strong>2× per bulan</strong>.
+      </div>
 
       <!-- HALAMAN 4: PJ ADMIN SOSMED (KOSONG UNTUK DIISI MANUAL) & PENGESAHAN -->
       <div class="pb"></div>
@@ -1407,9 +1412,9 @@ window.Views = window.Views || {};
       <div class="note-box" style="background:#FFFBEB;border-color:#FDE68A;color:#78350F;">
         <strong>Tata Tertib Wajib PJ Admin Media Sosial:</strong>
         <ol style="margin:4px 0 0;padding-left:18px;">
-          <li>Dilarang mengubah kata sandi, email pemulihan, atau autentikasi 2 langkah (2FA) akun resmi tanpa persetujuan tertulis dari Kabag.</li>
-          <li>Setiap konten yang sudah diunggah ke platform tujuan <strong>wajib langsung dicentang</strong> pada tombol <em>Verifikasi Upload Sosmed</em> di SIM-HUMAS agar Koordinator dan Kabag dapat memantau secara real-time.</li>
-          <li>Admin wajib menggunakan bahasa resmi yang santun, menjaga nama baik lembaga, serta memastikan foto/caption telah melewati kurasi Koordinator/Kabag sebelum tayang.</li>
+          <li>Dilarang mengubah kata sandi, email pemulihan, atau autentikasi 2 langkah (2FA) akun resmi tanpa persetujuan tertulis dari Atasan.</li>
+          <li>Setiap konten yang sudah diunggah ke platform tujuan <strong>wajib langsung dicentang</strong> pada tombol <em>Verifikasi Upload Sosmed</em> di SIM-HUMAS agar Koordinator dan Atasan dapat memantau secara real-time.</li>
+          <li>Admin wajib menggunakan bahasa resmi yang santun, menjaga nama baik lembaga, serta memastikan foto/caption telah melewati kurasi Koordinator/Atasan sebelum tayang.</li>
         </ol>
       </div>
 
@@ -1446,7 +1451,7 @@ window.Views = window.Views || {};
       { id: 'tiktok', platform: 'TikTok Resmi Kampus', sub: 'Konten video pendek & tren', koordinator: 'Koordinator Media PMB' },
       { id: 'youtube', platform: 'YouTube (IAIHM TV)', sub: 'Dokumentasi video & live', koordinator: 'Koordinator Media Kampus / PMB' },
       { id: 'facebook', platform: 'Facebook Page Resmi', sub: 'Informasi umum & wali mhs', koordinator: 'Koordinator Media Kampus' },
-      { id: 'website', platform: 'Website & Portal Berita', sub: 'Rilis berita resmi kampus', koordinator: 'Kabag / Tim Humas' },
+      { id: 'website', platform: 'Website & Portal Berita', sub: 'Rilis berita resmi kampus', koordinator: 'Atasan / Tim Humas' },
       { id: 'custom', platform: 'Kanal Lainnya', sub: '', koordinator: '', isCustom: true }
     ];
     let saved = [];
