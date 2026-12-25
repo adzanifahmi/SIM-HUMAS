@@ -1023,7 +1023,16 @@
           const isStafOnly = Store.role === 'Staf Media';
           const donutCirc = 2 * Math.PI * 42; // ~263.89
 
+          const isVideoCont = c => {
+            const t = String(c.type || '').toLowerCase();
+            const pl = String(c.platform || '').toLowerCase();
+            return t === 'reels' || t === 'video' || t.indexOf('video') > -1 || pl === 'youtube' || pl === 'tiktok';
+          };
+          const isNonSosmedCont = c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak';
+
           if (isStafOnly) {
+            const myNameLow = String(u.nama || '').trim().toLowerCase();
+            const myEmailLow = String(u.email || '').trim().toLowerCase();
             const myCont = pCont.filter(c => isUserInContentTeam(c, u.nama));
             const myDone = myCont.filter(c => ['content_done', 'scheduled', 'published'].includes(c.status)).length;
             const myPub = myCont.filter(c => c.status === 'published').length;
@@ -1035,20 +1044,55 @@
             const myLate = myWithDl.filter(c => c.status !== 'published' && c.deadline < todayStr).length;
             const myOnTimePct = myWithDl.length ? Math.round(((myWithDl.length - myLate) / myWithDl.length) * 100) : (myCont.length ? 100 : 0);
 
-            const myNonSosmed = myCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak').length;
+            // Target Karya & Kontribusi Lintas Bidang (3 karya/bulan — Desain, Video, Berita, Ide, Admin/Tugas setara)
+            const myVideoCont = myCont.filter(isVideoCont);
+            const myDesignCont = myCont.filter(c => !isVideoCont(c));
+            const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && String(b.penulis || '').toLowerCase().includes(myNameLow));
             const myIdeas = (d.ideas || []).filter(id => {
-              const by = String(id.createdBy || id.pic || '').trim().toLowerCase();
-              const myN = String(u.nama || '').trim().toLowerCase();
-              return myN && by && (by === myN || by.indexOf(myN.split(' ')[0]) > -1);
-            }).length;
-            const myContribPct = Math.min(100, (myNonSosmed + myIdeas) * 25);
+              const au = getIdeaAuthor(id);
+              const by = String(au.nama || id.pic || '').trim().toLowerCase();
+              const byEm = String(au.email || '').trim().toLowerCase();
+              const dt = id.created_at || id.date || '';
+              const inPeriod = dt ? matchPeriod(dt) : true;
+              return inPeriod && ((myEmailLow && byEm === myEmailLow) || (myNameLow && by === myNameLow));
+            });
+            const myUploadVerifs = pCont.filter(c => {
+              if (isUserInContentTeam(c, u.nama)) return false;
+              const ch = getPublishChecks(c);
+              return Object.keys(ch).some(k => ch[k] && ch[k].done && myNameLow && String(ch[k].by || '').trim().toLowerCase() === myNameLow);
+            });
+            const myTugasAdmin = (Store.data.tugas || []).filter(t => {
+              if (String(t.status || '').toLowerCase() !== 'selesai') return false;
+              const dt = t.deadline || t.updated_at || '';
+              if (dt && !matchPeriod(dt)) return false;
+              if (myCont.some(c => c.id === ('KTGS-' + t.id))) return false;
+              return myNameLow && String(t.pic || '').trim().toLowerCase() === myNameLow;
+            });
 
-            const myScore = myCont.length ? Math.round((myPctDone * 0.65) + (myOnTimePct * 0.35)) : teamKpiPct;
+            const myAdminCnt = myUploadVerifs.length + myTugasAdmin.length;
+            const myKaryaTotal = myDesignCont.length + myVideoCont.length + myBerita.length + myIdeas.length + myAdminCnt;
+            const tgtKarya = 3 * mult;
+            const myKaryaPct = Math.min(100, Math.round((myKaryaTotal / tgtKarya) * 100));
+
+            const karyaParts = [];
+            if (myDesignCont.length) karyaParts.push('Desain ' + myDesignCont.length);
+            if (myVideoCont.length) karyaParts.push('Video ' + myVideoCont.length);
+            if (myBerita.length) karyaParts.push('Berita ' + myBerita.length);
+            if (myIdeas.length) karyaParts.push('Ide ' + myIdeas.length);
+            if (myAdminCnt) karyaParts.push('Admin/Tugas ' + myAdminCnt);
+            const karyaDesc = myKaryaTotal + '/' + tgtKarya + ' karya' + (karyaParts.length ? (' (' + karyaParts.join(' • ') + ')') : ' (Desain / Video / Berita / Ide / Admin)');
+
+            const hasPersonalWork = myCont.length > 0 || myKaryaTotal > 0;
+            const myScore = !hasPersonalWork
+              ? 0
+              : (myCont.length > 0
+                ? Math.round((myPctDone * 0.45) + (myOnTimePct * 0.20) + (myKaryaPct * 0.35))
+                : myKaryaPct);
             const dLen = Math.round((myScore / 100) * donutCirc);
-            const predikat = myCont.length === 0
-              ? 'Belum Ada Tugas Periode Ini'
+            const predikat = !hasPersonalWork
+              ? 'Belum Ada Karya Periode Ini'
               : (myScore >= 80 ? 'Performa Sangat Baik' : (myScore >= 55 ? 'Progres Berjalan Baik' : 'Perlu Percepatan'));
-            const donutColor = myScore >= 80 ? '#15803D' : (myScore >= 55 ? '#0B2945' : '#D97706');
+            const donutColor = !hasPersonalWork ? '#94A3B8' : (myScore >= 80 ? '#15803D' : (myScore >= 55 ? '#0B2945' : '#D97706'));
 
             return `
               <div class="grid grid-2-1 mb-20">
@@ -1056,7 +1100,7 @@
                   <div class="sec-head" style="margin-bottom:14px;flex-wrap:wrap;gap:8px;">
                     <div>
                       <h2 class="sec-title">Capaian Progres Pribadi &amp; Target Tim</h2>
-                      <small style="color:var(--text-muted);">Otomatis terhitung dari tugas atas nama <strong>${esc(u.nama)}</strong> • ${esc(periodLabel)}</small>
+                      <small style="color:var(--text-muted);">Otomatis terhitung dari kontribusi lintas bidang atas nama <strong>${esc(u.nama)}</strong> • ${esc(periodLabel)}</small>
                     </div>
                     <div class="tab-bar">
                       <button type="button" class="tab-btn ${!isYear ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('month')">Bulan Ini</button>
@@ -1064,26 +1108,26 @@
                     </div>
                   </div>
                   <div style="display:flex;flex-direction:column;gap:14px;">
-                    <div onclick="Views.openMediaKpiListModal('my_all')" style="cursor:pointer;" title="Klik lihat daftar tugas konten saya">
+                    <div onclick="Views.openMediaKpiListModal('my_all')" style="cursor:pointer;" title="Klik lihat daftar tugas konten &amp; kolaborasi saya">
                       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
-                        <span style="font-size:13px;"><strong>Tugas Konten Saya Tuntas</strong> <small style="color:var(--text-muted);">• ${myDone}/${myCont.length} selesai (${myPub} terbit${myRev ? ', ' + myRev + ' revisi' : ''})</small></span>
+                        <span style="font-size:13px;"><strong>Tugas Konten &amp; Kolaborasi Tuntas</strong> <small style="color:var(--text-muted);">• ${myDone}/${myCont.length} selesai (${myPub} terbit${myRev ? ', ' + myRev + ' revisi' : ''})</small></span>
                         <strong class="tabular" style="font-size:13.5px;color:#15803D;">${myPctDone}%</strong>
                       </div>
                       <div class="prog-track" style="height:9px;"><div class="prog-fill" style="width:${myPctDone}%;background:#15803D;"></div></div>
                     </div>
                     <div>
                       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
-                        <span style="font-size:13px;"><strong>Ketepatan Deadline (On-Time)</strong> <small style="color:var(--text-muted);">• ${myWithDl.length ? ((myWithDl.length - myLate) + '/' + myWithDl.length + ' tepat waktu') : 'Tidak ada keterlambatan'}</small></span>
+                        <span style="font-size:13px;"><strong>Ketepatan Deadline (On-Time)</strong> <small style="color:var(--text-muted);">• ${myWithDl.length ? ((myWithDl.length - myLate) + '/' + myWithDl.length + ' tepat waktu') : (myCont.length ? 'Semua jadwal aman' : 'Belum ada tugas ber-deadline')}</small></span>
                         <strong class="tabular" style="font-size:13.5px;color:#2563EB;">${myOnTimePct}%</strong>
                       </div>
                       <div class="prog-track" style="height:9px;"><div class="prog-fill" style="width:${myOnTimePct}%;background:#2563EB;"></div></div>
                     </div>
-                    <div onclick="Views.openMediaKpiListModal('my_nonsosmed')" style="cursor:pointer;" title="Klik lihat kontribusi desain non-sosmed saya">
+                    <div onclick="Views.openMediaKpiListModal('my_karya')" style="cursor:pointer;" title="Klik lihat rincian karya &amp; kontribusi lintas bidang saya">
                       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
-                        <span style="font-size:13px;"><strong>Kontribusi Desain Non-Sosmed &amp; Bank Ide</strong> <small style="color:var(--text-muted);">• ${myNonSosmed} desain cetak/poster • ${myIdeas} ide tercatat</small></span>
-                        <strong class="tabular" style="font-size:13.5px;color:#D97706;">${myNonSosmed + myIdeas} karya</strong>
+                        <span style="font-size:13px;"><strong>Target Karya &amp; Kontribusi Lintas Bidang</strong> <small style="color:var(--text-muted);">• ${esc(karyaDesc)}</small></span>
+                        <strong class="tabular" style="font-size:13.5px;color:#D97706;">${myKaryaPct}%</strong>
                       </div>
-                      <div class="prog-track" style="height:9px;"><div class="prog-fill" style="width:${myContribPct}%;background:#D97706;"></div></div>
+                      <div class="prog-track" style="height:9px;"><div class="prog-fill" style="width:${myKaryaPct}%;background:#D97706;"></div></div>
                     </div>
                     <div onclick="Views.openMediaKpiListModal('team_all')" style="cursor:pointer;" title="Klik lihat daftar target wajib tim media">
                       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
@@ -1103,24 +1147,27 @@
                   </svg>
                   <div>
                     <strong style="display:block;font-size:15px;">${predikat}</strong>
-                    <small style="color:var(--text-muted);display:block;margin-top:2px;">Target Tim Media: <strong>${teamKpiPct}%</strong> (${esc(periodLabel)})</small>
+                    <small style="color:var(--text-muted);display:block;margin-top:2px;">Target Pribadi: <strong>${myKaryaTotal}/${tgtKarya} karya</strong> • Tim: <strong>${teamKpiPct}%</strong></small>
                   </div>
                   ${(myRev > 0 || myDraft > 0) ? `
                     <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:2px;">
                       ${myRev > 0 ? `<span class="pill pill-warn" style="cursor:pointer;" onclick="Views.openMediaStatModal('revision')">⚠️ ${myRev} Perlu Revisi</span>` : ''}
                       ${myDraft > 0 ? `<span class="pill pill-info" style="cursor:pointer;" onclick="Views.openMediaStatModal('working')">📝 ${myDraft} Draft Aktif</span>` : ''}
                     </div>
-                  ` : `<span class="pill pill-ok">✓ Semua Tugas Terkendali</span>`}
+                  ` : (!hasPersonalWork
+                    ? `<span class="pill pill-muted">💡 Yuk ambil 1 karya Desain / Video / Berita</span>`
+                    : `<span class="pill pill-ok">✓ Semua Tugas Terkendali</span>`)}
                 </div>
               </div>
             `;
           }
 
           // Tampilan Koordinator Media / Kabag / Super Admin (Target Kanal & KPI Tim Media)
-          const pubSosmed = pCont.filter(c => isPub(c) && c.platform !== 'Desain & Cetak' && c.account !== 'Internal Kampus / Cetak');
+          const pubSosmed = pCont.filter(c => isPub(c) && !isNonSosmedCont(c));
           const verifCnt = pubSosmed.filter(c => {
-            const v = c.uploadVerified || {};
-            return Object.keys(v).some(k => v[k]);
+            const ch = getPublishChecks(c);
+            const pls = getPublishPlatforms(c);
+            return pls.some(pl => ch[pl] && ch[pl].done) || Object.keys(ch).some(k => ch[k] && ch[k].done);
           }).length;
           const pVerif = pubSosmed.length ? Math.round((verifCnt / pubSosmed.length) * 100) : 0;
           const dLenTeam = Math.round((teamKpiPct / 100) * donutCirc);
@@ -1165,7 +1212,7 @@
                     </div>
                     <div class="prog-track" style="height:9px;"><div class="prog-fill" style="width:${pReels}%;background:#D97706;"></div></div>
                   </div>
-                  <div onclick="Views.openMediaKpiListModal('nonsosmed')" style="cursor:pointer;" title="Klik lihat desain non-sosmed">
+                  <div onclick="Views.openMediaKpiListModal('verif_upload')" style="cursor:pointer;" title="Klik lihat status verifikasi upload &amp; desain non-sosmed">
                     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
                       <span style="font-size:13px;"><strong>Verifikasi Upload &amp; Output Non-Sosmed</strong> <small style="color:var(--text-muted);">• ${verifCnt}/${pubSosmed.length} tercentang • Berita ${beritaPeriod} • Desain Non-Sosmed ${nonSosmed}</small></span>
                       <strong class="tabular" style="font-size:13.5px;color:#2563EB;">${pVerif}%</strong>
@@ -3869,6 +3916,10 @@
     App.toast(nowDone ? ('Terverifikasi: sudah upload di ' + plat + '!') : ('Tanda upload ' + plat + ' dibatalkan.'), nowDone ? 'ok' : 'warn');
     const modalBox = document.getElementById('mcPubChecksBox');
     if (modalBox) modalBox.innerHTML = renderPublishCheckButtons(updatedItem, refreshStatKind);
+    else if (refreshStatKind && refreshStatKind.indexOf('kpi:') === 0) {
+      Views.openMediaKpiListModal(refreshStatKind.slice(4));
+      App.rerenderActive();
+    }
     else if (refreshStatKind) Views.openMediaStatModal(refreshStatKind);
     else App.rerenderActive();
     API.call('media.saveContent', updatedItem, { silent: true }).catch(function () {});
@@ -3881,8 +3932,9 @@
   };
 
   window.Views.openMediaKpiListModal = function (kind) {
-    const contents = md().contents || [];
-    const u = Store.user || { nama: '' };
+    const d = md();
+    const contents = d.contents || [];
+    const u = Store.user || { nama: '', email: '' };
     const ym = new Date().toISOString().slice(0, 7);
     const curYr = ym.slice(0, 4);
     const isYear = window._mediaKpiPeriod === 'year';
@@ -3893,12 +3945,102 @@
     const pCont = contents.filter(c => matchPeriod(c.date || c.deadline || c.updated_at || ''));
     const isPub = c => c.status === 'published';
     const isPmbAcc = c => /pmb/i.test(String(c.account || c.brand || ''));
+    const isVideoCont = c => {
+      const t = String(c.type || '').toLowerCase();
+      const pl = String(c.platform || '').toLowerCase();
+      return t === 'reels' || t === 'video' || t.indexOf('video') > -1 || pl === 'youtube' || pl === 'tiktok';
+    };
+
+    if (kind === 'my_karya') {
+      const myNameLow = String(u.nama || '').trim().toLowerCase();
+      const myEmailLow = String(u.email || '').trim().toLowerCase();
+      const myCont = pCont.filter(c => isUserInContentTeam(c, u.nama));
+      const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && String(b.penulis || '').toLowerCase().includes(myNameLow));
+      const myIdeas = (d.ideas || []).filter(id => {
+        const au = getIdeaAuthor(id);
+        const by = String(au.nama || id.pic || '').trim().toLowerCase();
+        const byEm = String(au.email || '').trim().toLowerCase();
+        const dt = id.created_at || id.date || '';
+        const inPeriod = dt ? matchPeriod(dt) : true;
+        return inPeriod && ((myEmailLow && byEm === myEmailLow) || (myNameLow && by === myNameLow));
+      });
+      const myUploadVerifs = pCont.filter(c => {
+        if (isUserInContentTeam(c, u.nama)) return false;
+        const ch = getPublishChecks(c);
+        return Object.keys(ch).some(k => ch[k] && ch[k].done && myNameLow && String(ch[k].by || '').trim().toLowerCase() === myNameLow);
+      });
+      const myTugasAdmin = (Store.data.tugas || []).filter(t => {
+        if (String(t.status || '').toLowerCase() !== 'selesai') return false;
+        const dt = t.deadline || t.updated_at || '';
+        if (dt && !matchPeriod(dt)) return false;
+        if (myCont.some(c => c.id === ('KTGS-' + t.id))) return false;
+        return myNameLow && String(t.pic || '').trim().toLowerCase() === myNameLow;
+      });
+      const rows = [];
+      myCont.forEach(c => rows.push({
+        badge: isVideoCont(c) ? '🎬 Video' : '🎨 Desain',
+        title: c.title,
+        sub: (c.account || '-') + ' • ' + (c.platform || '-') + ' • ' + (c.type || '-'),
+        pillText: STATUS_LABELS[c.status] || c.status,
+        pillCls: c.status === 'published' ? 'pill-ok' : (c.status === 'revision' ? 'pill-warn' : 'pill-info'),
+        onclick: `App.closeModal();Views.openContentModal('${esc(c.id)}')`
+      }));
+      myBerita.forEach(b => rows.push({
+        badge: '📰 Berita',
+        title: b.judul || 'Berita Humas',
+        sub: 'Humas Center • ' + resolveBeritaDate(b),
+        pillText: b.status || 'Terbit',
+        pillCls: b.status === 'Terbit' ? 'pill-ok' : 'pill-info',
+        onclick: `App.closeModal();App.go('humas')`
+      }));
+      myIdeas.forEach(i => rows.push({
+        badge: '💡 Bank Ide',
+        title: i.title || 'Ide Konten',
+        sub: (i.pillar || 'Umum') + ' • ' + (i.platform || '-'),
+        pillText: i.status || 'Tercatat',
+        pillCls: 'pill-gold',
+        onclick: `App.closeModal();App.go('media-ideas')`
+      }));
+      myUploadVerifs.forEach(c => rows.push({
+        badge: '✅ Verif Upload',
+        title: c.title,
+        sub: 'Verifikasi upload admin • ' + (c.platform || '-'),
+        pillText: 'Tercentang',
+        pillCls: 'pill-ok',
+        onclick: `App.closeModal();Views.openContentModal('${esc(c.id)}')`
+      }));
+      myTugasAdmin.forEach(t => rows.push({
+        badge: '📋 Tugas Admin',
+        title: t.judul || 'Tugas Staf',
+        sub: (t.bidang || 'Media') + ' • ' + (t.deadline || '-'),
+        pillText: 'Selesai',
+        pillCls: 'pill-ok',
+        onclick: `App.closeModal();App.go('tugas')`
+      }));
+      const tgtKarya = isYear ? 36 : 3;
+      return App.openModal('Karya & Kontribusi Lintas Bidang (' + rows.length + '/' + tgtKarya + ')', `
+        <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">Semua jalur keahlian (Desain, Video/Kolaborasi, Berita, Bank Ide, dan Verifikasi/Tugas Admin) dihitung setara menuju target <strong>${tgtKarya} karya</strong>.</div>
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto;">
+          ${rows.length ? rows.map(r => `
+            <div onclick="${r.onclick}" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <div style="min-width:0;flex:1;">
+                <strong style="display:block;font-size:13.5px;">${r.badge} — ${esc(r.title)}</strong>
+                <small style="color:var(--text-muted);">${esc(r.sub)}</small>
+              </div>
+              <span class="pill ${r.pillCls}">${esc(r.pillText)}</span>
+            </div>
+          `).join('') : '<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:13px;">Belum ada karya tercatat di periode ini. Anda bisa berkontribusi lewat Desain, Project Video/Kolaborasi, Berita, atau Bank Ide.</div>'}
+        </div>
+      `, '<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>');
+    }
+
     const map = {
       ig_kampus: { title: 'Konten IG Kampus Terbit', list: pCont.filter(c => isPub(c) && c.platform === 'Instagram' && !isPmbAcc(c)) },
       ig_pmb: { title: 'Konten IG PMB Terbit', list: pCont.filter(c => isPub(c) && c.platform === 'Instagram' && isPmbAcc(c)) },
       reels: { title: 'Video Reels Gabungan Terbit', list: pCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels') },
       nonsosmed: { title: 'Desain Non-Sosmed / Cetak', list: pCont.filter(c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak') },
-      my_all: { title: 'Tugas Konten Saya (' + (u.nama || '-') + ')', list: pCont.filter(c => isUserInContentTeam(c, u.nama)) },
+      verif_upload: { title: 'Verifikasi Upload & Desain Non-Sosmed', list: pCont.filter(c => isPub(c) || c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak') },
+      my_all: { title: 'Tugas Konten & Kolaborasi Saya (' + (u.nama || '-') + ')', list: pCont.filter(c => isUserInContentTeam(c, u.nama)) },
       my_nonsosmed: { title: 'Desain Non-Sosmed Saya', list: pCont.filter(c => isUserInContentTeam(c, u.nama) && (c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak')) },
       team_all: { title: 'Konten Target Wajib Tim Media (Terbit)', list: pCont.filter(c => isPub(c) && (c.platform === 'Instagram' || String(c.type || '').toLowerCase() === 'reels')) }
     };
@@ -3910,6 +4052,7 @@
             <div style="min-width:0;flex:1;">
               <strong style="display:block;font-size:13.5px;">${esc(c.title)}</strong>
               <small style="color:var(--text-muted);">${esc(c.account || '-')} • ${esc(c.platform || '-')} • ${esc(c.type || '-')} • PIC: ${esc(c.pic || '-')}</small>
+              ${kind === 'verif_upload' && c.status === 'published' ? renderPublishCheckButtons(c, 'kpi:verif_upload') : ''}
             </div>
             <span class="pill ${c.status === 'published' ? 'pill-ok' : (c.status === 'revision' ? 'pill-warn' : 'pill-info')}">${esc(STATUS_LABELS[c.status] || c.status)}</span>
           </div>
