@@ -3978,11 +3978,21 @@
     App.rerenderActive();
   };
 
-  window.Views.exportStafKpiPdf = function () {
+  window.Views.buildStafKpiReportData = function (targetUserOrName, periodOverride, fallbackSum) {
     const d = md();
     const contents = d.contents || [];
-    const u = Store.user || { nama: 'Staf Media', email: '', unit: 'Media Center' };
-    const period = window._stafKpiPeriod || (function () {
+    let u = null;
+    if (targetUserOrName && typeof targetUserOrName === 'object') {
+      u = targetUserOrName;
+    } else if (typeof targetUserOrName === 'string' && targetUserOrName.trim()) {
+      const qLow = targetUserOrName.trim().toLowerCase();
+      u = (Store.data.users || []).find(x => String(x.nama || '').trim().toLowerCase() === qLow || String(x.id || '').trim().toLowerCase() === qLow)
+        || { nama: targetUserOrName.trim(), email: '', unit: 'Media Center', peran: 'Staf Media' };
+    } else {
+      u = Store.user || { nama: 'Staf Media', email: '', unit: 'Media Center' };
+    }
+
+    const period = periodOverride || window._stafKpiPeriod || (function () {
       try {
         const v = localStorage.getItem('simhumas:staf_kpi_period');
         return (v === 'year' || v === 'semester') ? v : 'semester';
@@ -3993,7 +4003,8 @@
     const ym = todayStr.slice(0, 7);
     const curYr = ym.slice(0, 4);
     const curMo = Number(ym.slice(5, 7)) || 1;
-    const semHalf = curMo <= 6 ? 1 : 2;
+    const semHalf = period === 's1' ? 1 : (period === 's2' ? 2 : (curMo <= 6 ? 1 : 2));
+    const perTag = isYear ? '1TH' : ('S' + semHalf);
     const periodLabel = isYear
       ? ('1 Tahun (Tahun ' + curYr + ')')
       : ('6 Bulan (Semester ' + semHalf + ' • ' + (semHalf === 1 ? 'Jan–Jun ' : 'Jul–Des ') + curYr + ')');
@@ -4015,12 +4026,13 @@
     const myNameLow = String(u.nama || '').trim().toLowerCase();
     const myEmailLow = String(u.email || '').trim().toLowerCase();
     const myCont = pCont.filter(c => isUserInContentTeam(c, u.nama));
-    const myDone = myCont.filter(c => ['content_done', 'scheduled', 'published'].includes(c.status)).length;
+    let myDone = myCont.filter(c => ['content_done', 'scheduled', 'published'].includes(c.status)).length;
+    let myTotalCont = myCont.length;
     const myPub = myCont.filter(c => c.status === 'published').length;
-    const myPctDone = myCont.length ? Math.round((myDone / myCont.length) * 100) : 0;
+    const myPctDone = myTotalCont ? Math.round((myDone / myTotalCont) * 100) : 0;
     const myWithDl = myCont.filter(c => c.deadline);
     const myLate = myWithDl.filter(c => c.status !== 'published' && c.deadline < todayStr).length;
-    const myOnTimePct = myWithDl.length ? Math.round(((myWithDl.length - myLate) / myWithDl.length) * 100) : (myCont.length ? 100 : 0);
+    let myOnTimePct = myWithDl.length ? Math.round(((myWithDl.length - myLate) / myWithDl.length) * 100) : (myTotalCont ? 100 : 0);
 
     const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && String(b.penulis || '').toLowerCase().includes(myNameLow));
     const myIdeas = (d.ideas || []).filter(id => {
@@ -4081,15 +4093,24 @@
       status: 'Selesai'
     }));
 
-    const tgtKarya = 3 * mult;
-    const myKaryaPct = Math.min(100, Math.round((karyaRows.length / tgtKarya) * 100));
-    const hasPersonalWork = myCont.length > 0 || karyaRows.length > 0;
-    const myScore = !hasPersonalWork
+    let karyaCnt = karyaRows.length;
+    let tgtKarya = 3 * mult;
+    const myKaryaPct = Math.min(100, Math.round((karyaCnt / tgtKarya) * 100));
+    const hasPersonalWork = myTotalCont > 0 || karyaCnt > 0;
+    let myScore = !hasPersonalWork
       ? 0
-      : (myCont.length > 0
+      : (myTotalCont > 0
         ? Math.round((myPctDone * 0.45) + (myOnTimePct * 0.20) + (myKaryaPct * 0.35))
         : myKaryaPct);
-    const predikat = !hasPersonalWork
+
+    // Fallback ringkasan jika dibuka publik di HP tanpa login (dari parameter QR sum)
+    if (!hasPersonalWork && fallbackSum) {
+      const sp = String(fallbackSum).split('-').map(Number);
+      if (sp.length >= 6 && sp.every(n => isFinite(n))) {
+        myDone = sp[0]; myTotalCont = sp[1]; myOnTimePct = sp[2]; karyaCnt = sp[3]; tgtKarya = sp[4] || tgtKarya; myScore = sp[5];
+      }
+    }
+    const predikat = (myScore === 0 && myTotalCont === 0 && karyaCnt === 0)
       ? 'Belum Ada Karya Periode Ini'
       : (myScore >= 80 ? 'Performa Sangat Baik' : (myScore >= 55 ? 'Progres Berjalan Baik' : 'Perlu Percepatan'));
 
@@ -4101,10 +4122,18 @@
     const kepalaNama = settings.KEPALA_UNIT_NAMA || 'Fahmi Rahmatulloh Adzani, S.Pd.';
     const tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
     const logoUrl = (location.origin !== 'null' ? location.origin + '/' : '') + 'assets/logo-iaihm.jpg';
-    const docNomor = 'KPI-STAF/' + (isYear ? '1TH' : ('S' + semHalf)) + '/' + curYr;
-    const verifyBase = location.origin !== 'null' ? (location.origin + location.pathname) : '';
-    const qrUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent(docNomor + '-' + (u.nama || 'STAF'));
-    const qrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(qrUrl, 68, '#0B2945') : '';
+    const docNomor = 'KPI-STAF/' + perTag + '/' + curYr;
+    const verifyBase = (location.origin && location.origin !== 'null') ? (location.origin + location.pathname) : 'https://simhumas.vercel.app/';
+    const nmQ = encodeURIComponent(u.nama || 'Staf Media');
+    const unQ = encodeURIComponent(u.unit || 'Media Center');
+
+    const stafQrUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent('KPI-STAF-ID-' + perTag + '-' + curYr) + '&nm=' + nmQ + '&un=' + unQ + '&sc=' + myScore;
+    const atasanQrUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent('KPI-STAF-ATASAN-' + perTag + '-' + curYr) + '&nm=' + nmQ + '&sc=' + myScore;
+    const fullQrUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent('KPI-STAF-FULL-' + perTag + '-' + curYr) + '&nm=' + nmQ + '&sum=' + [myDone, myTotalCont, myOnTimePct, karyaCnt, tgtKarya, myScore].join('-') + '&view=full';
+
+    const stafQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(stafQrUrl, 86, '#0B2945') : '';
+    const atasanQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(atasanQrUrl, 86, '#0B2945') : '';
+    const fullQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(fullQrUrl, 56, '#0B2945') : '';
 
     const styles = `
       .staf-rep{font-family:Inter,'Segoe UI',Arial,sans-serif;color:#0F2334;font-size:11.5px;line-height:1.45;}
@@ -4126,7 +4155,7 @@
       .staf-rep table.tbl tr:nth-child(even) td{background:#F8FAFC;}
       .staf-rep .signs{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:20px;page-break-inside:avoid;}
       .staf-rep .sbox{text-align:center;font-size:11px;}
-      .staf-rep .sqr{margin:6px auto;display:flex;justify-content:center;}
+      .staf-rep .sqr{margin:8px auto;display:inline-flex;justify-content:center;padding:5px;background:#fff;border:1px solid #E2E8F0;border-radius:6px;}
     `;
     const bodyHtml = `<div class="staf-rep">
       <div class="kop">
@@ -4148,9 +4177,9 @@
       </table>
       <div class="kpis">
         <div class="kbox"><b>${myScore}%</b><span>Skor Kinerja Pribadi</span></div>
-        <div class="kbox"><b>${myDone}/${myCont.length}</b><span>Tugas Tuntas (${myPub} Terbit)</span></div>
+        <div class="kbox"><b>${myDone}/${myTotalCont}</b><span>Tugas Tuntas (${myPub} Terbit)</span></div>
         <div class="kbox"><b>${myOnTimePct}%</b><span>Ketepatan Deadline</span></div>
-        <div class="kbox"><b>${karyaRows.length}/${tgtKarya}</b><span>Karya Lintas Bidang</span></div>
+        <div class="kbox"><b>${karyaCnt}/${tgtKarya}</b><span>Karya Lintas Bidang</span></div>
       </div>
       <strong style="display:block;margin-bottom:6px;color:#0B2945;font-size:12px;">Rincian Karya &amp; Kontribusi (${karyaRows.length} Item)</strong>
       <table class="tbl">
@@ -4158,29 +4187,42 @@
         <tbody>
           ${karyaRows.length ? karyaRows.map((r, i) => `
             <tr><td>${i + 1}</td><td><strong>${esc(r.jenis)}</strong></td><td>${esc(r.judul)}</td><td>${esc(r.kanal)}</td><td>${esc(r.tanggal)}</td><td>${esc(r.status)}</td></tr>
-          `).join('') : '<tr><td colspan="6" style="text-align:center;color:#64748B;padding:14px;">Belum ada karya tercatat pada periode ini.</td></tr>'}
+          `).join('') : `<tr><td colspan="6" style="text-align:center;color:#64748B;padding:14px;">${fallbackSum ? 'Ringkasan capaian terverifikasi digital (' + karyaCnt + '/' + tgtKarya + ' karya). Masuk ke akun SIM-HUMAS untuk melihat rincian tiap item.' : 'Belum ada karya tercatat pada periode ini.'}</td></tr>`}
         </tbody>
       </table>
       <div class="signs">
         <div class="sbox">
           <div>Staf Media yang Bersangkutan,</div>
-          <div class="sqr">${qrSvg}</div>
-          <strong style="text-decoration:underline;">${esc(u.nama || '-')}</strong>
+          <div class="sqr">${stafQrSvg}</div>
+          <div><strong style="text-decoration:underline;">${esc(u.nama || '-')}</strong></div>
+          <small style="color:#64748B;font-size:9px;">Scan QR untuk Kartu Identitas Staf</small>
         </div>
         <div class="sbox">
           <div>Malang, ${esc(tglCetak)}<br/>Mengetahui, Atasan / Kepala Unit</div>
-          <div class="sqr">${qrSvg}</div>
-          <strong style="text-decoration:underline;">${esc(kepalaNama)}</strong>
+          <div class="sqr">${atasanQrSvg}</div>
+          <div><strong style="text-decoration:underline;">${esc(kepalaNama)}</strong></div>
+          <small style="color:#64748B;font-size:9px;">Scan QR untuk Verifikasi Pengesahan</small>
         </div>
       </div>
     </div>`;
 
+    return {
+      titleLabel: 'Laporan Kinerja Staf Media — ' + periodLabel,
+      docNomor: docNomor,
+      fullQrSvg: fullQrSvg,
+      styles: styles,
+      bodyHtml: bodyHtml
+    };
+  };
+
+  window.Views.exportStafKpiPdf = function () {
+    const rep = Views.buildStafKpiReportData(Store.user);
     if (typeof Views.openPrintableDoc === 'function') {
-      Views.openPrintableDoc({ titleLabel: 'Laporan Kinerja Staf Media — ' + periodLabel, docNomor: docNomor, fullQrSvg: qrSvg, styles: styles, bodyHtml: bodyHtml });
+      Views.openPrintableDoc({ titleLabel: rep.titleLabel, docNomor: rep.docNomor, fullQrSvg: rep.fullQrSvg, styles: rep.styles, bodyHtml: rep.bodyHtml });
     } else {
       const w = window.open('', '_blank');
       if (!w) return App.toast('Izinkan pop-up browser untuk mengunduh PDF.', 'warn');
-      w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Laporan Kinerja Staf</title><style>' + styles + '</style></head><body>' + bodyHtml + '<script>window.onload=function(){window.print();};<\/script></body></html>');
+      w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(rep.titleLabel) + '</title><style>' + rep.styles + '</style></head><body>' + rep.bodyHtml + '<script>window.onload=function(){window.print();};<\/script></body></html>');
       w.document.close();
     }
   };

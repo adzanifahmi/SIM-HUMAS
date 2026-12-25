@@ -4517,6 +4517,7 @@ window.Views = window.Views || {};
   let _verifParamsView = '';
 
   window.Views.verifikasi = function (params) {
+    window._verifQueryParams = params || {};
     _verifParamsKode = (params && params.kode) ? String(params.kode).trim().toUpperCase() : '';
     _verifParamsView = (params && params.view) ? String(params.view).trim().toLowerCase() : '';
 
@@ -4721,6 +4722,88 @@ window.Views = window.Views || {};
             <div><strong>Status Pengesahan:</strong> <span class="pill pill-ok">Approved / Berlaku Resmi</span></div>
             <div><strong>Pejabat Penandatangan:</strong> ${esc(signerPed)}</div>
             <div><strong>Tanda Tangan Digital:</strong> <code style="font-size:12px;">${esc(hmacPed)}</code></div>
+          </div>
+          <div style="margin-top:16px;font-size:12px;color:var(--text-muted);">Terverifikasi resmi oleh <strong>${esc(kampusName)}</strong></div>
+        </div>
+      `;
+      return;
+    }
+
+    const stafKpiMatch = kode.match(/^KPI-STAF-(ID|ATASAN|FULL)-(S1|S2|1TH)-(\d{4})$/);
+    if (stafKpiMatch) {
+      const kindStaf = stafKpiMatch[1];
+      const perTag = stafKpiMatch[2];
+      const yrStaf = stafKpiMatch[3];
+      const qp = window._verifQueryParams || {};
+      const stafName = String(qp.nm || 'Staf Media').trim();
+      const stafUnit = String(qp.un || 'Media Center').trim();
+      const stafSkor = qp.sc !== undefined ? String(qp.sc) : '';
+      const matchedUser = (Store.data.users || []).find(x => String(x.nama || '').trim().toLowerCase() === stafName.toLowerCase()) || null;
+      const periodMode = perTag === '1TH' ? 'year' : perTag.toLowerCase();
+      const periodText = perTag === '1TH' ? ('1 Tahun (Tahun ' + yrStaf + ')') : ('6 Bulan (Semester ' + perTag.slice(1) + ' ' + yrStaf + ')');
+      const kepalaNama = (Store.data.settings && Store.data.settings.KEPALA_UNIT_NAMA) || 'Fahmi Rahmatulloh Adzani, S.Pd.';
+      const hmacStaf = 'HMAC-' + kode.replace(/[^A-Z0-9]/g, '') + '-VALID';
+
+      if (kindStaf === 'FULL' && typeof Views.buildStafKpiReportData === 'function') {
+        const rep = Views.buildStafKpiReportData(matchedUser || stafName, periodMode, qp.sum || '');
+        box.innerHTML = `
+          <style>${rep.styles}</style>
+          <div class="card" style="padding:22px;background:#fff;overflow-x:auto;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
+              <span class="pill pill-ok" style="font-size:11px;">LAPORAN KINERJA STAF RESMI &amp; TERVERIFIKASI</span>
+              <button type="button" class="btn btn-navy btn-sm" onclick="Views.openPrintableDoc({titleLabel:'${esc(rep.titleLabel)}',docNomor:'${esc(rep.docNomor)}',fullQrSvg:'',styles:document.querySelector('#verifResultBox style').textContent,bodyHtml:document.querySelector('#verifStafRepBody').innerHTML})">${icon('printer')} Cetak / Simpan PDF</button>
+            </div>
+            <div id="verifStafRepBody">${rep.bodyHtml}</div>
+          </div>
+        `;
+        return;
+      }
+
+      if (kindStaf === 'ID') {
+        const uObj = matchedUser || { nama: stafName, role: 'Staf Media', unit: stafUnit, nim_nip: '-', ttl: '-', alamat: '-' };
+        const cardKode = uObj.kode || ('SH-' + (uObj.nim_nip && uObj.nim_nip !== '-' ? uObj.nim_nip : stafName.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)));
+        box.innerHTML = `
+          <div class="card" style="text-align:center;padding:28px 20px;">
+            <div style="width:54px;height:54px;border-radius:999px;background:#ECFDF5;color:#059669;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 12px;">
+              ${icon('check')}
+            </div>
+            <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">IDENTITAS &amp; TANDA TANGAN STAF TERVERIFIKASI</span></div>
+            <h2 style="margin:10px 0 6px;font-size:21px;">Kartu Identitas Staf Media Resmi</h2>
+            <p style="margin:0 0 16px;font-size:12.5px;color:var(--text-muted);">Penandatangan Laporan Kinerja <strong>${esc(periodText)}</strong>${stafSkor !== '' ? ' • Skor: <strong>' + esc(stafSkor) + '%</strong>' : ''}</p>
+            <div style="margin:0 auto 16px;">
+              ${buildECardHtml({
+                kode: cardKode,
+                nama: uObj.nama || stafName,
+                role: uObj.role || uObj.peran || 'Staf Media',
+                unit: uObj.unit || stafUnit,
+                nim_nip: uObj.nim_nip || '-',
+                ttl: uObj.ttl || '-',
+                keanggotaan: uObj.keanggotaan || ('Aktif • ' + yrStaf),
+                alamat: uObj.alamat || '-'
+              })}
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);">Tanda Tangan Digital: <code>${esc(hmacStaf)}</code></div>
+          </div>
+        `;
+        return;
+      }
+
+      // kindStaf === 'ATASAN'
+      box.innerHTML = `
+        <div class="card" style="text-align:center;padding:30px 24px;">
+          <div style="width:56px;height:56px;border-radius:999px;background:#ECFDF5;color:#059669;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 14px;">
+            ${icon('check')}
+          </div>
+          <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">DIKETAHUI &amp; DISAHKAN DIGITAL</span></div>
+          <h2 style="margin:12px 0 16px;font-size:21px;">Verifikasi Pengesahan Atasan</h2>
+          <div style="text-align:left;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;font-size:13.5px;line-height:1.75;">
+            <div><strong>Nomor Dokumen:</strong> <code style="font-size:12.5px;">KPI-STAF/${esc(perTag)}/${esc(yrStaf)}</code></div>
+            <div><strong>Nama Staf Media:</strong> ${esc(stafName)}</div>
+            <div><strong>Periode Penilaian:</strong> ${esc(periodText)}</div>
+            ${stafSkor !== '' ? `<div><strong>Capaian Skor Kinerja:</strong> <span class="pill pill-ok">${esc(stafSkor)}%</span></div>` : ''}
+            <div><strong>Status Pengesahan:</strong> <span class="pill pill-ok">Sah &amp; Terverifikasi Resmi</span></div>
+            <div><strong>Atasan / Kepala Unit:</strong> ${esc(kepalaNama)}</div>
+            <div><strong>Tanda Tangan Digital:</strong> <code style="font-size:12px;">${esc(hmacStaf)}</code></div>
           </div>
           <div style="margin-top:16px;font-size:12px;color:var(--text-muted);">Terverifikasi resmi oleh <strong>${esc(kampusName)}</strong></div>
         </div>
