@@ -58,16 +58,23 @@
       if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
         gsap.registerPlugin(ScrollTrigger);
       }
+      // Mobile / layar sentuh gunakan native hardware momentum scrolling (paling mulus 60-120fps)
+      const isCoarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (isCoarsePointer || prefersReduced) return;
+
       if (typeof Lenis !== 'undefined' && !window.__lenis) {
         const lenis = new Lenis({
-          duration: 1.05,
-          easing: function (t) { return Math.min(1, 1.001 - Math.pow(2, -10 * t)); },
+          lerp: 0.11,
           smoothWheel: true,
-          wheelMultiplier: 0.95,
+          wheelMultiplier: 1.0,
+          syncTouch: false,
           prevent: function (node) {
+            // Cek cepat O(1) tanpa getComputedStyle/scrollHeight agar tidak memicu reflow tiap putaran wheel
             let el = node;
             while (el && el !== document.body && el !== document.documentElement) {
               if (el.hasAttribute && el.hasAttribute('data-lenis-prevent')) return true;
+              if (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;
               if (el.classList && (
                 el.classList.contains('dropdown-menu') ||
                 el.classList.contains('modal-backdrop') ||
@@ -79,26 +86,17 @@
                 el.classList.contains('drawer-body') ||
                 el.classList.contains('pv-chat-box')
               )) return true;
-              try {
-                if (el.classList && el.classList.contains('table-wrap')) { el = el.parentElement; continue; }
-                const oy = window.getComputedStyle(el).overflowY;
-                if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 12) return true;
-              } catch (e) {}
+              if (el.style && (el.style.overflowY === 'auto' || el.style.overflowY === 'scroll')) return true;
               el = el.parentElement;
             }
             return false;
           }
         });
         window.__lenis = lenis;
-        if (typeof ScrollTrigger !== 'undefined') {
-          lenis.on('scroll', ScrollTrigger.update);
-        }
-        if (typeof gsap !== 'undefined') {
-          gsap.ticker.add(function (time) { lenis.raf(time * 1000); });
-          gsap.ticker.lagSmoothing(0);
-        } else {
-          (function raf(time) { lenis.raf(time); requestAnimationFrame(raf); })(0);
-        }
+        (function raf(time) {
+          lenis.raf(time);
+          requestAnimationFrame(raf);
+        })(performance.now());
       }
     } catch (e) {}
   }
@@ -1107,9 +1105,15 @@
         const isTyping = ae && node && node.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
         if (node && renderer && !isTyping && !document.querySelector('.modal-backdrop.open')) {
           const sx = window.scrollX, sy = window.scrollY;
+          const prevH = node.offsetHeight;
+          if (prevH > 0) node.style.minHeight = prevH + 'px';
           node.innerHTML = renderer(_activeParams);
           postRenderHook(_activeRoute);
-          window.scrollTo(sx, sy);
+          try { window.scrollTo({ left: sx, top: sy, behavior: 'instant' }); } catch (_) { window.scrollTo(sx, sy); }
+          if (window.__lenis && typeof window.__lenis.scrollTo === 'function') {
+            try { window.__lenis.scrollTo(sy, { immediate: true }); } catch (_) {}
+          }
+          requestAnimationFrame(function () { node.style.minHeight = ''; });
         }
       }
     });
@@ -1142,9 +1146,9 @@
     let _idleChecking = false;
     function recordActivity(force) {
       if (!Store.user || isEmergencyAdmin()) return;
-      if (!force && !_idleChecking && checkIdleLogout()) return;
       const now = Date.now();
       if (!force && (now - _lastTouchSave) < 5000) return;
+      if (!force && !_idleChecking && checkIdleLogout()) return;
       _lastTouchSave = now;
       try { localStorage.setItem(IDLE_KEY, String(now)); } catch (e) {}
     }
@@ -1201,11 +1205,11 @@
     const init = didIdleLogout ? { route: 'servicedesk', params: {} } : parseHash();
     _pendingRestoreScrollRoute = init.route;
     window.addEventListener('scroll', function () {
-      if (_scrollSaveTimer) return;
+      clearTimeout(_scrollSaveTimer);
       _scrollSaveTimer = setTimeout(function () {
         _scrollSaveTimer = null;
         saveRouteScroll(_activeRoute);
-      }, 150);
+      }, 250);
     }, { passive: true });
     window.addEventListener('beforeunload', function () { saveRouteScroll(_activeRoute); });
     mountAndShow(init.route, init.params);

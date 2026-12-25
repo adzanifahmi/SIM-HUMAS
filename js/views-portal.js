@@ -922,6 +922,7 @@ window.Views = window.Views || {};
 
         <div class="card">
           <form onsubmit="Views.submitTiket(event)">
+            <input type="text" id="ajHpTrap" name="_hp_trap" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"/>
             ${isInternalUser ? `
               <div class="form-group">
                 <label class="form-label">Kategori Asal Pemohon (Asal Pintu) *</label>
@@ -2207,6 +2208,7 @@ window.Views = window.Views || {};
           lokasi: lokasiFormatted,
           target_selesai: tgl,
           deskripsi: newTiket.deskripsi,
+          _hp_trap: (document.getElementById('ajHpTrap')?.value || '').trim(),
           fileBase64: fileBase64,
           fileName: fileName,
           fileMime: fileMime,
@@ -2823,6 +2825,7 @@ window.Views = window.Views || {};
               <h2 style="margin:0 0 4px;">Daftar Akun Baru</h2>
               <p style="margin:0 0 16px;color:var(--text-secondary);font-size:13px;">Buat akun terlebih dahulu, lalu lengkapi identitas Anda pada langkah berikutnya.</p>
               <form onsubmit="Views.doRegister(event)">
+                <input type="text" id="regHpTrap" name="_hp_trap" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"/>
                 <div class="form-group"><label class="form-label">Nama Lengkap *</label><input class="input" id="regNama" required placeholder="Nama lengkap Anda"/></div>
                 <div class="form-group"><label class="form-label">Email Aktif * <small style="font-weight:500;color:var(--text-muted);">(Wajib untuk reset password/PIN)</small></label><input type="email" class="input" id="regEmail" required placeholder="nama@kampus.ac.id / email pribadi"/></div>
                 <div class="form-group">
@@ -3175,7 +3178,8 @@ window.Views = window.Views || {};
         email: email,
         hp: hp,
         unit: '',
-        nim_nip: ''
+        nim_nip: '',
+        _hp_trap: (document.getElementById('regHpTrap')?.value || '').trim()
       });
       if (!res.success) throw new Error(res.message);
       const usr = Object.assign({}, res.data.user, { hp: (res.data.user && res.data.user.hp) || hp, profil_lengkap: false });
@@ -4898,6 +4902,7 @@ window.Views = window.Views || {};
 
         <div class="card" style="padding:24px;">
           <form onsubmit="Views.submitMasukan(event)">
+            <input type="text" id="msHpTrap" name="_hp_trap" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"/>
             <div class="grid grid-2">
               <div class="form-group">
                 <label class="form-label">Nama Pengirim ${icon('lock')} *</label>
@@ -4952,6 +4957,7 @@ window.Views = window.Views || {};
       kategori: document.getElementById('msKategori').value,
       rating: Number(document.getElementById('msRating').value || 5),
       pesan: document.getElementById('msPesan').value.trim(),
+      _hp_trap: (document.getElementById('msHpTrap')?.value || '').trim(),
       created_at: new Date().toISOString()
     };
     Store.mutate(function (s) {
