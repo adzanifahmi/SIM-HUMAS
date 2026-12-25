@@ -3944,6 +3944,23 @@
     App.rerenderActive();
   };
 
+  window.Views.filterTeamKpiModal = function (secKey, btn) {
+    const wrap = document.getElementById('teamKpiModalList');
+    if (!wrap) return;
+    wrap.querySelectorAll('[data-kpi-sec]').forEach(el => {
+      el.style.display = (secKey === 'all' || el.getAttribute('data-kpi-sec') === secKey) ? '' : 'none';
+    });
+    document.querySelectorAll('.kpi-tab-card').forEach(b => {
+      b.style.borderColor = 'var(--border-light)';
+      b.style.borderWidth = '1px';
+    });
+    if (btn) {
+      btn.style.borderColor = '#0B2945';
+      btn.style.borderWidth = '1.5px';
+    }
+    wrap.scrollTop = 0;
+  };
+
   window.Views.openMediaKpiListModal = function (kind) {
     const d = md();
     const contents = d.contents || [];
@@ -3973,7 +3990,7 @@
       const dtStr = c.date || c.deadline || '-';
       const reachNum = Number(c.reach || 0);
       return `
-        <div onclick="App.closeModal();Views.openContentModal('${esc(c.id)}')" style="padding:11px 13px;border-radius:10px;border:1px solid var(--border-light);border-left:4px solid ${accent};background:var(--bg-surface);cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:transform .12s ease;">
+        <div onclick="App.closeModal();Views.openContentModal('${esc(c.id)}')" style="flex-shrink:0;padding:11px 13px;border-radius:10px;border:1px solid var(--border-light);border-left:4px solid ${accent};background:var(--bg-surface);cursor:pointer;display:flex;flex-direction:column;gap:6px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
               <span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--bg-subtle);border:1px solid var(--border-light);color:var(--text-primary);">${fmtIco} ${esc(c.type || c.platform || 'Konten')}</span>
@@ -4076,9 +4093,9 @@
           <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border-left:3px solid #2563EB;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">📰 Berita</small><strong class="tabular" style="font-size:15px;">${myBerita.length}</strong></div>
           <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border-left:3px solid #15803D;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">💡 Ide/Admin</small><strong class="tabular" style="font-size:15px;">${myIdeas.length + myUploadVerifs.length + myTugasAdmin.length}</strong></div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;">
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;padding-right:2px;">
           ${rows.length ? rows.map(r => `
-            <div onclick="${r.onclick}" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);border-left:4px solid ${r.accent};background:var(--bg-surface);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div onclick="${r.onclick}" style="flex-shrink:0;padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);border-left:4px solid ${r.accent};background:var(--bg-surface);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;">
               <div style="min-width:0;flex:1;">
                 <span style="display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:${r.accent}18;color:${r.accent};margin-bottom:3px;">${r.badge}</span>
                 <strong style="display:block;font-size:13.5px;">${esc(r.title)}</strong>
@@ -4098,10 +4115,10 @@
       const listReels = pCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels');
       const listBerita = (Store.data.berita || []).filter(b => b.status === 'Terbit' && matchPeriod(resolveBeritaDate(b)));
       const tgtK = 8 * mult, tgtP = 8 * mult, tgtR = 4 * mult;
-      const secBox = function (title, badgeTxt, accent, bodyHtml) {
+      const secBox = function (secKey, title, badgeTxt, accent, bodyHtml) {
         return `
-          <div style="border:1px solid var(--border-light);border-radius:12px;overflow:hidden;background:var(--bg-subtle);">
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;background:${accent}14;border-bottom:1px solid var(--border-light);">
+          <div data-kpi-sec="${secKey}" style="flex-shrink:0;border:1px solid var(--border-light);border-radius:12px;background:var(--bg-subtle);margin-bottom:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;background:${accent}14;border-bottom:1px solid var(--border-light);border-radius:11px 11px 0 0;">
               <strong style="font-size:12.5px;color:${accent};">${title}</strong>
               <span class="tabular" style="font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:${accent};color:#fff;">${badgeTxt}</span>
             </div>
@@ -4110,25 +4127,26 @@
         `;
       };
       return App.openModal('Rincian Target Wajib Tim Media (SOP Pola A)', `
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin-bottom:12px;">
-          <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border-left:3px solid #0B2945;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">🏛️ IG Kampus</small><strong class="tabular" style="font-size:15px;">${listIgK.length}/${tgtK}</strong></div>
-          <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border-left:3px solid #15803D;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">🎓 IG PMB</small><strong class="tabular" style="font-size:15px;">${listIgP.length}/${tgtP}</strong></div>
-          <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border-left:3px solid #D97706;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">🎬 Video Reels</small><strong class="tabular" style="font-size:15px;">${listReels.length}/${tgtR}</strong></div>
-          <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border-left:3px solid #2563EB;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">📰 Berita</small><strong class="tabular" style="font-size:15px;">${listBerita.length}</strong></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-bottom:12px;">
+          <button type="button" onclick="Views.filterTeamKpiModal('all', this)" class="kpi-tab-card" style="text-align:left;padding:8px 10px;border-radius:8px;border:1.5px solid #0B2945;background:var(--bg-subtle);cursor:pointer;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">📊 Semua</small><strong class="tabular" style="font-size:14px;">${listIgK.length + listIgP.length + listReels.length + listBerita.length} item</strong></button>
+          <button type="button" onclick="Views.filterTeamKpiModal('igk', this)" class="kpi-tab-card" style="text-align:left;padding:8px 10px;border-radius:8px;border:1px solid var(--border-light);border-left:3px solid #0B2945;background:var(--bg-subtle);cursor:pointer;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">🏛️ IG Kampus</small><strong class="tabular" style="font-size:14px;">${listIgK.length}/${tgtK}</strong></button>
+          <button type="button" onclick="Views.filterTeamKpiModal('igp', this)" class="kpi-tab-card" style="text-align:left;padding:8px 10px;border-radius:8px;border:1px solid var(--border-light);border-left:3px solid #15803D;background:var(--bg-subtle);cursor:pointer;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">🎓 IG PMB</small><strong class="tabular" style="font-size:14px;">${listIgP.length}/${tgtP}</strong></button>
+          <button type="button" onclick="Views.filterTeamKpiModal('reels', this)" class="kpi-tab-card" style="text-align:left;padding:8px 10px;border-radius:8px;border:1px solid var(--border-light);border-left:3px solid #D97706;background:var(--bg-subtle);cursor:pointer;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">🎬 Reels</small><strong class="tabular" style="font-size:14px;">${listReels.length}/${tgtR}</strong></button>
+          <button type="button" onclick="Views.filterTeamKpiModal('berita', this)" class="kpi-tab-card" style="text-align:left;padding:8px 10px;border-radius:8px;border:1px solid var(--border-light);border-left:3px solid #2563EB;background:var(--bg-subtle);cursor:pointer;"><small style="color:var(--text-muted);display:block;font-size:10.5px;">📰 Berita</small><strong class="tabular" style="font-size:14px;">${listBerita.length}</strong></button>
         </div>
-        <div style="display:flex;flex-direction:column;gap:12px;max-height:56vh;overflow-y:auto;padding-right:2px;">
-          ${secBox('🏛️ IG Kampus (@ihm_campus)', listIgK.length + '/' + tgtK, '#0B2945',
+        <div id="teamKpiModalList" style="display:block;max-height:54vh;overflow-y:auto;padding-right:2px;">
+          ${secBox('igk', '🏛️ IG Kampus (@ihm_campus)', listIgK.length + '/' + tgtK, '#0B2945',
             listIgK.length ? listIgK.map(c => renderKpiCard(c, '#0B2945', String(c.type || '').toLowerCase() === 'reels' ? 'Masuk Target Reels' : '', '')).join('') : '<div style="padding:10px;text-align:center;color:var(--text-muted);font-size:12px;">Belum ada konten IG Kampus terbit di periode ini.</div>'
           )}
-          ${secBox('🎓 IG PMB (@pmb_ihm)', listIgP.length + '/' + tgtP, '#15803D',
+          ${secBox('igp', '🎓 IG PMB (@pmb_ihm)', listIgP.length + '/' + tgtP, '#15803D',
             listIgP.length ? listIgP.map(c => renderKpiCard(c, '#15803D', String(c.type || '').toLowerCase() === 'reels' ? 'Masuk Target Reels' : '', '')).join('') : '<div style="padding:10px;text-align:center;color:var(--text-muted);font-size:12px;">Belum ada konten IG PMB terbit di periode ini.</div>'
           )}
-          ${secBox('🎬 Video Reels Gabungan', listReels.length + '/' + tgtR, '#D97706',
+          ${secBox('reels', '🎬 Video Reels Gabungan', listReels.length + '/' + tgtR, '#D97706',
             listReels.length ? listReels.map(c => renderKpiCard(c, '#D97706', '', '')).join('') : '<div style="padding:10px;text-align:center;color:var(--text-muted);font-size:12px;">Belum ada Video Reels terbit di periode ini.</div>'
           )}
-          ${secBox('📰 Berita Humas Center (Terbit)', listBerita.length + ' Rilis', '#2563EB',
+          ${secBox('berita', '📰 Berita Humas Center (Terbit)', listBerita.length + ' Rilis', '#2563EB',
             listBerita.length ? listBerita.map(b => `
-              <div onclick="App.closeModal();App.go('humas')" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);border-left:4px solid #2563EB;background:var(--bg-surface);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <div onclick="App.closeModal();App.go('humas')" style="flex-shrink:0;padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);border-left:4px solid #2563EB;background:var(--bg-surface);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;">
                 <div style="min-width:0;flex:1;">
                   <strong style="display:block;font-size:13px;">${esc(b.judul || 'Berita Humas')}</strong>
                   <small style="color:var(--text-muted);">📅 ${esc(resolveBeritaDate(b))} • ✍️ ${esc(b.penulis || 'Humas')}</small>
