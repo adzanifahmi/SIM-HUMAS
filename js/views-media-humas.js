@@ -4240,8 +4240,8 @@
     if (c.thumb_url) return normalizeDriveImgUrl(c.thumb_url);
     const pub = String(c.publishedUrl || '').trim();
     if (!pub) return '';
-    const ytM = pub.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
-    const igM = pub.match(/instagram\.com\/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/);
+    const ytM = pub.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
+    const igM = pub.match(/instagram\.com\/(?:[^/?#]+\/)?(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
     if (ytM) return 'https://i.ytimg.com/vi/' + ytM[1] + '/hqdefault.jpg';
     if (igM) return '/api/ig-thumb?code=' + encodeURIComponent(igM[1]);
     if (/\.(jpg|jpeg|png|webp)(\?|$)/i.test(pub)) return pub;

@@ -25,33 +25,44 @@ async function fetchWithTimeout(url, headers, ms) {
 }
 
 async function extractIgImageUrl(code) {
-  // 1. Coba endpoint /embed/captioned/ (mengandung EmbeddedMediaImage & display_url)
-  try {
-    const r1 = await fetchWithTimeout(
-      'https://www.instagram.com/p/' + encodeURIComponent(code) + '/embed/captioned/',
-      {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml'
-      },
-      6000
-    );
-    if (r1.ok) {
-      const html = await r1.text();
-      const patterns = [
-        /class="EmbeddedMediaImage"[^>]*\bsrc="([^"]+)"/i,
-        /"display_url"\s*:\s*"([^"]+)"/i,
-        /"thumbnail_src"\s*:\s*"([^"]+)"/i,
-        /src="(https:\/\/scontent[^"]+)"/i
-      ];
-      for (let i = 0; i < patterns.length; i++) {
-        const m = html.match(patterns[i]);
-        if (m && m[1]) {
-          const url = decodeHtmlUrl(m[1]);
-          if (/^https:\/\//i.test(url)) return url;
+  const embedUrls = [
+    'https://www.instagram.com/p/' + encodeURIComponent(code) + '/embed/captioned/',
+    'https://www.instagram.com/reel/' + encodeURIComponent(code) + '/embed/captioned/'
+  ];
+  const patterns = [
+    /class="EmbeddedMediaImage"[^>]*\bsrc="([^"]+)"/i,
+    /\bsrc="([^"]+)"[^>]*class="EmbeddedMediaImage"/i,
+    /\bposter="([^"]+)"/i,
+    /"display_url"\s*:\s*"([^"]+)"/i,
+    /"thumbnail_src"\s*:\s*"([^"]+)"/i,
+    /"thumbnail_url"\s*:\s*"([^"]+)"/i,
+    /src="(https:\/\/scontent[^"]+)"/i,
+    /background-image:\s*url\(['"]?(https:\/\/scontent[^'")]+)['"]?\)/i
+  ];
+
+  // 1. Coba endpoint /p/ dan /reel/ embed/captioned
+  for (let u = 0; u < embedUrls.length; u++) {
+    try {
+      const r1 = await fetchWithTimeout(
+        embedUrls[u],
+        {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+          'Accept': 'text/html,application/xhtml+xml'
+        },
+        7500
+      );
+      if (r1.ok) {
+        const html = await r1.text();
+        for (let i = 0; i < patterns.length; i++) {
+          const m = html.match(patterns[i]);
+          if (m && m[1]) {
+            const url = decodeHtmlUrl(m[1]);
+            if (/^https:\/\//i.test(url) && !/static\.cdninstagram\.com\/rsrc/i.test(url)) return url;
+          }
         }
       }
-    }
-  } catch (_) {}
+    } catch (_) {}
+  }
 
   // 2. Fallback: coba crawler UA (WhatsApp / Facebook bot) untuk og:image
   try {
@@ -61,7 +72,7 @@ async function extractIgImageUrl(code) {
         'User-Agent': 'WhatsApp/2.23.20.0',
         'Accept': 'text/html'
       },
-      5500
+      7000
     );
     if (r2.ok) {
       const html2 = await r2.text();
