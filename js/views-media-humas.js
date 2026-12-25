@@ -139,26 +139,46 @@
     API.call('media.saveExtra', { key: 'settings_master', type: 'settings', value: val }, { silent: true }).catch(function () {});
   }
 
+  function normalizeMediaName(rawName) {
+    const raw = String(rawName || '').trim();
+    if (!raw) return '';
+    const rawLow = raw.toLowerCase();
+    const users = Store.data.users || [];
+    const exactAll = users.find(u => String(u.nama || '').trim().toLowerCase() === rawLow);
+    if (exactAll && exactAll.nama) return String(exactAll.nama).trim();
+    const mediaUsers = users.filter(u => u.peran === 'Staf Media' || u.peran === 'Koordinator Media');
+    if (rawLow.split(/\s+/).length >= 2) {
+      const prefixMatches = mediaUsers.filter(u => {
+        const kLow = String(u.nama || '').trim().toLowerCase();
+        return kLow.split(/\s+/).length >= 2 && (rawLow.indexOf(kLow + ' ') === 0 || kLow.indexOf(rawLow + ' ') === 0);
+      });
+      if (prefixMatches.length === 1 && prefixMatches[0].nama) {
+        return String(prefixMatches[0].nama).trim();
+      }
+    }
+    return raw;
+  }
+
   function getContentCollaborators(c) {
     if (!c) return [];
-    const picLow = String(c.pic || '').trim().toLowerCase();
+    const picLow = normalizeMediaName(c.pic).toLowerCase();
     return String(c.assign || '')
       .split(',')
-      .map(x => x.trim())
+      .map(x => normalizeMediaName(x))
       .filter((v, i, arr) => v && v.toLowerCase() !== picLow && arr.findIndex(z => z.toLowerCase() === v.toLowerCase()) === i);
   }
 
   function getContentTeam(c) {
     if (!c) return [];
     const list = [];
-    const pic = String(c.pic || '').trim();
+    const pic = normalizeMediaName(c.pic);
     if (pic) list.push(pic);
     getContentCollaborators(c).forEach(nm => list.push(nm));
     return list;
   }
 
   function isUserInContentTeam(c, nama) {
-    const me = String(nama || '').trim().toLowerCase();
+    const me = normalizeMediaName(nama).toLowerCase();
     if (!me) return false;
     return getContentTeam(c).some(nm => nm.toLowerCase() === me);
   }
@@ -1260,7 +1280,7 @@
                   <div onclick="Views.openContentModal('${esc(c.id)}')" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-subtle);border-radius:10px;cursor:pointer;flex-wrap:wrap;">
                     <div style="min-width:0;flex:1;">
                       <strong style="display:block;font-size:13.5px;">${esc(c.title)}</strong>
-                      <small style="color:var(--text-muted);">PIC: ${esc(c.pic || '-')}${getContentCollaborators(c).length ? ' (+' + getContentCollaborators(c).length + ' tim)' : ''} • ${esc(c.platform)} • ${esc(STATUS_LABELS[c.status] || c.status)}</small>
+                      <small style="color:var(--text-muted);">PIC: ${esc(normalizeMediaName(c.pic) || '-')}${getContentCollaborators(c).length ? ' (+' + getContentCollaborators(c).length + ' tim)' : ''} • ${esc(c.platform)} • ${esc(STATUS_LABELS[c.status] || c.status)}</small>
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
                       <span class="tabular" style="font-size:12.5px;font-weight:700;">${esc(c.deadline)}</span>
@@ -1639,7 +1659,7 @@
                   <td>${esc(c.account)}<small style="display:block;color:var(--text-muted);">${esc(c.platform)} • ${esc(c.type)}</small></td>
                   <td><small>${esc(c.pillar || '-')}</small></td>
                   <td>${statusBadgeHtml(c.status)}${c.status === 'published' ? `<div style="margin-top:4px;">${renderPublishCheckButtons(c, '')}</div>` : ''}</td>
-                  <td>${esc(c.pic || '-')}</td>
+                  <td>${esc(normalizeMediaName(c.pic) || '-')}</td>
                   <td class="tabular">${fmtNum(c.reach)} <small style="color:var(--ok-text);">(${erOf(c).toFixed(2)}%)</small></td>
                 </tr>
               `).join('') || '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted);">Tidak ada konten yang cocok.</td></tr>'}
@@ -2554,7 +2574,7 @@
                   </div>
                   <div>
                     <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">Penanggung jawab</div>
-                    <div style="font-size:12.5px;font-weight:600;color:var(--text-primary);">${esc(c.pic || '-')}</div>
+                    <div style="font-size:12.5px;font-weight:600;color:var(--text-primary);">${esc(normalizeMediaName(c.pic) || '-')}</div>
                   </div>
                   <div>
                     <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">Konten dibuat</div>
@@ -4051,7 +4071,7 @@
           <div onclick="App.closeModal();Views.openContentModal('${esc(c.id)}')" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;">
             <div style="min-width:0;flex:1;">
               <strong style="display:block;font-size:13.5px;">${esc(c.title)}</strong>
-              <small style="color:var(--text-muted);">${esc(c.account || '-')} • ${esc(c.platform || '-')} • ${esc(c.type || '-')} • PIC: ${esc(c.pic || '-')}</small>
+              <small style="color:var(--text-muted);">${esc(c.account || '-')} • ${esc(c.platform || '-')} • ${esc(c.type || '-')} • PIC: ${esc(normalizeMediaName(c.pic) || '-')}</small>
               ${kind === 'verif_upload' && c.status === 'published' ? renderPublishCheckButtons(c, 'kpi:verif_upload') : ''}
             </div>
             <span class="pill ${c.status === 'published' ? 'pill-ok' : (c.status === 'revision' ? 'pill-warn' : 'pill-info')}">${esc(STATUS_LABELS[c.status] || c.status)}</span>
@@ -4091,7 +4111,7 @@
           <div onclick="App.closeModal();Views.openContentModal('${esc(c.id)}')" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-subtle);border-radius:10px;cursor:pointer;">
             <div style="min-width:0;flex:1;">
               <strong style="display:block;font-size:13.5px;">${esc(c.title)}</strong>
-              <small style="color:var(--text-muted);">PIC: ${esc(c.pic || '-')} • ${esc(c.platform)} • ${c.date ? 'Tayang: ' + esc(c.date) + (c.time ? ' ' + esc(c.time) : '') : 'Deadline: ' + esc(c.deadline || '-')}</small>
+              <small style="color:var(--text-muted);">PIC: ${esc(normalizeMediaName(c.pic) || '-')} • ${esc(c.platform)} • ${c.date ? 'Tayang: ' + esc(c.date) + (c.time ? ' ' + esc(c.time) : '') : 'Deadline: ' + esc(c.deadline || '-')}</small>
               ${c.status === 'published' ? renderPublishCheckButtons(c, kind) : ''}
             </div>
             <span class="pill pill-info">${esc(STATUS_LABELS[c.status] || c.status)}</span>
@@ -4381,8 +4401,8 @@
     const canEditOthers = isLead || hasEditorialPerm(Store.user, Store.role);
     const curUserName = String((Store.user && Store.user.nama) || '').trim().toLowerCase();
     const fixedPic = cur
-      ? String(c.pic || '').trim()
-      : (isStafMedia ? ((Store.user && Store.user.nama) || '') : (prefill && prefill.pic ? prefill.pic : ''));
+      ? normalizeMediaName(c.pic)
+      : (isStafMedia ? ((Store.user && Store.user.nama) || '') : (prefill && prefill.pic ? normalizeMediaName(prefill.pic) : ''));
     const canEditContent = canEditOthers || !cur || !fixedPic || isUserInContentTeam(c, curUserName);
     const curCollabs = getContentCollaborators(c);
     const curCollabsLow = curCollabs.map(x => x.toLowerCase());
