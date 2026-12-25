@@ -1127,14 +1127,12 @@
             const hasPersonalWork = myCont.length > 0 || myKaryaTotal > 0;
             const myScore = !hasPersonalWork
               ? 0
-              : (myCont.length > 0
-                ? Math.round((myPctDone * 0.45) + (myOnTimePct * 0.20) + (myKaryaPct * 0.35))
-                : myKaryaPct);
+              : Math.round((myKaryaPct * 0.50) + (myPctDone * 0.20) + (myOnTimePct * 0.15) + (teamKpiPct * 0.15));
             const dLen = Math.round((myScore / 100) * donutCirc);
             const predikat = !hasPersonalWork
               ? 'Belum Ada Karya Periode Ini'
-              : (myScore >= 80 ? 'Performa Sangat Baik' : (myScore >= 55 ? 'Progres Berjalan Baik' : 'Perlu Percepatan'));
-            const donutColor = !hasPersonalWork ? '#94A3B8' : (myScore >= 80 ? '#15803D' : (myScore >= 55 ? '#0B2945' : '#D97706'));
+              : (myScore >= 85 ? 'Memenuhi Target (≥ 85%)' : (myScore >= 60 ? 'Progres Berjalan Baik' : 'Perlu Percepatan'));
+            const donutColor = !hasPersonalWork ? '#94A3B8' : (myScore >= 85 ? '#15803D' : (myScore >= 60 ? '#0B2945' : '#D97706'));
 
             return `
               <div class="grid grid-2-1 mb-20">
@@ -1192,7 +1190,8 @@
                   </svg>
                   <div>
                     <strong style="display:block;font-size:15px;">${predikat}</strong>
-                    <small style="color:var(--text-muted);display:block;margin-top:2px;">Target Pribadi: <strong>${myKaryaTotal}/${tgtKarya} karya</strong> • Tim: <strong>${teamKpiPct}%</strong></small>
+                    <small style="color:var(--text-muted);display:block;margin-top:2px;">Karya: <strong>${myKaryaTotal}/${tgtKarya}</strong> • Tim: <strong>${teamKpiPct}%</strong></small>
+                    <small style="color:var(--text-muted);display:block;margin-top:2px;font-size:10.5px;">Bobot: 50% Karya • 20% Tugas • 15% On-Time • 15% Tim (Target ≥ 85%)</small>
                   </div>
                   ${(myRev > 0 || myDraft > 0) ? `
                     <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:2px;">
@@ -4093,15 +4092,21 @@
       status: 'Selesai'
     }));
 
+    const isPub = c => c.status === 'published';
+    const isPmbAcc = c => /pmb/i.test(String(c.account || c.brand || ''));
+    const igKampus = pCont.filter(c => isPub(c) && c.platform === 'Instagram' && !isPmbAcc(c)).length;
+    const igPmb = pCont.filter(c => isPub(c) && c.platform === 'Instagram' && isPmbAcc(c)).length;
+    const reels = pCont.filter(c => isPub(c) && String(c.type || '').toLowerCase() === 'reels').length;
+    const tgtIgK = 8 * mult, tgtIgP = 8 * mult, tgtReels = 4 * mult;
+    const teamKpiPct = Math.round((Math.min(100, Math.round((igKampus / tgtIgK) * 100)) + Math.min(100, Math.round((igPmb / tgtIgP) * 100)) + Math.min(100, Math.round((reels / tgtReels) * 100))) / 3);
+
     let karyaCnt = karyaRows.length;
     let tgtKarya = 3 * mult;
     const myKaryaPct = Math.min(100, Math.round((karyaCnt / tgtKarya) * 100));
     const hasPersonalWork = myTotalCont > 0 || karyaCnt > 0;
     let myScore = !hasPersonalWork
       ? 0
-      : (myTotalCont > 0
-        ? Math.round((myPctDone * 0.45) + (myOnTimePct * 0.20) + (myKaryaPct * 0.35))
-        : myKaryaPct);
+      : Math.round((myKaryaPct * 0.50) + (myPctDone * 0.20) + (myOnTimePct * 0.15) + (teamKpiPct * 0.15));
 
     // Fallback ringkasan jika dibuka publik di HP tanpa login (dari parameter QR sum)
     if (!hasPersonalWork && fallbackSum) {
@@ -4112,7 +4117,7 @@
     }
     const predikat = (myScore === 0 && myTotalCont === 0 && karyaCnt === 0)
       ? 'Belum Ada Karya Periode Ini'
-      : (myScore >= 80 ? 'Performa Sangat Baik' : (myScore >= 55 ? 'Progres Berjalan Baik' : 'Perlu Percepatan'));
+      : (myScore >= 85 ? 'Memenuhi Target (≥ 85%)' : (myScore >= 60 ? 'Progres Berjalan Baik' : 'Perlu Percepatan'));
 
     const settings = (Store.data && Store.data.settings) || {};
     const kampusNama = (settings.NAMA_KAMPUS && settings.NAMA_KAMPUS !== 'Universitas Negeri Nusantara')
@@ -4175,7 +4180,7 @@
       <table class="meta">
         <tr><td class="lbl">Nama Staf</td><td><strong>${esc(u.nama || '-')}</strong></td><td class="lbl">Periode Penilaian</td><td><strong>${esc(periodLabel)}</strong></td></tr>
         <tr><td class="lbl">Jabatan / Peran</td><td>Staf Media (${esc(u.unit || 'Media Center')})</td><td class="lbl">Nomor &amp; Tgl Cetak</td><td>${esc(docNomor)} • ${esc(tglCetak)}</td></tr>
-        <tr><td class="lbl">Predikat Kinerja</td><td colspan="3"><strong>${myScore}% — ${esc(predikat)}</strong> (Bobot: 45% Ketuntasan Tugas + 20% On-Time + 35% Karya Lintas Bidang)</td></tr>
+        <tr><td class="lbl">Predikat Kinerja</td><td colspan="3"><strong>${myScore}% — ${esc(predikat)}</strong> (Bobot: 50% Karya + 20% Tugas + 15% On-Time + 15% Tim • Standar: ≥ 85%)</td></tr>
       </table>
       <div class="kpis">
         <div class="kbox"><b>${myScore}%</b><span>Skor Kinerja Pribadi</span></div>

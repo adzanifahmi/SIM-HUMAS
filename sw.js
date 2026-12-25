@@ -1,6 +1,6 @@
 // SIM-HUMAS (HUMAS IAIHM) — Service Worker (Offline Ringan untuk App Shell & Inventaris)
-const SW_VERSION = 'humas-iaihm-v24';
-const SHELL_CACHE = 'simhumas-shell-v24';
+const SW_VERSION = 'humas-iaihm-v25';
+const SHELL_CACHE = 'simhumas-shell-v25';
 const SHELL_ASSETS = [
   './',
   './index.html',
