@@ -4522,8 +4522,8 @@ window.Views = window.Views || {};
     _verifParamsView = (params && params.view) ? String(params.view).trim().toLowerCase() : '';
 
     // Jika dibuka dari scan QR (?kode=...), tampilkan kartu Verifikasi Dokumen/Kartu Resmi publik (ala E-Sujiva)
-    if (_verifParamsKode && (_verifParamsView === 'full' || !Store.isInternal())) {
-      const maxW = _verifParamsView === 'full' ? '960px' : '560px';
+    if (_verifParamsKode && (_verifParamsView === 'full' || _verifParamsKode.indexOf('KPI-STAF-FULL-') === 0 || !Store.isInternal())) {
+      const maxW = (_verifParamsView === 'full' || _verifParamsKode.indexOf('KPI-STAF-FULL-') === 0) ? '960px' : '560px';
       return `
         <div class="container" style="max-width:${maxW};">
           <div id="verifResultBox">
@@ -4745,7 +4745,7 @@ window.Views = window.Views || {};
       const hmacStaf = 'HMAC-' + kode.replace(/[^A-Z0-9]/g, '') + '-VALID';
 
       if (kindStaf === 'FULL' && typeof Views.buildStafKpiReportData === 'function') {
-        const rep = Views.buildStafKpiReportData(matchedUser || stafName, periodMode, qp.sum || '');
+        const rep = Views.buildStafKpiReportData(matchedUser || stafName, periodMode, qp.s || qp.sum || '');
         box.innerHTML = `
           <style>${rep.styles}</style>
           <div class="card" style="padding:22px;background:#fff;overflow-x:auto;">

@@ -4127,13 +4127,13 @@
     const nmQ = encodeURIComponent(u.nama || 'Staf Media');
     const unQ = encodeURIComponent(u.unit || 'Media Center');
 
-    const stafQrUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent('KPI-STAF-ID-' + perTag + '-' + curYr) + '&nm=' + nmQ + '&un=' + unQ + '&sc=' + myScore;
-    const atasanQrUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent('KPI-STAF-ATASAN-' + perTag + '-' + curYr) + '&nm=' + nmQ + '&sc=' + myScore;
-    const fullQrUrl = verifyBase + '#/verifikasi?kode=' + encodeURIComponent('KPI-STAF-FULL-' + perTag + '-' + curYr) + '&nm=' + nmQ + '&sum=' + [myDone, myTotalCont, myOnTimePct, karyaCnt, tgtKarya, myScore].join('-') + '&view=full';
+    const stafQrUrl = verifyBase + '#/verifikasi?kode=KPI-STAF-ID-' + perTag + '-' + curYr + '&nm=' + nmQ + '&un=' + unQ + '&sc=' + myScore;
+    const atasanQrUrl = verifyBase + '#/verifikasi?kode=KPI-STAF-ATASAN-' + perTag + '-' + curYr + '&nm=' + nmQ + '&sc=' + myScore;
+    const fullQrUrl = verifyBase + '#/verifikasi?kode=KPI-STAF-FULL-' + perTag + '-' + curYr + '&nm=' + nmQ + '&s=' + [myDone, myTotalCont, myOnTimePct, karyaCnt, tgtKarya, myScore].join('-');
 
-    const stafQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(stafQrUrl, 86, '#0B2945') : '';
-    const atasanQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(atasanQrUrl, 86, '#0B2945') : '';
-    const fullQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(fullQrUrl, 56, '#0B2945') : '';
+    const stafQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(stafQrUrl, 84, '#0B2945') : '';
+    const atasanQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(atasanQrUrl, 84, '#0B2945') : '';
+    const fullQrSvg = (window.UIHelpers && typeof UIHelpers.qrSvg === 'function') ? UIHelpers.qrSvg(fullQrUrl, 74, '#0B2945') : '';
 
     const styles = `
       .staf-rep{font-family:Inter,'Segoe UI',Arial,sans-serif;color:#0F2334;font-size:11.5px;line-height:1.45;}
@@ -4153,9 +4153,10 @@
       .staf-rep table.tbl th{background:#0B2945;color:#fff;padding:7px 8px;text-align:left;}
       .staf-rep table.tbl td{border:1px solid #CBD5E1;padding:6px 8px;vertical-align:top;}
       .staf-rep table.tbl tr:nth-child(even) td{background:#F8FAFC;}
-      .staf-rep .signs{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:20px;page-break-inside:avoid;}
+      .staf-rep .signs{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:20px;align-items:start;page-break-inside:avoid;}
       .staf-rep .sbox{text-align:center;font-size:11px;}
-      .staf-rep .sqr{margin:8px auto;display:inline-flex;justify-content:center;padding:5px;background:#fff;border:1px solid #E2E8F0;border-radius:6px;}
+      .staf-rep .shead{min-height:34px;line-height:1.45;}
+      .staf-rep .sqr{margin:8px auto;display:inline-flex;justify-content:center;}
     `;
     const bodyHtml = `<div class="staf-rep">
       <div class="kop">
@@ -4192,13 +4193,13 @@
       </table>
       <div class="signs">
         <div class="sbox">
-          <div>Staf Media yang Bersangkutan,</div>
+          <div class="shead">&nbsp;<br/>Staf Media yang Bersangkutan,</div>
           <div class="sqr">${stafQrSvg}</div>
           <div><strong style="text-decoration:underline;">${esc(u.nama || '-')}</strong></div>
           <small style="color:#64748B;font-size:9px;">Scan QR untuk Kartu Identitas Staf</small>
         </div>
         <div class="sbox">
-          <div>Malang, ${esc(tglCetak)}<br/>Mengetahui, Atasan / Kepala Unit</div>
+          <div class="shead">Malang, ${esc(tglCetak)}<br/>Mengetahui, Atasan / Kepala Unit</div>
           <div class="sqr">${atasanQrSvg}</div>
           <div><strong style="text-decoration:underline;">${esc(kepalaNama)}</strong></div>
           <small style="color:#64748B;font-size:9px;">Scan QR untuk Verifikasi Pengesahan</small>
