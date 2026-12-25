@@ -3283,10 +3283,14 @@
                 : (hasMetrics ? '✅ Metrik terisi' : (isOverdueH7 ? '🔴 Terlambat Update H+' + daysSince : '🕒 Wajib update H+7 pasca upload'));
               const pub = String(c.publishedUrl || '').trim();
               const autoThumb = resolveContentThumb(c);
+              const fbThumb = resolvePublishedThumb(c);
+              const onErrAttr = (fbThumb && fbThumb !== autoThumb)
+                ? `onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${esc(fbThumb)}';return;}this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';"`
+                : `onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';"`;
               return `
               <div onclick="Views.openMetricUpdateModal('${esc(c.id)}')" style="min-width:218px;max-width:218px;border:1px solid var(--border-light);border-radius:12px;overflow:hidden;background:var(--bg-surface);cursor:pointer;flex-shrink:0;">
                 <div style="height:110px;background:linear-gradient(135deg,#0B2945,#1A4B7A);color:#fff;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;">
-                  ${autoThumb ? `<img src="${esc(autoThumb)}" referrerpolicy="no-referrer" alt="" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';"/>` : ''}
+                  ${autoThumb ? `<img src="${esc(autoThumb)}" referrerpolicy="no-referrer" alt="" style="width:100%;height:100%;object-fit:cover;" ${onErrAttr}/>` : ''}
                   <strong style="font-size:12px;padding:10px;text-align:center;display:${autoThumb ? 'none' : 'flex'};align-items:center;justify-content:center;">${esc(c.type || 'Konten')}</strong>
                   <span class="pill pill-gold" style="position:absolute;top:8px;left:8px;font-size:10px;">${esc(c.platform)}</span>
                   ${pub ? `<a href="${esc(pub)}" target="_blank" rel="noopener" onclick="event.stopPropagation();" style="position:absolute;top:8px;right:8px;font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,0.6);color:#fff;font-weight:700;">↗ Post</a>` : ''}
@@ -4235,17 +4239,30 @@
     return s;
   }
 
-  function resolveContentThumb(c) {
+  function resolvePublishedThumb(c) {
     if (!c) return '';
-    if (c.thumb_url) return normalizeDriveImgUrl(c.thumb_url);
     const pub = String(c.publishedUrl || '').trim();
     if (!pub) return '';
     const ytM = pub.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
-    const igM = pub.match(/instagram\.com\/(?:[^/?#]+\/)?(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
+    const igM = pub.match(/(?:instagram\.com|instagr\.am)\/(?:[^/?#]+\/)?(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
     if (ytM) return 'https://i.ytimg.com/vi/' + ytM[1] + '/hqdefault.jpg';
     if (igM) return '/api/ig-thumb?code=' + encodeURIComponent(igM[1]);
     if (/\.(jpg|jpeg|png|webp)(\?|$)/i.test(pub)) return pub;
     return '';
+  }
+
+  function resolveContentThumb(c) {
+    if (!c) return '';
+    const pubThumb = resolvePublishedThumb(c);
+    const rawT = String(c.thumb_url || '').trim();
+    if (rawT) {
+      // Abaikan URL CDN Instagram lama yang cepat kedaluwarsa jika link postingan tersedia
+      if (pubThumb && /(?:scontent|cdninstagram|instagram\.com\/p\/[^/]+\/media)/i.test(rawT)) {
+        return pubThumb;
+      }
+      return normalizeDriveImgUrl(rawT);
+    }
+    return pubThumb;
   }
 
   window.Views.openMetricUpdateModal = function (contentId) {
