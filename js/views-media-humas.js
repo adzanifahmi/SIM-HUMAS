@@ -5099,6 +5099,46 @@
     }, 60);
   };
 
+  window.Views.onContentCampaignChange = function (campId, isNew) {
+    const mcType = document.getElementById('mcType');
+    const lockNote = document.getElementById('mcTypeLockNote');
+    if (mcType) {
+      Array.prototype.slice.call(mcType.options).forEach(function (opt) {
+        if (opt.value) opt.disabled = false;
+      });
+      mcType.style.pointerEvents = '';
+      mcType.style.background = '';
+      mcType.removeAttribute('title');
+    }
+    if (lockNote) lockNote.textContent = '';
+
+    const isRestrictedRole = (Store.role === 'Koordinator Media' || Store.role === 'Staf Media');
+    if (isRestrictedRole && mcType && campId && campId !== '__none__') {
+      const camp = (md().campaigns || []).find(x => x.id === campId);
+      const campNm = String((camp && camp.name) || '').trim();
+      if (/reels/i.test(campNm)) {
+        const reelsOpt = Array.prototype.slice.call(mcType.options).find(o => /^reels$/i.test(o.value));
+        if (reelsOpt) {
+          mcType.value = reelsOpt.value;
+          Array.prototype.slice.call(mcType.options).forEach(function (opt) {
+            opt.disabled = (opt.value !== reelsOpt.value);
+          });
+          mcType.style.pointerEvents = 'none';
+          mcType.style.background = 'var(--bg-subtle)';
+          mcType.title = 'Terkunci ke Reels karena Campaign Reels dipilih';
+          if (lockNote) lockNote.textContent = '🔒 Terkunci Reels (Campaign Reels)';
+        }
+      } else if (/pmb|kampus|campus/i.test(campNm)) {
+        Array.prototype.slice.call(mcType.options).forEach(function (opt) {
+          if (/^reels$/i.test(opt.value)) opt.disabled = true;
+        });
+        if (/^reels$/i.test(mcType.value)) mcType.value = '';
+        if (lockNote) lockNote.textContent = '🚫 Reels dinonaktifkan (gunakan Campaign Reels)';
+      }
+    }
+    if (isNew && campId) Views.advanceContentField('mcAcc');
+  };
+
   window.Views.onContentStatusChange = function (val, isNew) {
     const revWrap = document.getElementById('mcRevNoteWrap');
     const revInp = document.getElementById('mcRevNote');
@@ -5248,7 +5288,7 @@
           </div>
           <div class="form-group">
             <label class="form-label">Campaign *</label>
-            <select class="select" id="mcCamp" required ${isNew ? `onchange="if(this.value)Views.advanceContentField('mcAcc')"` : ''}>
+            <select class="select" id="mcCamp" required onchange="Views.onContentCampaignChange(this.value, ${isNew ? 'true' : 'false'})">
               <option value="" disabled ${!campVal ? 'selected' : ''}>-- Pilih Campaign --</option>
               <option value="__none__" ${campVal === '__none__' ? 'selected' : ''}>(Tanpa Campaign)</option>
               ${(d.campaigns || []).map(k => `<option value="${esc(k.id)}" ${campVal === k.id ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}
@@ -5269,7 +5309,7 @@
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label">Format *</label>
+            <label class="form-label">Format * <small id="mcTypeLockNote" style="color:#B45309;font-weight:700;"></small></label>
             <select class="select" id="mcType" required ${isNew ? `onchange="if(this.value)Views.advanceContentField('mcPillar')"` : ''}>
               <option value="" disabled ${!c.type ? 'selected' : ''}>-- Pilih Format --</option>
               ${s.formats.map(f => `<option value="${esc(f)}" ${c.type === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}
@@ -5448,6 +5488,7 @@
       };
       document.addEventListener('paste', window._mcPasteHandler);
     }
+    Views.onContentCampaignChange(campVal, false);
   };
 
   window.Views.calcModalEr = function () {
@@ -5476,6 +5517,16 @@
     const statusVal = document.getElementById('mcStatus').value;
     if (!rawCamp || !accVal || !platVal || !typeVal || !pillarVal || !statusVal || !deadline) {
       return App.toast('Harap lengkapi seluruh kolom wajib (Judul, Campaign, Akun, Platform, Format, Content Pillar, Status, dan Deadline).', 'warn');
+    }
+    if ((Store.role === 'Koordinator Media' || Store.role === 'Staf Media') && rawCamp !== '__none__') {
+      const campObj = (md().campaigns || []).find(x => x.id === rawCamp);
+      const campNm = String((campObj && campObj.name) || '').trim();
+      if (/reels/i.test(campNm) && !/^reels$/i.test(typeVal)) {
+        return App.toast('Campaign Reels wajib menggunakan format Reels.', 'warn');
+      }
+      if (/pmb|kampus|campus/i.test(campNm) && /^reels$/i.test(typeVal)) {
+        return App.toast('Campaign PMB / Kampus tidak boleh memilih format Reels (gunakan Campaign Reels).', 'warn');
+      }
     }
     const revNoteEl = document.getElementById('mcRevNote');
     const revNoteText = (statusVal === 'revision' && revNoteEl) ? revNoteEl.value.trim() : '';
