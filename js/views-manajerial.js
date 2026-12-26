@@ -1374,7 +1374,7 @@ window.Views = window.Views || {};
       </div>
       <div style="font-size:10.5px;color:#334155;margin-bottom:6px;line-height:1.5;">
         • <strong>SLA Standar Layanan:</strong> Respon Tiket <strong>Maks. 1×24 Jam</strong> • Grafis Acara <strong>Maks. H-2</strong> • Setor Foto <strong>H+1 Pagi</strong> • Eskalasi Kendala <strong>H+1 Pkl 13.00</strong> • Publikasi Sosmed <strong>Maks. H+2 Pkl 21.00</strong> • Update Metrik <strong>H+7</strong> • Perbaikan Urgent <strong>H+0</strong> (Normal 2–3 hari kerja).<br/>
-        • <strong>KPI Pribadi Staf Media (Adil Lintas Keahlian):</strong> 45% Ketuntasan Tugas &amp; Kolaborasi + 20% Ketepatan Deadline (On-Time) + 35% Target <strong>3 Karya/Bulan</strong> (Desain, Project Video, Berita Humas, Bank Ide, atau Verifikasi/Tugas Admin dihitung setara). • <strong>Pendampingan Tim Media</strong> rutin minimal <strong>2× per bulan</strong>.
+        • <strong>KPI Pribadi Staf Media (Adil Lintas Keahlian):</strong> Bobot <strong>50% Karya (18/6 bln • 36/thn)</strong> + <strong>20% Tugas Tuntas</strong> + <strong>15% On-Time</strong> + <strong>15% Target Tim (8/8/4)</strong>. Evaluasi Reward Tahunan: skor <strong>≥ 85% = 100% Support Liburan</strong>, skor <strong>&lt; 85% = 35% Support</strong>. • <strong>Pendampingan Tim Media</strong> rutin minimal <strong>2× per bulan</strong>.
       </div>
 
       <!-- HALAMAN 4: PJ ADMIN SOSMED (KOSONG UNTUK DIISI MANUAL) & PENGESAHAN -->

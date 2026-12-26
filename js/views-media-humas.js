@@ -1193,6 +1193,7 @@
                     <strong style="display:block;font-size:15px;">${predikat}</strong>
                     <small style="color:var(--text-muted);display:block;margin-top:2px;">Karya: <strong>${myKaryaTotal}/${tgtKarya}</strong> • Tim: <strong>${teamKpiPct}%</strong></small>
                     <small style="color:var(--text-muted);display:block;margin-top:2px;font-size:10.5px;">Bobot: 50% Karya • 20% Tugas • 15% On-Time • 15% Tim (Target ≥ 85%)</small>
+                    <small style="color:var(--text-muted);display:block;margin-top:1px;font-size:10px;">Reward Tahunan: ≥ 85% = 100% Liburan • &lt; 85% = 35% Support</small>
                   </div>
                   ${(myRev > 0 || myDraft > 0) ? `
                     <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:2px;">
@@ -4182,7 +4183,7 @@
       <table class="meta">
         <tr><td class="lbl">Nama Staf</td><td><strong>${esc(u.nama || '-')}</strong></td><td class="lbl">Periode Penilaian</td><td><strong>${esc(periodLabel)}</strong></td></tr>
         <tr><td class="lbl">Jabatan / Peran</td><td>Staf Media (${esc(u.unit || 'Media Center')})</td><td class="lbl">Nomor &amp; Tgl Cetak</td><td>${esc(docNomor)} • ${esc(tglCetak)}</td></tr>
-        <tr><td class="lbl">Predikat Kinerja</td><td colspan="3"><strong>${myScore}% — ${esc(predikat)}</strong> (Bobot: 50% Karya + 20% Tugas + 15% On-Time + 15% Tim • Standar: ≥ 85%)</td></tr>
+        <tr><td class="lbl">Predikat Kinerja</td><td colspan="3"><strong>${myScore}% — ${esc(predikat)}</strong> (Bobot: 50% Karya + 20% Tugas + 15% On-Time + 15% Tim • Reward Tahunan: ≥ 85% = 100% Liburan, &lt; 85% = 35% Support)</td></tr>
       </table>
       <div class="kpis">
         <div class="kbox"><b>${myScore}%</b><span>Skor Kinerja Pribadi</span></div>
