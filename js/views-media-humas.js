@@ -328,6 +328,20 @@
     return list;
   }
 
+  function isIdeaPublishedInPeriod(idea, allContents, matchPeriod) {
+    if (!idea || idea.status !== 'Converted') return false;
+    const cid = String(idea.contentId || '').trim();
+    const titleUp = String(idea.title || '').trim().toUpperCase();
+    const linked = (allContents || []).find(function (c) {
+      if (cid && String(c.id || '') === cid) return true;
+      if (!cid && titleUp && String(c.title || '').trim().toUpperCase() === titleUp) return true;
+      return false;
+    });
+    if (!linked || linked.status !== 'published') return false;
+    const dt = linked.date || linked.deadline || linked.updated_at || idea.created_at || idea.date || '';
+    return dt ? matchPeriod(dt) : true;
+  }
+
   function isUserInContentTeam(c, nama) {
     const rawMe = String(nama || '').trim();
     const normMe = normalizeMediaName(rawMe);
@@ -1249,13 +1263,11 @@
             const myDesignCont = myCont.filter(c => !isVideoCont(c));
             const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && (String(b.penulis || '').toLowerCase().includes(myNameLow) || isSameMediaPerson(b.penulis, resolvedMeNama)));
             const myIdeas = (d.ideas || []).filter(id => {
-              if (id.status !== 'Selected' && id.status !== 'Converted') return false;
+              if (!isIdeaPublishedInPeriod(id, contents, matchPeriod)) return false;
               const au = getIdeaAuthor(id);
               const by = String(au.nama || id.pic || '').trim();
               const byEm = String(au.email || '').trim().toLowerCase();
-              const dt = id.created_at || id.date || '';
-              const inPeriod = dt ? matchPeriod(dt) : true;
-              return inPeriod && ((myEmailLow && byEm === myEmailLow) || (by && (by.toLowerCase() === myNameLow || isSameMediaPerson(by, resolvedMeNama))));
+              return (myEmailLow && byEm === myEmailLow) || (by && (by.toLowerCase() === myNameLow || isSameMediaPerson(by, resolvedMeNama)));
             });
             const myUploadVerifs = pCont.filter(c => {
               if (isUserInContentTeam(c, resolvedMeNama)) return false;
@@ -4453,13 +4465,11 @@
 
     const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && (String(b.penulis || '').toLowerCase().includes(myNameLow) || isSameMediaPerson(b.penulis, resolvedMeNama)));
     const myIdeas = (d.ideas || []).filter(id => {
-      if (id.status !== 'Selected' && id.status !== 'Converted') return false;
+      if (!isIdeaPublishedInPeriod(id, contents, matchPeriod)) return false;
       const au = getIdeaAuthor(id);
       const by = String(au.nama || id.pic || '').trim();
       const byEm = String(au.email || '').trim().toLowerCase();
-      const dt = id.created_at || id.date || '';
-      const inPeriod = dt ? matchPeriod(dt) : true;
-      return inPeriod && ((myEmailLow && byEm === myEmailLow) || (by && (by.toLowerCase() === myNameLow || isSameMediaPerson(by, resolvedMeNama))));
+      return (myEmailLow && byEm === myEmailLow) || (by && (by.toLowerCase() === myNameLow || isSameMediaPerson(by, resolvedMeNama)));
     });
     const myUploadVerifs = pCont.filter(c => {
       if (isUserInContentTeam(c, resolvedMeNama)) return false;
@@ -4737,13 +4747,11 @@
       const myCont = pCont.filter(c => isUserInContentTeam(c, resolvedMeNama));
       const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && (String(b.penulis || '').toLowerCase().includes(myNameLow) || isSameMediaPerson(b.penulis, resolvedMeNama)));
       const myIdeas = (d.ideas || []).filter(id => {
-        if (id.status !== 'Selected' && id.status !== 'Converted') return false;
+        if (!isIdeaPublishedInPeriod(id, contents, matchPeriod)) return false;
         const au = getIdeaAuthor(id);
         const by = String(au.nama || id.pic || '').trim();
         const byEm = String(au.email || '').trim().toLowerCase();
-        const dt = id.created_at || id.date || '';
-        const inPeriod = dt ? matchPeriod(dt) : true;
-        return inPeriod && ((myEmailLow && byEm === myEmailLow) || (by && (by.toLowerCase() === myNameLow || isSameMediaPerson(by, resolvedMeNama))));
+        return (myEmailLow && byEm === myEmailLow) || (by && (by.toLowerCase() === myNameLow || isSameMediaPerson(by, resolvedMeNama)));
       });
       const myUploadVerifs = pCont.filter(c => {
         if (isUserInContentTeam(c, resolvedMeNama)) return false;
