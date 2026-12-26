@@ -1230,7 +1230,7 @@
     // Gesture geser horizontal 1:1 dengan pratinjau halaman/kalender sebelah & auto-trigger di 95%
     (function initHorizontalSwipeNav() {
       let sx = 0, sy = 0, sTarget = null, isMouseDown = false, isTouchSwiping = false, isAnimating = false, isScrollLocked = false;
-      let gestureStartAt = 0, swipeCooldownUntil = 0;
+      let gestureStartAt = 0, swipeCooldownUntil = 0, dragRaf = 0, pendingDragBox = null, pendingDragDx = 0;
       let wheelBox = null, wheelDx = 0, wheelSettleTimer = null;
       const setVerticalScrollLock = function (locked) {
         if (locked === isScrollLocked) return;
@@ -1367,7 +1367,7 @@
         }, 290);
       };
 
-      // Menggeser kartu secara 1:1 halus (GPU translate3d). Auto-pindah hanya jika > 97% lebar kartu.
+      // Menggeser kartu secara 1:1 halus (GPU translate3d via rAF). Auto-pindah hanya jika > 97% lebar kartu.
       const applyDragVisual = function (box, dx) {
         if (!box || isAnimating) return false;
         setVerticalScrollLock(true);
@@ -1379,9 +1379,18 @@
         let effectiveDx = dx;
         if (dx < 0 && !canNext) effectiveDx = dx * 0.22;
         if (dx > 0 && !canPrev) effectiveDx = dx * 0.22;
-        box.style.transition = 'none';
-        box.style.transform = 'translate3d(' + effectiveDx.toFixed(1) + 'px, 0, 0)';
+        pendingDragBox = box;
+        pendingDragDx = effectiveDx;
+        if (!dragRaf) {
+          dragRaf = requestAnimationFrame(function () {
+            dragRaf = 0;
+            if (!pendingDragBox || isAnimating) return;
+            pendingDragBox.style.transition = 'none';
+            pendingDragBox.style.transform = 'translate3d(' + pendingDragDx.toFixed(1) + 'px, 0, 0)';
+          });
+        }
         if ((dx < 0 && canNext && Math.abs(dx) > w * 0.97) || (dx > 0 && canPrev && Math.abs(dx) > w * 0.97)) {
+          if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
           const attr = dx < 0 ? 'data-swipe-next' : 'data-swipe-prev';
           runSwipe(box, attr);
           return true;
@@ -1390,13 +1399,14 @@
       };
 
       const finishGesture = function (box, dx, dy, elapsedMs) {
+        if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
         if (!box || isAnimating) { setVerticalScrollLock(false); return; }
         const w = box.offsetWidth || 400;
         const dt = Math.max(16, (typeof elapsedMs === 'number' && !isNaN(elapsedMs)) ? elapsedMs : 300);
         const velocity = Math.abs(dx) / dt;
-        const isQuickFlick = velocity >= 0.75 && Math.abs(dx) >= 75 && dt <= 260;
+        const isQuickFlick = velocity >= 0.45 && Math.abs(dx) >= 55 && dt <= 360;
         const isHalfOrMore = Math.abs(dx) >= Math.round(w * 0.50);
-        if ((isHalfOrMore || isQuickFlick) && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        if ((isHalfOrMore || isQuickFlick) && Math.abs(dx) > Math.abs(dy) * 1.1) {
           const ok = runSwipe(box, dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
           if (!ok) resetDragVisual(box);
         } else {
@@ -1467,7 +1477,7 @@
             wheelBox = null;
             wheelDx = 0;
             finishGesture(b, finalDx, 0, elapsed);
-          }, 240);
+          }, 280);
         }
       }, { passive: false });
 

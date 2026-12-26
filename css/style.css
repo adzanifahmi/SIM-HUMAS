@@ -2414,6 +2414,8 @@ html, body {
   box-shadow: var(--shadow-sm, 0 2px 8px rgba(15, 23, 42, 0.06));
   padding: 20px;
   overflow: hidden;
+  contain: layout style paint;
+  will-change: transform;
   display: flex;
   flex-direction: column;
   justify-content: center;
