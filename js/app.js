@@ -1227,282 +1227,77 @@
     }, { passive: true });
     window.addEventListener('beforeunload', function () { saveRouteScroll(_activeRoute); });
 
-    // Gesture geser horizontal 1:1 dengan pratinjau halaman/kalender sebelah & auto-trigger di 95%
+    // Gesture geser horizontal ringan & smooth (Touchscreen, Touchpad/Trackpad, & Mouse Drag) dengan animasi slide + fade
     (function initHorizontalSwipeNav() {
-      let sx = 0, sy = 0, sTarget = null, isMouseDown = false, isTouchSwiping = false, isAnimating = false, isScrollLocked = false;
-      let gestureStartAt = 0, swipeCooldownUntil = 0, dragRaf = 0, pendingDragBox = null, pendingDragDx = 0;
-      let wheelBox = null, wheelDx = 0, wheelSettleTimer = null;
-      const setVerticalScrollLock = function (locked) {
-        if (locked === isScrollLocked) return;
-        isScrollLocked = locked;
-        try {
-          if (locked) {
-            document.documentElement.style.overflowY = 'hidden';
-            if (window.__lenis && typeof window.__lenis.stop === 'function') window.__lenis.stop();
-          } else {
-            document.documentElement.style.overflowY = '';
-            if (window.__lenis && typeof window.__lenis.start === 'function') window.__lenis.start();
-          }
-        } catch (_) {}
-      };
-      const MONTHS_ID = ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli', 'agustus', 'september', 'oktober', 'november', 'desember'];
-      const MONTHS_CAP = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-
-      const inferSiblingLabel = function (box, isNext) {
-        const txt = String((box && box.textContent) || '').slice(0, 260);
-        const mMonth = txt.match(/\b(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+(\d{4})\b/i);
-        if (mMonth) {
-          let mi = MONTHS_ID.indexOf(mMonth[1].toLowerCase());
-          let yr = Number(mMonth[2]);
-          if (mi >= 0 && yr) {
-            mi += isNext ? 1 : -1;
-            if (mi < 0) { mi = 11; yr--; }
-            if (mi > 11) { mi = 0; yr++; }
-            return MONTHS_CAP[mi] + ' ' + yr;
-          }
-        }
-        const mSlide = txt.match(/\b(Slide|Halaman)\s+(\d+)\s+dari\s+(\d+)\b/i);
-        if (mSlide) {
-          const cur = Number(mSlide[2]), tot = Number(mSlide[3]);
-          const nxt = isNext ? Math.min(tot, cur + 1) : Math.max(1, cur - 1);
-          return mSlide[1] + ' ' + nxt + ' dari ' + tot;
-        }
-        return isNext ? 'Halaman Berikutnya' : 'Halaman Sebelumnya';
-      };
-
-      const evalPeekHtml = function (box, peekAttr) {
-        const expr = box.getAttribute(peekAttr);
-        if (!expr) return '';
-        try {
-          const m = expr.match(/^Views\.([A-Za-z0-9_]+)\(([^)]*)\)$/);
-          if (m && window.Views && typeof window.Views[m[1]] === 'function') {
-            const arg = m[2].trim();
-            return String(window.Views[m[1]](arg === '' ? undefined : Number(arg)) || '');
-          }
-        } catch (_) {}
-        return '';
-      };
-
-      const ensureSwipePeekSide = function (box, isNextSide) {
-        if (!box) return;
-        if (box.parentElement && box.parentElement.style.overflowX !== 'clip') {
-          box.parentElement.style.overflowX = 'clip';
-        }
-        const cls = isNextSide ? 'sim-swipe-peek-next' : 'sim-swipe-peek-prev';
-        const attr = isNextSide ? 'data-swipe-next' : 'data-swipe-prev';
-        const peekAttr = isNextSide ? 'data-swipe-next-peek' : 'data-swipe-prev-peek';
-        if (!box.getAttribute(attr) || box.querySelector('.' + cls)) return;
-        const el = document.createElement('div');
-        const realHtml = evalPeekHtml(box, peekAttr);
-        el.className = 'sim-swipe-peek ' + cls + (realHtml ? ' sim-swipe-peek-real' : '');
-        el.innerHTML = realHtml || ('<div class="sim-swipe-peek-badge">' + (isNextSide ? inferSiblingLabel(box, true) + ' ›' : '‹ ' + inferSiblingLabel(box, false)) + '</div><div class="sim-swipe-peek-grid"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>');
-        box.appendChild(el);
-      };
-
-      const clearSwipePeeks = function (box) {
-        if (!box) return;
-        box.querySelectorAll('.sim-swipe-peek').forEach(function (el) { el.remove(); });
-        if (box.parentElement) box.parentElement.style.overflowX = '';
-      };
-
+      let sx = 0, sy = 0, sTarget = null, isMouseDown = false, swipeCooldownUntil = 0;
       const runSwipe = function (box, attr) {
-        if (!box || isAnimating) return false;
+        if (!box) return false;
         const expr = box.getAttribute(attr);
         if (!expr) return false;
         try {
           const m = expr.match(/^Views\.([A-Za-z0-9_]+)\(([^)]*)\)$/);
           if (m && window.Views && typeof window.Views[m[1]] === 'function') {
-            isAnimating = true;
-            swipeCooldownUntil = Date.now() + 750;
-            const isNext = attr === 'data-swipe-next';
-            const dirCls = isNext ? 'sim-swipe-enter-next' : 'sim-swipe-enter-prev';
-            const hadRealPeek = !!box.querySelector('.sim-swipe-peek-real');
+            swipeCooldownUntil = Date.now() + 550;
+            const dirCls = attr === 'data-swipe-next' ? 'sim-swipe-enter-next' : 'sim-swipe-enter-prev';
             const arg = m[2].trim();
-            box.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
-            box.style.transform = 'translateX(' + (isNext ? '-100%' : '100%') + ')';
-            setTimeout(function () {
-              clearSwipePeeks(box);
-              box.style.transition = '';
-              box.style.transform = '';
-              setVerticalScrollLock(false);
-              window.Views[m[1]](arg === '' ? undefined : Number(arg));
-              if (!hadRealPeek) {
-                requestAnimationFrame(function () {
-                  const newBoxes = document.querySelectorAll('[data-swipe-prev],[data-swipe-next]');
-                  newBoxes.forEach(function (el) {
-                    if (el.id === box.id || el.className === box.className) {
-                      el.classList.remove('sim-swipe-enter-next', 'sim-swipe-enter-prev');
-                      void el.offsetWidth;
-                      el.classList.add(dirCls);
-                    }
-                  });
-                });
-              }
-              isAnimating = false;
-            }, 220);
+            window.Views[m[1]](arg === '' ? undefined : Number(arg));
+            requestAnimationFrame(function () {
+              const newBoxes = document.querySelectorAll('[data-swipe-prev],[data-swipe-next]');
+              newBoxes.forEach(function (el) {
+                if (el.id === box.id || el.className === box.className) {
+                  el.classList.remove('sim-swipe-enter-next', 'sim-swipe-enter-prev');
+                  void el.offsetWidth;
+                  el.classList.add(dirCls);
+                }
+              });
+            });
             return true;
           }
-        } catch (_) {
-          isAnimating = false;
-        }
+        } catch (_) {}
         return false;
       };
-
       const isScrollableTable = function (el) {
         const tw = el && el.closest ? el.closest('.table-wrap') : null;
         return !!(tw && tw.scrollWidth > tw.clientWidth + 4);
       };
-
-      const resetDragVisual = function (box) {
-        setVerticalScrollLock(false);
-        if (!box) return;
-        box.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)';
-        box.style.transform = 'translateX(0px)';
-        setTimeout(function () {
-          if (box) {
-            box.style.transition = '';
-            box.style.transform = '';
-            clearSwipePeeks(box);
-          }
-        }, 290);
-      };
-
-      // Menggeser kartu secara 1:1 halus (GPU translate3d via rAF). Auto-pindah hanya jika > 97% lebar kartu.
-      const applyDragVisual = function (box, dx) {
-        if (!box || isAnimating) return false;
-        setVerticalScrollLock(true);
-        if (dx < -4) ensureSwipePeekSide(box, true);
-        else if (dx > 4) ensureSwipePeekSide(box, false);
-        const w = box.offsetWidth || 400;
-        const canNext = !!box.getAttribute('data-swipe-next');
-        const canPrev = !!box.getAttribute('data-swipe-prev');
-        let effectiveDx = dx;
-        if (dx < 0 && !canNext) effectiveDx = dx * 0.22;
-        if (dx > 0 && !canPrev) effectiveDx = dx * 0.22;
-        pendingDragBox = box;
-        pendingDragDx = effectiveDx;
-        if (!dragRaf) {
-          dragRaf = requestAnimationFrame(function () {
-            dragRaf = 0;
-            if (!pendingDragBox || isAnimating) return;
-            pendingDragBox.style.transition = 'none';
-            pendingDragBox.style.transform = 'translate3d(' + pendingDragDx.toFixed(1) + 'px, 0, 0)';
-          });
-        }
-        if ((dx < 0 && canNext && Math.abs(dx) > w * 0.97) || (dx > 0 && canPrev && Math.abs(dx) > w * 0.97)) {
-          if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
-          const attr = dx < 0 ? 'data-swipe-next' : 'data-swipe-prev';
-          runSwipe(box, attr);
-          return true;
-        }
-        return false;
-      };
-
-      const finishGesture = function (box, dx, dy, elapsedMs) {
-        if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
-        if (!box || isAnimating) { setVerticalScrollLock(false); return; }
-        const w = box.offsetWidth || 400;
-        const dt = Math.max(16, (typeof elapsedMs === 'number' && !isNaN(elapsedMs)) ? elapsedMs : 300);
-        const velocity = Math.abs(dx) / dt;
-        const isQuickFlick = velocity >= 0.45 && Math.abs(dx) >= 55 && dt <= 360;
-        const isHalfOrMore = Math.abs(dx) >= Math.round(w * 0.50);
-        if ((isHalfOrMore || isQuickFlick) && Math.abs(dx) > Math.abs(dy) * 1.1) {
-          const ok = runSwipe(box, dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
-          if (!ok) resetDragVisual(box);
-        } else {
-          resetDragVisual(box);
-        }
-      };
-
       document.addEventListener('touchstart', function (e) {
-        if (isAnimating || !e.touches || e.touches.length !== 1) return;
+        if (!e.touches || e.touches.length !== 1) return;
         const t = e.touches[0];
         const box = e.target && e.target.closest ? e.target.closest('[data-swipe-prev],[data-swipe-next]') : null;
         if (!box || isScrollableTable(e.target)) { sTarget = null; return; }
-        sx = t.clientX; sy = t.clientY; sTarget = box; isTouchSwiping = false; gestureStartAt = Date.now();
+        sx = t.clientX; sy = t.clientY; sTarget = box;
       }, { passive: true });
-
-      document.addEventListener('touchmove', function (e) {
-        if (isAnimating || !sTarget || !e.touches || e.touches.length !== 1) return;
-        const t = e.touches[0];
-        const dx = t.clientX - sx;
-        const dy = t.clientY - sy;
-        if (!isTouchSwiping && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-          isTouchSwiping = true;
-        }
-        if (isTouchSwiping) {
-          if (e.cancelable) e.preventDefault();
-          if (applyDragVisual(sTarget, dx)) {
-            sTarget = null;
-            isTouchSwiping = false;
-          }
-        }
-      }, { passive: false });
-
       document.addEventListener('touchend', function (e) {
-        if (!sTarget || !e.changedTouches || !e.changedTouches.length) { sTarget = null; isTouchSwiping = false; return; }
+        if (!sTarget || !e.changedTouches || !e.changedTouches.length) { sTarget = null; return; }
         const t = e.changedTouches[0];
         const dx = t.clientX - sx;
         const dy = t.clientY - sy;
         const box = sTarget;
         sTarget = null;
-        isTouchSwiping = false;
-        finishGesture(box, dx, dy, Date.now() - gestureStartAt);
+        if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          runSwipe(box, dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
+        }
       }, { passive: true });
-
       document.addEventListener('wheel', function (e) {
         const box = e.target && e.target.closest ? e.target.closest('[data-swipe-prev],[data-swipe-next]') : null;
         if (!box || isScrollableTable(e.target)) return;
-        const alreadySwipingHoriz = !!(wheelBox && Math.abs(wheelDx) > 8);
-        if (alreadySwipingHoriz || (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.15 && Math.abs(e.deltaX) >= 1)) {
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.2 && Math.abs(e.deltaX) >= 8) {
           if (e.cancelable) e.preventDefault();
-          if (isAnimating || Date.now() < swipeCooldownUntil) return;
-          if (!wheelBox) gestureStartAt = Date.now();
-          if (wheelBox && wheelBox !== box) {
-            resetDragVisual(wheelBox);
-            wheelDx = 0;
+          if (Date.now() < swipeCooldownUntil) return;
+          if (Math.abs(e.deltaX) >= 32) {
+            runSwipe(box, e.deltaX > 0 ? 'data-swipe-next' : 'data-swipe-prev');
           }
-          wheelBox = box;
-          wheelDx -= e.deltaX;
-          clearTimeout(wheelSettleTimer);
-          if (applyDragVisual(wheelBox, wheelDx)) {
-            wheelBox = null;
-            wheelDx = 0;
-            return;
-          }
-          wheelSettleTimer = setTimeout(function () {
-            const b = wheelBox;
-            const finalDx = wheelDx;
-            const elapsed = Date.now() - gestureStartAt;
-            wheelBox = null;
-            wheelDx = 0;
-            finishGesture(b, finalDx, 0, elapsed);
-          }, 280);
         }
       }, { passive: false });
-
       document.addEventListener('mousedown', function (e) {
-        if (isAnimating || e.button !== 0) return;
+        if (e.button !== 0) return;
         const el = e.target;
         if (!el || !el.closest) return;
         if (el.closest('button, a, input, select, textarea, [draggable="true"], .pv-chip')) return;
         const box = el.closest('[data-swipe-prev],[data-swipe-next]');
         if (!box || isScrollableTable(el)) return;
-        isMouseDown = true; sx = e.clientX; sy = e.clientY; sTarget = box; gestureStartAt = Date.now();
+        isMouseDown = true; sx = e.clientX; sy = e.clientY; sTarget = box;
       });
-
-      document.addEventListener('mousemove', function (e) {
-        if (isAnimating || !isMouseDown || !sTarget) return;
-        const dx = e.clientX - sx;
-        const dy = e.clientY - sy;
-        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-          if (applyDragVisual(sTarget, dx)) {
-            isMouseDown = false;
-            sTarget = null;
-          }
-        }
-      });
-
       document.addEventListener('mouseup', function (e) {
         if (!isMouseDown || !sTarget) { isMouseDown = false; sTarget = null; return; }
         isMouseDown = false;
@@ -1510,7 +1305,9 @@
         const dy = e.clientY - sy;
         const box = sTarget;
         sTarget = null;
-        finishGesture(box, dx, dy, Date.now() - gestureStartAt);
+        if (Math.abs(dx) >= 65 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          runSwipe(box, dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
+        }
       });
     })();
     mountAndShow(init.route, init.params);
