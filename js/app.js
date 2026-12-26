@@ -1283,25 +1283,20 @@
         return '';
       };
 
-      const ensureSwipePeeks = function (box) {
+      const ensureSwipePeekSide = function (box, isNextSide) {
         if (!box) return;
-        if (box.parentElement) box.parentElement.style.overflowX = 'clip';
-        const hasPrev = !!box.getAttribute('data-swipe-prev');
-        const hasNext = !!box.getAttribute('data-swipe-next');
-        if (hasPrev && !box.querySelector('.sim-swipe-peek-prev')) {
-          const p = document.createElement('div');
-          const realPrev = evalPeekHtml(box, 'data-swipe-prev-peek');
-          p.className = 'sim-swipe-peek sim-swipe-peek-prev' + (realPrev ? ' sim-swipe-peek-real' : '');
-          p.innerHTML = realPrev || ('<div class="sim-swipe-peek-badge">‹ ' + inferSiblingLabel(box, false) + '</div><div class="sim-swipe-peek-grid"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>');
-          box.appendChild(p);
+        if (box.parentElement && box.parentElement.style.overflowX !== 'clip') {
+          box.parentElement.style.overflowX = 'clip';
         }
-        if (hasNext && !box.querySelector('.sim-swipe-peek-next')) {
-          const n = document.createElement('div');
-          const realNext = evalPeekHtml(box, 'data-swipe-next-peek');
-          n.className = 'sim-swipe-peek sim-swipe-peek-next' + (realNext ? ' sim-swipe-peek-real' : '');
-          n.innerHTML = realNext || ('<div class="sim-swipe-peek-badge">' + inferSiblingLabel(box, true) + ' ›</div><div class="sim-swipe-peek-grid"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>');
-          box.appendChild(n);
-        }
+        const cls = isNextSide ? 'sim-swipe-peek-next' : 'sim-swipe-peek-prev';
+        const attr = isNextSide ? 'data-swipe-next' : 'data-swipe-prev';
+        const peekAttr = isNextSide ? 'data-swipe-next-peek' : 'data-swipe-prev-peek';
+        if (!box.getAttribute(attr) || box.querySelector('.' + cls)) return;
+        const el = document.createElement('div');
+        const realHtml = evalPeekHtml(box, peekAttr);
+        el.className = 'sim-swipe-peek ' + cls + (realHtml ? ' sim-swipe-peek-real' : '');
+        el.innerHTML = realHtml || ('<div class="sim-swipe-peek-badge">' + (isNextSide ? inferSiblingLabel(box, true) + ' ›' : '‹ ' + inferSiblingLabel(box, false)) + '</div><div class="sim-swipe-peek-grid"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>');
+        box.appendChild(el);
       };
 
       const clearSwipePeeks = function (box) {
@@ -1372,11 +1367,12 @@
         }, 290);
       };
 
-      // Menggeser kartu secara 1:1. Jika >= 95% lebar kartu, otomatis pindah; jika belum, tetap bisa digeser kanan-kiri.
+      // Menggeser kartu secara 1:1 halus (GPU translate3d). Auto-pindah hanya jika > 97% lebar kartu.
       const applyDragVisual = function (box, dx) {
         if (!box || isAnimating) return false;
         setVerticalScrollLock(true);
-        ensureSwipePeeks(box);
+        if (dx < -4) ensureSwipePeekSide(box, true);
+        else if (dx > 4) ensureSwipePeekSide(box, false);
         const w = box.offsetWidth || 400;
         const canNext = !!box.getAttribute('data-swipe-next');
         const canPrev = !!box.getAttribute('data-swipe-prev');
@@ -1384,8 +1380,8 @@
         if (dx < 0 && !canNext) effectiveDx = dx * 0.22;
         if (dx > 0 && !canPrev) effectiveDx = dx * 0.22;
         box.style.transition = 'none';
-        box.style.transform = 'translateX(' + Math.round(effectiveDx) + 'px)';
-        if ((dx < 0 && canNext && Math.abs(dx) >= w * 0.95) || (dx > 0 && canPrev && Math.abs(dx) >= w * 0.95)) {
+        box.style.transform = 'translate3d(' + effectiveDx.toFixed(1) + 'px, 0, 0)';
+        if ((dx < 0 && canNext && Math.abs(dx) > w * 0.97) || (dx > 0 && canPrev && Math.abs(dx) > w * 0.97)) {
           const attr = dx < 0 ? 'data-swipe-next' : 'data-swipe-prev';
           runSwipe(box, attr);
           return true;
@@ -1471,7 +1467,7 @@
             wheelBox = null;
             wheelDx = 0;
             finishGesture(b, finalDx, 0, elapsed);
-          }, 160);
+          }, 240);
         }
       }, { passive: false });
 
