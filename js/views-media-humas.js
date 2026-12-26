@@ -2789,6 +2789,7 @@
               <div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-bottom:6px;font-size:12px;color:var(--text-muted);">${accountBadgeHtml(i.brand)} <span>• ${esc(i.platform)} • ${esc(i.format)} • ${esc(i.pillar)}</span></div>
               ${au.nama ? `<small style="color:var(--text-secondary);display:block;margin-bottom:6px;">💡 Pengusul: <strong>${esc(au.nama)}</strong></small>` : ''}
               ${srcHref ? `<a href="${esc(srcHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--navy);background:rgba(11,41,69,0.08);padding:4px 10px;border-radius:8px;text-decoration:none;margin-bottom:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🔗 Buka Link Referensi ↗</a>` : ''}
+              ${i.thumb_url ? `<div style="margin-bottom:8px;"><img src="${esc(i.thumb_url)}" alt="${esc(i.title)}" onclick="event.stopPropagation();Views.previewContentImage('${esc(i.thumb_url)}')" style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;border:1px solid var(--border-light);cursor:pointer;background:#fff;" title="Klik untuk perbesar gambar referensi"/></div>` : ''}
               <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">${esc(i.notes || i.adaptation || '-')}</p>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
@@ -4762,6 +4763,8 @@
 
   let _pendingContentImg = null;
   let _removedContentImg = false;
+  let _pendingIdeaImg = null;
+  let _removedIdeaImg = false;
 
   window.Views.previewContentImage = function (src) {
     if (!src) return;
@@ -5323,7 +5326,55 @@
     Views.openContentModal(cid);
   };
 
+  async function handleIdeaImageFile(f, fromPaste) {
+    if (!f) return;
+    if (!/^image\//i.test(f.type)) {
+      return App.toast('Harap pilih/tempel file gambar (JPG/PNG/WEBP).', 'warn');
+    }
+    const item = await compressImageFile(f);
+    if (fromPaste && (!item.name || item.name === 'image.png')) {
+      item.name = 'paste-ide-' + Date.now().toString(36) + '.png';
+    }
+    _pendingIdeaImg = item;
+    _removedIdeaImg = false;
+    const wrap = document.getElementById('miImgPreviewWrap');
+    if (wrap) {
+      wrap.innerHTML = `
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <img src="${esc(item.previewUrl)}" alt="Preview" onclick="Views.previewContentImage('${esc(item.previewUrl)}')" style="width:110px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--border-light);cursor:pointer;background:#fff;" title="Klik untuk perbesar"/>
+          <div style="min-width:0;flex:1;">
+            <strong style="display:block;font-size:12.5px;">${esc(item.name)}</strong>
+            <small style="color:var(--ok-text, #15803D);display:block;">${fromPaste ? '📋 Berhasil ditempel (Ctrl+V)! ' : ''}Siap diunggah saat klik Simpan Idea • Klik gambar untuk perbesar</small>
+            <button type="button" class="btn btn-danger-outline btn-xs" style="margin-top:6px;" onclick="Views.removeIdeaImage()">Hapus Gambar</button>
+          </div>
+        </div>
+      `;
+    }
+    if (fromPaste) App.toast('Gambar referensi berhasil ditempel dari clipboard!', 'ok');
+  }
+
+  window.Views.onIdeaImageSelect = async function (inp) {
+    const f = inp && inp.files && inp.files[0];
+    if (!f) return;
+    if (!/^image\//i.test(f.type)) {
+      inp.value = '';
+      return App.toast('Harap pilih file gambar (JPG/PNG/WEBP).', 'warn');
+    }
+    await handleIdeaImageFile(f, false);
+  };
+
+  window.Views.removeIdeaImage = function () {
+    _pendingIdeaImg = null;
+    _removedIdeaImg = true;
+    const inp = document.getElementById('miImgFile');
+    if (inp) inp.value = '';
+    const wrap = document.getElementById('miImgPreviewWrap');
+    if (wrap) wrap.innerHTML = '<small style="color:var(--text-muted);">Gambar referensi dihapus. Klik Simpan Idea untuk menyimpan.</small>';
+  };
+
   window.Views.openIdeaModal = function (id) {
+    _pendingIdeaImg = null;
+    _removedIdeaImg = false;
     const d = md();
     const s = mSet();
     const cur = id ? (d.ideas || []).find(x => x.id === id) : null;
@@ -5375,6 +5426,29 @@
             </div>
             <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Format</label><select class="select" id="miFmt">${s.formats.map(f => `<option value="${esc(f)}" ${it.format === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
             <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Source / Link Referensi</label><input class="input" id="miSource" value="${esc(it.source)}" placeholder="https://..."/></div>
+            <div class="form-group" id="miImgDropZone" style="grid-column:1/-1;background:var(--bg-subtle);padding:12px;border-radius:10px;border:1.5px dashed var(--border);">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                <label class="form-label" style="margin:0;">Gambar Referensi (Opsional) ${canEditCore ? '<small style="color:var(--navy);font-weight:600;">(Bisa Ctrl+V / Paste Gambar)</small>' : ''}</label>
+                ${canEditCore ? `
+                  <label class="btn btn-outline btn-xs" style="cursor:pointer;margin:0;">
+                    ${icon('upload')} ${it.thumb_url ? 'Ganti Gambar' : 'Upload Gambar'}
+                    <input type="file" id="miImgFile" accept="image/*" style="display:none;" onchange="Views.onIdeaImageSelect(this)"/>
+                  </label>
+                ` : ''}
+              </div>
+              <div id="miImgPreviewWrap">
+                ${it.thumb_url ? `
+                  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                    <img src="${esc(it.thumb_url)}" alt="Referensi Ide" onclick="Views.previewContentImage('${esc(it.thumb_url)}')" style="width:110px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--border-light);cursor:pointer;background:#fff;" title="Klik untuk perbesar"/>
+                    <div style="min-width:0;flex:1;">
+                      <strong style="display:block;font-size:12.5px;">Gambar Referensi Terlampir</strong>
+                      <small style="color:var(--text-muted);display:block;">Klik gambar untuk perbesar${canEditCore ? ' (atau tekan <strong>Ctrl+V</strong> untuk ganti gambar)' : ''}.</small>
+                      ${canEditCore ? `<button type="button" class="btn btn-danger-outline btn-xs" style="margin-top:6px;" onclick="Views.removeIdeaImage()">Hapus Gambar</button>` : ''}
+                    </div>
+                  </div>
+                ` : `<small style="color:var(--text-muted);">Opsional — klik <strong>Upload Gambar</strong> atau tekan <strong>Ctrl+V (Paste)</strong> langsung di jendela ini untuk menempel screenshot referensi.</small>`}
+              </div>
+            </div>
             <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Catatan</label><textarea class="textarea" id="miNotes" rows="2">${esc(it.notes)}</textarea></div>
             <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Adaptasi Ide</label><textarea class="textarea" id="miAdapt" rows="2">${esc(it.adaptation)}</textarea></div>
             <div class="form-group"><label class="form-label">Status</label><select class="select" id="miStatus">${['New', 'Selected', 'Converted', 'Archived'].map(st => `<option ${it.status === st ? 'selected' : ''}>${st}</option>`).join('')}</select></div>
@@ -5387,6 +5461,43 @@
       <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">${canEditCore ? 'Batal' : 'Tutup'}</button>
       ${canEditCore ? `<button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmPvIdea').requestSubmit()">Simpan Idea</button>` : ''}
     `);
+    if (canEditCore) {
+      if (window._miPasteHandler) {
+        document.removeEventListener('paste', window._miPasteHandler);
+      }
+      window._miPasteHandler = function (ev) {
+        const frm = document.getElementById('frmPvIdea');
+        if (!frm) {
+          document.removeEventListener('paste', window._miPasteHandler);
+          window._miPasteHandler = null;
+          return;
+        }
+        const cd = ev.clipboardData || window.clipboardData;
+        if (!cd) return;
+        let imgFile = null;
+        if (cd.items && cd.items.length) {
+          for (let i = 0; i < cd.items.length; i++) {
+            if (cd.items[i].type && cd.items[i].type.indexOf('image/') === 0) {
+              imgFile = cd.items[i].getAsFile();
+              break;
+            }
+          }
+        }
+        if (!imgFile && cd.files && cd.files.length) {
+          for (let i = 0; i < cd.files.length; i++) {
+            if (cd.files[i].type && cd.files[i].type.indexOf('image/') === 0) {
+              imgFile = cd.files[i];
+              break;
+            }
+          }
+        }
+        if (imgFile) {
+          ev.preventDefault();
+          handleIdeaImageFile(imgFile, true);
+        }
+      };
+      document.addEventListener('paste', window._miPasteHandler);
+    }
   };
 
   window.Views.savePvIdea = function (e, existId) {
@@ -5407,6 +5518,13 @@
       return App.toast('Pilih minimal 1 Platform / Sosmed.', 'warn');
     }
 
+    const pendingImg = _pendingIdeaImg;
+    const nextThumbUrl = pendingImg
+      ? pendingImg.previewUrl
+      : (_removedIdeaImg ? '' : String((prev && prev.thumb_url) || ''));
+    _pendingIdeaImg = null;
+    _removedIdeaImg = false;
+
     const item = {
       id: id,
       title: String(canEditCore ? document.getElementById('miTitle').value.trim() : prev.title).toUpperCase(),
@@ -5415,6 +5533,7 @@
       platform: canEditCore ? pickedPlats.join(', ') : prev.platform,
       format: canEditCore ? document.getElementById('miFmt').value : prev.format,
       source: canEditCore ? document.getElementById('miSource').value.trim() : (prev.source || ''),
+      thumb_url: nextThumbUrl,
       notes: canEditCore ? document.getElementById('miNotes').value.trim() : (prev.notes || ''),
       adaptation: document.getElementById('miAdapt').value.trim(),
       status: document.getElementById('miStatus').value,
@@ -5441,7 +5560,14 @@
     });
     App.closeModal();
     App.rerenderActive();
-    App.toast('Idea disimpan!', 'ok');
+    App.toast(pendingImg ? 'Idea & gambar referensi sedang disimpan ke Drive...' : 'Idea disimpan!', 'ok');
+    const apiPayload = Object.assign({}, item);
+    if (pendingImg && pendingImg.base64) {
+      apiPayload.thumb_url = '';
+      apiPayload.fileBase64 = pendingImg.base64;
+      apiPayload.fileName = 'ide-' + id + '-' + (pendingImg.name || 'referensi.jpg');
+      apiPayload.fileMime = pendingImg.mimeType || 'image/jpeg';
+    }
     const rollbackIdeaSave = function (errMsg) {
       Store.mutate(function (s) {
         const idx = (s.mediaData.ideas || []).findIndex(x => x.id === id);
@@ -5455,13 +5581,14 @@
       if (App.rerenderActive) App.rerenderActive();
       App.toast(errMsg || 'Gagal menyimpan ide ke server! Periksa koneksi lalu coba lagi.', 'err');
     };
-    API.call('media.saveIdea', item).then(function (res) {
+    API.call('media.saveIdea', apiPayload).then(function (res) {
       if (res && res.success) {
         if (res.data) {
           Store.mutate(function (s) {
             const idx = (s.mediaData.ideas || []).findIndex(x => x.id === id);
             if (idx >= 0) s.mediaData.ideas[idx] = Object.assign({}, s.mediaData.ideas[idx], res.data);
           });
+          if (res.data.thumb_url && App.rerenderActive) App.rerenderActive();
         }
         API.call('media.saveExtra', { key: 'settings_master', type: 'settings', value: nextSettings }, { silent: true }).catch(function () {});
       } else {
@@ -5528,6 +5655,7 @@
       type: idea.format,
       pillar: idea.pillar,
       source: idea.source || '',
+      thumb_url: idea.thumb_url || '',
       brief: [idea.notes, idea.adaptation].filter(Boolean).join('\n\n')
     });
   };
