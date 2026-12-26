@@ -4401,6 +4401,26 @@ window.Views = window.Views || {};
             <label class="form-label">Ubah Tanggal Kegiatan / Target</label>
             <input type="date" class="input" id="mdTiketTgl" value="${esc(String(t.target_selesai || '').slice(0, 10))}" />
           </div>
+          ${(() => {
+            const rawJam = String(t.slot_jam || '').trim() || ((String(t.lokasi || '').match(/\(\s*(\d{1,2}[:.]\d{2}\s*-\s*\d{1,2}[:.]\d{2})\s*\)/) || [])[1] || '');
+            const jParts = rawJam.split('-').map(x => x.trim().replace('.', ':'));
+            const normHHMM = v => {
+              const m = String(v || '').match(/^(\d{1,2}):(\d{2})$/);
+              return m ? (m[1].padStart(2, '0') + ':' + m[2]) : '';
+            };
+            const jm = normHHMM(jParts[0]);
+            const js = normHHMM(jParts[1]);
+            return `
+              <div class="form-group">
+                <label class="form-label">Revisi Jam Kegiatan</label>
+                <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;">
+                  <input type="time" class="input" id="mdTiketJamMulai" value="${esc(jm)}" />
+                  <span style="font-weight:700;color:var(--text-muted);">-</span>
+                  <input type="time" class="input" id="mdTiketJamSelesai" value="${esc(js)}" />
+                </div>
+              </div>
+            `;
+          })()}
           <div class="form-group">
             <label class="form-label">Tugaskan PIC</label>
             ${(() => {
@@ -4461,6 +4481,11 @@ window.Views = window.Views || {};
     const origin = document.getElementById('mdTiketOrigin')?.value.trim() || '';
     const pemohonBaru = document.getElementById('mdTiketPemohon')?.value.trim() || '';
     const tglBaru = document.getElementById('mdTiketTgl')?.value.trim() || '';
+    const jamMulaiBaru = document.getElementById('mdTiketJamMulai')?.value.trim() || '';
+    const jamSelesaiBaru = document.getElementById('mdTiketJamSelesai')?.value.trim() || '';
+    const slotJamBaru = (jamMulaiBaru && jamSelesaiBaru)
+      ? (jamMulaiBaru + ' - ' + jamSelesaiBaru)
+      : (jamMulaiBaru || jamSelesaiBaru || '');
     const catatan = document.getElementById('mdTiketNote').value.trim();
     let updatedUnit = '';
     let updatedLokasi = '';
@@ -4484,6 +4509,26 @@ window.Views = window.Views || {};
             });
           }
         }
+        if (slotJamBaru) {
+          t.slot_jam = slotJamBaru;
+          if (t.lokasi) {
+            if (/\(\s*\d{1,2}[:.]\d{2}\s*-\s*\d{1,2}[:.]\d{2}\s*\)/.test(String(t.lokasi))) {
+              t.lokasi = String(t.lokasi).replace(/\(\s*\d{1,2}[:.]\d{2}\s*-\s*\d{1,2}[:.]\d{2}\s*\)/, '(' + slotJamBaru + ')');
+            } else if (/\d{1,2}[:.]\d{2}\s*-\s*\d{1,2}[:.]\d{2}/.test(String(t.lokasi))) {
+              t.lokasi = String(t.lokasi).replace(/\d{1,2}[:.]\d{2}\s*-\s*\d{1,2}[:.]\d{2}/, slotJamBaru);
+            } else {
+              t.lokasi = String(t.lokasi).trim() + ' (' + slotJamBaru + ')';
+            }
+            updatedLokasi = t.lokasi;
+          }
+          if (t.no_agenda && Array.isArray(s.booking)) {
+            s.booking.forEach(function (b) {
+              if (String(b.no_agenda || '').trim() === String(t.no_agenda || '').trim()) {
+                b.slot_jam = slotJamBaru;
+              }
+            });
+          }
+        }
         if (origin) {
           t.kategori_pemohon = origin;
           const rawU = String(t.unit || '').replace(/^\[[^\]]+\]\s*/, '').trim();
@@ -4503,8 +4548,11 @@ window.Views = window.Views || {};
     if (pemohonBaru) payload.pemohon = pemohonBaru;
     if (tglBaru && /^\d{4}-\d{2}-\d{2}$/.test(tglBaru)) {
       payload.target_selesai = tglBaru;
-      if (updatedLokasi) payload.lokasi = updatedLokasi;
     }
+    if (slotJamBaru) {
+      payload.slot_jam = slotJamBaru;
+    }
+    if (updatedLokasi) payload.lokasi = updatedLokasi;
     API.call('tiket.updateStatus', payload).catch(function (err) {
       if (err && err.message) App.toast(err.message, 'err');
     });
