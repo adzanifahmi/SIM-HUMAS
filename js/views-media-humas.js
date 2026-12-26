@@ -73,6 +73,75 @@
   const LEGACY_PILLARS_RE = /^(inspiration|education|engagement|behind the scenes|storytelling)$/i;
   const DEFAULT_STAF_STATUSES = ['draft', 'in_progress', 'content_done'];
 
+  const NATIONAL_HOLIDAYS_FIXED = {
+    '01-01': 'Tahun Baru Masehi',
+    '01-10': 'Hari Gerakan Satu Juta Pohon',
+    '01-25': 'Hari Gizi Nasional',
+    '02-09': 'Hari Pers Nasional',
+    '02-14': 'Hari Peringatan PETA',
+    '02-21': 'Hari Peduli Sampah Nasional',
+    '03-08': 'Hari Perempuan Internasional',
+    '03-22': 'Hari Air Sedunia',
+    '03-24': 'Hari Peringatan Bandung Lautan Api',
+    '04-21': 'Hari Kartini',
+    '04-22': 'Hari Bumi',
+    '05-01': 'Hari Buruh Internasional',
+    '05-02': 'Hari Pendidikan Nasional',
+    '05-20': 'Hari Kebangkitan Nasional',
+    '06-01': 'Hari Lahir Pancasila',
+    '06-05': 'Hari Lingkungan Hidup Sedunia',
+    '07-23': 'Hari Anak Nasional',
+    '08-14': 'Hari Pramuka',
+    '08-17': 'Hari Kemerdekaan RI',
+    '09-09': 'Hari Olahraga Nasional',
+    '09-24': 'Hari Tani Nasional',
+    '10-01': 'Hari Kesaktian Pancasila',
+    '10-02': 'Hari Batik Nasional',
+    '10-05': 'Hari TNI',
+    '10-22': 'Hari Santri Nasional',
+    '10-28': 'Hari Sumpah Pemuda',
+    '11-10': 'Hari Pahlawan',
+    '11-25': 'Hari Guru Nasional',
+    '12-01': 'Hari AIDS Sedunia',
+    '12-10': 'Hari HAM Sedunia',
+    '12-19': 'Hari Bela Negara',
+    '12-22': 'Hari Ibu',
+    '12-25': 'Hari Raya Natal'
+  };
+  const NATIONAL_HOLIDAYS_DATED = {
+    '2026-01-16': 'Isra Mikraj Nabi Muhammad SAW',
+    '2026-02-17': 'Tahun Baru Imlek 2577',
+    '2026-03-19': 'Hari Suci Nyepi 1948',
+    '2026-03-20': 'Hari Raya Idulfitri 1447 H',
+    '2026-03-21': 'Hari Raya Idulfitri 1447 H (Hari Kedua)',
+    '2026-04-03': 'Wafat Yesus Kristus',
+    '2026-05-14': 'Kenaikan Yesus Kristus',
+    '2026-05-27': 'Hari Raya Iduladha 1447 H',
+    '2026-05-31': 'Hari Raya Waisak 2570',
+    '2026-06-16': 'Tahun Baru Islam 1448 H',
+    '2026-08-25': 'Maulid Nabi Muhammad SAW',
+    '2027-01-06': 'Isra Mikraj Nabi Muhammad SAW 1448 H',
+    '2027-02-06': 'Tahun Baru Imlek 2578',
+    '2027-03-09': 'Hari Suci Nyepi 1949',
+    '2027-03-10': 'Hari Raya Idulfitri 1448 H',
+    '2027-03-11': 'Hari Raya Idulfitri 1448 H (Hari Kedua)',
+    '2027-03-26': 'Wafat Yesus Kristus',
+    '2027-05-06': 'Kenaikan Yesus Kristus',
+    '2027-05-17': 'Hari Raya Iduladha 1448 H',
+    '2027-05-20': 'Hari Raya Waisak 2571',
+    '2027-06-06': 'Tahun Baru Islam 1449 H',
+    '2027-08-15': 'Maulid Nabi Muhammad SAW 1449 H',
+    '2027-12-26': 'Isra Mikraj Nabi Muhammad SAW 1449 H'
+  };
+  function getNationalHolidaysForDate(iso) {
+    if (!iso || iso.length < 10) return [];
+    const list = [];
+    if (NATIONAL_HOLIDAYS_DATED[iso]) list.push(NATIONAL_HOLIDAYS_DATED[iso]);
+    const mmdd = iso.slice(5, 10);
+    if (NATIONAL_HOLIDAYS_FIXED[mmdd]) list.push(NATIONAL_HOLIDAYS_FIXED[mmdd]);
+    return list;
+  }
+
   function mSet() {
     const d = md();
     const s = (d.extra && d.extra.settings) || {};
@@ -1742,29 +1811,50 @@
                   <span>${cell.dt.getDate()}</span>
                   <button type="button" class="pv-cal-add" title="Tambah konten pada ${cell.iso}" onclick="Views.openContentModal('', '${cell.iso}')">+</button>
                 </div>
-                ${cell.items.map(c => `
+                ${(() => {
+                  const isAdminDarurat = Store.role === 'Super Admin' || Store.role === 'Kepala Unit';
+                  const holidays = isAdminDarurat ? getNationalHolidaysForDate(cell.iso) : [];
+                  return holidays.map(h => {
+                    const alreadyHas = cell.items.some(ci => String(ci.title || '').toLowerCase().includes(h.toLowerCase().split(' ').slice(0, 2).join(' ')));
+                    return `<div onclick="event.stopPropagation();Views.openHolidayRecommendModal('${esc(cell.iso)}','${esc(h.replace(/'/g, "\\'"))}')" title="Klik untuk rekomendasikan hari besar ini ke kalender Koordinator" style="margin-bottom:4px;padding:4px 7px;border-radius:7px;border:1px dashed ${alreadyHas ? '#15803D' : '#D97706'};background:${alreadyHas ? 'rgba(21,128,61,0.08)' : 'rgba(245,158,11,0.12)'};color:${alreadyHas ? '#15803D' : '#B45309'};font-size:10.5px;font-weight:700;cursor:pointer;line-height:1.25;">${alreadyHas ? '✓' : '📅'} ${esc(h)}</div>`;
+                  }).join('');
+                })()}
+                ${cell.items.map(c => {
+                  const isRec = String(c.brief || '').indexOf('[REKOMENDASI ADMIN]') > -1;
+                  return `
                   <div class="pv-chip" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${esc(c.id)}')" onclick="Views.openContentModal('${esc(c.id)}')" style="border-left-color:${esc(campColor(c.campaignId))};">
+                    ${isRec ? `<span style="display:inline-block;font-size:9.5px;font-weight:800;color:#B45309;background:rgba(245,158,11,0.16);padding:1px 5px;border-radius:4px;margin-bottom:2px;">⭐ Rekomendasi Admin</span>` : ''}
                     <span class="pv-chip-title">${esc(c.title)}</span>
                     <span class="pv-chip-meta"><span>${esc(c.time || '')} ${esc(c.platform)}</span><span>${esc(STATUS_LABELS[c.status] || '')}</span></span>
                   </div>
-                `).join('')}
+                `; }).join('')}
               </div>
             `).join('')}
           </div>
 
           <!-- Mobile Agenda -->
           <div class="pv-cal-mobile">
-            ${cells.filter(c => c.inMonth && c.items.length).map(cell => `
+            ${cells.filter(c => {
+              const isAdminDarurat = Store.role === 'Super Admin' || Store.role === 'Kepala Unit';
+              return c.inMonth && (c.items.length || (isAdminDarurat && getNationalHolidaysForDate(c.iso).length));
+            }).map(cell => {
+              const isAdminDarurat = Store.role === 'Super Admin' || Store.role === 'Kepala Unit';
+              const holidays = isAdminDarurat ? getNationalHolidaysForDate(cell.iso) : [];
+              return `
               <div style="padding:10px;border:1px solid var(--border-light);border-radius:8px;">
                 <strong style="font-size:13px;display:block;margin-bottom:6px;">${cell.iso}</strong>
+                ${holidays.map(h => `
+                  <div onclick="Views.openHolidayRecommendModal('${esc(cell.iso)}','${esc(h.replace(/'/g, "\\'"))}')" style="margin-bottom:6px;padding:6px 9px;border-radius:8px;border:1px dashed #D97706;background:rgba(245,158,11,0.12);color:#B45309;font-size:11.5px;font-weight:700;cursor:pointer;">📅 ${esc(h)} • Klik untuk rekomendasikan ke Koor</div>
+                `).join('')}
                 ${cell.items.map(c => `
                   <div class="pv-chip" style="margin-bottom:4px;border-left-color:${esc(campColor(c.campaignId))};" onclick="Views.openContentModal('${esc(c.id)}')">
+                    ${String(c.brief || '').indexOf('[REKOMENDASI ADMIN]') > -1 ? `<span style="display:inline-block;font-size:9.5px;font-weight:800;color:#B45309;background:rgba(245,158,11,0.16);padding:1px 5px;border-radius:4px;margin-bottom:2px;">⭐ Rekomendasi Admin</span>` : ''}
                     <span class="pv-chip-title">${esc(c.title)}</span>
                     <span class="pv-chip-meta"><span>${esc(c.platform)} • ${esc(c.time)}</span><span>${esc(STATUS_LABELS[c.status] || '')}</span></span>
                   </div>
                 `).join('')}
               </div>
-            `).join('') || '<div style="text-align:center;padding:20px;color:var(--text-muted);">Belum ada jadwal di bulan ini.</div>'}
+            `; }).join('') || '<div style="text-align:center;padding:20px;color:var(--text-muted);">Belum ada jadwal di bulan ini.</div>'}
           </div>
         </div>
       ` : `
@@ -4077,6 +4167,94 @@
   window.Views.setDeadlinePage = function (p) {
     window._deadlinePage = Math.max(1, Number(p) || 1);
     App.rerenderActive();
+  };
+
+  window.Views.openHolidayRecommendModal = function (iso, holidayName) {
+    if (Store.role !== 'Super Admin' && Store.role !== 'Kepala Unit') return;
+    const s = mSet();
+    const accOpts = (s.accounts || []).filter(a => !/internal kampus/i.test(a));
+    const defaultAcc = accOpts.find(a => /kampus|campus/i.test(a)) || accOpts[0] || '@ihm_campus';
+    App.openModal('📅 Rekomendasi Hari Besar — ' + holidayName, `
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div style="padding:12px;border-radius:10px;background:rgba(245,158,11,0.1);border:1px solid rgba(217,119,6,0.35);">
+          <strong style="display:block;font-size:14px;color:#B45309;">${esc(holidayName)}</strong>
+          <small style="color:var(--text-secondary);">Tanggal: <strong>${esc(iso)}</strong> • Hanya Admin Darurat yang melihat daftar hari besar ini. Klik tombol di bawah untuk memasukkannya ke kalender kedua Koordinator dengan keterangan <strong>⭐ Rekomendasi Admin</strong>.</small>
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label">Akun Tujuan Awal</label>
+          <select class="select" id="hrAcc">
+            ${(s.accounts || [defaultAcc]).map(a => `<option value="${esc(a)}" ${a === defaultAcc ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label">Catatan Tambahan Admin (Opsional)</label>
+          <textarea class="textarea" id="hrNote" rows="2" placeholder="Contoh: Buat ucapan versi IG Kampus &amp; PMB dengan tone resmi..."></textarea>
+        </div>
+      </div>
+    `, `
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal();Views.openContentModal('', '${esc(iso)}', { title: 'UCAPAN ${esc(holidayName.toUpperCase().replace(/'/g, "\\'"))}', brief: '⭐ [REKOMENDASI ADMIN] Konten ucapan/peringatan ${esc(holidayName.replace(/'/g, "\\'"))} (${esc(iso)}).' })">Edit Detail Dulu</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="Views.sendHolidayToCoordinators('${esc(iso)}', '${esc(holidayName.replace(/'/g, "\\'"))}')">⭐ Masukkan ke Kalender Koor</button>
+    `);
+  };
+
+  window.Views.sendHolidayToCoordinators = function (iso, holidayName) {
+    const s = mSet();
+    const accEl = document.getElementById('hrAcc');
+    const noteEl = document.getElementById('hrNote');
+    const accVal = (accEl && accEl.value) || (s.accounts && s.accounts[0]) || '@ihm_campus';
+    const extraNote = (noteEl && noteEl.value.trim()) || '';
+    const platVal = (s.platforms || []).find(p => p === 'Instagram') || (s.platforms && s.platforms[0]) || 'Instagram';
+    const fmtVal = (s.formats || []).find(f => /^feed/i.test(f)) || (s.formats && s.formats[0]) || 'Feed';
+    const pilVal = (s.pillars && s.pillars[0]) || 'Edukasi & Info';
+    const id = 'K' + Date.now().toString(36).toUpperCase();
+    const item = {
+      id: id,
+      title: ('UCAPAN ' + String(holidayName || '').trim()).toUpperCase(),
+      campaignId: '',
+      account: accVal,
+      platform: platVal,
+      type: fmtVal,
+      pillar: pilVal,
+      status: 'draft',
+      date: iso,
+      time: '',
+      deadline: iso,
+      pic: '',
+      assign: '',
+      publish_platforms: [platVal],
+      publish_checks: {},
+      brief: '⭐ [REKOMENDASI ADMIN] Pembuatan konten ucapan/peringatan ' + holidayName + ' (' + iso + ').' + (extraNote ? '\nCatatan Admin: ' + extraNote : ''),
+      source: '',
+      hasil: '',
+      publishedUrl: '',
+      thumb_url: '',
+      caption: '',
+      hashtags: '',
+      reach: 0, likes: 0, comments: 0, shares: 0, saves: 0
+    };
+    Store.mutate(function (st) {
+      if (!Array.isArray(st.mediaData.contents)) st.mediaData.contents = [];
+      st.mediaData.contents.unshift(item);
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Hari besar "' + holidayName + '" dimasukkan ke Kalender Koordinator (⭐ Rekomendasi Admin)!', 'ok');
+    API.call('media.saveContent', item).then(function (res) {
+      if (!res || !res.success) {
+        Store.mutate(function (st) {
+          st.mediaData.contents = (st.mediaData.contents || []).filter(x => x.id !== id);
+        });
+        if (App.rerenderActive) App.rerenderActive();
+        App.toast((res && res.message) || 'Gagal mengirim rekomendasi hari besar ke server.', 'err');
+      }
+    }).catch(function (err) {
+      Store.mutate(function (st) {
+        st.mediaData.contents = (st.mediaData.contents || []).filter(x => x.id !== id);
+      });
+      if (App.rerenderActive) App.rerenderActive();
+      App.toast((err && err.message) || 'Gagal mengirim rekomendasi hari besar ke server.', 'err');
+    });
   };
 
   window.Views.openMediaKpiAnalysisModal = function () {
