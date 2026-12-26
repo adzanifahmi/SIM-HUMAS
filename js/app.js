@@ -1229,9 +1229,22 @@
 
     // Gesture geser horizontal 1:1 dengan pratinjau halaman/kalender sebelah & auto-trigger di 95%
     (function initHorizontalSwipeNav() {
-      let sx = 0, sy = 0, sTarget = null, isMouseDown = false, isTouchSwiping = false, isAnimating = false;
+      let sx = 0, sy = 0, sTarget = null, isMouseDown = false, isTouchSwiping = false, isAnimating = false, isScrollLocked = false;
       let gestureStartAt = 0, swipeCooldownUntil = 0;
       let wheelBox = null, wheelDx = 0, wheelSettleTimer = null;
+      const setVerticalScrollLock = function (locked) {
+        if (locked === isScrollLocked) return;
+        isScrollLocked = locked;
+        try {
+          if (locked) {
+            document.documentElement.style.overflowY = 'hidden';
+            if (window.__lenis && typeof window.__lenis.stop === 'function') window.__lenis.stop();
+          } else {
+            document.documentElement.style.overflowY = '';
+            if (window.__lenis && typeof window.__lenis.start === 'function') window.__lenis.start();
+          }
+        } catch (_) {}
+      };
       const MONTHS_ID = ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli', 'agustus', 'september', 'oktober', 'november', 'desember'];
       const MONTHS_CAP = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
@@ -1310,12 +1323,13 @@
             const dirCls = isNext ? 'sim-swipe-enter-next' : 'sim-swipe-enter-prev';
             const hadRealPeek = !!box.querySelector('.sim-swipe-peek-real');
             const arg = m[2].trim();
-            box.style.transition = 'transform 0.14s cubic-bezier(0.22, 1, 0.36, 1)';
+            box.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
             box.style.transform = 'translateX(' + (isNext ? '-100%' : '100%') + ')';
             setTimeout(function () {
               clearSwipePeeks(box);
               box.style.transition = '';
               box.style.transform = '';
+              setVerticalScrollLock(false);
               window.Views[m[1]](arg === '' ? undefined : Number(arg));
               if (!hadRealPeek) {
                 requestAnimationFrame(function () {
@@ -1330,7 +1344,7 @@
                 });
               }
               isAnimating = false;
-            }, 135);
+            }, 220);
             return true;
           }
         } catch (_) {
@@ -1345,8 +1359,9 @@
       };
 
       const resetDragVisual = function (box) {
+        setVerticalScrollLock(false);
         if (!box) return;
-        box.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)';
+        box.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)';
         box.style.transform = 'translateX(0px)';
         setTimeout(function () {
           if (box) {
@@ -1354,12 +1369,13 @@
             box.style.transform = '';
             clearSwipePeeks(box);
           }
-        }, 250);
+        }, 290);
       };
 
       // Menggeser kartu secara 1:1. Jika >= 95% lebar kartu, otomatis pindah; jika belum, tetap bisa digeser kanan-kiri.
       const applyDragVisual = function (box, dx) {
         if (!box || isAnimating) return false;
+        setVerticalScrollLock(true);
         ensureSwipePeeks(box);
         const w = box.offsetWidth || 400;
         const canNext = !!box.getAttribute('data-swipe-next');
@@ -1378,13 +1394,13 @@
       };
 
       const finishGesture = function (box, dx, dy, elapsedMs) {
-        if (!box || isAnimating) return;
+        if (!box || isAnimating) { setVerticalScrollLock(false); return; }
         const w = box.offsetWidth || 400;
         const dt = Math.max(16, (typeof elapsedMs === 'number' && !isNaN(elapsedMs)) ? elapsedMs : 300);
         const velocity = Math.abs(dx) / dt;
         const isQuickFlick = velocity >= 0.75 && Math.abs(dx) >= 75 && dt <= 260;
-        const isNearlyFull = Math.abs(dx) >= Math.round(w * 0.65);
-        if ((isNearlyFull || isQuickFlick) && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        const isHalfOrMore = Math.abs(dx) >= Math.round(w * 0.50);
+        if ((isHalfOrMore || isQuickFlick) && Math.abs(dx) > Math.abs(dy) * 1.15) {
           const ok = runSwipe(box, dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
           if (!ok) resetDragVisual(box);
         } else {
@@ -1431,7 +1447,8 @@
       document.addEventListener('wheel', function (e) {
         const box = e.target && e.target.closest ? e.target.closest('[data-swipe-prev],[data-swipe-next]') : null;
         if (!box || isScrollableTable(e.target)) return;
-        if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.15 && Math.abs(e.deltaX) >= 1) {
+        const alreadySwipingHoriz = !!(wheelBox && Math.abs(wheelDx) > 8);
+        if (alreadySwipingHoriz || (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.15 && Math.abs(e.deltaX) >= 1)) {
           if (e.cancelable) e.preventDefault();
           if (isAnimating || Date.now() < swipeCooldownUntil) return;
           if (!wheelBox) gestureStartAt = Date.now();
