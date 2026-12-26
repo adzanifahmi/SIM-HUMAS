@@ -1492,7 +1492,7 @@
           window._deadlinePage = curDlPage;
           const pageItems = deadlineList.slice((curDlPage - 1) * perPage, curDlPage * perPage);
           return `
-        <div class="card mb-20" ${curDlPage > 1 ? `data-swipe-prev="Views.setDeadlinePage(${curDlPage - 1})"` : ''} ${curDlPage < totalDlPages ? `data-swipe-next="Views.setDeadlinePage(${curDlPage + 1})"` : ''}>
+        <div class="card mb-20" id="pvDeadlineCard" ${curDlPage > 1 ? `data-swipe-prev="Views.setDeadlinePage(${curDlPage - 1})" data-swipe-prev-peek="Views._peekDeadlinePage(${curDlPage - 1})"` : ''} ${curDlPage < totalDlPages ? `data-swipe-next="Views.setDeadlinePage(${curDlPage + 1})" data-swipe-next-peek="Views._peekDeadlinePage(${curDlPage + 1})"` : ''}>
           <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
             <div>
               <h2 class="sec-title">Total Deadline (${deadlineList.length}) &amp; Urutan Terdekat</h2>
@@ -1858,7 +1858,7 @@
       </div>
 
       ${_calView === 'calendar' ? `
-        <div class="card" data-swipe-prev="Views.shiftCalMonth(-1)" data-swipe-next="Views.shiftCalMonth(1)">
+        <div class="card" id="pvCalCard" data-swipe-prev="Views.shiftCalMonth(-1)" data-swipe-next="Views.shiftCalMonth(1)" data-swipe-prev-peek="Views._peekCalMonth(-1)" data-swipe-next-peek="Views._peekCalMonth(1)">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
             <div style="display:flex;align-items:center;gap:8px;">
               <button type="button" class="btn btn-outline btn-xs" onclick="Views.shiftCalMonth(-1)">◀</button>
@@ -2020,6 +2020,51 @@
   window.Views.resetCalFilter = function () { _calF = { q: '', acc: '', st: '', plat: '', camp: '', pil: '' }; App.rerenderActive(); };
   window.Views.setCalView = function (v) { _calView = v; App.rerenderActive(); };
   window.Views.shiftCalMonth = function (d) { _calM += d; if (_calM < 0) { _calM = 11; _calY--; } if (_calM > 11) { _calM = 0; _calY++; } App.rerenderActive(); };
+  window.Views._peekCalMonth = function (d) {
+    const oldY = _calY, oldM = _calM;
+    _calM += d;
+    if (_calM < 0) { _calM = 11; _calY--; }
+    if (_calM > 11) { _calM = 0; _calY++; }
+    let inner = '';
+    try {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = renderCalBodyHtml();
+      const card = tmp.querySelector('#pvCalCard');
+      inner = card ? card.innerHTML : '';
+    } finally {
+      _calY = oldY;
+      _calM = oldM;
+    }
+    return inner;
+  };
+  window.Views._peekDeadlinePage = function (p) {
+    const today = todayIso();
+    const todayMs = new Date(today + 'T00:00:00').getTime();
+    const deadlineList = (md().contents || [])
+      .filter(c => c.deadline && c.status !== 'published')
+      .slice()
+      .sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)));
+    const perPage = 4;
+    const totalDlPages = Math.max(1, Math.ceil(deadlineList.length / perPage));
+    const curDlPage = Math.min(totalDlPages, Math.max(1, Number(p || 1)));
+    const pageItems = deadlineList.slice((curDlPage - 1) * perPage, curDlPage * perPage);
+    return `
+      <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
+        <div>
+          <h2 class="sec-title">Total Deadline (${deadlineList.length}) &amp; Urutan Terdekat</h2>
+          <small style="color:var(--text-muted);">Diurutkan otomatis dari deadline paling dekat • Menampilkan 4 teratas per slide.</small>
+        </div>
+        <span class="pill ${deadlineList.length ? 'pill-warn' : 'pill-ok'}">Slide ${curDlPage} / ${totalDlPages}</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${pageItems.map(c => {
+          const diffDays = Math.round((new Date(c.deadline + 'T00:00:00').getTime() - todayMs) / 86400000);
+          const dlBadge = diffDays < 0 ? `<span class="pill pill-err">Lewat ${Math.abs(diffDays)} hari</span>` : (diffDays === 0 ? `<span class="pill pill-warn">Hari ini</span>` : `<span class="pill pill-info">H-${diffDays}</span>`);
+          const ch = getChannelStyle(c.account, c.platform);
+          return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-subtle);border-left:4px solid ${ch.fg};border-radius:10px;flex-wrap:wrap;"><div style="min-width:0;flex:1;"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;"><strong style="font-size:13.5px;">${esc(c.title)}</strong>${accountBadgeHtml(c.account, c.platform)}</div><small style="color:var(--text-muted);">PIC: ${esc(normalizeMediaName(c.pic) || 'Belum ditugaskan')} • ${esc(c.platform)}</small></div><div style="display:flex;align-items:center;gap:8px;flex-shrink:0;"><span class="tabular" style="font-size:12.5px;font-weight:700;">${esc(c.deadline)}</span>${dlBadge}</div></div>`;
+        }).join('')}
+      </div>`;
+  };
   window.Views.goCalToday = function () { const n = new Date(); _calY = n.getFullYear(); _calM = n.getMonth(); App.rerenderActive(); };
 
   window.Views.dropContentOnDate = function (e, targetDate) {

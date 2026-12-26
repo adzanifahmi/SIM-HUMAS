@@ -2413,12 +2413,18 @@ html, body {
   border-radius: var(--radius-lg, 14px);
   box-shadow: var(--shadow-sm, 0 2px 8px rgba(15, 23, 42, 0.06));
   padding: 20px;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   gap: 10px;
   z-index: 2;
+}
+.sim-swipe-peek.sim-swipe-peek-real {
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 0;
 }
 .sim-swipe-peek-prev { right: 100%; margin-right: 14px; }
 .sim-swipe-peek-next { left: 100%; margin-left: 14px; }

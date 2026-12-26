@@ -1256,6 +1256,19 @@
         return isNext ? 'Halaman Berikutnya' : 'Halaman Sebelumnya';
       };
 
+      const evalPeekHtml = function (box, peekAttr) {
+        const expr = box.getAttribute(peekAttr);
+        if (!expr) return '';
+        try {
+          const m = expr.match(/^Views\.([A-Za-z0-9_]+)\(([^)]*)\)$/);
+          if (m && window.Views && typeof window.Views[m[1]] === 'function') {
+            const arg = m[2].trim();
+            return String(window.Views[m[1]](arg === '' ? undefined : Number(arg)) || '');
+          }
+        } catch (_) {}
+        return '';
+      };
+
       const ensureSwipePeeks = function (box) {
         if (!box) return;
         if (box.parentElement) box.parentElement.style.overflowX = 'clip';
@@ -1263,14 +1276,16 @@
         const hasNext = !!box.getAttribute('data-swipe-next');
         if (hasPrev && !box.querySelector('.sim-swipe-peek-prev')) {
           const p = document.createElement('div');
-          p.className = 'sim-swipe-peek sim-swipe-peek-prev';
-          p.innerHTML = '<div class="sim-swipe-peek-badge">‹ ' + inferSiblingLabel(box, false) + '</div><div class="sim-swipe-peek-grid"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>';
+          const realPrev = evalPeekHtml(box, 'data-swipe-prev-peek');
+          p.className = 'sim-swipe-peek sim-swipe-peek-prev' + (realPrev ? ' sim-swipe-peek-real' : '');
+          p.innerHTML = realPrev || ('<div class="sim-swipe-peek-badge">‹ ' + inferSiblingLabel(box, false) + '</div><div class="sim-swipe-peek-grid"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>');
           box.appendChild(p);
         }
         if (hasNext && !box.querySelector('.sim-swipe-peek-next')) {
           const n = document.createElement('div');
-          n.className = 'sim-swipe-peek sim-swipe-peek-next';
-          n.innerHTML = '<div class="sim-swipe-peek-badge">' + inferSiblingLabel(box, true) + ' ›</div><div class="sim-swipe-peek-grid"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>';
+          const realNext = evalPeekHtml(box, 'data-swipe-next-peek');
+          n.className = 'sim-swipe-peek sim-swipe-peek-next' + (realNext ? ' sim-swipe-peek-real' : '');
+          n.innerHTML = realNext || ('<div class="sim-swipe-peek-badge">' + inferSiblingLabel(box, true) + ' ›</div><div class="sim-swipe-peek-grid"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>');
           box.appendChild(n);
         }
       };
@@ -1291,6 +1306,7 @@
             isAnimating = true;
             const isNext = attr === 'data-swipe-next';
             const dirCls = isNext ? 'sim-swipe-enter-next' : 'sim-swipe-enter-prev';
+            const hadRealPeek = !!box.querySelector('.sim-swipe-peek-real');
             const arg = m[2].trim();
             box.style.transition = 'transform 0.14s cubic-bezier(0.22, 1, 0.36, 1)';
             box.style.transform = 'translateX(' + (isNext ? '-100%' : '100%') + ')';
@@ -1299,17 +1315,19 @@
               box.style.transition = '';
               box.style.transform = '';
               window.Views[m[1]](arg === '' ? undefined : Number(arg));
-              requestAnimationFrame(function () {
-                const newBoxes = document.querySelectorAll('[data-swipe-prev],[data-swipe-next]');
-                newBoxes.forEach(function (el) {
-                  if (el.id === box.id || el.className === box.className) {
-                    el.classList.remove('sim-swipe-enter-next', 'sim-swipe-enter-prev');
-                    void el.offsetWidth;
-                    el.classList.add(dirCls);
-                  }
+              if (!hadRealPeek) {
+                requestAnimationFrame(function () {
+                  const newBoxes = document.querySelectorAll('[data-swipe-prev],[data-swipe-next]');
+                  newBoxes.forEach(function (el) {
+                    if (el.id === box.id || el.className === box.className) {
+                      el.classList.remove('sim-swipe-enter-next', 'sim-swipe-enter-prev');
+                      void el.offsetWidth;
+                      el.classList.add(dirCls);
+                    }
+                  });
                 });
-                isAnimating = false;
-              });
+              }
+              isAnimating = false;
             }, 135);
             return true;
           }
