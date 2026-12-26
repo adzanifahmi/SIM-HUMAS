@@ -1092,7 +1092,6 @@
             const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && String(b.penulis || '').toLowerCase().includes(myNameLow));
             const myIdeas = (d.ideas || []).filter(id => {
               if (id.status !== 'Selected' && id.status !== 'Converted') return false;
-              if (id.status === 'Converted' && id.contentId && myCont.some(c => c.id === id.contentId)) return false;
               const au = getIdeaAuthor(id);
               const by = String(au.nama || id.pic || '').trim().toLowerCase();
               const byEm = String(au.email || '').trim().toLowerCase();
@@ -4038,7 +4037,6 @@
     const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && String(b.penulis || '').toLowerCase().includes(myNameLow));
     const myIdeas = (d.ideas || []).filter(id => {
       if (id.status !== 'Selected' && id.status !== 'Converted') return false;
-      if (id.status === 'Converted' && id.contentId && myCont.some(c => c.id === id.contentId)) return false;
       const au = getIdeaAuthor(id);
       const by = String(au.nama || id.pic || '').trim().toLowerCase();
       const byEm = String(au.email || '').trim().toLowerCase();
@@ -4321,7 +4319,6 @@
       const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && String(b.penulis || '').toLowerCase().includes(myNameLow));
       const myIdeas = (d.ideas || []).filter(id => {
         if (id.status !== 'Selected' && id.status !== 'Converted') return false;
-        if (id.status === 'Converted' && id.contentId && myCont.some(c => c.id === id.contentId)) return false;
         const au = getIdeaAuthor(id);
         const by = String(au.nama || id.pic || '').trim().toLowerCase();
         const byEm = String(au.email || '').trim().toLowerCase();
