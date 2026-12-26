@@ -1226,7 +1226,7 @@
 
     // Gesture geser horizontal (Touchscreen, Touchpad/Trackpad, & Mouse Drag) untuk semua kalender & slide paginasi
     (function initHorizontalSwipeNav() {
-      let sx = 0, sy = 0, sTarget = null, isMouseDown = false, lastWheelAt = 0;
+      let sx = 0, sy = 0, sTarget = null, isMouseDown = false, lastWheelAt = 0, isTouchSwiping = false;
       const runSwipe = function (box, attr) {
         if (!box) return false;
         const expr = box.getAttribute(attr);
@@ -1234,8 +1234,21 @@
         try {
           const m = expr.match(/^Views\.([A-Za-z0-9_]+)\(([^)]*)\)$/);
           if (m && window.Views && typeof window.Views[m[1]] === 'function') {
+            const dirCls = attr === 'data-swipe-next' ? 'sim-swipe-enter-next' : 'sim-swipe-enter-prev';
             const arg = m[2].trim();
             window.Views[m[1]](arg === '' ? undefined : Number(arg));
+            requestAnimationFrame(function () {
+              const newBoxes = document.querySelectorAll('[data-swipe-prev],[data-swipe-next]');
+              newBoxes.forEach(function (el) {
+                if (el.getAttribute(attr) || el.getAttribute(attr === 'data-swipe-next' ? 'data-swipe-prev' : 'data-swipe-next')) {
+                  if (el.id === box.id || el.className === box.className) {
+                    el.classList.remove('sim-swipe-enter-next', 'sim-swipe-enter-prev');
+                    void el.offsetWidth;
+                    el.classList.add(dirCls);
+                  }
+                }
+              });
+            });
             return true;
           }
         } catch (_) {}
@@ -1245,34 +1258,68 @@
         const tw = el && el.closest ? el.closest('.table-wrap') : null;
         return !!(tw && tw.scrollWidth > tw.clientWidth + 4);
       };
+      const applyDragVisual = function (box, dx) {
+        if (!box) return;
+        const clamped = Math.max(-85, Math.min(85, dx * 0.55));
+        box.style.transition = 'none';
+        box.style.transform = 'translateX(' + clamped + 'px)';
+        box.style.opacity = String(Math.max(0.72, 1 - Math.abs(clamped) / 320));
+      };
+      const resetDragVisual = function (box) {
+        if (!box) return;
+        box.style.transition = 'transform 0.2s ease, opacity 0.2s ease';
+        box.style.transform = '';
+        box.style.opacity = '';
+      };
       document.addEventListener('touchstart', function (e) {
         if (!e.touches || e.touches.length !== 1) return;
         const t = e.touches[0];
         const box = e.target && e.target.closest ? e.target.closest('[data-swipe-prev],[data-swipe-next]') : null;
         if (!box || isScrollableTable(e.target)) { sTarget = null; return; }
-        sx = t.clientX; sy = t.clientY; sTarget = box;
+        sx = t.clientX; sy = t.clientY; sTarget = box; isTouchSwiping = false;
       }, { passive: true });
+      document.addEventListener('touchmove', function (e) {
+        if (!sTarget || !e.touches || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const dx = t.clientX - sx;
+        const dy = t.clientY - sy;
+        if (!isTouchSwiping && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+          isTouchSwiping = true;
+        }
+        if (isTouchSwiping) {
+          if (e.cancelable) e.preventDefault();
+          applyDragVisual(sTarget, dx);
+        }
+      }, { passive: false });
       document.addEventListener('touchend', function (e) {
-        if (!sTarget || !e.changedTouches || !e.changedTouches.length) { sTarget = null; return; }
+        if (!sTarget || !e.changedTouches || !e.changedTouches.length) { sTarget = null; isTouchSwiping = false; return; }
         const t = e.changedTouches[0];
         const dx = t.clientX - sx;
         const dy = t.clientY - sy;
         const box = sTarget;
         sTarget = null;
+        isTouchSwiping = false;
         if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-          runSwipe(box, dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
+          const ok = runSwipe(box, dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
+          if (!ok) resetDragVisual(box);
+        } else {
+          resetDragVisual(box);
         }
       }, { passive: true });
       document.addEventListener('wheel', function (e) {
         const box = e.target && e.target.closest ? e.target.closest('[data-swipe-prev],[data-swipe-next]') : null;
         if (!box || isScrollableTable(e.target)) return;
-        if (Math.abs(e.deltaX) >= 42 && Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.5) {
-          const now = Date.now();
-          if (now - lastWheelAt < 450) return;
-          lastWheelAt = now;
-          runSwipe(box, e.deltaX > 0 ? 'data-swipe-next' : 'data-swipe-prev');
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.2 && Math.abs(e.deltaX) >= 8) {
+          // Cegah gesture trackpad memicu Back/Forward browser
+          if (e.cancelable) e.preventDefault();
+          if (Math.abs(e.deltaX) >= 36) {
+            const now = Date.now();
+            if (now - lastWheelAt < 450) return;
+            lastWheelAt = now;
+            runSwipe(box, e.deltaX > 0 ? 'data-swipe-next' : 'data-swipe-prev');
+          }
         }
-      }, { passive: true });
+      }, { passive: false });
       document.addEventListener('mousedown', function (e) {
         if (e.button !== 0) return;
         const el = e.target;
@@ -1282,6 +1329,14 @@
         if (!box || isScrollableTable(el)) return;
         isMouseDown = true; sx = e.clientX; sy = e.clientY; sTarget = box;
       });
+      document.addEventListener('mousemove', function (e) {
+        if (!isMouseDown || !sTarget) return;
+        const dx = e.clientX - sx;
+        const dy = e.clientY - sy;
+        if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+          applyDragVisual(sTarget, dx);
+        }
+      });
       document.addEventListener('mouseup', function (e) {
         if (!isMouseDown || !sTarget) { isMouseDown = false; sTarget = null; return; }
         isMouseDown = false;
@@ -1290,7 +1345,10 @@
         const box = sTarget;
         sTarget = null;
         if (Math.abs(dx) >= 75 && Math.abs(dx) > Math.abs(dy) * 1.6) {
-          runSwipe(box, dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
+          const ok = runSwipe(box, dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
+          if (!ok) resetDragVisual(box);
+        } else {
+          resetDragVisual(box);
         }
       });
     })();

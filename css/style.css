@@ -2391,3 +2391,27 @@ body.pimpinan-readonly .modal-card .btn-danger-outline {
   .sim-reveal, .sim-svg-dot { opacity: 1 !important; transform: none !important; transition: none !important; }
   .sim-bar-anim { transition: none !important; }
 }
+
+/* Mencegah swipe kanan/kiri browser memicu Back/Forward Menu & animasi geser interaktif */
+html, body {
+  overscroll-behavior-x: none;
+}
+[data-swipe-prev], [data-swipe-next] {
+  touch-action: pan-y;
+  overscroll-behavior-x: contain;
+  will-change: transform;
+}
+@keyframes simSwipeEnterNext {
+  from { opacity: 0.45; transform: translateX(42px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes simSwipeEnterPrev {
+  from { opacity: 0.45; transform: translateX(-42px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.sim-swipe-enter-next {
+  animation: simSwipeEnterNext 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sim-swipe-enter-prev {
+  animation: simSwipeEnterPrev 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
