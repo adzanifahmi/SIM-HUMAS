@@ -2402,16 +2402,16 @@ html, body {
   will-change: transform;
 }
 @keyframes simSwipeEnterNext {
-  from { opacity: 0.45; transform: translateX(42px); }
-  to { opacity: 1; transform: translateX(0); }
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
 }
 @keyframes simSwipeEnterPrev {
-  from { opacity: 0.45; transform: translateX(-42px); }
-  to { opacity: 1; transform: translateX(0); }
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
 }
 .sim-swipe-enter-next {
-  animation: simSwipeEnterNext 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: simSwipeEnterNext 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sim-swipe-enter-prev {
-  animation: simSwipeEnterPrev 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: simSwipeEnterPrev 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
