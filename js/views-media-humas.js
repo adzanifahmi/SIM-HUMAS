@@ -23,18 +23,27 @@
   const STATUS_LIST = ['draft', 'in_progress', 'content_done', 'revision', 'scheduled', 'published'];
   const CAMP_STATUS_LABELS = { active: 'Aktif', draft: 'Persiapan', paused: 'Dijeda', done: 'Selesai' };
   const RES_CATS = ['AI Prompt', 'Hook & Copywriting', 'Template & Checklist', 'Referensi Konten', 'Lainnya'];
-  function accountBadgeHtml(acc) {
+  function getChannelStyle(acc, plat) {
     const raw = String(acc || '').trim();
-    if (!raw) return '<span style="display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(71,85,105,0.12);color:#475569;border:1px solid rgba(71,85,105,0.28);">-</span>';
-    let bg = 'rgba(71,85,105,0.12)', fg = '#475569', bd = 'rgba(71,85,105,0.28)';
-    if (/pmb/i.test(raw)) {
-      bg = 'rgba(217,119,6,0.14)'; fg = '#B45309'; bd = 'rgba(217,119,6,0.35)';
-    } else if (/kampus|campus|iaihm/i.test(raw)) {
-      bg = 'rgba(29,78,216,0.12)'; fg = '#1D4ED8'; bd = 'rgba(29,78,216,0.3)';
-    } else if (/cetak|internal/i.test(raw)) {
-      bg = 'rgba(124,58,237,0.12)'; fg = '#6D28D9'; bd = 'rgba(124,58,237,0.3)';
+    const pl = String(plat || '').trim();
+    if (/youtube|\byt\b/i.test(pl) || /youtube|\byt\b/i.test(raw)) {
+      return { bg: 'rgba(220,38,38,0.12)', fg: '#DC2626', bd: 'rgba(220,38,38,0.32)', label: 'YouTube' };
     }
-    return '<span style="display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:' + bg + ';color:' + fg + ';border:1px solid ' + bd + ';white-space:nowrap;">' + esc(raw) + '</span>';
+    if (/pmb/i.test(raw)) {
+      return { bg: 'rgba(217,119,6,0.14)', fg: '#B45309', bd: 'rgba(217,119,6,0.35)', label: 'PMB' };
+    }
+    if (/kampus|campus|iaihm/i.test(raw)) {
+      return { bg: 'rgba(29,78,216,0.12)', fg: '#1D4ED8', bd: 'rgba(29,78,216,0.3)', label: 'Kampus' };
+    }
+    if (/cetak|internal/i.test(raw) || /desain & cetak/i.test(pl)) {
+      return { bg: 'rgba(124,58,237,0.12)', fg: '#6D28D9', bd: 'rgba(124,58,237,0.3)', label: 'Cetak' };
+    }
+    return { bg: 'rgba(71,85,105,0.12)', fg: '#475569', bd: 'rgba(71,85,105,0.28)', label: 'Lainnya' };
+  }
+  function accountBadgeHtml(acc, plat) {
+    const raw = String(acc || '').trim();
+    const st = getChannelStyle(raw, plat);
+    return '<span style="display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:' + st.bg + ';color:' + st.fg + ';border:1px solid ' + st.bd + ';white-space:nowrap;">' + esc(raw || '-') + '</span>';
   }
   const VOICE_TONES = ['santai', 'profesional', 'hangat', 'humoris', 'tegas', 'edukatif'];
 
@@ -166,7 +175,12 @@
     if (rawLow.split(/\s+/).length >= 2) {
       const prefixMatches = mediaUsers.filter(u => {
         const kLow = String(u.nama || '').trim().toLowerCase();
-        return kLow.split(/\s+/).length >= 2 && (rawLow.indexOf(kLow + ' ') === 0 || kLow.indexOf(rawLow + ' ') === 0);
+        if (kLow.split(/\s+/).length < 2) return false;
+        if (rawLow.indexOf(kLow + ' ') === 0 || kLow.indexOf(rawLow + ' ') === 0) return true;
+        // Cocokkan variasi singkatan akhir nama (mis. "Afifah Auliya Rahma L" -> "Afifah Auliya Rahma Librana S.Pd")
+        if (rawLow.length >= 12 && kLow.indexOf(rawLow) === 0) return true;
+        if (kLow.length >= 12 && rawLow.indexOf(kLow) === 0) return true;
+        return false;
       });
       if (prefixMatches.length === 1 && prefixMatches[0].nama) {
         return String(prefixMatches[0].nama).trim();
@@ -924,8 +938,8 @@
       });
       contents.forEach(c => {
         const teamMembers = getContentTeam(c);
-        const membersToCredit = teamMembers.length ? teamMembers : ['Belum Ditugaskan'];
-        membersToCredit.forEach(memberName => {
+        if (!teamMembers.length) return;
+        teamMembers.forEach(memberName => {
           const mLow = String(memberName || '').trim().toLowerCase();
           const keys = Object.keys(byPic);
           let matchedKey = keys.find(k => k.toLowerCase() === mLow);
@@ -1152,6 +1166,35 @@
               ? 'Belum Ada Karya Periode Ini'
               : (myScore >= 85 ? 'Memenuhi Target (≥ 85%)' : (myScore >= 60 ? 'Progres Berjalan Baik' : 'Perlu Percepatan'));
             const donutColor = !hasPersonalWork ? '#94A3B8' : (myScore >= 85 ? '#15803D' : (myScore >= 60 ? '#0B2945' : '#D97706'));
+            window._lastStafKpiAnalysis = {
+              nama: u.nama || 'Staf Media',
+              periodLabel,
+              isYear,
+              myScore,
+              hasPersonalWork,
+              myAll: myCont.length,
+              myDone,
+              myPub,
+              myRev,
+              myDraft,
+              myPctDone,
+              myOnTimePct,
+              myLate,
+              myWithDlCount: myWithDl.length,
+              myKaryaTotal,
+              tgtKarya,
+              myKaryaPct,
+              myDesign: myDesignCont.length,
+              myVideo: myVideoCont.length,
+              myBerita: myBerita.length,
+              myIdeas: myIdeas.length,
+              myAdmin: myAdminCnt,
+              teamKpiPct,
+              igKampus, tgtIgK,
+              igPmb, tgtIgP,
+              reels, tgtReels,
+              berita: beritaPeriod
+            };
 
             return `
               <div class="grid grid-2-1 mb-20">
@@ -1166,6 +1209,7 @@
                         <button type="button" class="tab-btn ${!isYear ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('semester')">6 Bulan</button>
                         <button type="button" class="tab-btn ${isYear ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('year')">Tahun Ini</button>
                       </div>
+                      <button type="button" class="btn btn-gold btn-xs" onclick="Views.openMediaKpiAnalysisModal()" title="Analisis perkembangan akun &amp; langkah agar capai target ≥ 85%">📊 Analisis</button>
                       <button type="button" class="btn btn-navy btn-xs" onclick="Views.exportStafKpiPdf()" title="Unduh Laporan Kinerja PDF (${esc(periodLabel)})">${icon('file-text')} Export PDF</button>
                     </div>
                   </div>
@@ -1302,29 +1346,45 @@
           `;
         })()}
 
-        <!-- Total Deadline & Urutan Deadline Terdekat -->
+        <!-- Total Deadline & Urutan Deadline Terdekat (4 per halaman + warna jenis akun) -->
+        ${(() => {
+          const perPage = 4;
+          const totalDlPages = Math.max(1, Math.ceil(deadlineList.length / perPage));
+          const curDlPage = Math.min(totalDlPages, Math.max(1, Number(window._deadlinePage || 1)));
+          window._deadlinePage = curDlPage;
+          const pageItems = deadlineList.slice((curDlPage - 1) * perPage, curDlPage * perPage);
+          return `
         <div class="card mb-20">
-          <div class="sec-head">
+          <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
             <div>
               <h2 class="sec-title">Total Deadline (${deadlineList.length}) &amp; Urutan Terdekat</h2>
-              <small style="color:var(--text-muted);">Diurutkan otomatis dari deadline paling dekat.</small>
+              <small style="color:var(--text-muted);">Diurutkan otomatis dari deadline paling dekat • Menampilkan 4 teratas per slide.</small>
             </div>
-            <span class="pill ${deadlineList.length ? 'pill-warn' : 'pill-ok'}">${deadlineList.length} Deadline Aktif</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#B45309;background:rgba(217,119,6,0.12);padding:2px 8px;border-radius:999px;">● PMB</span>
+              <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#1D4ED8;background:rgba(29,78,216,0.1);padding:2px 8px;border-radius:999px;">● Kampus</span>
+              <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#DC2626;background:rgba(220,38,38,0.1);padding:2px 8px;border-radius:999px;">● YouTube</span>
+              <span class="pill ${deadlineList.length ? 'pill-warn' : 'pill-ok'}">${deadlineList.length} Deadline Aktif</span>
+            </div>
           </div>
-          ${deadlineList.length ? `
+          ${pageItems.length ? `
             <div style="display:flex;flex-direction:column;gap:8px;">
-              ${deadlineList.slice(0, 8).map(c => {
+              ${pageItems.map(c => {
                 const diffDays = Math.round((new Date(c.deadline + 'T00:00:00').getTime() - todayMs) / 86400000);
                 const dlBadge = diffDays < 0
                   ? `<span class="pill pill-err">Lewat ${Math.abs(diffDays)} hari</span>`
                   : diffDays === 0
                     ? `<span class="pill pill-warn">Hari ini</span>`
                     : `<span class="pill pill-info">H-${diffDays}</span>`;
+                const ch = getChannelStyle(c.account, c.platform);
                 return `
-                  <div onclick="Views.openContentModal('${esc(c.id)}')" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-subtle);border-radius:10px;cursor:pointer;flex-wrap:wrap;">
+                  <div onclick="Views.openContentModal('${esc(c.id)}')" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-subtle);border-left:4px solid ${ch.fg};border-radius:10px;cursor:pointer;flex-wrap:wrap;">
                     <div style="min-width:0;flex:1;">
-                      <strong style="display:block;font-size:13.5px;">${esc(c.title)}</strong>
-                      <small style="color:var(--text-muted);">PIC: ${esc(normalizeMediaName(c.pic) || '-')}${getContentCollaborators(c).length ? ' (+' + getContentCollaborators(c).length + ' tim)' : ''} • ${esc(c.platform)} • ${esc(STATUS_LABELS[c.status] || c.status)}</small>
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
+                        <strong style="font-size:13.5px;">${esc(c.title)}</strong>
+                        ${accountBadgeHtml(c.account, c.platform)}
+                      </div>
+                      <small style="color:var(--text-muted);">PIC: ${esc(normalizeMediaName(c.pic) || 'Belum ditugaskan')}${getContentCollaborators(c).length ? ' (+' + getContentCollaborators(c).length + ' tim)' : ''} • ${esc(c.platform)} • ${esc(STATUS_LABELS[c.status] || c.status)}</small>
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
                       <span class="tabular" style="font-size:12.5px;font-weight:700;">${esc(c.deadline)}</span>
@@ -1334,8 +1394,22 @@
                 `;
               }).join('')}
             </div>
+            ${totalDlPages > 1 ? `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-light);flex-wrap:wrap;">
+                <small style="color:var(--text-muted);">Slide ${curDlPage} dari ${totalDlPages} (menampilkan ${(curDlPage - 1) * perPage + 1}–${Math.min(deadlineList.length, curDlPage * perPage)} dari ${deadlineList.length})</small>
+                <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-outline btn-xs" ${curDlPage <= 1 ? 'disabled' : ''} onclick="Views.setDeadlinePage(${curDlPage - 1})">‹ Sebelumnya</button>
+                  ${Array.from({ length: totalDlPages }, (_, idx) => idx + 1).map(p => `
+                    <button type="button" class="btn ${p === curDlPage ? 'btn-navy' : 'btn-outline'} btn-xs" onclick="Views.setDeadlinePage(${p})">${p}</button>
+                  `).join('')}
+                  <button type="button" class="btn btn-outline btn-xs" ${curDlPage >= totalDlPages ? 'disabled' : ''} onclick="Views.setDeadlinePage(${curDlPage + 1})">Berikutnya ›</button>
+                </div>
+              </div>
+            ` : ''}
           ` : '<div style="padding:14px;text-align:center;color:var(--text-muted);font-size:13px;">Belum ada konten dengan deadline aktif.</div>'}
         </div>
+          `;
+        })()}
 
         ${isMediaLead ? (() => {
           if (API.isLive && !sessionStorage.getItem('simhumas_visit_pinged')) {
@@ -1367,6 +1441,7 @@
                 <table class="data-table" style="min-width:1180px;white-space:nowrap;">
                   <thead>
                     <tr>
+                      <th style="width:42px;text-align:center;">No</th>
                       <th style="position:sticky;left:0;z-index:3;background:var(--bg-subtle);box-shadow:2px 0 6px rgba(15,23,42,0.06);">Nama Anggota (PIC)</th>
                       <th>Sumbang Ide</th>
                       <th>Total Konten</th>
@@ -1385,7 +1460,7 @@
                     </tr>
                   </thead>
                   <tbody>
-                    ${staffProgress.map(sp => {
+                    ${staffProgress.map((sp, spIdx) => {
                       const isStaf = sp.role === 'Staf Media' || !sp.role;
                       const allowedSt = getAllowedStatusesForUser({ email: sp.email, nama: sp.pic }, sp.role || 'Staf Media');
                       const att = getStaffAttendanceStats(sp.pic, sp.email);
@@ -1409,6 +1484,7 @@
                       const initials = String(sp.pic || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
                       return `
                       <tr ${canSeeStaffDetail ? `onclick="Views.openStaffDetailModal('${esc(sp.pic)}','${esc(sp.email || '')}')" style="cursor:pointer;" title="Klik untuk melihat rincian log aktivitas"` : ''}>
+                        <td class="tabular" style="text-align:center;font-weight:700;color:var(--text-muted);">${spIdx + 1}</td>
                         <td style="position:sticky;left:0;z-index:2;background:var(--bg-surface);box-shadow:2px 0 6px rgba(15,23,42,0.06);">
                           <div style="display:flex;align-items:center;gap:10px;">
                             ${fotoUrl ? `
@@ -3996,6 +4072,90 @@
       try { localStorage.setItem('simhumas:media_kpi_period', window._mediaKpiPeriod); } catch (_) {}
     }
     App.rerenderActive();
+  };
+
+  window.Views.setDeadlinePage = function (p) {
+    window._deadlinePage = Math.max(1, Number(p) || 1);
+    App.rerenderActive();
+  };
+
+  window.Views.openMediaKpiAnalysisModal = function () {
+    const a = window._lastStafKpiAnalysis;
+    if (!a) {
+      return App.toast('Data analisis KPI belum tersedia.', 'warn');
+    }
+    const gapScore = Math.max(0, 85 - a.myScore);
+    const needKarya = Math.max(0, a.tgtKarya - a.myKaryaTotal);
+    const needTasks = Math.max(0, a.myAll - a.myDone);
+    const statusClr = !a.hasPersonalWork ? '#64748B' : (a.myScore >= 85 ? '#15803D' : (a.myScore >= 60 ? '#0B2945' : '#D97706'));
+    const statusBg = !a.hasPersonalWork ? 'rgba(100,116,139,0.1)' : (a.myScore >= 85 ? 'rgba(21,128,61,0.1)' : (a.myScore >= 60 ? 'rgba(11,41,69,0.08)' : 'rgba(217,119,6,0.1)'));
+    const recs = [];
+    if (needKarya > 0) {
+      recs.push(`<strong>Tambah ${needKarya} Karya Lagi</strong> (saat ini ${a.myKaryaTotal}/${a.tgtKarya}): bisa dari desain, project video/reels, berita kampus, ide Bank Ideas yang dipakai/dikonversi, atau tugas admin.`);
+    } else {
+      recs.push(`<strong>Target Karya Tercapai (${a.myKaryaTotal}/${a.tgtKarya})</strong> — pertahankan ritme produksi 3 karya/bulan.`);
+    }
+    if (a.myRev > 0) {
+      recs.push(`<strong>Selesaikan ${a.myRev} Konten Revisi</strong> segera agar masuk status Content Done / Scheduled dan tidak menahan skor tugas.`);
+    }
+    if (needTasks > 0) {
+      recs.push(`<strong>Tuntaskan ${needTasks} Tugas Aktif</strong> yang masih Draft/In Progress (${a.myDone}/${a.myAll} selesai) untuk mendongkrak bobot Ketuntasan Tugas (20%).`);
+    }
+    if (a.myLate > 0) {
+      recs.push(`<strong>Jaga Ketepatan Deadline</strong>: ada ${a.myLate} tugas melewati deadline — prioritaskan deadline terdekat di Dashboard agar bobot On-Time (15%) kembali naik.`);
+    } else if (a.myAll > 0) {
+      recs.push(`<strong>Ketepatan Deadline 100%</strong> — pertahankan ketepatan waktu pada setiap deadline.`);
+    }
+    const needPmb = Math.max(0, a.tgtIgP - a.igPmb);
+    const needKampus = Math.max(0, a.tgtIgK - a.igKampus);
+    const needReels = Math.max(0, a.tgtReels - a.reels);
+    const teamGaps = [];
+    if (needPmb > 0) teamGaps.push(`IG PMB kurang ${needPmb}`);
+    if (needKampus > 0) teamGaps.push(`IG Kampus kurang ${needKampus}`);
+    if (needReels > 0) teamGaps.push(`Reels kurang ${needReels}`);
+    if (teamGaps.length) {
+      recs.push(`<strong>Bantu Kejar Target Tim (Bobot 15%)</strong>: ${teamGaps.join(' • ')}. Jika tidak memegang desain, ambil kontribusi video/reels atau usul ide di Bank Ideas.`);
+    }
+    App.openModal('📊 Analisis Perkembangan Akun — ' + a.nama, `
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div style="padding:14px;border-radius:12px;background:${statusBg};border:1px solid ${statusClr}33;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:12px;font-weight:700;color:${statusClr};text-transform:uppercase;letter-spacing:.04em;">${esc(a.periodLabel)} • Target Minimal 85%</div>
+            <div style="font-size:20px;font-weight:800;color:var(--text-primary);margin-top:2px;">Skor Anda: <span style="color:${statusClr};">${a.myScore}%</span> ${gapScore > 0 ? `<small style="font-size:12.5px;font-weight:600;color:#B45309;">(kurang ${gapScore}% lagi untuk 100% Liburan)</small>` : `<small style="font-size:12.5px;font-weight:700;color:#15803D;">(Memenuhi Syarat 100% Liburan ✓)</small>`}</div>
+          </div>
+          <span class="pill ${a.myScore >= 85 ? 'pill-ok' : 'pill-warn'}">${a.myScore >= 85 ? '100% Liburan' : 'Saat ini: 35% Support'}</span>
+        </div>
+
+        <div class="grid grid-2" style="gap:10px;">
+          <div style="padding:10px 12px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-light);">
+            <small style="color:var(--text-muted);display:block;">Bobot Karya (50%)</small>
+            <strong style="font-size:15px;">${a.myKaryaPct}%</strong> <small style="color:var(--text-muted);">(${a.myKaryaTotal}/${a.tgtKarya} karya)</small>
+          </div>
+          <div style="padding:10px 12px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-light);">
+            <small style="color:var(--text-muted);display:block;">Tugas Tuntas (20%)</small>
+            <strong style="font-size:15px;">${a.myPctDone}%</strong> <small style="color:var(--text-muted);">(${a.myDone}/${a.myAll} selesai)</small>
+          </div>
+          <div style="padding:10px 12px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-light);">
+            <small style="color:var(--text-muted);display:block;">On-Time Deadline (15%)</small>
+            <strong style="font-size:15px;">${a.myOnTimePct}%</strong> <small style="color:var(--text-muted);">(${a.myLate} terlambat)</small>
+          </div>
+          <div style="padding:10px 12px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-light);">
+            <small style="color:var(--text-muted);display:block;">Target Tim (15%)</small>
+            <strong style="font-size:15px;">${a.teamKpiPct}%</strong> <small style="color:var(--text-muted);">(SOP Pola A)</small>
+          </div>
+        </div>
+
+        <div style="padding:12px 14px;border-radius:10px;background:var(--bg-surface);border:1px solid var(--border-light);">
+          <strong style="display:block;font-size:13.5px;margin-bottom:8px;">🎯 Langkah yang Harus Dilakukan Agar Sesuai Target:</strong>
+          <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--text-secondary);">
+            ${recs.map(r => `<li>${r}</li>`).join('')}
+          </ul>
+        </div>
+      </div>
+    `, `
+      <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal();Views.openIdeaModal()">+ Usul Ide Baru</button>
+    `);
   };
 
   window.Views.buildStafKpiReportData = function (targetUserOrName, periodOverride, fallbackSum) {
