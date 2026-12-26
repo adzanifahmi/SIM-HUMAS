@@ -39,13 +39,33 @@
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
         window.__swReg = reg;
+        const activateWaiting = function () {
+          if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        };
+        activateWaiting();
+        reg.addEventListener('updatefound', function () {
+          const nw = reg.installing;
+          if (nw) {
+            nw.addEventListener('statechange', function () {
+              if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                activateWaiting();
+              }
+            });
+          }
+        });
         reg.update().catch(function () {});
         document.addEventListener('visibilitychange', function () {
-          if (document.visibilityState === 'visible') reg.update().catch(function () {});
+          if (document.visibilityState === 'visible') {
+            reg.update().catch(function () {});
+            activateWaiting();
+          }
         });
         setInterval(function () {
-          if (document.visibilityState === 'visible') reg.update().catch(function () {});
-        }, 180000);
+          if (document.visibilityState === 'visible') {
+            reg.update().catch(function () {});
+            activateWaiting();
+          }
+        }, 120000);
       }).catch(function () {});
     });
   }

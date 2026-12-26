@@ -1210,7 +1210,10 @@
     window.addEventListener('focus', checkIdleLogout);
     window.addEventListener('pageshow', checkIdleLogout);
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible') checkIdleLogout();
+      if (document.visibilityState === 'visible') {
+        checkIdleLogout();
+        if (window.API && API.isLive) API.checkRealtimeSync();
+      }
     });
 
     const init = didIdleLogout ? { route: 'servicedesk', params: {} } : parseHash();
