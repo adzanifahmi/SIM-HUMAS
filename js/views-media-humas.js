@@ -5115,11 +5115,7 @@
           </div>
           <div class="form-group">
             <label class="form-label">Deadline *</label>
-            <input type="date" class="input" id="mcDeadline" required value="${esc(c.deadline)}" ${isNew && isLead ? `onchange="if(this.value&&!document.getElementById('mcPic').value)Views.advanceContentField('mcPic')"` : ''}/>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Tanggal Tayang Aktual <small style="color:var(--text-muted);font-weight:400;">(Kosongkan = ikut Deadline)</small></label>
-            <input type="date" class="input" id="mcDate" value="${esc(c.date || '')}"/>
+            <input type="date" class="input" id="mcDeadline" required value="${esc(c.deadline || presetDate || '')}" ${isNew && isLead ? `onchange="if(this.value&&!document.getElementById('mcPic').value)Views.advanceContentField('mcPic')"` : ''}/>
           </div>
           <div class="form-group">
             <label class="form-label">Jam Tayang Aktual <small style="color:var(--text-muted);font-weight:400;">(Heatmap ER)</small></label>
@@ -5319,7 +5315,6 @@
     const nextThumbUrl = pendingImg
       ? pendingImg.previewUrl
       : (_removedContentImg ? '' : String((prev && prev.thumb_url) || ''));
-    const mcDateVal = document.getElementById('mcDate') ? document.getElementById('mcDate').value : '';
     const mcTimeVal = document.getElementById('mcTime') ? document.getElementById('mcTime').value : '';
     const pubPlatVals = Array.prototype.slice.call(document.querySelectorAll('#frmPvContent input[name="mcPubPlats"]:checked')).map(el => el.value.trim()).filter(Boolean);
     const item = {
@@ -5331,9 +5326,7 @@
       type: typeVal,
       pillar: pillarVal,
       status: statusVal,
-      date: (prev && prev.date && prev.deadline && prev.date === prev.deadline && deadline !== prev.deadline && mcDateVal === prev.date)
-        ? deadline
-        : (mcDateVal || deadline || ''),
+      date: deadline,
       time: mcTimeVal || '',
       deadline: deadline,
       pic: picVal,
