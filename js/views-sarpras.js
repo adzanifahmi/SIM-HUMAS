@@ -3055,43 +3055,82 @@ window.Views = window.Views || {};
               if (!byDay[ev.tgl]) byDay[ev.tgl] = [];
               byDay[ev.tgl].push(ev);
             });
-            const dayKeys = Object.keys(byDay).sort();
-            if (!dayKeys.length) {
+            const allDayKeys = Object.keys(byDay);
+            if (!allDayKeys.length) {
               return `<div style="text-align:center;padding:28px 16px;color:var(--text-muted);font-size:13px;">Belum ada jadwal pada bulan ${esc(monthLabel)}.</div>`;
             }
-            return `<div style="display:flex;flex-direction:column;gap:10px;">
-              ${dayKeys.map(dStr => {
-                const listD = byDay[dStr].slice().sort((a, b) => String(a.slot || '').localeCompare(String(b.slot || '')));
-                const isToday = dStr === todayStr;
-                const dtLbl = new Date(dStr + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-                return `
-                  <div onclick="Views.openDayBookingModal('${esc(dStr)}')" style="border:1px solid ${isToday ? 'var(--gold)' : 'var(--border-light)'};border-radius:12px;padding:12px 14px;background:${isToday ? 'rgba(245,158,11,0.05)' : 'var(--bg-subtle)'};cursor:pointer;" onmouseover="this.style.borderColor='var(--navy)'" onmouseout="this.style.borderColor='${isToday ? 'var(--gold)' : 'var(--border-light)'}'">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                        <strong style="font-size:14px;color:var(--navy);">${esc(dtLbl)}</strong>
-                        ${isToday ? '<span class="pill pill-gold" style="font-size:10.5px;">Hari Ini</span>' : ''}
-                      </div>
-                      <span class="pill ${listD.length > 1 ? 'pill-warn' : 'pill-info'}" style="font-size:11px;">${listD.length} jadwal</span>
+            const nowDt = new Date();
+            const nowHHMM = String(nowDt.getHours()).padStart(2, '0') + ':' + String(nowDt.getMinutes()).padStart(2, '0');
+            const isEventDone = function (ev) {
+              const stLow = String(ev.status || '').toLowerCase();
+              if (stLow === 'selesai' || stLow === 'dibatalkan') return true;
+              const tgl = String(ev.tgl || '').slice(0, 10);
+              if (tgl < todayStr) return true;
+              if (tgl === todayStr) {
+                const mEnd = String(ev.slot || '').match(/\d{1,2}[:.]\d{2}\s*-\s*(\d{1,2})[:.](\d{2})/);
+                if (mEnd) {
+                  const endHHMM = mEnd[1].padStart(2, '0') + ':' + mEnd[2];
+                  if (nowHHMM > endHHMM) return true;
+                }
+              }
+              return false;
+            };
+            const activeKeys = allDayKeys.filter(d => !byDay[d].every(isEventDone)).sort((a, b) => a.localeCompare(b));
+            const doneKeys = allDayKeys.filter(d => byDay[d].every(isEventDone)).sort((a, b) => b.localeCompare(a));
+            const renderDayBlock = function (dStr, isDayDone) {
+              const listD = byDay[dStr].slice().sort((a, b) => {
+                const da = isEventDone(a) ? 1 : 0;
+                const db = isEventDone(b) ? 1 : 0;
+                if (da !== db) return da - db;
+                return String(a.slot || '').localeCompare(String(b.slot || ''));
+              });
+              const isToday = dStr === todayStr;
+              const dtLbl = new Date(dStr + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+              const baseBorder = isDayDone ? 'var(--border-light)' : (isToday ? 'var(--gold)' : 'var(--border-light)');
+              const baseBg = isDayDone ? 'var(--bg-subtle)' : (isToday ? 'rgba(245,158,11,0.05)' : 'var(--bg-subtle)');
+              return `
+                <div onclick="Views.openDayBookingModal('${esc(dStr)}')" style="border:1px solid ${baseBorder};border-radius:12px;padding:12px 14px;background:${baseBg};cursor:pointer;${isDayDone ? 'opacity:0.74;' : ''}" onmouseover="this.style.borderColor='var(--navy)'" onmouseout="this.style.borderColor='${baseBorder}'">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <strong style="font-size:14px;color:${isDayDone ? 'var(--text-secondary)' : 'var(--navy)'};">${esc(dtLbl)}</strong>
+                      ${isToday && !isDayDone ? '<span class="pill pill-gold" style="font-size:10.5px;">Hari Ini • Berlangsung</span>' : ''}
+                      ${isDayDone ? '<span class="pill" style="background:rgba(100,116,139,0.16);color:#475569;font-size:10.5px;">✓ Sudah Selesai</span>' : ''}
                     </div>
-                    <div style="display:flex;flex-direction:column;gap:6px;">
-                      ${listD.map(ev => {
-                        const stCls = ev.status === 'Disetujui' ? 'pill-ok' : (ev.status === 'Kegiatan Internal' ? 'pill-info' : (ev.status === 'Pemeliharaan' ? 'pill-err' : 'pill-warn'));
-                        return `
-                          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:var(--bg-surface);border:1px solid var(--border-light);">
-                            <div style="min-width:0;flex:1 1 240px;">
-                              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;">
-                                <strong style="color:var(--navy);">${ev.isKendaraan ? '🚗 ' : '🏢 '}${esc(ev.ruang)}</strong>
-                                <span style="color:var(--text-muted);">• 🕒 ${esc(ev.slot)}</span>
-                              </div>
-                              <div style="font-size:13px;font-weight:600;margin-top:2px;">${esc(ev.judul)}</div>
-                              ${(ev.pemohon || ev.unit) ? `<small style="color:var(--text-muted);display:block;margin-top:1px;">${ev.pemohon ? '👤 ' + esc(ev.pemohon) : ''}${ev.pemohon && ev.unit ? ' • ' : ''}${ev.unit ? esc(ev.unit) : ''}</small>` : ''}
+                    <span class="pill ${isDayDone ? 'pill-muted' : (listD.length > 1 ? 'pill-warn' : 'pill-info')}" style="font-size:11px;">${listD.length} jadwal</span>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:6px;">
+                    ${listD.map(ev => {
+                      const evDone = isEventDone(ev);
+                      const stCls = evDone ? 'pill-muted' : (ev.status === 'Disetujui' ? 'pill-ok' : (ev.status === 'Kegiatan Internal' ? 'pill-info' : (ev.status === 'Pemeliharaan' ? 'pill-err' : 'pill-warn')));
+                      return `
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:var(--bg-surface);border:1px solid var(--border-light);${evDone && !isDayDone ? 'opacity:0.68;' : ''}">
+                          <div style="min-width:0;flex:1 1 240px;">
+                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;">
+                              <strong style="color:${evDone ? 'var(--text-secondary)' : 'var(--navy)'};">${ev.isKendaraan ? '🚗 ' : '🏢 '}${esc(ev.ruang)}</strong>
+                              <span style="color:var(--text-muted);">• 🕒 ${esc(ev.slot)}</span>
                             </div>
+                            <div style="font-size:13px;font-weight:600;margin-top:2px;">${esc(ev.judul)}</div>
+                            ${(ev.pemohon || ev.unit) ? `<small style="color:var(--text-muted);display:block;margin-top:1px;">${ev.pemohon ? '👤 ' + esc(ev.pemohon) : ''}${ev.pemohon && ev.unit ? ' • ' : ''}${ev.unit ? esc(ev.unit) : ''}</small>` : ''}
+                          </div>
+                          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                            ${evDone ? '<span class="pill" style="background:rgba(100,116,139,0.16);color:#475569;font-size:10.5px;">✓ Selesai</span>' : ''}
                             <span class="pill ${stCls}" style="font-size:10.5px;flex-shrink:0;">${esc(ev.status)}</span>
-                          </div>`;
-                      }).join('')}
-                    </div>
-                  </div>`;
-              }).join('')}
+                          </div>
+                        </div>`;
+                    }).join('')}
+                  </div>
+                </div>`;
+            };
+            return `<div style="display:flex;flex-direction:column;gap:10px;">
+              ${activeKeys.map(dStr => renderDayBlock(dStr, false)).join('')}
+              ${doneKeys.length ? `
+                <div style="display:flex;align-items:center;gap:10px;margin:${activeKeys.length ? '8px' : '0'} 0 2px;">
+                  <div style="flex:1;height:1px;background:var(--border-light);"></div>
+                  <span style="font-size:11.5px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;">✓ Sudah Selesai (${doneKeys.length} hari)</span>
+                  <div style="flex:1;height:1px;background:var(--border-light);"></div>
+                </div>
+                ${doneKeys.map(dStr => renderDayBlock(dStr, true)).join('')}
+              ` : ''}
             </div>`;
           })() : `
           <div class="table-wrap" style="overflow-x:auto;">
