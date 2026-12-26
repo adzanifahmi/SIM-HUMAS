@@ -1091,6 +1091,8 @@
             const myDesignCont = myCont.filter(c => !isVideoCont(c));
             const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && String(b.penulis || '').toLowerCase().includes(myNameLow));
             const myIdeas = (d.ideas || []).filter(id => {
+              if (id.status !== 'Selected' && id.status !== 'Converted') return false;
+              if (id.status === 'Converted' && id.contentId && myCont.some(c => c.id === id.contentId)) return false;
               const au = getIdeaAuthor(id);
               const by = String(au.nama || id.pic || '').trim().toLowerCase();
               const byEm = String(au.email || '').trim().toLowerCase();
@@ -1120,7 +1122,7 @@
             if (myDesignCont.length) karyaParts.push('Desain ' + myDesignCont.length);
             if (myVideoCont.length) karyaParts.push('Video ' + myVideoCont.length);
             if (myBerita.length) karyaParts.push('Berita ' + myBerita.length);
-            if (myIdeas.length) karyaParts.push('Ide ' + myIdeas.length);
+            if (myIdeas.length) karyaParts.push('Ide Terpakai ' + myIdeas.length);
             if (myAdminCnt) karyaParts.push('Admin/Tugas ' + myAdminCnt);
             const karyaDesc = myKaryaTotal + '/' + tgtKarya + ' karya' + (karyaParts.length ? (' (' + karyaParts.join(' • ') + ')') : ' (Desain / Video / Berita / Ide / Admin)');
 
@@ -4035,6 +4037,8 @@
 
     const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && String(b.penulis || '').toLowerCase().includes(myNameLow));
     const myIdeas = (d.ideas || []).filter(id => {
+      if (id.status !== 'Selected' && id.status !== 'Converted') return false;
+      if (id.status === 'Converted' && id.contentId && myCont.some(c => c.id === id.contentId)) return false;
       const au = getIdeaAuthor(id);
       const by = String(au.nama || id.pic || '').trim().toLowerCase();
       const byEm = String(au.email || '').trim().toLowerCase();
@@ -4316,6 +4320,8 @@
       const myCont = pCont.filter(c => isUserInContentTeam(c, u.nama));
       const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && String(b.penulis || '').toLowerCase().includes(myNameLow));
       const myIdeas = (d.ideas || []).filter(id => {
+        if (id.status !== 'Selected' && id.status !== 'Converted') return false;
+        if (id.status === 'Converted' && id.contentId && myCont.some(c => c.id === id.contentId)) return false;
         const au = getIdeaAuthor(id);
         const by = String(au.nama || id.pic || '').trim().toLowerCase();
         const byEm = String(au.email || '').trim().toLowerCase();
