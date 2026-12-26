@@ -20,8 +20,33 @@
   });
 
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+    const hadController = !!navigator.serviceWorker.controller;
+    let _swReloading = false;
+    const triggerSwReload = function () {
+      if (_swReloading) return;
+      try {
+        const lastReload = Number(sessionStorage.getItem('simhumas_sw_reloaded_at') || 0);
+        if (Date.now() - lastReload < 15000) return;
+        sessionStorage.setItem('simhumas_sw_reloaded_at', String(Date.now()));
+      } catch (_) {}
+      _swReloading = true;
+      if (window.App && App.toast) App.toast('Pembaruan aplikasi tersedia, memuat versi terbaru...', 'info');
+      setTimeout(function () { window.location.reload(); }, 450);
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (hadController) triggerSwReload();
+    });
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('./sw.js').catch(function () {});
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        window.__swReg = reg;
+        reg.update().catch(function () {});
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible') reg.update().catch(function () {});
+        });
+        setInterval(function () {
+          if (document.visibilityState === 'visible') reg.update().catch(function () {});
+        }, 180000);
+      }).catch(function () {});
     });
   }
 

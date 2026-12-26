@@ -1064,6 +1064,17 @@
         ico.style.transform = 'rotate(360deg)';
       }
       try {
+        if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg) {
+            await reg.update().catch(function () {});
+            if (reg.waiting) {
+              App.toast('Pembaruan aplikasi ditemukan, memuat versi terbaru...', 'info');
+              setTimeout(function () { window.location.reload(); }, 450);
+              return;
+            }
+          }
+        }
         if (API.isLive) {
           await API.revalidateIfStale(true);
         }

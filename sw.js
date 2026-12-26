@@ -1,6 +1,6 @@
 // SIM-HUMAS (HUMAS IAIHM) — Service Worker (Offline Ringan untuk App Shell & Inventaris)
-const SW_VERSION = 'humas-iaihm-v38';
-const SHELL_CACHE = 'simhumas-shell-v38';
+const SW_VERSION = 'humas-iaihm-v39';
+const SHELL_CACHE = 'simhumas-shell-v39';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -27,7 +27,7 @@ self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(SHELL_CACHE).then(function (cache) {
       return Promise.all(SHELL_ASSETS.map(function (u) {
-        return cache.add(u).catch(function () {});
+        return cache.add(new Request(u, { cache: 'reload' })).catch(function () {});
       }));
     })
   );
@@ -49,8 +49,10 @@ self.addEventListener('fetch', function (event) {
   if (reqUrl.origin !== self.location.origin) return;
   if (/^\/api\//i.test(reqUrl.pathname) || /\/manifest\.json$/i.test(reqUrl.pathname)) return;
 
+  const isCodeOrDoc = event.request.mode === 'navigate' || /\.(html|js|css)$/i.test(reqUrl.pathname) || reqUrl.pathname === '/';
+  const netReq = isCodeOrDoc ? new Request(event.request, { cache: 'no-cache' }) : event.request;
   event.respondWith(
-    fetch(event.request).then(function (resp) {
+    fetch(netReq).then(function (resp) {
       if (resp && resp.ok && resp.type === 'basic') {
         const clone = resp.clone();
         caches.open(SHELL_CACHE).then(function (c) { c.put(event.request, clone); }).catch(function () {});
