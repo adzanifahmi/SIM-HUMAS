@@ -5419,7 +5419,7 @@
     if (!idea) return;
     const author = getIdeaAuthor(idea);
     const ideaAuthorName = (author && author.nama) || idea.pic || '';
-    Views.openContentModal('', todayIso(), {
+    Views.openContentModal('', '', {
       _ideaId: idea.id,
       collaborators: ideaAuthorName ? [ideaAuthorName] : [],
       title: idea.title,
