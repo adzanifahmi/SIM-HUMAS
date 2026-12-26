@@ -1230,6 +1230,7 @@
     // Gesture geser horizontal 1:1 dengan pratinjau halaman/kalender sebelah & auto-trigger di 95%
     (function initHorizontalSwipeNav() {
       let sx = 0, sy = 0, sTarget = null, isMouseDown = false, isTouchSwiping = false, isAnimating = false;
+      let gestureStartAt = 0, swipeCooldownUntil = 0;
       let wheelBox = null, wheelDx = 0, wheelSettleTimer = null;
       const MONTHS_ID = ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli', 'agustus', 'september', 'oktober', 'november', 'desember'];
       const MONTHS_CAP = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -1304,6 +1305,7 @@
           const m = expr.match(/^Views\.([A-Za-z0-9_]+)\(([^)]*)\)$/);
           if (m && window.Views && typeof window.Views[m[1]] === 'function') {
             isAnimating = true;
+            swipeCooldownUntil = Date.now() + 750;
             const isNext = attr === 'data-swipe-next';
             const dirCls = isNext ? 'sim-swipe-enter-next' : 'sim-swipe-enter-prev';
             const hadRealPeek = !!box.querySelector('.sim-swipe-peek-real');
@@ -1375,11 +1377,14 @@
         return false;
       };
 
-      const finishGesture = function (box, dx, dy) {
+      const finishGesture = function (box, dx, dy, elapsedMs) {
         if (!box || isAnimating) return;
         const w = box.offsetWidth || 400;
-        const releaseThresh = Math.min(140, Math.max(75, Math.round(w * 0.22)));
-        if (Math.abs(dx) >= releaseThresh && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        const dt = Math.max(16, (typeof elapsedMs === 'number' && !isNaN(elapsedMs)) ? elapsedMs : 300);
+        const velocity = Math.abs(dx) / dt;
+        const isQuickFlick = velocity >= 0.75 && Math.abs(dx) >= 75 && dt <= 260;
+        const isNearlyFull = Math.abs(dx) >= Math.round(w * 0.65);
+        if ((isNearlyFull || isQuickFlick) && Math.abs(dx) > Math.abs(dy) * 1.2) {
           const ok = runSwipe(box, dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
           if (!ok) resetDragVisual(box);
         } else {
@@ -1392,7 +1397,7 @@
         const t = e.touches[0];
         const box = e.target && e.target.closest ? e.target.closest('[data-swipe-prev],[data-swipe-next]') : null;
         if (!box || isScrollableTable(e.target)) { sTarget = null; return; }
-        sx = t.clientX; sy = t.clientY; sTarget = box; isTouchSwiping = false;
+        sx = t.clientX; sy = t.clientY; sTarget = box; isTouchSwiping = false; gestureStartAt = Date.now();
       }, { passive: true });
 
       document.addEventListener('touchmove', function (e) {
@@ -1420,7 +1425,7 @@
         const box = sTarget;
         sTarget = null;
         isTouchSwiping = false;
-        finishGesture(box, dx, dy);
+        finishGesture(box, dx, dy, Date.now() - gestureStartAt);
       }, { passive: true });
 
       document.addEventListener('wheel', function (e) {
@@ -1428,7 +1433,8 @@
         if (!box || isScrollableTable(e.target)) return;
         if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.15 && Math.abs(e.deltaX) >= 1) {
           if (e.cancelable) e.preventDefault();
-          if (isAnimating) return;
+          if (isAnimating || Date.now() < swipeCooldownUntil) return;
+          if (!wheelBox) gestureStartAt = Date.now();
           if (wheelBox && wheelBox !== box) {
             resetDragVisual(wheelBox);
             wheelDx = 0;
@@ -1444,9 +1450,10 @@
           wheelSettleTimer = setTimeout(function () {
             const b = wheelBox;
             const finalDx = wheelDx;
+            const elapsed = Date.now() - gestureStartAt;
             wheelBox = null;
             wheelDx = 0;
-            finishGesture(b, finalDx, 0);
+            finishGesture(b, finalDx, 0, elapsed);
           }, 160);
         }
       }, { passive: false });
@@ -1458,7 +1465,7 @@
         if (el.closest('button, a, input, select, textarea, [draggable="true"], .pv-chip')) return;
         const box = el.closest('[data-swipe-prev],[data-swipe-next]');
         if (!box || isScrollableTable(el)) return;
-        isMouseDown = true; sx = e.clientX; sy = e.clientY; sTarget = box;
+        isMouseDown = true; sx = e.clientX; sy = e.clientY; sTarget = box; gestureStartAt = Date.now();
       });
 
       document.addEventListener('mousemove', function (e) {
@@ -1480,7 +1487,7 @@
         const dy = e.clientY - sy;
         const box = sTarget;
         sTarget = null;
-        finishGesture(box, dx, dy);
+        finishGesture(box, dx, dy, Date.now() - gestureStartAt);
       });
     })();
     mountAndShow(init.route, init.params);
