@@ -1006,19 +1006,21 @@
           `;
         })()}
 
-        <!-- 6 Stat Cards (2 baris x 3 kolom — Semua Bisa Diklik untuk Lihat Daftar Konten) -->
+        <!-- 7 Stat Cards (Semua Bisa Diklik untuk Lihat Daftar Konten — berlaku untuk Admin, Koor, Staf) -->
         ${(() => {
           const workingCnt = draftCnt + progCnt;
+          const schedCnt = contents.filter(c => c.status === 'scheduled').length;
           const pubCnt = contents.filter(c => c.status === 'published').length;
           const lateMap = {};
           overduePost.concat(lateDeadline).forEach(c => { lateMap[c.id] = c; });
           const lateTotal = Object.keys(lateMap).length;
           return `
-            <div class="pv-stat-grid pv-stat-grid-3">
+            <div class="pv-stat-grid">
               <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('month')"><div class="pv-stat-top"><span>Konten bulan ini</span>${icon('file-text')}</div><div class="pv-stat-val tabular">${monthItems.length}</div><div class="pv-stat-sub">semua status • klik lihat</div></div>
               <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('working')"><div class="pv-stat-top"><span>Dikerjakan</span>${icon('activity')}</div><div class="pv-stat-val tabular" style="color:var(--info-text,#1D4ED8);">${workingCnt}</div><div class="pv-stat-sub">draft &amp; in progress • klik lihat</div></div>
               <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('content_done')"><div class="pv-stat-top"><span>Siap Review</span>${icon('check-circle')}</div><div class="pv-stat-val tabular" style="color:#0F766E;">${doneCnt}</div><div class="pv-stat-sub">content done • klik lihat</div></div>
               <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('revision')"><div class="pv-stat-top"><span>Revisi</span>${icon('alert')}</div><div class="pv-stat-val tabular" style="color:var(--warn-text);">${revCnt}</div><div class="pv-stat-sub">perlu perbaikan • klik lihat</div></div>
+              <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('scheduled')"><div class="pv-stat-top"><span>Dijadwalkan</span>${icon('clock')}</div><div class="pv-stat-val tabular" style="color:#6D28D9;">${schedCnt}</div><div class="pv-stat-sub">ACC / scheduled • klik lihat</div></div>
               <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('published')"><div class="pv-stat-top"><span>Terbit (Published)</span>${icon('calendar-check')}</div><div class="pv-stat-val tabular" style="color:#15803D;">${pubCnt}</div><div class="pv-stat-sub">sudah tayang • klik lihat</div></div>
               <div class="pv-stat" style="cursor:pointer;" onclick="Views.openMediaStatModal('late')"><div class="pv-stat-top"><span>Terlambat</span>${icon('clock')}</div><div class="pv-stat-val tabular" style="color:var(--danger);">${lateTotal}</div><div class="pv-stat-sub">lewat deadline / jadwal • klik lihat</div></div>
             </div>
