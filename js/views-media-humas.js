@@ -5153,6 +5153,8 @@
     };
     _pendingContentImg = null;
     _removedContentImg = false;
+    let convertedIdeaPayload = null;
+    let prevIdeaSnapshot = null;
     Store.mutate(function (s) {
       const idx = (s.mediaData.contents || []).findIndex(x => x.id === id);
       if (idx >= 0) s.mediaData.contents[idx] = item;
@@ -5170,7 +5172,12 @@
       }
       if (fromIdeaId) {
         const idea = (s.mediaData.ideas || []).find(i => i.id === fromIdeaId);
-        if (idea) { idea.status = 'Converted'; idea.contentId = id; }
+        if (idea) {
+          prevIdeaSnapshot = { status: idea.status, contentId: idea.contentId || '' };
+          idea.status = 'Converted';
+          idea.contentId = id;
+          convertedIdeaPayload = Object.assign({}, idea);
+        }
       }
     });
     App.closeModal();
@@ -5185,14 +5192,47 @@
       apiPayload.fileName = 'konten-' + id + '-' + (pendingImg.name || 'desain.jpg');
       apiPayload.fileMime = pendingImg.mimeType || 'image/jpeg';
     }
+    const rollbackUnsavedContent = function (errMsg) {
+      Store.mutate(function (s) {
+        const idx = (s.mediaData.contents || []).findIndex(x => x.id === id);
+        if (idx >= 0) {
+          if (prev) s.mediaData.contents[idx] = prev;
+          else s.mediaData.contents.splice(idx, 1);
+        }
+        if (fromIdeaId && prevIdeaSnapshot) {
+          const idea = (s.mediaData.ideas || []).find(i => i.id === fromIdeaId);
+          if (idea) {
+            idea.status = prevIdeaSnapshot.status;
+            idea.contentId = prevIdeaSnapshot.contentId;
+          }
+        }
+      });
+      if (App.rerenderActive) App.rerenderActive();
+      App.toast(errMsg || 'Gagal menyimpan konten ke server! Periksa koneksi lalu coba lagi.', 'err');
+    };
     API.call('media.saveContent', apiPayload).then(function (res) {
-      if (res && res.success && res.data && res.data.thumb_url) {
-        Store.mutate(function (s) {
-          const idx = (s.mediaData.contents || []).findIndex(x => x.id === id);
-          if (idx >= 0) s.mediaData.contents[idx].thumb_url = res.data.thumb_url;
-        });
+      if (res && res.success) {
+        if (res.data && res.data.thumb_url) {
+          Store.mutate(function (s) {
+            const idx = (s.mediaData.contents || []).findIndex(x => x.id === id);
+            if (idx >= 0) s.mediaData.contents[idx].thumb_url = res.data.thumb_url;
+          });
+        }
+        if (convertedIdeaPayload) {
+          API.call('media.saveIdea', convertedIdeaPayload, { silent: true }).then(function (iRes) {
+            if (!iRes || !iRes.success) {
+              App.toast((iRes && iRes.message) || 'Konten tersimpan, namun status ide gagal diperbarui di server.', 'warn');
+            }
+          }).catch(function () {
+            App.toast('Konten tersimpan, namun status ide gagal diperbarui di server.', 'warn');
+          });
+        }
+      } else {
+        rollbackUnsavedContent(res && res.message);
       }
-    }).catch(function () {});
+    }).catch(function (err) {
+      rollbackUnsavedContent(err && err.message);
+    });
     if (revNoteText) {
       API.call('media.saveNote', { contentId: id, text: '[REVISI] ' + revNoteText }, { silent: true }).catch(function () {});
     }
