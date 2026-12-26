@@ -215,6 +215,13 @@ window.Views = window.Views || {};
       pagEl.innerHTML = filtered.length > RECAP_PER_PAGE
         ? `<small style="color:var(--text-muted);">Halaman ${_recapPage} dari ${totalPages} (${filtered.length} jenis barang)</small>${buildPaginationHtml(_recapPage, totalPages, 'Views.setRecapPage')}`
         : `<small style="color:var(--text-muted);">Menampilkan ${filtered.length} jenis barang</small>`;
+      const swipeBox = pagEl.closest('.card') || pagEl.parentElement;
+      if (swipeBox) {
+        if (_recapPage > 1) swipeBox.setAttribute('data-swipe-prev', 'Views.setRecapPage(' + (_recapPage - 1) + ')');
+        else swipeBox.removeAttribute('data-swipe-prev');
+        if (_recapPage < totalPages) swipeBox.setAttribute('data-swipe-next', 'Views.setRecapPage(' + (_recapPage + 1) + ')');
+        else swipeBox.removeAttribute('data-swipe-next');
+      }
     }
   };
 
@@ -1145,6 +1152,13 @@ window.Views = window.Views || {};
       pagEl.innerHTML = rows.length > ASET_PER_PAGE
         ? `<small style="color:var(--text-muted);">Halaman ${_asetPage} dari ${totalPages}</small>${buildPaginationHtml(_asetPage, totalPages, 'Views.setAsetPage')}`
         : '';
+      const swipeBox = pagEl.closest('.card') || pagEl.parentElement;
+      if (swipeBox) {
+        if (_asetPage > 1) swipeBox.setAttribute('data-swipe-prev', 'Views.setAsetPage(' + (_asetPage - 1) + ')');
+        else swipeBox.removeAttribute('data-swipe-prev');
+        if (_asetPage < totalPages) swipeBox.setAttribute('data-swipe-next', 'Views.setAsetPage(' + (_asetPage + 1) + ')');
+        else swipeBox.removeAttribute('data-swipe-next');
+      }
     }
   };
 

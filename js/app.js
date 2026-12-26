@@ -1332,21 +1332,20 @@
           wheelDx -= e.deltaX;
           applyDragVisual(wheelBox, wheelDx);
           clearTimeout(wheelSettleTimer);
-          const settleThresh = Math.min(130, Math.max(75, Math.round((box.offsetWidth || 400) * 0.16)));
-          if (Math.abs(wheelDx) >= settleThresh) {
-            const dirAttr = wheelDx < 0 ? 'data-swipe-next' : 'data-swipe-prev';
-            const b = wheelBox;
-            wheelBox = null;
-            wheelDx = 0;
-            if (!runSwipe(b, dirAttr)) resetDragVisual(b);
-            return;
-          }
+          const settleThresh = Math.min(130, Math.max(70, Math.round((box.offsetWidth || 400) * 0.14)));
           wheelSettleTimer = setTimeout(function () {
             const b = wheelBox;
+            const finalDx = wheelDx;
             wheelBox = null;
             wheelDx = 0;
-            if (b) resetDragVisual(b);
-          }, 140);
+            if (!b) return;
+            if (Math.abs(finalDx) >= settleThresh) {
+              const dirAttr = finalDx < 0 ? 'data-swipe-next' : 'data-swipe-prev';
+              if (!runSwipe(b, dirAttr)) resetDragVisual(b);
+            } else {
+              resetDragVisual(b);
+            }
+          }, 150);
         }
       }, { passive: false });
       document.addEventListener('mousedown', function (e) {
