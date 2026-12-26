@@ -75,14 +75,16 @@
 
   const NATIONAL_HOLIDAYS_FIXED = {
     '01-01': 'Tahun Baru Masehi',
+    '01-05': 'Dies Natalis Universitas Brawijaya (UB)',
     '01-10': 'Hari Gerakan Satu Juta Pohon',
     '01-25': 'Hari Gizi Nasional',
-    '02-09': 'Hari Pers Nasional',
+    '02-09': ['Hari Pers Nasional', 'Dies Natalis Polinema'],
     '02-14': 'Hari Peringatan PETA',
     '02-21': 'Hari Peduli Sampah Nasional',
     '03-08': 'Hari Perempuan Internasional',
     '03-22': 'Hari Air Sedunia',
     '03-24': 'Hari Peringatan Bandung Lautan Api',
+    '04-01': 'Hari Jadi Kota Malang',
     '04-21': 'Hari Kartini',
     '04-22': 'Hari Bumi',
     '05-01': 'Hari Buruh Internasional',
@@ -90,18 +92,24 @@
     '05-20': 'Hari Kebangkitan Nasional',
     '06-01': 'Hari Lahir Pancasila',
     '06-05': 'Hari Lingkungan Hidup Sedunia',
+    '06-21': 'Dies Natalis UIN Maulana Malik Ibrahim Malang',
     '07-23': 'Hari Anak Nasional',
     '08-14': 'Hari Pramuka',
     '08-17': 'Hari Kemerdekaan RI',
+    '08-20': 'Dies Natalis Universitas Muhammadiyah Malang (UMM)',
     '09-09': 'Hari Olahraga Nasional',
     '09-24': 'Hari Tani Nasional',
     '10-01': 'Hari Kesaktian Pancasila',
     '10-02': 'Hari Batik Nasional',
     '10-05': 'Hari TNI',
+    '10-12': 'Hari Jadi Provinsi Jawa Timur',
+    '10-17': 'Hari Jadi Kota Batu',
+    '10-18': 'Dies Natalis Universitas Negeri Malang (UM)',
     '10-22': 'Hari Santri Nasional',
     '10-28': 'Hari Sumpah Pemuda',
     '11-10': 'Hari Pahlawan',
     '11-25': 'Hari Guru Nasional',
+    '11-28': 'Hari Jadi Kabupaten Malang',
     '12-01': 'Hari AIDS Sedunia',
     '12-10': 'Hari HAM Sedunia',
     '12-19': 'Hari Bela Negara',
@@ -111,6 +119,7 @@
   const NATIONAL_HOLIDAYS_DATED = {
     '2026-01-16': 'Isra Mikraj Nabi Muhammad SAW',
     '2026-02-17': 'Tahun Baru Imlek 2577',
+    '2026-02-19': 'Awal Ramadan 1447 H',
     '2026-03-19': 'Hari Suci Nyepi 1948',
     '2026-03-20': 'Hari Raya Idulfitri 1447 H',
     '2026-03-21': 'Hari Raya Idulfitri 1447 H (Hari Kedua)',
@@ -122,6 +131,7 @@
     '2026-08-25': 'Maulid Nabi Muhammad SAW',
     '2027-01-06': 'Isra Mikraj Nabi Muhammad SAW 1448 H',
     '2027-02-06': 'Tahun Baru Imlek 2578',
+    '2027-02-08': 'Awal Ramadan 1448 H',
     '2027-03-09': 'Hari Suci Nyepi 1949',
     '2027-03-10': 'Hari Raya Idulfitri 1448 H',
     '2027-03-11': 'Hari Raya Idulfitri 1448 H (Hari Kedua)',
@@ -131,14 +141,19 @@
     '2027-05-20': 'Hari Raya Waisak 2571',
     '2027-06-06': 'Tahun Baru Islam 1449 H',
     '2027-08-15': 'Maulid Nabi Muhammad SAW 1449 H',
-    '2027-12-26': 'Isra Mikraj Nabi Muhammad SAW 1449 H'
+    '2027-12-26': 'Isra Mikraj Nabi Muhammad SAW 1449 H',
+    '2028-01-28': 'Awal Ramadan 1449 H'
   };
   function getNationalHolidaysForDate(iso) {
     if (!iso || iso.length < 10) return [];
     const list = [];
-    if (NATIONAL_HOLIDAYS_DATED[iso]) list.push(NATIONAL_HOLIDAYS_DATED[iso]);
-    const mmdd = iso.slice(5, 10);
-    if (NATIONAL_HOLIDAYS_FIXED[mmdd]) list.push(NATIONAL_HOLIDAYS_FIXED[mmdd]);
+    const pushItem = function (v) {
+      if (!v) return;
+      if (Array.isArray(v)) v.forEach(x => { if (x) list.push(x); });
+      else list.push(v);
+    };
+    pushItem(NATIONAL_HOLIDAYS_DATED[iso]);
+    pushItem(NATIONAL_HOLIDAYS_FIXED[iso.slice(5, 10)]);
     return list;
   }
 
