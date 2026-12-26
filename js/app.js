@@ -1227,42 +1227,34 @@
     }, { passive: true });
     window.addEventListener('beforeunload', function () { saveRouteScroll(_activeRoute); });
 
-    // Gesture geser horizontal 1:1 penuh (Touchscreen, Touchpad/Trackpad, & Mouse Drag)
+    // Gesture geser horizontal (Touchscreen, Touchpad/Trackpad, & Mouse Drag) untuk semua kalender & slide paginasi
     (function initHorizontalSwipeNav() {
-      let sx = 0, sy = 0, sTarget = null, isMouseDown = false, isTouchSwiping = false, isAnimating = false;
-      let wheelBox = null, wheelDx = 0, wheelSettleTimer = null;
+      let sx = 0, sy = 0, sTarget = null, isMouseDown = false, lastWheelAt = 0, isTouchSwiping = false;
       const runSwipe = function (box, attr) {
-        if (!box || isAnimating) return false;
+        if (!box) return false;
         const expr = box.getAttribute(attr);
         if (!expr) return false;
         try {
           const m = expr.match(/^Views\.([A-Za-z0-9_]+)\(([^)]*)\)$/);
           if (m && window.Views && typeof window.Views[m[1]] === 'function') {
-            isAnimating = true;
-            const isNext = attr === 'data-swipe-next';
-            const dirCls = isNext ? 'sim-swipe-enter-next' : 'sim-swipe-enter-prev';
+            const dirCls = attr === 'data-swipe-next' ? 'sim-swipe-enter-next' : 'sim-swipe-enter-prev';
             const arg = m[2].trim();
-            box.style.transition = 'transform 0.16s cubic-bezier(0.4, 0, 1, 1)';
-            box.style.transform = 'translateX(' + (isNext ? '-100%' : '100%') + ')';
-            setTimeout(function () {
-              window.Views[m[1]](arg === '' ? undefined : Number(arg));
-              requestAnimationFrame(function () {
-                const newBoxes = document.querySelectorAll('[data-swipe-prev],[data-swipe-next]');
-                newBoxes.forEach(function (el) {
+            window.Views[m[1]](arg === '' ? undefined : Number(arg));
+            requestAnimationFrame(function () {
+              const newBoxes = document.querySelectorAll('[data-swipe-prev],[data-swipe-next]');
+              newBoxes.forEach(function (el) {
+                if (el.getAttribute(attr) || el.getAttribute(attr === 'data-swipe-next' ? 'data-swipe-prev' : 'data-swipe-next')) {
                   if (el.id === box.id || el.className === box.className) {
                     el.classList.remove('sim-swipe-enter-next', 'sim-swipe-enter-prev');
                     void el.offsetWidth;
                     el.classList.add(dirCls);
                   }
-                });
-                isAnimating = false;
+                }
               });
-            }, 150);
+            });
             return true;
           }
-        } catch (_) {
-          isAnimating = false;
-        }
+        } catch (_) {}
         return false;
       };
       const isScrollableTable = function (el) {
@@ -1271,33 +1263,30 @@
       };
       const applyDragVisual = function (box, dx) {
         if (!box) return;
+        const clamped = Math.max(-85, Math.min(85, dx * 0.55));
         box.style.transition = 'none';
-        box.style.transform = 'translateX(' + Math.round(dx) + 'px)';
+        box.style.transform = 'translateX(' + clamped + 'px)';
+        box.style.opacity = String(Math.max(0.72, 1 - Math.abs(clamped) / 320));
       };
       const resetDragVisual = function (box) {
         if (!box) return;
-        box.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)';
-        box.style.transform = 'translateX(0px)';
-        setTimeout(function () {
-          if (box && box.style.transform === 'translateX(0px)') {
-            box.style.transition = '';
-            box.style.transform = '';
-          }
-        }, 290);
+        box.style.transition = 'transform 0.2s ease, opacity 0.2s ease';
+        box.style.transform = '';
+        box.style.opacity = '';
       };
       document.addEventListener('touchstart', function (e) {
-        if (isAnimating || !e.touches || e.touches.length !== 1) return;
+        if (!e.touches || e.touches.length !== 1) return;
         const t = e.touches[0];
         const box = e.target && e.target.closest ? e.target.closest('[data-swipe-prev],[data-swipe-next]') : null;
         if (!box || isScrollableTable(e.target)) { sTarget = null; return; }
         sx = t.clientX; sy = t.clientY; sTarget = box; isTouchSwiping = false;
       }, { passive: true });
       document.addEventListener('touchmove', function (e) {
-        if (isAnimating || !sTarget || !e.touches || e.touches.length !== 1) return;
+        if (!sTarget || !e.touches || e.touches.length !== 1) return;
         const t = e.touches[0];
         const dx = t.clientX - sx;
         const dy = t.clientY - sy;
-        if (!isTouchSwiping && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        if (!isTouchSwiping && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
           isTouchSwiping = true;
         }
         if (isTouchSwiping) {
@@ -1313,8 +1302,7 @@
         const box = sTarget;
         sTarget = null;
         isTouchSwiping = false;
-        const thresh = Math.min(110, Math.max(60, Math.round((box.offsetWidth || 320) * 0.18)));
-        if (Math.abs(dx) >= thresh && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.3) {
           const ok = runSwipe(box, dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
           if (!ok) resetDragVisual(box);
         } else {
@@ -1324,35 +1312,18 @@
       document.addEventListener('wheel', function (e) {
         const box = e.target && e.target.closest ? e.target.closest('[data-swipe-prev],[data-swipe-next]') : null;
         if (!box || isScrollableTable(e.target)) return;
-        if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.15 && Math.abs(e.deltaX) >= 1) {
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.2 && Math.abs(e.deltaX) >= 8) {
           if (e.cancelable) e.preventDefault();
-          if (isAnimating) return;
-          if (wheelBox && wheelBox !== box) {
-            resetDragVisual(wheelBox);
-            wheelDx = 0;
+          if (Math.abs(e.deltaX) >= 36) {
+            const now = Date.now();
+            if (now - lastWheelAt < 450) return;
+            lastWheelAt = now;
+            runSwipe(box, e.deltaX > 0 ? 'data-swipe-next' : 'data-swipe-prev');
           }
-          wheelBox = box;
-          wheelDx -= e.deltaX;
-          applyDragVisual(wheelBox, wheelDx);
-          clearTimeout(wheelSettleTimer);
-          const settleThresh = Math.min(130, Math.max(70, Math.round((box.offsetWidth || 400) * 0.14)));
-          wheelSettleTimer = setTimeout(function () {
-            const b = wheelBox;
-            const finalDx = wheelDx;
-            wheelBox = null;
-            wheelDx = 0;
-            if (!b) return;
-            if (Math.abs(finalDx) >= settleThresh) {
-              const dirAttr = finalDx < 0 ? 'data-swipe-next' : 'data-swipe-prev';
-              if (!runSwipe(b, dirAttr)) resetDragVisual(b);
-            } else {
-              resetDragVisual(b);
-            }
-          }, 150);
         }
       }, { passive: false });
       document.addEventListener('mousedown', function (e) {
-        if (isAnimating || e.button !== 0) return;
+        if (e.button !== 0) return;
         const el = e.target;
         if (!el || !el.closest) return;
         if (el.closest('button, a, input, select, textarea, [draggable="true"], .pv-chip')) return;
@@ -1361,10 +1332,10 @@
         isMouseDown = true; sx = e.clientX; sy = e.clientY; sTarget = box;
       });
       document.addEventListener('mousemove', function (e) {
-        if (isAnimating || !isMouseDown || !sTarget) return;
+        if (!isMouseDown || !sTarget) return;
         const dx = e.clientX - sx;
         const dy = e.clientY - sy;
-        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.25) {
           applyDragVisual(sTarget, dx);
         }
       });
@@ -1375,8 +1346,7 @@
         const dy = e.clientY - sy;
         const box = sTarget;
         sTarget = null;
-        const thresh = Math.min(130, Math.max(70, Math.round((box.offsetWidth || 400) * 0.16)));
-        if (Math.abs(dx) >= thresh && Math.abs(dx) > Math.abs(dy) * 1.25) {
+        if (Math.abs(dx) >= 75 && Math.abs(dx) > Math.abs(dy) * 1.6) {
           const ok = runSwipe(box, dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
           if (!ok) resetDragVisual(box);
         } else {
