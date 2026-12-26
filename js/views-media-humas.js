@@ -1514,7 +1514,7 @@
           }
           const todayStr = new Date().toISOString().slice(0, 10);
           return `
-          <div class="card mb-20" ${curDlPage > 1 ? `data-swipe-prev="Views.setDeadlinePage(${curDlPage - 1})"` : ''} ${curDlPage < totalDlPages ? `data-swipe-next="Views.setDeadlinePage(${curDlPage + 1})"` : ''}>
+          <div class="card mb-20">
             <div class="sec-head">
               <div>
                 <h2 class="sec-title">Progres &amp; Perkembangan Anggota Media (${staffProgress.length} Orang)</h2>
