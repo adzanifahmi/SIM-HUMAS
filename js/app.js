@@ -1223,6 +1223,77 @@
       }, 250);
     }, { passive: true });
     window.addEventListener('beforeunload', function () { saveRouteScroll(_activeRoute); });
+
+    // Gesture geser horizontal (Touchscreen, Touchpad/Trackpad, & Mouse Drag) untuk semua kalender & slide paginasi
+    (function initHorizontalSwipeNav() {
+      let sx = 0, sy = 0, sTarget = null, isMouseDown = false, lastWheelAt = 0;
+      const runSwipe = function (box, attr) {
+        if (!box) return false;
+        const expr = box.getAttribute(attr);
+        if (!expr) return false;
+        try {
+          const m = expr.match(/^Views\.([A-Za-z0-9_]+)\(([^)]*)\)$/);
+          if (m && window.Views && typeof window.Views[m[1]] === 'function') {
+            const arg = m[2].trim();
+            window.Views[m[1]](arg === '' ? undefined : Number(arg));
+            return true;
+          }
+        } catch (_) {}
+        return false;
+      };
+      const isScrollableTable = function (el) {
+        const tw = el && el.closest ? el.closest('.table-wrap') : null;
+        return !!(tw && tw.scrollWidth > tw.clientWidth + 4);
+      };
+      document.addEventListener('touchstart', function (e) {
+        if (!e.touches || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const box = e.target && e.target.closest ? e.target.closest('[data-swipe-prev],[data-swipe-next]') : null;
+        if (!box || isScrollableTable(e.target)) { sTarget = null; return; }
+        sx = t.clientX; sy = t.clientY; sTarget = box;
+      }, { passive: true });
+      document.addEventListener('touchend', function (e) {
+        if (!sTarget || !e.changedTouches || !e.changedTouches.length) { sTarget = null; return; }
+        const t = e.changedTouches[0];
+        const dx = t.clientX - sx;
+        const dy = t.clientY - sy;
+        const box = sTarget;
+        sTarget = null;
+        if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          runSwipe(box, dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
+        }
+      }, { passive: true });
+      document.addEventListener('wheel', function (e) {
+        const box = e.target && e.target.closest ? e.target.closest('[data-swipe-prev],[data-swipe-next]') : null;
+        if (!box || isScrollableTable(e.target)) return;
+        if (Math.abs(e.deltaX) >= 42 && Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.5) {
+          const now = Date.now();
+          if (now - lastWheelAt < 450) return;
+          lastWheelAt = now;
+          runSwipe(box, e.deltaX > 0 ? 'data-swipe-next' : 'data-swipe-prev');
+        }
+      }, { passive: true });
+      document.addEventListener('mousedown', function (e) {
+        if (e.button !== 0) return;
+        const el = e.target;
+        if (!el || !el.closest) return;
+        if (el.closest('button, a, input, select, textarea, [draggable="true"], .pv-chip')) return;
+        const box = el.closest('[data-swipe-prev],[data-swipe-next]');
+        if (!box || isScrollableTable(el)) return;
+        isMouseDown = true; sx = e.clientX; sy = e.clientY; sTarget = box;
+      });
+      document.addEventListener('mouseup', function (e) {
+        if (!isMouseDown || !sTarget) { isMouseDown = false; sTarget = null; return; }
+        isMouseDown = false;
+        const dx = e.clientX - sx;
+        const dy = e.clientY - sy;
+        const box = sTarget;
+        sTarget = null;
+        if (Math.abs(dx) >= 75 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+          runSwipe(box, dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
+        }
+      });
+    })();
     mountAndShow(init.route, init.params);
 
     // Segera tarik bootstrap terbaru dari GAS saat halaman pertama dimuat

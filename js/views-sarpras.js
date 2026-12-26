@@ -3019,7 +3019,7 @@ window.Views = window.Views || {};
           `;
         })() : ''}
 
-        <div class="card mb-24" id="procTrackerCard">
+        <div class="card mb-24" id="procTrackerCard" data-swipe-prev="Views.shiftBookingMonth(-1)" data-swipe-next="Views.shiftBookingMonth(1)">
           <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
             <div>
               <h2 class="sec-title">Kalender Bulanan — ${esc(monthLabel)} (${esc(_selectedRuang)})</h2>

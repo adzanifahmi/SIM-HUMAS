@@ -1438,7 +1438,7 @@
           window._deadlinePage = curDlPage;
           const pageItems = deadlineList.slice((curDlPage - 1) * perPage, curDlPage * perPage);
           return `
-        <div class="card mb-20">
+        <div class="card mb-20" ${curDlPage > 1 ? `data-swipe-prev="Views.setDeadlinePage(${curDlPage - 1})"` : ''} ${curDlPage < totalDlPages ? `data-swipe-next="Views.setDeadlinePage(${curDlPage + 1})"` : ''}>
           <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
             <div>
               <h2 class="sec-title">Total Deadline (${deadlineList.length}) &amp; Urutan Terdekat</h2>
@@ -1512,7 +1512,7 @@
           }
           const todayStr = new Date().toISOString().slice(0, 10);
           return `
-          <div class="card mb-20">
+          <div class="card mb-20" ${curDlPage > 1 ? `data-swipe-prev="Views.setDeadlinePage(${curDlPage - 1})"` : ''} ${curDlPage < totalDlPages ? `data-swipe-next="Views.setDeadlinePage(${curDlPage + 1})"` : ''}>
             <div class="sec-head">
               <div>
                 <h2 class="sec-title">Progres &amp; Perkembangan Anggota Media (${staffProgress.length} Orang)</h2>
@@ -1804,7 +1804,7 @@
       </div>
 
       ${_calView === 'calendar' ? `
-        <div class="card">
+        <div class="card" data-swipe-prev="Views.shiftCalMonth(-1)" data-swipe-next="Views.shiftCalMonth(1)">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
             <div style="display:flex;align-items:center;gap:8px;">
               <button type="button" class="btn btn-outline btn-xs" onclick="Views.shiftCalMonth(-1)">◀</button>
