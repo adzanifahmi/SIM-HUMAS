@@ -252,7 +252,7 @@
     const raw = String(rawName || '').trim();
     if (!raw) return '';
     const rawLow = raw.toLowerCase();
-    const users = Store.data.users || [];
+    const users = (Store.data.users || []).filter(u => u.status_aktif !== false);
     const exactAll = users.find(u => String(u.nama || '').trim().toLowerCase() === rawLow);
     if (exactAll && exactAll.nama) return String(exactAll.nama).trim();
     const mediaUsers = users.filter(u => u.peran === 'Staf Media' || u.peran === 'Koordinator Media');
@@ -1015,7 +1015,7 @@
     if (isMediaLead) {
       const byPic = {};
       (Store.data.users || []).forEach(usr => {
-        if (usr.peran === 'Staf Media' || usr.peran === 'Koordinator Media') {
+        if ((usr.peran === 'Staf Media' || usr.peran === 'Koordinator Media') && usr.status_aktif !== false) {
           const pic = (usr.nama || usr.email || 'Staf').trim();
           byPic[pic] = { pic, role: usr.peran, email: usr.email || '', total: 0, prog: 0, done: 0, rev: 0, nearest: '' };
         }
