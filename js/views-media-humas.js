@@ -63,9 +63,12 @@
     if (defAccounts.indexOf('Internal Kampus / Cetak') === -1) defAccounts.push('Internal Kampus / Cetak');
     const defPlatforms = s.platforms && s.platforms.length ? s.platforms.slice() : ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Threads'];
     if (defPlatforms.indexOf('Desain & Cetak') === -1) defPlatforms.push('Desain & Cetak');
-    const defFormats = s.formats && s.formats.length ? s.formats.slice() : ['Reels', 'Feed', 'Carousel', 'Story', 'Video'];
-    ['Poster / Flyer', 'Banner / Spanduk', 'Sertifikat', 'Backdrop Panggung', 'ID Card / Lanyard', 'Desain Lainnya'].forEach(function (df) {
-      if (defFormats.indexOf(df) === -1) defFormats.push(df);
+    const coreFormats = ['Reels', 'Feed', 'Carousel', 'Story', 'Video', 'Poster / Flyer', 'Banner / Spanduk', 'Sertifikat', 'Backdrop Panggung', 'ID Card / Lanyard', 'Desain Lainnya'];
+    const defFormats = s.formats && s.formats.length ? s.formats.slice() : coreFormats.slice();
+    coreFormats.forEach(function (df) {
+      if (!defFormats.some(x => String(x || '').trim().toLowerCase() === df.toLowerCase())) {
+        defFormats.push(df);
+      }
     });
     return {
       accounts: defAccounts,
