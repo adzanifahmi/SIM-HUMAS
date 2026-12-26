@@ -4929,11 +4929,11 @@
             <input type="time" class="input" id="mcTime" value="${esc(c.time || '')}"/>
           </div>
           <div class="form-group">
-            <label class="form-label">PIC / Assign Tim ${isStafMedia ? '🔒' : '*'}</label>
+            <label class="form-label">PIC / Assign Tim ${isStafMedia ? '🔒' : '<small style="color:var(--text-muted);font-weight:400;">(Opsional)</small>'}</label>
             ${isStafMedia
               ? `<input class="input" id="mcPic" value="${esc(fixedPic)}" readonly style="background:var(--bg-subtle);color:var(--text-secondary);"/>`
-              : `<select class="select" id="mcPic" required>
-                  <option value="" disabled ${!fixedPic ? 'selected' : ''}>-- Pilih Staf Media --</option>
+              : `<select class="select" id="mcPic">
+                  <option value="" ${!fixedPic ? 'selected' : ''}>-- Belum Ditentukan (Opsional) --</option>
                   ${picOptions.map(nm => `<option value="${esc(nm)}" ${fixedPic === nm ? 'selected' : ''}>${esc(nm)}</option>`).join('')}
                 </select>`}
           </div>
