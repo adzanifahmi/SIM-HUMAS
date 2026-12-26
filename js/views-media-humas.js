@@ -294,6 +294,19 @@
     const minLen = Math.min(aTok.length, bTok.length);
     if (minLen >= 2 && (aStr.indexOf(bStr + ' ') === 0 || bStr.indexOf(aStr + ' ') === 0)) return true;
     if (aTok.length >= 3 && bTok.length >= 3 && aTok.slice(0, 3).join(' ') === bTok.slice(0, 3).join(' ')) return true;
+    // Cocokkan 2 kata depan sama persis + kata berikutnya singkatan/awalan (mis. "Afifah Auliya R" vs "Afifah Auliya Rahma Librana")
+    if (minLen >= 2 && aTok[0] === bTok[0] && aTok[1] === bTok[1]) {
+      const shorter = aTok.length <= bTok.length ? aTok : bTok;
+      const longer = aTok.length <= bTok.length ? bTok : aTok;
+      let allPrefix = true;
+      for (let idx = 2; idx < shorter.length; idx++) {
+        if (longer[idx].indexOf(shorter[idx]) !== 0 && shorter[idx].indexOf(longer[idx]) !== 0) {
+          allPrefix = false;
+          break;
+        }
+      }
+      if (allPrefix) return true;
+    }
     return false;
   }
 
@@ -4425,9 +4438,11 @@
     };
 
     const pCont = contents.filter(c => matchPeriod(c.date || c.deadline || c.updated_at || ''));
-    const myNameLow = String(u.nama || '').trim().toLowerCase();
+    const matchedMeUsr = (Store.data.users || []).find(usr => u.email && String(usr.email || '').trim().toLowerCase() === String(u.email || '').trim().toLowerCase());
+    const resolvedMeNama = String((matchedMeUsr && matchedMeUsr.nama) || normalizeMediaName(u.nama) || u.nama || '').trim();
+    const myNameLow = resolvedMeNama.toLowerCase();
     const myEmailLow = String(u.email || '').trim().toLowerCase();
-    const myCont = pCont.filter(c => isUserInContentTeam(c, u.nama));
+    const myCont = pCont.filter(c => isUserInContentTeam(c, resolvedMeNama));
     let myDone = myCont.filter(c => ['content_done', 'scheduled', 'published'].includes(c.status)).length;
     let myTotalCont = myCont.length;
     const myPub = myCont.filter(c => c.status === 'published').length;
@@ -4436,27 +4451,27 @@
     const myLate = myWithDl.filter(c => c.status !== 'published' && c.deadline < todayStr).length;
     let myOnTimePct = myWithDl.length ? Math.round(((myWithDl.length - myLate) / myWithDl.length) * 100) : (myTotalCont ? 100 : 0);
 
-    const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && String(b.penulis || '').toLowerCase().includes(myNameLow));
+    const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && (String(b.penulis || '').toLowerCase().includes(myNameLow) || isSameMediaPerson(b.penulis, resolvedMeNama)));
     const myIdeas = (d.ideas || []).filter(id => {
       if (id.status !== 'Selected' && id.status !== 'Converted') return false;
       const au = getIdeaAuthor(id);
-      const by = String(au.nama || id.pic || '').trim().toLowerCase();
+      const by = String(au.nama || id.pic || '').trim();
       const byEm = String(au.email || '').trim().toLowerCase();
       const dt = id.created_at || id.date || '';
       const inPeriod = dt ? matchPeriod(dt) : true;
-      return inPeriod && ((myEmailLow && byEm === myEmailLow) || (myNameLow && by === myNameLow));
+      return inPeriod && ((myEmailLow && byEm === myEmailLow) || (by && (by.toLowerCase() === myNameLow || isSameMediaPerson(by, resolvedMeNama))));
     });
     const myUploadVerifs = pCont.filter(c => {
-      if (isUserInContentTeam(c, u.nama)) return false;
+      if (isUserInContentTeam(c, resolvedMeNama)) return false;
       const ch = getPublishChecks(c);
-      return Object.keys(ch).some(k => ch[k] && ch[k].done && myNameLow && String(ch[k].by || '').trim().toLowerCase() === myNameLow);
+      return Object.keys(ch).some(k => ch[k] && ch[k].done && isSameMediaPerson(ch[k].by, resolvedMeNama));
     });
     const myTugasAdmin = (Store.data.tugas || []).filter(t => {
       if (String(t.status || '').toLowerCase() !== 'selesai') return false;
       const dt = t.deadline || t.updated_at || '';
       if (dt && !matchPeriod(dt)) return false;
       if (myCont.some(c => c.id === ('KTGS-' + t.id))) return false;
-      return myNameLow && String(t.pic || '').trim().toLowerCase() === myNameLow;
+      return isSameMediaPerson(t.pic, resolvedMeNama);
     });
 
     const karyaRows = [];
@@ -4715,30 +4730,32 @@
     };
 
     if (kind === 'my_karya') {
-      const myNameLow = String(u.nama || '').trim().toLowerCase();
+      const matchedMeUsr = (Store.data.users || []).find(usr => u.email && String(usr.email || '').trim().toLowerCase() === String(u.email || '').trim().toLowerCase());
+      const resolvedMeNama = String((matchedMeUsr && matchedMeUsr.nama) || normalizeMediaName(u.nama) || u.nama || '').trim();
+      const myNameLow = resolvedMeNama.toLowerCase();
       const myEmailLow = String(u.email || '').trim().toLowerCase();
-      const myCont = pCont.filter(c => isUserInContentTeam(c, u.nama));
-      const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && String(b.penulis || '').toLowerCase().includes(myNameLow));
+      const myCont = pCont.filter(c => isUserInContentTeam(c, resolvedMeNama));
+      const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && (String(b.penulis || '').toLowerCase().includes(myNameLow) || isSameMediaPerson(b.penulis, resolvedMeNama)));
       const myIdeas = (d.ideas || []).filter(id => {
         if (id.status !== 'Selected' && id.status !== 'Converted') return false;
         const au = getIdeaAuthor(id);
-        const by = String(au.nama || id.pic || '').trim().toLowerCase();
+        const by = String(au.nama || id.pic || '').trim();
         const byEm = String(au.email || '').trim().toLowerCase();
         const dt = id.created_at || id.date || '';
         const inPeriod = dt ? matchPeriod(dt) : true;
-        return inPeriod && ((myEmailLow && byEm === myEmailLow) || (myNameLow && by === myNameLow));
+        return inPeriod && ((myEmailLow && byEm === myEmailLow) || (by && (by.toLowerCase() === myNameLow || isSameMediaPerson(by, resolvedMeNama))));
       });
       const myUploadVerifs = pCont.filter(c => {
-        if (isUserInContentTeam(c, u.nama)) return false;
+        if (isUserInContentTeam(c, resolvedMeNama)) return false;
         const ch = getPublishChecks(c);
-        return Object.keys(ch).some(k => ch[k] && ch[k].done && myNameLow && String(ch[k].by || '').trim().toLowerCase() === myNameLow);
+        return Object.keys(ch).some(k => ch[k] && ch[k].done && isSameMediaPerson(ch[k].by, resolvedMeNama));
       });
       const myTugasAdmin = (Store.data.tugas || []).filter(t => {
         if (String(t.status || '').toLowerCase() !== 'selesai') return false;
         const dt = t.deadline || t.updated_at || '';
         if (dt && !matchPeriod(dt)) return false;
         if (myCont.some(c => c.id === ('KTGS-' + t.id))) return false;
-        return myNameLow && String(t.pic || '').trim().toLowerCase() === myNameLow;
+        return isSameMediaPerson(t.pic, resolvedMeNama);
       });
       const rows = [];
       myCont.forEach(c => {

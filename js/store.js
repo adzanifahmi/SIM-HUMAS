@@ -702,6 +702,29 @@
         return v;
       };
       if (Array.isArray(boot.tiket)) boot.tiket.forEach(t => { if (t.target_selesai) t.target_selesai = normD(t.target_selesai); });
+      if (Array.isArray(boot.users) && boot.users.length > 1) {
+        const uDedup = {};
+        const uOrder = [];
+        boot.users.forEach(function (u) {
+          if (!u) return;
+          const k = String(u.email || u.id || '').toLowerCase().trim();
+          if (!k) return;
+          const isAct = u.status_aktif !== false && String(u.status_aktif).toLowerCase() !== 'false';
+          if (!uDedup[k]) {
+            uDedup[k] = Object.assign({}, u);
+            uOrder.push(k);
+          } else {
+            const prev = uDedup[k];
+            const prevAct = prev.status_aktif !== false && String(prev.status_aktif).toLowerCase() !== 'false';
+            const base = (isAct && !prevAct) ? Object.assign({}, prev, u) : ((!isAct && prevAct) ? Object.assign({}, u, prev) : Object.assign({}, prev, u));
+            base.foto_profil = base.foto_profil || prev.foto_profil || u.foto_profil || '';
+            base.nim_nip = base.nim_nip || prev.nim_nip || u.nim_nip || '';
+            base.hp = base.hp || prev.hp || u.hp || '';
+            uDedup[k] = base;
+          }
+        });
+        boot.users = uOrder.map(function (k) { return uDedup[k]; });
+      }
       if (Array.isArray(boot.booking)) boot.booking.forEach(b => { if (b.tanggal) b.tanggal = normD(b.tanggal); });
       if (Array.isArray(boot.berita)) boot.berita.forEach(b => { if (b.tgl_terbit) b.tgl_terbit = normD(b.tgl_terbit); });
       if (boot.mediaData && Array.isArray(boot.mediaData.contents)) {

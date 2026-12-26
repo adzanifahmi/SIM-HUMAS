@@ -3191,6 +3191,7 @@ window.Views = window.Views || {};
         keanggotaan: u.keanggotaan || '',
         alamat: u.alamat || '',
         jabatan: u.jabatan || '',
+        foto_profil: u.foto_profil || u.avatar_url || '',
         profil_lengkap: true
       }
     });
@@ -3315,11 +3316,11 @@ window.Views = window.Views || {};
     App.openModal('Kelola Akun — ' + u.nama, `
       <form id="frmEditUser" onsubmit="Views.saveEditedUser(event, '${esc(u.id)}')">
         <div class="adm-profile-banner">
-          <div class="adm-avatar-lg">${u.avatar_url ? `<img src="${u.avatar_url}" alt="Avatar"/>` : esc(initials)}</div>
+          <div class="adm-avatar-lg">${(u.foto_profil || u.avatar_url) ? `<img src="${esc(u.foto_profil || u.avatar_url)}" referrerpolicy="no-referrer" alt="Avatar"/>` : esc(initials)}</div>
           <div style="min-width:0;flex:1;">
             <div style="font-size:16px;font-weight:800;color:var(--navy);">${esc(u.nama)}</div>
             <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">@${esc(handle)} • ${esc(u.peran)}</div>
-            <span class="adm-sub-badge">${u.avatar_url ? 'Foto Profil Tersedia' : 'Belum Ada Foto Profil'}</span>
+            <span class="adm-sub-badge">${(u.foto_profil || u.avatar_url) ? 'Foto Profil Tersedia' : 'Belum Ada Foto Profil'}</span>
           </div>
           <button type="button" class="btn btn-outline btn-xs" onclick="App.closeModal();Views.simulateSpecificUser('${esc(u.email)}')">Simulasi Peran</button>
         </div>
