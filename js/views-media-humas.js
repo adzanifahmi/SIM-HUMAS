@@ -4694,17 +4694,28 @@
     };
     const cfg = map[kind] || { title: 'Daftar Konten', list: contents };
     App.openModal(cfg.title + ' (' + cfg.list.length + ')', cfg.list.length ? `
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+        <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#B45309;background:rgba(217,119,6,0.12);padding:2px 8px;border-radius:999px;">● PMB</span>
+        <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#1D4ED8;background:rgba(29,78,216,0.1);padding:2px 8px;border-radius:999px;">● Kampus</span>
+        <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#DC2626;background:rgba(220,38,38,0.1);padding:2px 8px;border-radius:999px;">● YouTube</span>
+      </div>
       <div style="display:flex;flex-direction:column;gap:8px;">
-        ${cfg.list.map(c => `
-          <div onclick="App.closeModal();Views.openContentModal('${esc(c.id)}')" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-subtle);border-radius:10px;cursor:pointer;">
+        ${cfg.list.map(c => {
+          const ch = getChannelStyle(c.account, c.platform);
+          return `
+          <div onclick="App.closeModal();Views.openContentModal('${esc(c.id)}')" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-subtle);border-left:4px solid ${ch.fg};border-radius:10px;cursor:pointer;">
             <div style="min-width:0;flex:1;">
-              <strong style="display:block;font-size:13.5px;">${esc(c.title)}</strong>
-              <small style="color:var(--text-muted);">PIC: ${esc(normalizeMediaName(c.pic) || '-')} • ${esc(c.platform)} • ${c.date ? 'Tayang: ' + esc(c.date) + (c.time ? ' ' + esc(c.time) : '') : 'Deadline: ' + esc(c.deadline || '-')}</small>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
+                <strong style="font-size:13.5px;">${esc(c.title)}</strong>
+                ${accountBadgeHtml(c.account, c.platform)}
+              </div>
+              <small style="color:var(--text-muted);">PIC: ${esc(normalizeMediaName(c.pic) || 'Belum ditugaskan')} • ${esc(c.platform)} • ${c.date ? 'Tayang: ' + esc(c.date) + (c.time ? ' ' + esc(c.time) : '') : 'Deadline: ' + esc(c.deadline || '-')}</small>
               ${c.status === 'published' ? renderPublishCheckButtons(c, kind) : ''}
             </div>
             <span class="pill pill-info">${esc(STATUS_LABELS[c.status] || c.status)}</span>
           </div>
-        `).join('')}
+          `;
+        }).join('')}
       </div>
     ` : '<div style="padding:20px;text-align:center;color:var(--text-muted);">Belum ada konten pada kategori ini.</div>', `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`);
   };
