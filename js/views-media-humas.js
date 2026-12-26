@@ -4837,9 +4837,14 @@
     const c = cur || Object.assign({
       id: '', title: '', campaignId: '', account: '', platform: '', type: '',
       pillar: '', date: presetDate || '', time: '', deadline: '', status: '',
-      pic: (Store.user && Store.user.nama) || s.teams[0], assign: '', brief: '', hasil: '', caption: '', hashtags: '',
+      pic: (Store.user && Store.user.nama) || s.teams[0], assign: '', brief: '', source: '', hasil: '', caption: '', hashtags: '',
       publishedUrl: '', reach: 0, likes: 0, comments: 0, shares: 0, saves: 0
     }, prefill || {});
+    const linkedIdea = cur
+      ? (d.ideas || []).find(i => i.contentId === cur.id || (i.status === 'Converted' && String(i.title || '').trim().toUpperCase() === String(cur.title || '').trim().toUpperCase()))
+      : null;
+    const resolvedSource = String(c.source || (linkedIdea && linkedIdea.source) || '').trim();
+    const resolvedSourceHref = resolvedSource ? (/^https?:\/\//i.test(resolvedSource) ? resolvedSource : (/\./.test(resolvedSource) ? 'https://' + resolvedSource : '')) : '';
     const notes = cur ? (d.notes || []).filter(n => n.contentId === cur.id) : [];
 
     const isStafMedia = Store.role === 'Staf Media';
@@ -4937,7 +4942,7 @@
             <input type="date" class="input" id="mcDeadline" required value="${esc(c.deadline)}" ${isNew && isLead ? `onchange="if(this.value&&!document.getElementById('mcPic').value)Views.advanceContentField('mcPic')"` : ''}/>
           </div>
           <div class="form-group">
-            <label class="form-label">Tanggal Tayang Aktual</label>
+            <label class="form-label">Tanggal Tayang Aktual <small style="color:var(--text-muted);font-weight:400;">(Kosongkan = ikut Deadline)</small></label>
             <input type="date" class="input" id="mcDate" value="${esc(c.date || '')}"/>
           </div>
           <div class="form-group">
@@ -5001,9 +5006,9 @@
         <div class="form-group">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
             <label class="form-label" style="margin:0;">Link Referensi (Bank Ideas / Inspirasi)</label>
-            ${/^https?:\/\//i.test(String(c.source || '').trim()) ? `<a href="${esc(String(c.source).trim())}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--navy);background:rgba(11,41,69,0.08);padding:3px 9px;border-radius:8px;text-decoration:none;">🔗 Buka Link Referensi ↗</a>` : ''}
+            ${resolvedSourceHref ? `<a href="${esc(resolvedSourceHref)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--navy);background:rgba(11,41,69,0.08);padding:3px 9px;border-radius:8px;text-decoration:none;">🔗 Buka Link Referensi ↗</a>` : ''}
           </div>
-          <input class="input" id="mcSource" value="${esc(c.source || '')}" placeholder="https://... (otomatis terisi jika dari Bank Ideas)"/>
+          <input class="input" id="mcSource" value="${esc(resolvedSource)}" placeholder="https://... (otomatis terisi jika dari Bank Ideas)"/>
         </div>
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Link Hasil Konten (Drive/Canva/Figma)</label><input class="input" id="mcHasil" value="${esc(c.hasil)}" placeholder="https://..."/></div>
@@ -5150,7 +5155,9 @@
       type: typeVal,
       pillar: pillarVal,
       status: statusVal,
-      date: mcDateVal || deadline || (prev && prev.date) || '',
+      date: (prev && prev.date && prev.deadline && prev.date === prev.deadline && deadline !== prev.deadline && mcDateVal === prev.date)
+        ? deadline
+        : (mcDateVal || deadline || ''),
       time: mcTimeVal || '',
       deadline: deadline,
       pic: picVal,
@@ -5260,11 +5267,46 @@
   };
 
   window.Views.deletePvContent = function (id) {
-    Store.mutate(function (s) { s.mediaData.contents = (s.mediaData.contents || []).filter(x => x.id !== id); });
+    const prevContent = (md().contents || []).find(x => x.id === id);
+    const prevContentSnap = prevContent ? Object.assign({}, prevContent) : null;
+    const linkedIdeasSnap = (md().ideas || [])
+      .filter(i => i.contentId === id || (prevContent && i.status === 'Converted' && !i.contentId && String(i.title || '').trim().toUpperCase() === String(prevContent.title || '').trim().toUpperCase()))
+      .map(i => Object.assign({}, i));
+    const linkedIdeaIds = linkedIdeasSnap.map(i => i.id);
+    Store.mutate(function (s) {
+      s.mediaData.contents = (s.mediaData.contents || []).filter(x => x.id !== id);
+      if (linkedIdeaIds.length) {
+        s.mediaData.ideas = (s.mediaData.ideas || []).filter(i => !linkedIdeaIds.includes(i.id));
+      }
+    });
     App.closeModal();
     App.rerenderActive();
-    App.toast('Konten dihapus.', 'ok');
-    API.call('media.deleteContent', { id: id }).catch(function () {});
+    App.toast(linkedIdeaIds.length ? 'Konten & ide terkait di Bank Ideas dihapus.' : 'Konten dihapus.', 'ok');
+    API.call('media.deleteContent', { id: id }).then(function (res) {
+      if (!res || !res.success) {
+        Store.mutate(function (s) {
+          if (prevContentSnap && !(s.mediaData.contents || []).some(x => x.id === id)) {
+            s.mediaData.contents.unshift(prevContentSnap);
+          }
+          linkedIdeasSnap.forEach(function (li) {
+            if (!(s.mediaData.ideas || []).some(x => x.id === li.id)) s.mediaData.ideas.unshift(li);
+          });
+        });
+        if (App.rerenderActive) App.rerenderActive();
+        App.toast((res && res.message) || 'Gagal menghapus konten di server.', 'err');
+      }
+    }).catch(function (err) {
+      Store.mutate(function (s) {
+        if (prevContentSnap && !(s.mediaData.contents || []).some(x => x.id === id)) {
+          s.mediaData.contents.unshift(prevContentSnap);
+        }
+        linkedIdeasSnap.forEach(function (li) {
+          if (!(s.mediaData.ideas || []).some(x => x.id === li.id)) s.mediaData.ideas.unshift(li);
+        });
+      });
+      if (App.rerenderActive) App.rerenderActive();
+      App.toast((err && err.message) || 'Gagal menghapus konten di server.', 'err');
+    });
   };
 
   window.Views.sendContentNote = function (cid) {
