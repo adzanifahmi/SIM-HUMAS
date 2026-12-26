@@ -4985,6 +4985,13 @@
             ` : `<small style="color:var(--text-muted);">Belum ada gambar diunggah. Klik <strong>Upload Gambar</strong> atau tekan <strong>Ctrl+V (Paste)</strong> langsung di jendela ini untuk menempel screenshot/desain.</small>`}
           </div>
         </div>
+        <div class="form-group">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+            <label class="form-label" style="margin:0;">Link Referensi (Bank Ideas / Inspirasi)</label>
+            ${/^https?:\/\//i.test(String(c.source || '').trim()) ? `<a href="${esc(String(c.source).trim())}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--navy);background:rgba(11,41,69,0.08);padding:3px 9px;border-radius:8px;text-decoration:none;">🔗 Buka Link Referensi ↗</a>` : ''}
+          </div>
+          <input class="input" id="mcSource" value="${esc(c.source || '')}" placeholder="https://... (otomatis terisi jika dari Bank Ideas)"/>
+        </div>
         <div class="grid grid-2">
           <div class="form-group"><label class="form-label">Link Hasil Konten (Drive/Canva/Figma)</label><input class="input" id="mcHasil" value="${esc(c.hasil)}" placeholder="https://..."/></div>
           <div class="form-group"><label class="form-label">Published URL</label><input class="input" id="mcPubUrl" value="${esc(c.publishedUrl)}" placeholder="https://..."/></div>
@@ -5138,6 +5145,7 @@
       publish_platforms: platVal === 'Desain & Cetak' ? [] : (pubPlatVals.length ? pubPlatVals : [platVal]),
       publish_checks: getPublishChecks(prev),
       brief: document.getElementById('mcBrief').value.trim(),
+      source: document.getElementById('mcSource') ? document.getElementById('mcSource').value.trim() : String((prev && prev.source) || ''),
       hasil: document.getElementById('mcHasil').value.trim(),
       publishedUrl: document.getElementById('mcPubUrl').value.trim(),
       thumb_url: nextThumbUrl,
@@ -5367,6 +5375,8 @@
       nextAuthors[id] = { nama: item.created_by, email: item.created_by_email };
     }
     const nextSettings = Object.assign({}, curSet, { ideaAuthors: nextAuthors });
+    const prevIdeaIdx = (md().ideas || []).findIndex(x => x.id === id);
+    const prevIdeaSnapshot = prevIdeaIdx >= 0 ? Object.assign({}, md().ideas[prevIdeaIdx]) : null;
     Store.mutate(function (s) {
       const idx = (s.mediaData.ideas || []).findIndex(x => x.id === id);
       if (idx >= 0) s.mediaData.ideas[idx] = item;
@@ -5377,24 +5387,59 @@
     App.closeModal();
     App.rerenderActive();
     App.toast('Idea disimpan!', 'ok');
+    const rollbackIdeaSave = function (errMsg) {
+      Store.mutate(function (s) {
+        const idx = (s.mediaData.ideas || []).findIndex(x => x.id === id);
+        if (prevIdeaSnapshot) {
+          if (idx >= 0) s.mediaData.ideas[idx] = prevIdeaSnapshot;
+          else s.mediaData.ideas.unshift(prevIdeaSnapshot);
+        } else if (idx >= 0) {
+          s.mediaData.ideas.splice(idx, 1);
+        }
+      });
+      if (App.rerenderActive) App.rerenderActive();
+      App.toast(errMsg || 'Gagal menyimpan ide ke server! Periksa koneksi lalu coba lagi.', 'err');
+    };
     API.call('media.saveIdea', item).then(function (res) {
-      if (res && res.success && res.data) {
-        Store.mutate(function (s) {
-          const idx = (s.mediaData.ideas || []).findIndex(x => x.id === id);
-          if (idx >= 0) s.mediaData.ideas[idx] = Object.assign({}, s.mediaData.ideas[idx], res.data);
-        });
+      if (res && res.success) {
+        if (res.data) {
+          Store.mutate(function (s) {
+            const idx = (s.mediaData.ideas || []).findIndex(x => x.id === id);
+            if (idx >= 0) s.mediaData.ideas[idx] = Object.assign({}, s.mediaData.ideas[idx], res.data);
+          });
+        }
+        API.call('media.saveExtra', { key: 'settings_master', type: 'settings', value: nextSettings }, { silent: true }).catch(function () {});
+      } else {
+        rollbackIdeaSave(res && res.message);
       }
     }).catch(function (err) {
-      if (err && err.message) App.toast('Gagal menyimpan ide ke server: ' + err.message, 'err');
+      rollbackIdeaSave(err && err.message);
     });
-    API.call('media.saveExtra', { key: 'settings_master', type: 'settings', value: nextSettings }, { silent: true }).catch(function () {});
   };
 
   window.Views.deletePvIdea = function (id) {
+    const prevIdea = (md().ideas || []).find(x => x.id === id);
+    const prevSnapshot = prevIdea ? Object.assign({}, prevIdea) : null;
     Store.mutate(function (s) { s.mediaData.ideas = (s.mediaData.ideas || []).filter(x => x.id !== id); });
     App.closeModal();
     App.rerenderActive();
-    API.call('media.deleteIdea', { id: id }).catch(function () {});
+    API.call('media.deleteIdea', { id: id }).then(function (res) {
+      if (res && res.success) {
+        App.toast('Ide berhasil dihapus & disinkronkan.', 'ok');
+      } else {
+        if (prevSnapshot) {
+          Store.mutate(function (s) { s.mediaData.ideas.unshift(prevSnapshot); });
+          if (App.rerenderActive) App.rerenderActive();
+        }
+        App.toast((res && res.message) || 'Gagal menghapus ide di server.', 'err');
+      }
+    }).catch(function (err) {
+      if (prevSnapshot) {
+        Store.mutate(function (s) { s.mediaData.ideas.unshift(prevSnapshot); });
+        if (App.rerenderActive) App.rerenderActive();
+      }
+      App.toast((err && err.message) || 'Gagal menghapus ide di server.', 'err');
+    });
   };
 
   window.Views.openRandomIdeaModal = function () {
@@ -5427,6 +5472,7 @@
       platform: String(idea.platform || '').split(',')[0].trim() || mSet().platforms[0],
       type: idea.format,
       pillar: idea.pillar,
+      source: idea.source || '',
       brief: [idea.notes, idea.adaptation].filter(Boolean).join('\n\n')
     });
   };
