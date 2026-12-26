@@ -1227,73 +1227,173 @@
     }, { passive: true });
     window.addEventListener('beforeunload', function () { saveRouteScroll(_activeRoute); });
 
-    // Gesture geser horizontal (Touchscreen, Touchpad/Trackpad, & Mouse Drag) untuk semua kalender & slide paginasi
+    // Gesture geser horizontal 1:1 dengan pratinjau halaman/kalender sebelah & auto-trigger di 95%
     (function initHorizontalSwipeNav() {
-      let sx = 0, sy = 0, sTarget = null, isMouseDown = false, lastWheelAt = 0, isTouchSwiping = false;
+      let sx = 0, sy = 0, sTarget = null, isMouseDown = false, isTouchSwiping = false, isAnimating = false;
+      let wheelBox = null, wheelDx = 0, wheelSettleTimer = null;
+      const MONTHS_ID = ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli', 'agustus', 'september', 'oktober', 'november', 'desember'];
+      const MONTHS_CAP = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+      const inferSiblingLabel = function (box, isNext) {
+        const txt = String((box && box.textContent) || '').slice(0, 260);
+        const mMonth = txt.match(/\b(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+(\d{4})\b/i);
+        if (mMonth) {
+          let mi = MONTHS_ID.indexOf(mMonth[1].toLowerCase());
+          let yr = Number(mMonth[2]);
+          if (mi >= 0 && yr) {
+            mi += isNext ? 1 : -1;
+            if (mi < 0) { mi = 11; yr--; }
+            if (mi > 11) { mi = 0; yr++; }
+            return MONTHS_CAP[mi] + ' ' + yr;
+          }
+        }
+        const mSlide = txt.match(/\b(Slide|Halaman)\s+(\d+)\s+dari\s+(\d+)\b/i);
+        if (mSlide) {
+          const cur = Number(mSlide[2]), tot = Number(mSlide[3]);
+          const nxt = isNext ? Math.min(tot, cur + 1) : Math.max(1, cur - 1);
+          return mSlide[1] + ' ' + nxt + ' dari ' + tot;
+        }
+        return isNext ? 'Halaman Berikutnya' : 'Halaman Sebelumnya';
+      };
+
+      const ensureSwipePeeks = function (box) {
+        if (!box) return;
+        if (box.parentElement) box.parentElement.style.overflowX = 'clip';
+        const hasPrev = !!box.getAttribute('data-swipe-prev');
+        const hasNext = !!box.getAttribute('data-swipe-next');
+        if (hasPrev && !box.querySelector('.sim-swipe-peek-prev')) {
+          const p = document.createElement('div');
+          p.className = 'sim-swipe-peek sim-swipe-peek-prev';
+          p.innerHTML = '<div class="sim-swipe-peek-badge">‹ ' + inferSiblingLabel(box, false) + '</div><div class="sim-swipe-peek-grid"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>';
+          box.appendChild(p);
+        }
+        if (hasNext && !box.querySelector('.sim-swipe-peek-next')) {
+          const n = document.createElement('div');
+          n.className = 'sim-swipe-peek sim-swipe-peek-next';
+          n.innerHTML = '<div class="sim-swipe-peek-badge">' + inferSiblingLabel(box, true) + ' ›</div><div class="sim-swipe-peek-grid"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>';
+          box.appendChild(n);
+        }
+      };
+
+      const clearSwipePeeks = function (box) {
+        if (!box) return;
+        box.querySelectorAll('.sim-swipe-peek').forEach(function (el) { el.remove(); });
+        if (box.parentElement) box.parentElement.style.overflowX = '';
+      };
+
       const runSwipe = function (box, attr) {
-        if (!box) return false;
+        if (!box || isAnimating) return false;
         const expr = box.getAttribute(attr);
         if (!expr) return false;
         try {
           const m = expr.match(/^Views\.([A-Za-z0-9_]+)\(([^)]*)\)$/);
           if (m && window.Views && typeof window.Views[m[1]] === 'function') {
-            const dirCls = attr === 'data-swipe-next' ? 'sim-swipe-enter-next' : 'sim-swipe-enter-prev';
+            isAnimating = true;
+            const isNext = attr === 'data-swipe-next';
+            const dirCls = isNext ? 'sim-swipe-enter-next' : 'sim-swipe-enter-prev';
             const arg = m[2].trim();
-            window.Views[m[1]](arg === '' ? undefined : Number(arg));
-            requestAnimationFrame(function () {
-              const newBoxes = document.querySelectorAll('[data-swipe-prev],[data-swipe-next]');
-              newBoxes.forEach(function (el) {
-                if (el.getAttribute(attr) || el.getAttribute(attr === 'data-swipe-next' ? 'data-swipe-prev' : 'data-swipe-next')) {
+            box.style.transition = 'transform 0.14s cubic-bezier(0.22, 1, 0.36, 1)';
+            box.style.transform = 'translateX(' + (isNext ? '-100%' : '100%') + ')';
+            setTimeout(function () {
+              clearSwipePeeks(box);
+              box.style.transition = '';
+              box.style.transform = '';
+              window.Views[m[1]](arg === '' ? undefined : Number(arg));
+              requestAnimationFrame(function () {
+                const newBoxes = document.querySelectorAll('[data-swipe-prev],[data-swipe-next]');
+                newBoxes.forEach(function (el) {
                   if (el.id === box.id || el.className === box.className) {
                     el.classList.remove('sim-swipe-enter-next', 'sim-swipe-enter-prev');
                     void el.offsetWidth;
                     el.classList.add(dirCls);
                   }
-                }
+                });
+                isAnimating = false;
               });
-            });
+            }, 135);
             return true;
           }
-        } catch (_) {}
+        } catch (_) {
+          isAnimating = false;
+        }
         return false;
       };
+
       const isScrollableTable = function (el) {
         const tw = el && el.closest ? el.closest('.table-wrap') : null;
         return !!(tw && tw.scrollWidth > tw.clientWidth + 4);
       };
-      const applyDragVisual = function (box, dx) {
-        if (!box) return;
-        const clamped = Math.max(-85, Math.min(85, dx * 0.55));
-        box.style.transition = 'none';
-        box.style.transform = 'translateX(' + clamped + 'px)';
-        box.style.opacity = String(Math.max(0.72, 1 - Math.abs(clamped) / 320));
-      };
+
       const resetDragVisual = function (box) {
         if (!box) return;
-        box.style.transition = 'transform 0.2s ease, opacity 0.2s ease';
-        box.style.transform = '';
-        box.style.opacity = '';
+        box.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)';
+        box.style.transform = 'translateX(0px)';
+        setTimeout(function () {
+          if (box) {
+            box.style.transition = '';
+            box.style.transform = '';
+            clearSwipePeeks(box);
+          }
+        }, 250);
       };
+
+      // Menggeser kartu secara 1:1. Jika >= 95% lebar kartu, otomatis pindah; jika belum, tetap bisa digeser kanan-kiri.
+      const applyDragVisual = function (box, dx) {
+        if (!box || isAnimating) return false;
+        ensureSwipePeeks(box);
+        const w = box.offsetWidth || 400;
+        const canNext = !!box.getAttribute('data-swipe-next');
+        const canPrev = !!box.getAttribute('data-swipe-prev');
+        let effectiveDx = dx;
+        if (dx < 0 && !canNext) effectiveDx = dx * 0.22;
+        if (dx > 0 && !canPrev) effectiveDx = dx * 0.22;
+        box.style.transition = 'none';
+        box.style.transform = 'translateX(' + Math.round(effectiveDx) + 'px)';
+        if ((dx < 0 && canNext && Math.abs(dx) >= w * 0.95) || (dx > 0 && canPrev && Math.abs(dx) >= w * 0.95)) {
+          const attr = dx < 0 ? 'data-swipe-next' : 'data-swipe-prev';
+          runSwipe(box, attr);
+          return true;
+        }
+        return false;
+      };
+
+      const finishGesture = function (box, dx, dy) {
+        if (!box || isAnimating) return;
+        const w = box.offsetWidth || 400;
+        const releaseThresh = Math.min(140, Math.max(75, Math.round(w * 0.22)));
+        if (Math.abs(dx) >= releaseThresh && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          const ok = runSwipe(box, dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
+          if (!ok) resetDragVisual(box);
+        } else {
+          resetDragVisual(box);
+        }
+      };
+
       document.addEventListener('touchstart', function (e) {
-        if (!e.touches || e.touches.length !== 1) return;
+        if (isAnimating || !e.touches || e.touches.length !== 1) return;
         const t = e.touches[0];
         const box = e.target && e.target.closest ? e.target.closest('[data-swipe-prev],[data-swipe-next]') : null;
         if (!box || isScrollableTable(e.target)) { sTarget = null; return; }
         sx = t.clientX; sy = t.clientY; sTarget = box; isTouchSwiping = false;
       }, { passive: true });
+
       document.addEventListener('touchmove', function (e) {
-        if (!sTarget || !e.touches || e.touches.length !== 1) return;
+        if (isAnimating || !sTarget || !e.touches || e.touches.length !== 1) return;
         const t = e.touches[0];
         const dx = t.clientX - sx;
         const dy = t.clientY - sy;
-        if (!isTouchSwiping && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+        if (!isTouchSwiping && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
           isTouchSwiping = true;
         }
         if (isTouchSwiping) {
           if (e.cancelable) e.preventDefault();
-          applyDragVisual(sTarget, dx);
+          if (applyDragVisual(sTarget, dx)) {
+            sTarget = null;
+            isTouchSwiping = false;
+          }
         }
       }, { passive: false });
+
       document.addEventListener('touchend', function (e) {
         if (!sTarget || !e.changedTouches || !e.changedTouches.length) { sTarget = null; isTouchSwiping = false; return; }
         const t = e.changedTouches[0];
@@ -1302,28 +1402,39 @@
         const box = sTarget;
         sTarget = null;
         isTouchSwiping = false;
-        if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-          const ok = runSwipe(box, dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
-          if (!ok) resetDragVisual(box);
-        } else {
-          resetDragVisual(box);
-        }
+        finishGesture(box, dx, dy);
       }, { passive: true });
+
       document.addEventListener('wheel', function (e) {
         const box = e.target && e.target.closest ? e.target.closest('[data-swipe-prev],[data-swipe-next]') : null;
         if (!box || isScrollableTable(e.target)) return;
-        if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.2 && Math.abs(e.deltaX) >= 8) {
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.15 && Math.abs(e.deltaX) >= 1) {
           if (e.cancelable) e.preventDefault();
-          if (Math.abs(e.deltaX) >= 36) {
-            const now = Date.now();
-            if (now - lastWheelAt < 450) return;
-            lastWheelAt = now;
-            runSwipe(box, e.deltaX > 0 ? 'data-swipe-next' : 'data-swipe-prev');
+          if (isAnimating) return;
+          if (wheelBox && wheelBox !== box) {
+            resetDragVisual(wheelBox);
+            wheelDx = 0;
           }
+          wheelBox = box;
+          wheelDx -= e.deltaX;
+          clearTimeout(wheelSettleTimer);
+          if (applyDragVisual(wheelBox, wheelDx)) {
+            wheelBox = null;
+            wheelDx = 0;
+            return;
+          }
+          wheelSettleTimer = setTimeout(function () {
+            const b = wheelBox;
+            const finalDx = wheelDx;
+            wheelBox = null;
+            wheelDx = 0;
+            finishGesture(b, finalDx, 0);
+          }, 160);
         }
       }, { passive: false });
+
       document.addEventListener('mousedown', function (e) {
-        if (e.button !== 0) return;
+        if (isAnimating || e.button !== 0) return;
         const el = e.target;
         if (!el || !el.closest) return;
         if (el.closest('button, a, input, select, textarea, [draggable="true"], .pv-chip')) return;
@@ -1331,14 +1442,19 @@
         if (!box || isScrollableTable(el)) return;
         isMouseDown = true; sx = e.clientX; sy = e.clientY; sTarget = box;
       });
+
       document.addEventListener('mousemove', function (e) {
-        if (!isMouseDown || !sTarget) return;
+        if (isAnimating || !isMouseDown || !sTarget) return;
         const dx = e.clientX - sx;
         const dy = e.clientY - sy;
-        if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.25) {
-          applyDragVisual(sTarget, dx);
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          if (applyDragVisual(sTarget, dx)) {
+            isMouseDown = false;
+            sTarget = null;
+          }
         }
       });
+
       document.addEventListener('mouseup', function (e) {
         if (!isMouseDown || !sTarget) { isMouseDown = false; sTarget = null; return; }
         isMouseDown = false;
@@ -1346,12 +1462,7 @@
         const dy = e.clientY - sy;
         const box = sTarget;
         sTarget = null;
-        if (Math.abs(dx) >= 75 && Math.abs(dx) > Math.abs(dy) * 1.6) {
-          const ok = runSwipe(box, dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
-          if (!ok) resetDragVisual(box);
-        } else {
-          resetDragVisual(box);
-        }
+        finishGesture(box, dx, dy);
       });
     })();
     mountAndShow(init.route, init.params);
