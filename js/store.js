@@ -739,6 +739,17 @@
       if (_state.settings && (!_state.settings.NAMA_KAMPUS || _state.settings.NAMA_KAMPUS === 'Universitas Negeri Nusantara')) {
         _state.settings.NAMA_KAMPUS = 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
       }
+      if (_session && _session.user && _session.user.email && Array.isArray(_state.users)) {
+        const curEm = String(_session.user.email || '').trim().toLowerCase();
+        const freshU = _state.users.find(u => String(u.email || '').trim().toLowerCase() === curEm);
+        if (freshU && ((freshU.nama && freshU.nama !== _session.user.nama) || (freshU.foto_profil && freshU.foto_profil !== _session.user.foto_profil))) {
+          _session.user = Object.assign({}, _session.user, {
+            nama: freshU.nama || _session.user.nama,
+            foto_profil: freshU.foto_profil || _session.user.foto_profil
+          });
+          saveJSON('session', _session);
+        }
+      }
       const after = JSON.stringify(_state);
       if (before !== after) {
         saveJSON('data', _state);

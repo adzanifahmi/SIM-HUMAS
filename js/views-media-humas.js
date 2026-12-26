@@ -1189,9 +1189,11 @@
           const isNonSosmedCont = c => c.platform === 'Desain & Cetak' || c.account === 'Internal Kampus / Cetak';
 
           if (isStafOnly) {
-            const myNameLow = String(u.nama || '').trim().toLowerCase();
+            const matchedMeUsr = (Store.data.users || []).find(usr => u.email && String(usr.email || '').trim().toLowerCase() === String(u.email || '').trim().toLowerCase());
+            const resolvedMeNama = String((matchedMeUsr && matchedMeUsr.nama) || normalizeMediaName(u.nama) || u.nama || '').trim();
+            const myNameLow = resolvedMeNama.toLowerCase();
             const myEmailLow = String(u.email || '').trim().toLowerCase();
-            const myCont = pCont.filter(c => isUserInContentTeam(c, u.nama));
+            const myCont = pCont.filter(c => isUserInContentTeam(c, resolvedMeNama));
             const myDone = myCont.filter(c => ['content_done', 'scheduled', 'published'].includes(c.status)).length;
             const myPub = myCont.filter(c => c.status === 'published').length;
             const myRev = myCont.filter(c => c.status === 'revision').length;
@@ -1286,7 +1288,7 @@
                   <div class="sec-head" style="margin-bottom:14px;flex-wrap:wrap;gap:8px;">
                     <div>
                       <h2 class="sec-title">Capaian Progres Pribadi &amp; Target Tim</h2>
-                      <small style="color:var(--text-muted);">Otomatis terhitung dari kontribusi lintas bidang atas nama <strong>${esc(u.nama)}</strong> • ${esc(periodLabel)}</small>
+                      <small style="color:var(--text-muted);">Otomatis terhitung dari kontribusi lintas bidang atas nama <strong>${esc(resolvedMeNama)}</strong> • ${esc(periodLabel)}</small>
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                       <div class="tab-bar">
