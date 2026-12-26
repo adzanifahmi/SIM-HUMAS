@@ -23,6 +23,19 @@
   const STATUS_LIST = ['draft', 'in_progress', 'content_done', 'revision', 'scheduled', 'published'];
   const CAMP_STATUS_LABELS = { active: 'Aktif', draft: 'Persiapan', paused: 'Dijeda', done: 'Selesai' };
   const RES_CATS = ['AI Prompt', 'Hook & Copywriting', 'Template & Checklist', 'Referensi Konten', 'Lainnya'];
+  function accountBadgeHtml(acc) {
+    const raw = String(acc || '').trim();
+    if (!raw) return '<span style="display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(71,85,105,0.12);color:#475569;border:1px solid rgba(71,85,105,0.28);">-</span>';
+    let bg = 'rgba(71,85,105,0.12)', fg = '#475569', bd = 'rgba(71,85,105,0.28)';
+    if (/pmb/i.test(raw)) {
+      bg = 'rgba(217,119,6,0.14)'; fg = '#B45309'; bd = 'rgba(217,119,6,0.35)';
+    } else if (/kampus|campus|iaihm/i.test(raw)) {
+      bg = 'rgba(29,78,216,0.12)'; fg = '#1D4ED8'; bd = 'rgba(29,78,216,0.3)';
+    } else if (/cetak|internal/i.test(raw)) {
+      bg = 'rgba(124,58,237,0.12)'; fg = '#6D28D9'; bd = 'rgba(124,58,237,0.3)';
+    }
+    return '<span style="display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:' + bg + ';color:' + fg + ';border:1px solid ' + bd + ';white-space:nowrap;">' + esc(raw) + '</span>';
+  }
   const VOICE_TONES = ['santai', 'profesional', 'hangat', 'humoris', 'tegas', 'edukatif'];
 
   function md() {
@@ -1515,7 +1528,7 @@
               <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-light);gap:8px;">
                 <div style="min-width:0;flex:1;">
                   <strong style="font-size:13px;display:block;">${esc(i.title)}</strong>
-                  <small style="color:var(--text-muted);">${esc(i.brand)} • ${esc(i.platform)} • ${esc(i.format)}</small>
+                  <small style="color:var(--text-muted);display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:2px;">${accountBadgeHtml(i.brand)} <span>• ${esc(i.platform)} • ${esc(i.format)}</span></small>
                 </div>
                 <button type="button" class="btn btn-gold btn-xs" onclick="Views.convertIdeaToContent('${esc(i.id)}')">Pakai</button>
               </div>
@@ -1547,7 +1560,7 @@
               <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-light);gap:8px;cursor:pointer;" onclick="Views.openContentModal('${esc(c.id)}')">
                 <div>
                   <strong style="font-size:13px;display:block;">${esc(c.title)}</strong>
-                  <small style="color:var(--text-muted);">${esc(c.date)} ${esc(c.time)} • ${esc(c.platform)} (${esc(c.account)})</small>
+                  <small style="color:var(--text-muted);display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:2px;"><span>${esc(c.date)} ${esc(c.time)} • ${esc(c.platform)}</span> ${accountBadgeHtml(c.account)}</small>
                 </div>
                 ${statusBadgeHtml(c.status)}
               </div>
@@ -1685,7 +1698,7 @@
                 <tr style="cursor:pointer;" onclick="Views.openContentModal('${esc(c.id)}')">
                   <td class="tabular">${esc(c.date || 'Belum diatur')}<small style="display:block;color:var(--text-muted);">${esc(c.time || '')}</small></td>
                   <td><strong>${esc(c.title)}</strong><small style="display:block;color:var(--text-muted);">${esc(campName(c.campaignId))}</small></td>
-                  <td>${esc(c.account)}<small style="display:block;color:var(--text-muted);">${esc(c.platform)} • ${esc(c.type)}</small></td>
+                  <td>${accountBadgeHtml(c.account)}<small style="display:block;color:var(--text-muted);margin-top:3px;">${esc(c.platform)} • ${esc(c.type)}</small></td>
                   <td><small>${esc(c.pillar || '-')}</small></td>
                   <td>${statusBadgeHtml(c.status)}${c.status === 'published' ? `<div style="margin-top:4px;">${renderPublishCheckButtons(c, '')}</div>` : ''}</td>
                   <td>${esc(normalizeMediaName(c.pic) || '-')}</td>
@@ -2743,7 +2756,7 @@
                   <td><button type="button" class="btn btn-outline btn-xs" onclick="Views.toggleIdeaFav('${esc(i.id)}')">${i.favorite ? '★' : '☆'}</button></td>
                   <td><strong style="cursor:pointer;" onclick="Views.openIdeaModal('${esc(i.id)}')">${esc(i.title)}</strong></td>
                   <td>${srcHref ? `<a href="${esc(srcHref)}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:var(--navy);text-decoration:underline;">🔗 Buka Link ↗</a>` : '<small style="color:var(--text-muted);">-</small>'}</td>
-                  <td>${esc(i.brand)} • ${esc(i.platform)}</td>
+                  <td><div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px;">${accountBadgeHtml(i.brand)} <span>• ${esc(i.platform)}</span></div></td>
                   <td><small>${esc(i.pillar)}</small></td>
                   <td><span class="pill pill-muted">${esc(i.status)}</span></td>
                   <td>${i.status !== 'Converted' ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.convertIdeaToContent('${esc(i.id)}')">Jadikan Konten</button>` : '✓'}</td>
@@ -2773,7 +2786,7 @@
                 <button type="button" class="btn btn-outline btn-xs" onclick="Views.toggleIdeaFav('${esc(i.id)}')" title="Favorit">${i.favorite ? '★' : '☆'}</button>
               </div>
               <h3 style="margin:0 0 6px;font-size:15.5px;cursor:pointer;" onclick="Views.openIdeaModal('${esc(i.id)}')">${esc(i.title)}</h3>
-              <small style="color:var(--text-muted);display:block;margin-bottom:6px;">${esc(i.brand)} • ${esc(i.platform)} • ${esc(i.format)} • ${esc(i.pillar)}</small>
+              <div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-bottom:6px;font-size:12px;color:var(--text-muted);">${accountBadgeHtml(i.brand)} <span>• ${esc(i.platform)} • ${esc(i.format)} • ${esc(i.pillar)}</span></div>
               ${au.nama ? `<small style="color:var(--text-secondary);display:block;margin-bottom:6px;">💡 Pengusul: <strong>${esc(au.nama)}</strong></small>` : ''}
               ${srcHref ? `<a href="${esc(srcHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--navy);background:rgba(11,41,69,0.08);padding:4px 10px;border-radius:8px;text-decoration:none;margin-bottom:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🔗 Buka Link Referensi ↗</a>` : ''}
               <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">${esc(i.notes || i.adaptation || '-')}</p>
