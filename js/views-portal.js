@@ -4390,37 +4390,13 @@ window.Views = window.Views || {};
             <input class="input" id="mdTiketPemohon" value="${esc(t.pemohon || '')}" />
           </div>
         </div>
-        <div class="grid grid-3">
+        <div class="grid grid-2">
           <div class="form-group">
             <label class="form-label">Keputusan Status</label>
             <select class="select" id="mdTiketStatus">
               ${['Diproses','Disetujui','Selesai','Revisi','Dibatalkan'].map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}
             </select>
           </div>
-          <div class="form-group">
-            <label class="form-label">Ubah Tanggal Kegiatan / Target</label>
-            <input type="date" class="input" id="mdTiketTgl" value="${esc(String(t.target_selesai || '').slice(0, 10))}" />
-          </div>
-          ${(() => {
-            const rawJam = String(t.slot_jam || '').trim() || ((String(t.lokasi || '').match(/\(\s*(\d{1,2}[:.]\d{2}\s*-\s*\d{1,2}[:.]\d{2})\s*\)/) || [])[1] || '');
-            const jParts = rawJam.split('-').map(x => x.trim().replace('.', ':'));
-            const normHHMM = v => {
-              const m = String(v || '').match(/^(\d{1,2}):(\d{2})$/);
-              return m ? (m[1].padStart(2, '0') + ':' + m[2]) : '';
-            };
-            const jm = normHHMM(jParts[0]);
-            const js = normHHMM(jParts[1]);
-            return `
-              <div class="form-group">
-                <label class="form-label">Revisi Jam Kegiatan</label>
-                <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;">
-                  <input type="time" class="input" id="mdTiketJamMulai" value="${esc(jm)}" />
-                  <span style="font-weight:700;color:var(--text-muted);">-</span>
-                  <input type="time" class="input" id="mdTiketJamSelesai" value="${esc(js)}" />
-                </div>
-              </div>
-            `;
-          })()}
           <div class="form-group">
             <label class="form-label">Tugaskan PIC</label>
             ${(() => {
@@ -4439,6 +4415,32 @@ window.Views = window.Views || {};
               </select>`;
             })()}
           </div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label class="form-label">Ubah Tanggal Kegiatan / Target</label>
+            <input type="date" class="input" id="mdTiketTgl" value="${esc(String(t.target_selesai || '').slice(0, 10))}" />
+          </div>
+          ${(() => {
+            const rawJam = String(t.slot_jam || '').trim() || ((String(t.lokasi || '').match(/\(\s*(\d{1,2}[:.]\d{2}\s*-\s*\d{1,2}[:.]\d{2})\s*\)/) || [])[1] || '');
+            const jParts = rawJam.split('-').map(x => x.trim().replace('.', ':'));
+            const normHHMM = v => {
+              const m = String(v || '').match(/^(\d{1,2}):(\d{2})$/);
+              return m ? (m[1].padStart(2, '0') + ':' + m[2]) : '';
+            };
+            const jm = normHHMM(jParts[0]);
+            const js = normHHMM(jParts[1]);
+            return `
+              <div class="form-group" style="min-width:0;">
+                <label class="form-label">Revisi Jam Kegiatan</label>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <input type="time" class="input" id="mdTiketJamMulai" value="${esc(jm)}" style="flex:1;min-width:0;" />
+                  <span style="font-weight:700;color:var(--text-muted);flex:0 0 auto;">–</span>
+                  <input type="time" class="input" id="mdTiketJamSelesai" value="${esc(js)}" style="flex:1;min-width:0;" />
+                </div>
+              </div>
+            `;
+          })()}
         </div>
         <div class="form-group">
           <label class="form-label">Catatan Keputusan / Isi Surat Persetujuan</label>
