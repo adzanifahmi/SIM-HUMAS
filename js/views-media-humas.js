@@ -266,11 +266,35 @@
         if (kLow.length >= 12 && rawLow.indexOf(kLow) === 0) return true;
         return false;
       });
-      if (prefixMatches.length === 1 && prefixMatches[0].nama) {
-        return String(prefixMatches[0].nama).trim();
+      if (prefixMatches.length >= 1) {
+        prefixMatches.sort((a, b) => String(b.nama || '').length - String(a.nama || '').length);
+        if (prefixMatches[0].nama) return String(prefixMatches[0].nama).trim();
       }
     }
     return raw;
+  }
+
+  function cleanMediaPersonTokens(name) {
+    return String(name || '')
+      .toLowerCase()
+      .replace(/[.,]/g, ' ')
+      .replace(/\b(s\s*pd|s\s*kom|m\s*pd|s\s*sos|s\s*ag|s\s*e|s\s*h|m\s*m|m\s*ag|dr|hj|h)\b/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+  }
+
+  function isSameMediaPerson(nameA, nameB) {
+    const aTok = cleanMediaPersonTokens(nameA);
+    const bTok = cleanMediaPersonTokens(nameB);
+    if (!aTok.length || !bTok.length) return false;
+    const aStr = aTok.join(' ');
+    const bStr = bTok.join(' ');
+    if (aStr === bStr) return true;
+    const minLen = Math.min(aTok.length, bTok.length);
+    if (minLen >= 2 && (aStr.indexOf(bStr + ' ') === 0 || bStr.indexOf(aStr + ' ') === 0)) return true;
+    if (aTok.length >= 3 && bTok.length >= 3 && aTok.slice(0, 3).join(' ') === bTok.slice(0, 3).join(' ')) return true;
+    return false;
   }
 
   function getContentCollaborators(c) {
@@ -292,9 +316,12 @@
   }
 
   function isUserInContentTeam(c, nama) {
-    const me = normalizeMediaName(nama).toLowerCase();
-    if (!me) return false;
-    return getContentTeam(c).some(nm => nm.toLowerCase() === me);
+    const rawMe = String(nama || '').trim();
+    const normMe = normalizeMediaName(rawMe);
+    if (!rawMe && !normMe) return false;
+    const rawPic = String((c && c.pic) || '').trim();
+    if (rawPic && (isSameMediaPerson(rawPic, rawMe) || isSameMediaPerson(rawPic, normMe))) return true;
+    return getContentTeam(c).some(nm => isSameMediaPerson(nm, rawMe) || isSameMediaPerson(nm, normMe));
   }
 
   function getStaffAttendanceStats(picName, email) {
@@ -1207,27 +1234,27 @@
             // Target Karya & Kontribusi Lintas Bidang (3 karya/bulan -> 18/6 bln, 36/tahun)
             const myVideoCont = myCont.filter(isVideoCont);
             const myDesignCont = myCont.filter(c => !isVideoCont(c));
-            const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && String(b.penulis || '').toLowerCase().includes(myNameLow));
+            const myBerita = (Store.data.berita || []).filter(b => matchPeriod(resolveBeritaDate(b)) && myNameLow && (String(b.penulis || '').toLowerCase().includes(myNameLow) || isSameMediaPerson(b.penulis, resolvedMeNama)));
             const myIdeas = (d.ideas || []).filter(id => {
               if (id.status !== 'Selected' && id.status !== 'Converted') return false;
               const au = getIdeaAuthor(id);
-              const by = String(au.nama || id.pic || '').trim().toLowerCase();
+              const by = String(au.nama || id.pic || '').trim();
               const byEm = String(au.email || '').trim().toLowerCase();
               const dt = id.created_at || id.date || '';
               const inPeriod = dt ? matchPeriod(dt) : true;
-              return inPeriod && ((myEmailLow && byEm === myEmailLow) || (myNameLow && by === myNameLow));
+              return inPeriod && ((myEmailLow && byEm === myEmailLow) || (by && (by.toLowerCase() === myNameLow || isSameMediaPerson(by, resolvedMeNama))));
             });
             const myUploadVerifs = pCont.filter(c => {
-              if (isUserInContentTeam(c, u.nama)) return false;
+              if (isUserInContentTeam(c, resolvedMeNama)) return false;
               const ch = getPublishChecks(c);
-              return Object.keys(ch).some(k => ch[k] && ch[k].done && myNameLow && String(ch[k].by || '').trim().toLowerCase() === myNameLow);
+              return Object.keys(ch).some(k => ch[k] && ch[k].done && isSameMediaPerson(ch[k].by, resolvedMeNama));
             });
             const myTugasAdmin = (Store.data.tugas || []).filter(t => {
               if (String(t.status || '').toLowerCase() !== 'selesai') return false;
               const dt = t.deadline || t.updated_at || '';
               if (dt && !matchPeriod(dt)) return false;
               if (myCont.some(c => c.id === ('KTGS-' + t.id))) return false;
-              return myNameLow && String(t.pic || '').trim().toLowerCase() === myNameLow;
+              return isSameMediaPerson(t.pic, resolvedMeNama);
             });
 
             const myAdminCnt = myUploadVerifs.length + myTugasAdmin.length;
