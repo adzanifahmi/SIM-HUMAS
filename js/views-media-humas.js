@@ -4297,22 +4297,93 @@
     App.rerenderActive();
   };
 
+  let _pendingHolidayImg = null;
+  async function handleHolidayImageFile(f, fromPaste) {
+    if (!f || !/^image\//i.test(f.type || '')) {
+      return App.toast('Harap pilih/tempel file gambar (JPG/PNG/WEBP).', 'warn');
+    }
+    const imgItem = await compressImageFile(f);
+    if (fromPaste && (!imgItem.name || imgItem.name === 'image.png')) {
+      imgItem.name = 'paste-ref-' + Date.now().toString(36) + '.png';
+    }
+    _pendingHolidayImg = imgItem;
+    const wrap = document.getElementById('hrImgPreviewWrap');
+    if (wrap) {
+      wrap.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <img src="${esc(imgItem.previewUrl)}" alt="Preview Referensi" onclick="Views.previewContentImage('${esc(imgItem.previewUrl)}')" style="width:96px;height:70px;object-fit:cover;border-radius:8px;border:1px solid var(--border-light);cursor:pointer;background:#fff;" title="Klik untuk perbesar"/>
+          <div style="min-width:0;flex:1;">
+            <strong style="display:block;font-size:12px;">${esc(imgItem.name)}</strong>
+            <small style="color:var(--ok-text, #15803D);display:block;">${fromPaste ? '📋 Berhasil ditempel (Ctrl+V)! ' : ''}Siap diunggah saat kirim rekomendasi</small>
+            <button type="button" class="btn btn-danger-outline btn-xs" style="margin-top:4px;" onclick="Views.removeHolidayImage()">Hapus Gambar</button>
+          </div>
+        </div>
+      `;
+    }
+    if (fromPaste) App.toast('Gambar referensi berhasil ditempel!', 'ok');
+  }
+  window.Views.onHolidayImageSelect = async function (inp) {
+    const f = inp && inp.files && inp.files[0];
+    if (!f) return;
+    await handleHolidayImageFile(f, false);
+  };
+  window.Views.onHolidayImagePaste = async function (e) {
+    const items = (e && e.clipboardData && e.clipboardData.items) || [];
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type && items[i].type.indexOf('image/') === 0) {
+        e.preventDefault();
+        const f = items[i].getAsFile();
+        if (f) await handleHolidayImageFile(f, true);
+        return;
+      }
+    }
+  };
+  window.Views.removeHolidayImage = function () {
+    _pendingHolidayImg = null;
+    const inp = document.getElementById('hrImgFile');
+    if (inp) inp.value = '';
+    const wrap = document.getElementById('hrImgPreviewWrap');
+    if (wrap) wrap.innerHTML = '<small style="color:var(--text-muted);">Belum ada gambar referensi. Pilih file atau tekan <strong>Ctrl+V</strong> di area ini.</small>';
+  };
+
   window.Views.openHolidayRecommendModal = function (iso, holidayName) {
     if (Store.role !== 'Super Admin' && Store.role !== 'Kepala Unit') return;
+    _pendingHolidayImg = null;
     const s = mSet();
     const accOpts = (s.accounts || []).filter(a => !/internal kampus/i.test(a));
     const defaultAcc = accOpts.find(a => /kampus|campus/i.test(a)) || accOpts[0] || '@ihm_campus';
+    const teamNames = getMediaTeamNames(true);
     App.openModal('📅 Rekomendasi Hari Besar — ' + holidayName, `
-      <div style="display:flex;flex-direction:column;gap:12px;">
+      <div id="hrModalPasteWrap" onpaste="Views.onHolidayImagePaste(event)" style="display:flex;flex-direction:column;gap:12px;">
         <div style="padding:12px;border-radius:10px;background:rgba(245,158,11,0.1);border:1px solid rgba(217,119,6,0.35);">
           <strong style="display:block;font-size:14px;color:#B45309;">${esc(holidayName)}</strong>
-          <small style="color:var(--text-secondary);">Tanggal: <strong>${esc(iso)}</strong> • Hanya Admin Darurat yang melihat daftar hari besar ini. Klik tombol di bawah untuk memasukkannya ke kalender kedua Koordinator dengan keterangan <strong>⭐ Rekomendasi Admin</strong>.</small>
+          <small style="color:var(--text-secondary);">Tanggal: <strong>${esc(iso)}</strong> • Otomatis kirim WA rekomendasi konten ke <strong>Koor Media</strong> (@ihm_campus) atau <strong>Koor PMB</strong> (@pmb_iaihm).</small>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Akun Tujuan Awal</label>
+            <select class="select" id="hrAcc">
+              ${(s.accounts || [defaultAcc]).map(a => `<option value="${esc(a)}" ${a === defaultAcc ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Tugaskan Staf / PIC (Opsional)</label>
+            <select class="select" id="hrPic">
+              <option value="">Belum Ditugaskan (Koor yang atur)</option>
+              ${teamNames.map(nm => `<option value="${esc(nm)}">${esc(nm)}</option>`).join('')}
+            </select>
+          </div>
         </div>
         <div class="form-group" style="margin:0;">
-          <label class="form-label">Akun Tujuan Awal</label>
-          <select class="select" id="hrAcc">
-            ${(s.accounts || [defaultAcc]).map(a => `<option value="${esc(a)}" ${a === defaultAcc ? 'selected' : ''}>${esc(a)}</option>`).join('')}
-          </select>
+          <label class="form-label">Link Referensi (Opsional)</label>
+          <input class="input" type="url" id="hrSource" placeholder="https://... (link contoh desain / IG / Drive)" />
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label">Upload / Paste Gambar Referensi (Ctrl+V)</label>
+          <div tabindex="0" style="padding:10px 12px;border-radius:10px;border:1.5px dashed var(--border);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;outline:none;">
+            <input type="file" id="hrImgFile" accept="image/*" class="input" style="padding:6px 8px;height:auto;" onchange="Views.onHolidayImageSelect(this)" />
+            <div id="hrImgPreviewWrap"><small style="color:var(--text-muted);">Belum ada gambar referensi. Pilih file atau tekan <strong>Ctrl+V</strong> di modal ini.</small></div>
+          </div>
         </div>
         <div class="form-group" style="margin:0;">
           <label class="form-label">Catatan Tambahan Admin (Opsional)</label>
@@ -4329,12 +4400,18 @@
   window.Views.sendHolidayToCoordinators = function (iso, holidayName) {
     const s = mSet();
     const accEl = document.getElementById('hrAcc');
+    const picEl = document.getElementById('hrPic');
+    const srcEl = document.getElementById('hrSource');
     const noteEl = document.getElementById('hrNote');
     const accVal = (accEl && accEl.value) || (s.accounts && s.accounts[0]) || '@ihm_campus';
+    const picVal = (picEl && picEl.value.trim()) || '';
+    const sourceVal = (srcEl && srcEl.value.trim()) || '';
     const extraNote = (noteEl && noteEl.value.trim()) || '';
     const platVal = (s.platforms || []).find(p => p === 'Instagram') || (s.platforms && s.platforms[0]) || 'Instagram';
     const fmtVal = (s.formats || []).find(f => /^feed/i.test(f)) || (s.formats && s.formats[0]) || 'Feed';
     const pilVal = (s.pillars && s.pillars[0]) || 'Edukasi & Info';
+    const pendingImg = _pendingHolidayImg;
+    _pendingHolidayImg = null;
     const id = 'K' + Date.now().toString(36).toUpperCase();
     const item = {
       id: id,
@@ -4348,28 +4425,40 @@
       date: iso,
       time: '',
       deadline: iso,
-      pic: '',
-      assign: '',
+      pic: picVal,
+      assign: picVal,
       publish_platforms: [platVal],
       publish_checks: {},
       brief: '⭐ [REKOMENDASI ADMIN] Pembuatan konten ucapan/peringatan ' + holidayName + ' (' + iso + ').' + (extraNote ? '\nCatatan Admin: ' + extraNote : ''),
-      source: '',
+      source: sourceVal,
       hasil: '',
       publishedUrl: '',
-      thumb_url: '',
+      thumb_url: pendingImg ? pendingImg.previewUrl : '',
       caption: '',
       hashtags: '',
       reach: 0, likes: 0, comments: 0, shares: 0, saves: 0
     };
+    const apiPayload = Object.assign({}, item);
+    if (pendingImg && pendingImg.fileBase64) {
+      apiPayload.fileBase64 = pendingImg.fileBase64;
+      apiPayload.fileName = pendingImg.name;
+      apiPayload.fileMime = pendingImg.mimeType;
+      apiPayload.thumb_url = '';
+    }
     Store.mutate(function (st) {
       if (!Array.isArray(st.mediaData.contents)) st.mediaData.contents = [];
       st.mediaData.contents.unshift(item);
     });
     App.closeModal();
     App.rerenderActive();
-    App.toast('Hari besar "' + holidayName + '" dimasukkan ke Kalender Koordinator (⭐ Rekomendasi Admin)!', 'ok');
-    API.call('media.saveContent', item).then(function (res) {
-      if (!res || !res.success) {
+    App.toast('Hari besar "' + holidayName + '" dikirim ke Kalender & WA Koordinator!', 'ok');
+    API.call('media.saveContent', apiPayload).then(function (res) {
+      if (res && res.success && res.data && res.data.thumb_url) {
+        Store.mutate(function (st) {
+          const found = (st.mediaData.contents || []).find(x => x.id === id);
+          if (found) found.thumb_url = res.data.thumb_url;
+        });
+      } else if (!res || !res.success) {
         Store.mutate(function (st) {
           st.mediaData.contents = (st.mediaData.contents || []).filter(x => x.id !== id);
         });
