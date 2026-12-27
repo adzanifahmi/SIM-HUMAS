@@ -1369,6 +1369,13 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   .modal-body { padding: 14px; overflow-x: hidden; overflow-wrap: anywhere; }
   .modal-foot { padding: 11px 14px; flex-wrap: wrap; gap: 8px; }
   .modal-foot .btn, .modal-foot .adm-btn-danger { flex: 1 1 auto; justify-content: center; margin-right: 0 !important; }
+  .mobile-stack-item { flex-direction: column !important; align-items: stretch !important; gap: 10px !important; }
+  .mobile-stack-item > div:first-child { width: 100%; min-width: 0; overflow-wrap: anywhere; }
+  .mobile-stack-actions { width: 100%; justify-content: flex-start !important; padding-top: 8px; border-top: 1px dashed var(--border-light); }
+  .mobile-stack-actions .btn, .mobile-stack-actions a.btn { flex: 1 1 auto; justify-content: center; }
+  .decision-row { flex-direction: column !important; align-items: stretch !important; gap: 10px !important; }
+  .decision-row > div:first-child { width: 100%; min-width: 0; overflow-wrap: anywhere; }
+  .decision-row > div:last-child { width: 100%; padding-top: 8px; border-top: 1px dashed var(--border-light); justify-content: flex-start; }
   .approval-letter-box { padding: 14px !important; }
   .approval-letter-head, .approval-letter-foot { flex-wrap: wrap !important; }
   .approval-letter-addr { white-space: normal !important; font-size: 10px !important; }

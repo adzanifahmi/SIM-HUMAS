@@ -3197,13 +3197,13 @@ window.Views = window.Views || {};
           const canOpenTiket = Boolean(ev.no_tiket && Store.isInternal());
           const evIcon = ev.isKendaraan ? '🚗 ' : ((ev.isBarang || String(ev.ruang || '').startsWith('📦')) ? '' : '🏢 ');
           return `
-            <div ${canOpenTiket ? `onclick="Views.openTiketDetail('${esc(ev.no_tiket)}')" onmouseover="this.style.borderColor='var(--navy)'" onmouseout="this.style.borderColor='var(--border-light)'"` : ''} style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);display:flex;justify-content:space-between;align-items:center;gap:10px;${canOpenTiket ? 'cursor:pointer;' : ''}">
-              <div style="min-width:0;flex:1;">
+            <div class="mobile-stack-item" ${canOpenTiket ? `onclick="Views.openTiketDetail('${esc(ev.no_tiket)}')" onmouseover="this.style.borderColor='var(--navy)'" onmouseout="this.style.borderColor='var(--border-light)'"` : ''} style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);display:flex;justify-content:space-between;align-items:center;gap:10px;${canOpenTiket ? 'cursor:pointer;' : ''}">
+              <div style="min-width:0;flex:1;overflow-wrap:anywhere;">
                 <div style="font-size:13px;font-weight:700;">${evIcon}${esc(ev.slot)} • ${esc(ev.ruang)} <span class="pill ${pillCls}" style="margin-left:4px;font-size:10.5px;">${esc(ev.status)}</span></div>
                 <div style="font-size:13px;margin-top:2px;">${esc(ev.judul)}</div>
                 <small style="color:var(--text-muted);">${ev.isKendaraan ? 'Driver / Pemohon' : 'Pemohon'}: ${esc(ev.pemohon)}${ev.unit ? ' (' + esc(ev.unit) + ')' : ''}${canOpenTiket ? ' • <span style="color:var(--navy);font-weight:600;">Klik untuk detail tiket</span>' : ''}</small>
               </div>
-              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0;" onclick="event.stopPropagation()">
+              <div class="mobile-stack-actions" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0;" onclick="event.stopPropagation()">
                 ${ev.lampiran_url && Store.isInternal() ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.openSuratPreview('${esc(ev.lampiran_url)}','${esc('Surat ' + (ev.judul || ev.no_tiket || 'Pengajuan'))}')">${icon('eye')} Preview Surat</button>` : ''}
                 ${canOpenTiket ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.openTiketDetail('${esc(ev.no_tiket)}')">🎫 Detail Tiket</button>` : ''}
                 ${needsTiketSync && ev.id ? `<button type="button" class="btn btn-outline btn-xs" style="border-color:#D97706;color:#B45309;background:rgba(245,158,11,0.10);" onclick="Views.syncOrphanBookingToTiket('${esc(ev.id)}','${dStr}')">+ Sinkronkan ke Tiket</button>` : ''}
