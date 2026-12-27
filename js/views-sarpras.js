@@ -2646,6 +2646,8 @@ window.Views = window.Views || {};
       out.push({
         id: b.id || '',
         no_agenda: b.no_agenda || '',
+        no_tiket: linkedTk ? (linkedTk.no_tiket || '') : '',
+        lampiran_url: linkedTk ? (linkedTk.lampiran_url || '') : '',
         hasTiket: Boolean(linkedTk),
         source: 'booking',
         isKendaraan: isKend,
@@ -2674,6 +2676,8 @@ window.Views = window.Views || {};
         seen[keyB] = true;
         out.push({
           id: t.no_tiket || '',
+          no_tiket: t.no_tiket || '',
+          lampiran_url: t.lampiran_url || '',
           source: 'tiket',
           isBarang: true,
           tgl: tgl,
@@ -2697,6 +2701,8 @@ window.Views = window.Views || {};
         seen[key] = true;
         out.push({
           id: t.no_tiket || '',
+          no_tiket: t.no_tiket || '',
+          lampiran_url: t.lampiran_url || '',
           source: 'tiket',
           tgl: tgl,
           ruang: tRuang,
@@ -3188,14 +3194,18 @@ window.Views = window.Views || {};
         ${dayEvs.length ? dayEvs.map(ev => {
           const pillCls = ev.status === 'Disetujui' ? 'pill-ok' : ev.status === 'Kegiatan Internal' ? 'pill-info' : ev.status === 'Pemeliharaan' ? 'pill-err' : 'pill-warn';
           const needsTiketSync = ev.source === 'booking' && !ev.isKendaraan && !ev.hasTiket && (ev.status === 'Diproses' || ev.status === 'Menunggu') && Store.isInternal();
+          const canOpenTiket = Boolean(ev.no_tiket && Store.isInternal());
+          const evIcon = ev.isKendaraan ? '🚗 ' : ((ev.isBarang || String(ev.ruang || '').startsWith('📦')) ? '' : '🏢 ');
           return `
-            <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);display:flex;justify-content:space-between;align-items:center;gap:10px;">
-              <div>
-                <div style="font-size:13px;font-weight:700;">${ev.isKendaraan ? '🚗 ' : '🏢 '}${esc(ev.slot)} • ${esc(ev.ruang)} <span class="pill ${pillCls}" style="margin-left:4px;font-size:10.5px;">${esc(ev.status)}</span></div>
+            <div ${canOpenTiket ? `onclick="Views.openTiketDetail('${esc(ev.no_tiket)}')" onmouseover="this.style.borderColor='var(--navy)'" onmouseout="this.style.borderColor='var(--border-light)'"` : ''} style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);display:flex;justify-content:space-between;align-items:center;gap:10px;${canOpenTiket ? 'cursor:pointer;' : ''}">
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:13px;font-weight:700;">${evIcon}${esc(ev.slot)} • ${esc(ev.ruang)} <span class="pill ${pillCls}" style="margin-left:4px;font-size:10.5px;">${esc(ev.status)}</span></div>
                 <div style="font-size:13px;margin-top:2px;">${esc(ev.judul)}</div>
-                <small style="color:var(--text-muted);">${ev.isKendaraan ? 'Driver / Pemohon' : 'Pemohon'}: ${esc(ev.pemohon)}${ev.unit ? ' (' + esc(ev.unit) + ')' : ''}</small>
+                <small style="color:var(--text-muted);">${ev.isKendaraan ? 'Driver / Pemohon' : 'Pemohon'}: ${esc(ev.pemohon)}${ev.unit ? ' (' + esc(ev.unit) + ')' : ''}${canOpenTiket ? ' • <span style="color:var(--navy);font-weight:600;">Klik untuk detail tiket</span>' : ''}</small>
               </div>
-              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0;" onclick="event.stopPropagation()">
+                ${ev.lampiran_url && Store.isInternal() ? `<a href="${esc(ev.lampiran_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs" style="border-color:var(--navy);color:var(--navy);text-decoration:none;">📄 Cek Surat</a>` : ''}
+                ${canOpenTiket ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.openTiketDetail('${esc(ev.no_tiket)}')">🎫 Detail Tiket</button>` : ''}
                 ${needsTiketSync && ev.id ? `<button type="button" class="btn btn-outline btn-xs" style="border-color:#D97706;color:#B45309;background:rgba(245,158,11,0.10);" onclick="Views.syncOrphanBookingToTiket('${esc(ev.id)}','${dStr}')">+ Sinkronkan ke Tiket</button>` : ''}
                 ${(canDel || (isDriver && ev.isKendaraan)) && ev.source === 'booking' && ev.id ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteBookingItem('${esc(ev.id)}','${dStr}')">${icon('trash')} Hapus</button>` : ''}
               </div>
