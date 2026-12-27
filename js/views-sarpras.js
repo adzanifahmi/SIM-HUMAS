@@ -4856,9 +4856,9 @@ window.Views = window.Views || {};
               <span class="pill ${isLunas ? 'pill-ok' : 'pill-warn'}" style="font-size:12px;font-weight:800;">${isLunas ? '✅ STATUS: SUDAH LUNAS' : '⏳ STATUS: PROSES PENGAJUAN'}</span>
             </div>
           </div>
-          <div style="text-align:center;flex-shrink:0;padding:10px 12px;background:#fff;border:1px solid #E2E8F0;border-radius:10px;">
-            <div style="width:104px;height:104px;margin:0 auto;display:flex;align-items:center;justify-content:center;">${makeQrSvg(qrUrl)}</div>
-            <div style="font-size:10px;font-weight:700;margin-top:6px;max-width:116px;line-height:1.3;color:#334155;">Scan QR untuk cek status pembayaran</div>
+          <div style="text-align:center;flex-shrink:0;padding:2px 0;">
+            ${makeQrSvg(qrUrl)}
+            <div style="font-size:10px;font-weight:700;margin-top:6px;max-width:128px;line-height:1.3;color:#334155;">Scan QR untuk cek status pembayaran</div>
           </div>
         </div>
         <div class="table-wrap">
