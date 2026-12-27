@@ -313,8 +313,8 @@
   function getContentCollaborators(c) {
     if (!c) return [];
     const picLow = normalizeMediaName(c.pic).toLowerCase();
-    return String(c.assign || '')
-      .split(',')
+    const rawList = String(c.assign || '').split(',').concat(Array.isArray(c.collaborators) ? c.collaborators : []);
+    return rawList
       .map(x => normalizeMediaName(x))
       .filter((v, i, arr) => v && v.toLowerCase() !== picLow && arr.findIndex(z => z.toLowerCase() === v.toLowerCase()) === i);
   }
@@ -1665,26 +1665,112 @@
         `;
         })() : ''}
 
-        <!-- Action Center: Prioritas Kerja -->
-        <div class="pv-action-center">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-            <div>
-              <span class="pill pill-err">PERLU TINDAKAN</span>
-              <h2 style="margin:6px 0 2px;font-size:17px;">Prioritas Kerja (${alerts.length})</h2>
-              <small style="color:var(--text-secondary);">${alerts.length ? 'Hal yang perlu segera ditindaklanjuti tim media.' : 'Semua jadwal & deadline terkendali!'}</small>
-            </div>
-          </div>
-          ${alerts.slice(0, 5).map(a => `
-            <div class="pv-action-row">
-              <div>
-                <span class="pill ${a.cls}">${esc(a.kind)}</span>
-                <strong style="margin-left:6px;font-size:13.5px;">${esc(a.item.title)}</strong>
-                <small style="display:block;color:var(--text-muted);margin-top:2px;">${esc(a.item.account || '-')} • ${esc(a.item.platform)} • ${esc(a.msg)}</small>
+        <!-- Action Center: Prioritas Kerja (Admin/Koor) atau My Project & Kolaborasi (Staf) -->
+        ${(() => {
+          const isMediaLead = ['Super Admin', 'Kepala Unit', 'Koordinator Media'].includes(Store.role);
+          if (isMediaLead) {
+            return `
+              <div class="pv-action-center">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                  <div>
+                    <span class="pill pill-err">PERLU TINDAKAN</span>
+                    <h2 style="margin:6px 0 2px;font-size:17px;">Prioritas Kerja (${alerts.length})</h2>
+                    <small style="color:var(--text-secondary);">${alerts.length ? 'Hal yang perlu segera ditindaklanjuti tim media.' : 'Semua jadwal & deadline terkendali!'}</small>
+                  </div>
+                </div>
+                ${alerts.slice(0, 5).map(a => `
+                  <div class="pv-action-row">
+                    <div>
+                      <span class="pill ${a.cls}">${esc(a.kind)}</span>
+                      <strong style="margin-left:6px;font-size:13.5px;">${esc(a.item.title)}</strong>
+                      <small style="display:block;color:var(--text-muted);margin-top:2px;">${esc(a.item.account || '-')} • ${esc(a.item.platform)} • ${esc(a.msg)}</small>
+                    </div>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="Views.openContentModal('${esc(a.item.id)}')">Lihat / Edit</button>
+                  </div>
+                `).join('')}
               </div>
-              <button type="button" class="btn btn-outline btn-xs" onclick="Views.openContentModal('${esc(a.item.id)}')">Lihat / Edit</button>
+            `;
+          }
+          const meNorm = normalizeMediaName(u.nama || '').trim().toLowerCase();
+          const meRawLow = String(u.nama || '').trim().toLowerCase();
+          const matchesMe = function (nm) {
+            const n = normalizeMediaName(nm || '').trim().toLowerCase();
+            const r = String(nm || '').trim().toLowerCase();
+            return Boolean((n && meNorm && n === meNorm) || (r && meRawLow && r === meRawLow));
+          };
+          const activeContents = contents.filter(c => c.status !== 'published');
+          const sortUrgent = function (arr) {
+            const rank = function (c) {
+              const isLate = (c.deadline && c.deadline < today && c.status !== 'scheduled') || (c.date && c.date < today);
+              if (c.status === 'revision' || isLate) return 0;
+              if (c.status === 'in_progress') return 1;
+              if (c.status === 'draft') return 2;
+              return 3;
+            };
+            return arr.slice().sort((a, b) => rank(a) - rank(b) || String(a.deadline || a.date || '9999').localeCompare(String(b.deadline || b.date || '9999')));
+          };
+          const myProjects = sortUrgent(activeContents.filter(c => matchesMe(c.pic)));
+          const collabProjects = sortUrgent(activeContents.filter(c => !matchesMe(c.pic) && getContentCollaborators(c).some(matchesMe)));
+          const renderProjCard = function (c, isCollab) {
+            const isLate = (c.deadline && c.deadline < today && c.status !== 'scheduled') || (c.date && c.date < today);
+            const isRev = c.status === 'revision';
+            const rn = isRev ? getLatestRevisionNote(c.id, c) : null;
+            const stCls = isRev ? 'pill-warn' : (isLate ? 'pill-err' : (c.status === 'content_done' || c.status === 'scheduled' ? 'pill-info' : 'pill-muted'));
+            const stLbl = isRev ? 'Revisi' : (isLate ? 'Terlambat' : (STATUS_LABELS[c.status] || c.status));
+            return `
+              <div class="pv-action-row" style="align-items:flex-start;gap:10px;${isRev ? 'border-color:rgba(217,119,6,0.45);background:rgba(245,158,11,0.06);' : ''}">
+                <div style="min-width:0;flex:1;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
+                    <span class="pill ${stCls}">${esc(stLbl)}</span>
+                    <strong style="font-size:13.5px;">${esc(c.title)}</strong>
+                    ${accountBadgeHtml(c.account, c.platform)}
+                  </div>
+                  <small style="display:block;color:var(--text-muted);">${esc(c.platform)}${c.deadline || c.date ? ' • Target: ' + esc(c.deadline || c.date) : ''}${isCollab ? ' • PIC: <strong>' + esc(normalizeMediaName(c.pic) || '-') + '</strong>' : ''}</small>
+                  ${isRev ? `<small style="display:block;color:#B45309;font-weight:600;margin-top:3px;">⚠️ ${esc(rn ? ('Catatan revisi: ' + rn.text) : 'Memerlukan revisi sebelum dijadwalkan.')}</small>` : ''}
+                </div>
+                <button type="button" class="btn btn-outline btn-xs" style="flex-shrink:0;" onclick="Views.openContentModal('${esc(c.id)}')">Lihat / Edit</button>
+              </div>
+            `;
+          };
+          const needCount = myProjects.filter(c => c.status === 'revision').length + collabProjects.filter(c => c.status === 'revision').length;
+          return `
+            <div class="card mb-24" style="border:1px solid ${needCount ? 'rgba(217,119,6,0.45)' : 'var(--border-light)'};">
+              <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
+                <div>
+                  <span class="pill ${needCount ? 'pill-warn' : 'pill-navy'}">${needCount ? 'PERLU TINDAKAN (' + needCount + ' REVISI)' : 'FOKUS PROJECT SAYA'}</span>
+                  <h2 style="margin:6px 0 2px;font-size:17px;">My Project &amp; Kolaborasi</h2>
+                  <small style="color:var(--text-secondary);">Hanya menampilkan tugas aktif milik Anda pribadi sebagai PIC maupun anggota kolaborasi.</small>
+                </div>
+              </div>
+              <div class="grid grid-2" style="gap:14px;align-items:start;">
+                <div style="border:1px solid var(--border-light);border-radius:12px;padding:12px;background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:6px;border-bottom:1px solid var(--border-light);">
+                    <strong style="font-size:13.5px;color:var(--navy);">🎯 My Project (${myProjects.length})</strong>
+                    <small style="color:var(--text-muted);">Sebagai PIC</small>
+                  </div>
+                  ${myProjects.length ? myProjects.map(c => renderProjCard(c, false)).join('') : `
+                    <div style="text-align:center;padding:18px 10px;color:var(--text-muted);font-size:12.5px;">
+                      <div style="margin-bottom:8px;">Belum ada My Project aktif. Segera ambil ide di Bank Ideas atau buat konten baru!</div>
+                      <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-gold btn-xs" onclick="Views.openContentModal('')">+ Tulis Konten</button>
+                        <button type="button" class="btn btn-outline btn-xs" onclick="App.go('media-ideas')">💡 Bank Ideas</button>
+                      </div>
+                    </div>
+                  `}
+                </div>
+                <div style="border:1px solid var(--border-light);border-radius:12px;padding:12px;background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:6px;border-bottom:1px solid var(--border-light);">
+                    <strong style="font-size:13.5px;color:var(--navy);">🤝 Project Kolaborasi (${collabProjects.length})</strong>
+                    <small style="color:var(--text-muted);">Diajak Collab</small>
+                  </div>
+                  ${collabProjects.length ? collabProjects.map(c => renderProjCard(c, true)).join('') : `
+                    <div style="text-align:center;padding:18px 10px;color:var(--text-muted);font-size:12.5px;">Belum ada project kolaborasi aktif saat ini.</div>
+                  `}
+                </div>
+              </div>
             </div>
-          `).join('')}
-        </div>
+          `;
+        })()}
 
         <!-- Performance & Top Content -->
         <div class="card mb-24">
