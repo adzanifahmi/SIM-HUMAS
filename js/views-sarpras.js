@@ -3204,7 +3204,7 @@ window.Views = window.Views || {};
                 <small style="color:var(--text-muted);">${ev.isKendaraan ? 'Driver / Pemohon' : 'Pemohon'}: ${esc(ev.pemohon)}${ev.unit ? ' (' + esc(ev.unit) + ')' : ''}${canOpenTiket ? ' • <span style="color:var(--navy);font-weight:600;">Klik untuk detail tiket</span>' : ''}</small>
               </div>
               <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0;" onclick="event.stopPropagation()">
-                ${ev.lampiran_url && Store.isInternal() ? `<a href="${esc(ev.lampiran_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs" style="border-color:var(--navy);color:var(--navy);text-decoration:none;">📄 Cek Surat</a>` : ''}
+                ${ev.lampiran_url && Store.isInternal() ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.openSuratPreview('${esc(ev.lampiran_url)}','${esc('Surat ' + (ev.judul || ev.no_tiket || 'Pengajuan'))}')">${icon('eye')} Preview Surat</button>` : ''}
                 ${canOpenTiket ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.openTiketDetail('${esc(ev.no_tiket)}')">🎫 Detail Tiket</button>` : ''}
                 ${needsTiketSync && ev.id ? `<button type="button" class="btn btn-outline btn-xs" style="border-color:#D97706;color:#B45309;background:rgba(245,158,11,0.10);" onclick="Views.syncOrphanBookingToTiket('${esc(ev.id)}','${dStr}')">+ Sinkronkan ke Tiket</button>` : ''}
                 ${(canDel || (isDriver && ev.isKendaraan)) && ev.source === 'booking' && ev.id ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteBookingItem('${esc(ev.id)}','${dStr}')">${icon('trash')} Hapus</button>` : ''}
