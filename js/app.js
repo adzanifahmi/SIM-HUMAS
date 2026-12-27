@@ -65,7 +65,7 @@
 
       if (typeof Lenis !== 'undefined' && !window.__lenis) {
         const lenis = new Lenis({
-          lerp: 0.11,
+          lerp: 0.15,
           smoothWheel: true,
           wheelMultiplier: 1.0,
           syncTouch: false,
@@ -330,7 +330,7 @@
       });
 
       const revealEl = function (el, idx) {
-        const delay = vizOnly ? Math.min(idx, 6) * 28 : Math.min(idx, 8) * 52;
+        const delay = vizOnly ? Math.min(idx, 4) * 18 : Math.min(idx, 4) * 24;
         setTimeout(function () {
           if (!vizOnly) el.classList.add('sim-revealed');
           animateContainerDataViz(el);
@@ -347,9 +347,9 @@
             _pageAnimObserver.unobserve(target);
             revealEl(target, batchIdx++);
             clearTimeout(batchTimer);
-            batchTimer = setTimeout(function () { batchIdx = 0; }, 120);
+            batchTimer = setTimeout(function () { batchIdx = 0; }, 80);
           });
-        }, { threshold: 0.05, rootMargin: '0px 0px -15px 0px' });
+        }, { threshold: 0.01, rootMargin: '120px 0px 120px 0px' });
 
         topBlocks.forEach(function (el) {
           _pageAnimObserver.observe(el);
