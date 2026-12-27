@@ -4389,7 +4389,9 @@ window.Views = window.Views || {};
                   <div>
                     <strong>${esc(u.label)}</strong> <small style="color:var(--text-muted);">${esc(u.merk || '-')}</small>
                     <span class="pill ${pCls}" style="font-size:10.5px;margin-left:6px;">${esc(k)}</span>
-                    ${u.kode_aset ? `<small style="display:block;color:var(--navy);font-weight:600;margin-top:2px;">🏷️ ${esc(u.kode_aset)}</small>` : ''}
+                    ${u.kode_aset
+                      ? `<small style="display:block;color:var(--navy);font-weight:600;margin-top:2px;">🏷️ ${esc(u.kode_aset)}</small>`
+                      : `<small style="display:block;color:#B45309;margin-top:2px;">⚠ Belum ada kode inventaris • <button type="button" class="btn btn-outline btn-xs" style="padding:1px 7px;font-size:10.5px;" onclick="Views.assignKodeToAcUnit('${esc(r.id)}','${esc(u.id)}')">🏷️ Buat Kode &amp; Sinkron Aset</button></small>`}
                     <small style="display:block;color:var(--text-muted);margin-top:2px;">Cuci Terakhir: <strong>${esc(u.last_cuci || 'Belum dicatat')}</strong> • Interval: ${Number(u.interval_hari || 75)} hari</small>
                   </div>
                 </div>
@@ -4458,44 +4460,111 @@ window.Views = window.Views || {};
     const merk = document.getElementById('acNewMerk').value.trim();
     const kondisi = document.getElementById('acNewKondisi').value;
     let updatedUnits = [];
+    let createdInv = null;
+    const todayStr = new Date().toISOString().slice(0, 10);
     Store.mutate(function (s) {
       const r = (s.fasilitas || []).find(f => f.id === roomId);
       if (!r) return;
+      if (!Array.isArray(s.inventaris)) s.inventaris = [];
+      const invKond = mapAcKondisiToInv(kondisi);
+      const kodeAset = buildIaihmAsetCode('Pendingin Ruangan', invKond, r.nama, s.inventaris, 'AC ' + label);
       const units = getAcUnits(r);
       units.push({
         id: 'AC-' + Date.now().toString().slice(-5),
         label: label,
         merk: merk,
         kondisi: kondisi,
+        kode_aset: kodeAset,
         last_cuci: '',
         interval_hari: 75,
         histori: []
       });
       r.ac_units = units;
       updatedUnits = units;
+      createdInv = {
+        kode_aset: kodeAset,
+        nama: (label + (merk ? ' - ' + merk : '')).trim().toUpperCase(),
+        kategori: 'Pendingin Ruangan',
+        lokasi: r.nama,
+        jumlah: 1,
+        kondisi: invKond,
+        tahun: String(new Date().getFullYear()),
+        nilai: 0,
+        penanggung_jawab: 'Sarpras / Teknisi',
+        last_opname: todayStr
+      };
+      s.inventaris.push(createdInv);
     });
     App.rerenderActive();
-    App.toast('Unit ' + label + ' ditambahkan.', 'ok');
+    App.toast('Unit ' + label + (createdInv ? ' (' + createdInv.kode_aset + ')' : '') + ' ditambahkan & disinkronkan ke Inventaris.', 'ok');
     Views.openRoomAcModal(roomId);
     if (API.isLive && Store.token) {
       API.call('ac.saveUnits', { id: roomId, ac_units: updatedUnits }).catch(function () {});
+      if (createdInv) API.call('aset.create', createdInv).catch(function () {});
+    }
+  };
+
+  window.Views.assignKodeToAcUnit = function (roomId, acId) {
+    let updatedUnits = [];
+    let createdInv = null;
+    const todayStr = new Date().toISOString().slice(0, 10);
+    Store.mutate(function (s) {
+      const r = (s.fasilitas || []).find(f => f.id === roomId);
+      if (!r) return;
+      if (!Array.isArray(s.inventaris)) s.inventaris = [];
+      const units = getAcUnits(r);
+      const u = units.find(x => String(x.id) === String(acId));
+      if (!u || u.kode_aset) return;
+      const invKond = mapAcKondisiToInv(u.kondisi || 'Normal');
+      const kodeAset = buildIaihmAsetCode('Pendingin Ruangan', invKond, r.nama, s.inventaris, 'AC ' + (u.label || ''));
+      u.kode_aset = kodeAset;
+      r.ac_units = units;
+      updatedUnits = units;
+      createdInv = {
+        kode_aset: kodeAset,
+        nama: ((u.label || 'AC') + (u.merk ? ' - ' + u.merk : '')).trim().toUpperCase(),
+        kategori: 'Pendingin Ruangan',
+        lokasi: r.nama,
+        jumlah: 1,
+        kondisi: invKond,
+        tahun: String(new Date().getFullYear()),
+        nilai: 0,
+        penanggung_jawab: 'Sarpras / Teknisi',
+        last_opname: todayStr
+      };
+      s.inventaris.push(createdInv);
+    });
+    App.rerenderActive();
+    if (createdInv) App.toast('Kode inventaris ' + createdInv.kode_aset + ' dibuat & disinkronkan!', 'ok');
+    Views.openRoomAcModal(roomId);
+    if (API.isLive && Store.token) {
+      if (updatedUnits.length) API.call('ac.saveUnits', { id: roomId, ac_units: updatedUnits }).catch(function () {});
+      if (createdInv) API.call('aset.create', createdInv).catch(function () {});
     }
   };
 
   window.Views.deleteAcUnit = function (roomId, acId) {
-    if (!confirm('Hapus unit AC ini dari ruangan?')) return;
+    if (!confirm('Hapus unit AC ini dari ruangan (beserta kode inventarisnya jika ada)?')) return;
     let updatedUnits = [];
+    let deletedKode = '';
     Store.mutate(function (s) {
       const r = (s.fasilitas || []).find(f => f.id === roomId);
       if (!r) return;
-      const units = getAcUnits(r).filter(u => String(u.id) !== String(acId));
+      const allU = getAcUnits(r);
+      const target = allU.find(u => String(u.id) === String(acId));
+      deletedKode = target && target.kode_aset ? String(target.kode_aset).trim() : '';
+      const units = allU.filter(u => String(u.id) !== String(acId));
       r.ac_units = units;
       updatedUnits = units;
+      if (deletedKode && Array.isArray(s.inventaris)) {
+        s.inventaris = s.inventaris.filter(a => String(a.kode_aset || '').trim() !== deletedKode);
+      }
     });
     App.rerenderActive();
     Views.openRoomAcModal(roomId);
     if (API.isLive && Store.token) {
       API.call('ac.saveUnits', { id: roomId, ac_units: updatedUnits }).catch(function () {});
+      if (deletedKode) API.call('aset.delete', { kode_aset: deletedKode }).catch(function () {});
     }
   };
 
