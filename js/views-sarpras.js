@@ -4845,20 +4845,20 @@ window.Views = window.Views || {};
     const qrUrl = baseUrl.replace(/\/+$/, '') + '/#/nota-ac?id=' + encodeURIComponent(nota.id);
     const isLunas = nota.status === 'Lunas';
     App.openModal('Nota Tagihan Perawatan AC — ' + nota.nomor, `
-      <div id="acNotaPrintArea" style="padding:10px;">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;border-bottom:2px solid #0B2945;padding-bottom:12px;margin-bottom:14px;flex-wrap:wrap;">
+      <div id="acNotaPrintArea" style="padding:16px 14px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;border-bottom:2px solid #0B2945;padding-bottom:14px;margin-bottom:16px;flex-wrap:wrap;">
           <div style="min-width:0;flex:1;">
             <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--navy);text-transform:uppercase;">${esc(kampus)}</div>
-            <h2 style="margin:2px 0 4px;font-size:18px;">NOTA TAGIHAN PERAWATAN AC</h2>
+            <h2 style="margin:3px 0 6px;font-size:18px;">NOTA TAGIHAN PERAWATAN AC</h2>
             <div style="font-size:12.5px;color:var(--text-secondary);">No. Nota: <strong>${esc(nota.nomor)}</strong> • Tanggal: <strong>${esc(nota.tanggal)}</strong></div>
-            <div style="font-size:12.5px;color:var(--text-secondary);">Vendor / Teknisi: <strong>${esc(nota.vendor || '-')}</strong></div>
-            <div style="margin-top:6px;">
+            <div style="font-size:12.5px;color:var(--text-secondary);margin-top:2px;">Vendor / Teknisi: <strong>${esc(nota.vendor || '-')}</strong></div>
+            <div style="margin-top:8px;">
               <span class="pill ${isLunas ? 'pill-ok' : 'pill-warn'}" style="font-size:12px;font-weight:800;">${isLunas ? '✅ STATUS: SUDAH LUNAS' : '⏳ STATUS: PROSES PENGAJUAN'}</span>
             </div>
           </div>
-          <div style="text-align:center;flex-shrink:0;">
-            ${makeQrSvg(qrUrl)}
-            <div style="font-size:10px;font-weight:700;margin-top:4px;max-width:120px;">Scan QR untuk cek status pembayaran</div>
+          <div style="text-align:center;flex-shrink:0;padding:10px 12px;background:#fff;border:1px solid #E2E8F0;border-radius:10px;">
+            <div style="width:104px;height:104px;margin:0 auto;display:flex;align-items:center;justify-content:center;">${makeQrSvg(qrUrl)}</div>
+            <div style="font-size:10px;font-weight:700;margin-top:6px;max-width:116px;line-height:1.3;color:#334155;">Scan QR untuk cek status pembayaran</div>
           </div>
         </div>
         <div class="table-wrap">
@@ -4869,14 +4869,14 @@ window.Views = window.Views || {};
                 <tr>
                   <td class="tabular">${i + 1}</td>
                   <td><strong>${esc(it.roomName)}</strong><small style="display:block;color:var(--text-muted);">${esc(it.unitLabel)}${it.merk ? ' (' + esc(it.merk) + ')' : ''}</small></td>
-                  <td class="tabular">${esc(it.tanggal)}</td>
+                  <td class="tabular" style="white-space:nowrap;">${esc(it.tanggal)}</td>
                   <td>${esc(it.jenis)} — ${esc(it.tindakan)}</td>
-                  <td class="tabular" style="text-align:right;"><strong>${rp(it.biaya)}</strong></td>
+                  <td class="tabular" style="text-align:right;white-space:nowrap;"><strong>${rp(it.biaya)}</strong></td>
                 </tr>
               `).join('')}
             </tbody>
             <tfoot>
-              <tr><td colspan="4" style="text-align:right;font-weight:800;">TOTAL TAGIHAN</td><td class="tabular" style="text-align:right;font-weight:800;font-size:14px;color:var(--navy);">${rp(nota.total || 0)}</td></tr>
+              <tr><td colspan="4" style="text-align:right;font-weight:800;">TOTAL TAGIHAN</td><td class="tabular" style="text-align:right;font-weight:800;font-size:14px;color:var(--navy);white-space:nowrap;">${rp(nota.total || 0)}</td></tr>
             </tfoot>
           </table>
         </div>
@@ -4885,8 +4885,17 @@ window.Views = window.Views || {};
       </div>
     `, `
       <button type="button" class="btn btn-outline btn-sm" onclick="Views.openAcNotaManagerModal()">← Daftar Nota</button>
-      <button type="button" class="btn btn-gold btn-sm" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="Views.printAcNotaArea('${esc(nota.nomor)}')">🖨️ Cetak / Simpan PDF</button>
     `, 'modal-lg');
+  };
+
+  window.Views.printAcNotaArea = function (nomor) {
+    const area = document.getElementById('acNotaPrintArea');
+    if (!area) return window.print();
+    const w = window.open('', '_blank', 'width=860,height=900');
+    if (!w) return window.print();
+    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Nota AC - ' + esc(nomor || '') + '</title><style>@page{size:A4;margin:14mm;}body{font-family:Inter,Arial,sans-serif;color:#0f172a;margin:0;padding:0;}table{width:100%;border-collapse:collapse;}th,td{border-bottom:1px solid #e2e8f0;padding:8px 10px;text-align:left;font-size:12.5px;}th{background:#f8fafc;font-size:11px;text-transform:uppercase;color:#475569;}.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;border:1px solid #cbd5e1;}svg{width:104px;height:104px;display:block;}</style></head><body>' + area.outerHTML + '<script>window.onload=function(){setTimeout(function(){window.print();},180);};<\/script></body></html>');
+    w.document.close();
   };
 
   window.Views['nota-ac'] = function () {

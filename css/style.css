@@ -1428,9 +1428,17 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
 
 /* Print Friendly (untuk Cetak Label QR, Surat Keluar & Laporan PDF) */
 @media print {
-  .top-strip, .navbar, .site-footer, .mobile-bottom-nav, .no-print { display: none !important; }
+  .top-strip, .navbar, .site-footer, .mobile-bottom-nav, .no-print, .toast-stack { display: none !important; }
   body { background: #FFFFFF; color: #000000; }
   .card { box-shadow: none; border: 1px solid #CCCCCC; }
+  body:has(.modal-backdrop.open) .app-shell,
+  body:has(.modal-backdrop.open) #appRoot,
+  body:has(.modal-backdrop.open) .admin-sidebar { display: none !important; }
+  .modal-backdrop.open { position: static !important; inset: auto !important; background: transparent !important; padding: 0 !important; display: block !important; overflow: visible !important; }
+  .modal-backdrop.open .modal-card { position: static !important; box-shadow: none !important; border: none !important; max-height: none !important; width: 100% !important; max-width: 100% !important; overflow: visible !important; }
+  .modal-backdrop.open .modal-head,
+  .modal-backdrop.open .modal-foot { display: none !important; }
+  .modal-backdrop.open .modal-body { overflow: visible !important; max-height: none !important; padding: 0 !important; }
 }
 
 /* ===== NAVBAR INTERNAL RAPI (mega menu) ===== */
