@@ -4843,17 +4843,21 @@ window.Views = window.Views || {};
     const kampus = (Store.data.settings && Store.data.settings.NAMA_KAMPUS) || 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
     const baseUrl = (location.origin && location.origin !== 'null' && location.protocol.startsWith('http')) ? (location.origin + location.pathname) : 'https://simhumas.vercel.app/';
     const qrUrl = baseUrl.replace(/\/+$/, '') + '/#/nota-ac?id=' + encodeURIComponent(nota.id);
+    const logoSrc = (location.protocol && location.protocol.startsWith('http')) ? new URL('assets/logo-iaihm.jpg', location.href).href : 'assets/logo-iaihm.jpg';
     const isLunas = nota.status === 'Lunas';
     App.openModal('Nota Tagihan Perawatan AC — ' + nota.nomor, `
       <div id="acNotaPrintArea" style="padding:16px 14px;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;border-bottom:2px solid #0B2945;padding-bottom:14px;margin-bottom:16px;flex-wrap:wrap;">
-          <div style="min-width:0;flex:1;">
-            <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--navy);text-transform:uppercase;">${esc(kampus)}</div>
-            <h2 style="margin:3px 0 6px;font-size:18px;">NOTA TAGIHAN PERAWATAN AC</h2>
-            <div style="font-size:12.5px;color:var(--text-secondary);">No. Nota: <strong>${esc(nota.nomor)}</strong> • Tanggal: <strong>${esc(nota.tanggal)}</strong></div>
-            <div style="font-size:12.5px;color:var(--text-secondary);margin-top:2px;">Vendor / Teknisi: <strong>${esc(nota.vendor || '-')}</strong></div>
-            <div style="margin-top:8px;">
-              <span class="pill ${isLunas ? 'pill-ok' : 'pill-warn'}" style="font-size:12px;font-weight:800;">${isLunas ? '✅ STATUS: SUDAH LUNAS' : '⏳ STATUS: PROSES PENGAJUAN'}</span>
+          <div style="display:flex;align-items:flex-start;gap:14px;min-width:0;flex:1;">
+            <img src="${esc(logoSrc)}" alt="Logo IAIHM" onerror="this.style.display='none'" style="width:62px;height:62px;object-fit:contain;border-radius:8px;flex-shrink:0;background:#fff;" />
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--navy);text-transform:uppercase;">${esc(kampus)}</div>
+              <h2 style="margin:3px 0 6px;font-size:18px;">NOTA TAGIHAN PERAWATAN AC</h2>
+              <div style="font-size:12.5px;color:var(--text-secondary);">No. Nota: <strong>${esc(nota.nomor)}</strong> • Tanggal: <strong>${esc(nota.tanggal)}</strong></div>
+              <div style="font-size:12.5px;color:var(--text-secondary);margin-top:2px;">Vendor / Teknisi: <strong>${esc(nota.vendor || '-')}</strong></div>
+              <div style="margin-top:8px;">
+                <span class="pill ${isLunas ? 'pill-ok' : 'pill-warn'}" style="font-size:12px;font-weight:800;">${isLunas ? '✅ STATUS: SUDAH LUNAS' : '⏳ STATUS: PROSES PENGAJUAN'}</span>
+              </div>
             </div>
           </div>
           <div style="text-align:center;flex-shrink:0;padding:2px 0;">
@@ -4927,6 +4931,7 @@ window.Views = window.Views || {};
       return `<div class="container" style="max-width:680px;padding:32px 16px;"><div class="card" style="text-align:center;">${isErr ? '<h2>Nota Tidak Ditemukan</h2><p style="color:var(--text-muted);">Nota AC tidak terdaftar atau telah dihapus.</p>' : '<h2>Memuat Status Nota AC...</h2><p style="color:var(--text-muted);">Mohon tunggu sebentar.</p>'}</div></div>`;
     }
     const isLunas = nota.status === 'Lunas';
+    const logoSrc = (location.protocol && location.protocol.startsWith('http')) ? new URL('assets/logo-iaihm.jpg', location.href).href : 'assets/logo-iaihm.jpg';
     return `
       <div class="container" style="max-width:740px;padding:24px 16px;">
         <div class="card" style="border-top:4px solid ${isLunas ? '#15803D' : '#D97706'};">
@@ -4935,10 +4940,13 @@ window.Views = window.Views || {};
             <span style="font-size:11px;color:var(--text-muted);">ID: ${esc(nota.id)}</span>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
-            <div>
-              <small style="font-weight:800;letter-spacing:.05em;color:var(--navy);text-transform:uppercase;">${esc(kampus)} • VERIFIKASI NOTA AC</small>
-              <h1 style="margin:4px 0;font-size:22px;">${esc(nota.nomor)}</h1>
-              <div style="font-size:13px;color:var(--text-secondary);">Tanggal: <strong>${esc(nota.tanggal)}</strong> • Vendor: <strong>${esc(nota.vendor || '-')}</strong></div>
+            <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+              <img src="${esc(logoSrc)}" alt="Logo IAIHM" onerror="this.style.display='none'" style="width:52px;height:52px;object-fit:contain;border-radius:8px;flex-shrink:0;background:#fff;" />
+              <div>
+                <small style="font-weight:800;letter-spacing:.05em;color:var(--navy);text-transform:uppercase;">${esc(kampus)} • VERIFIKASI NOTA AC</small>
+                <h1 style="margin:4px 0;font-size:22px;">${esc(nota.nomor)}</h1>
+                <div style="font-size:13px;color:var(--text-secondary);">Tanggal: <strong>${esc(nota.tanggal)}</strong> • Vendor: <strong>${esc(nota.vendor || '-')}</strong></div>
+              </div>
             </div>
             <span class="pill ${isLunas ? 'pill-ok' : 'pill-warn'}" style="font-size:13px;padding:6px 12px;font-weight:800;">${isLunas ? '✅ SUDAH LUNAS' : '⏳ PROSES PENGAJUAN'}</span>
           </div>
