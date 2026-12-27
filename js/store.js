@@ -43,7 +43,7 @@
   ];
 
   // Rute yang diizinkan: publik/mahasiswa/dosen HANYA 4 halaman layanan + login!
-  const PUBLIC_FOUR_ROUTES = ['servicedesk', 'ajukan', 'lacak-tiket', 'masukan', 'booking', 'login', 'beranda', 'pengajuan-saya', 'profil', 'verifikasi', 'kir'];
+  const PUBLIC_FOUR_ROUTES = ['servicedesk', 'ajukan', 'lacak-tiket', 'masukan', 'booking', 'login', 'beranda', 'pengajuan-saya', 'profil', 'verifikasi', 'kir', 'nota-ac'];
 
   const MEDIA_ONLY_ROUTES = ['media', 'media-kalender', 'media-toolkit', 'ai-assistant', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'humas'];
 

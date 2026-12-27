@@ -4921,6 +4921,10 @@ window.Views = window.Views || {};
     return `
       <div class="container" style="max-width:740px;padding:24px 16px;">
         <div class="card" style="border-top:4px solid ${isLunas ? '#15803D' : '#D97706'};">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:8px;background:rgba(11,41,69,0.06);border:1px solid rgba(11,41,69,0.14);margin-bottom:14px;">
+            <span style="font-size:12px;font-weight:800;color:var(--navy);">🛡️ TERVERIFIKASI RESMI • DOKUMEN NOTA KAMPUS</span>
+            <span style="font-size:11px;color:var(--text-muted);">ID: ${esc(nota.id)}</span>
+          </div>
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
             <div>
               <small style="font-weight:800;letter-spacing:.05em;color:var(--navy);text-transform:uppercase;">${esc(kampus)} • VERIFIKASI NOTA AC</small>
@@ -4944,6 +4948,11 @@ window.Views = window.Views || {};
                 <tr><td colspan="4" style="text-align:right;font-weight:800;">TOTAL TAGIHAN</td><td class="tabular" style="text-align:right;font-weight:800;font-size:14px;">${rp(nota.total || 0)}</td></tr>
               </tfoot>
             </table>
+          </div>
+          ${nota.catatan ? `<div style="margin-top:10px;font-size:12px;color:var(--text-secondary);">Catatan: ${esc(nota.catatan)}</div>` : ''}
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:10px;border-top:1px solid var(--border-light);">
+            <small style="color:var(--text-muted);">Diterbitkan oleh: ${esc(nota.created_by || 'Admin Sarpras')}</small>
+            <button type="button" class="btn btn-gold btn-xs" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
           </div>
         </div>
       </div>

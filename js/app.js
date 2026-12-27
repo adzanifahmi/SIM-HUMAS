@@ -701,7 +701,7 @@
       }
     }
 
-    if (Store.user && !Store.isInternal() && Store.isProfileIncomplete() && route !== 'profil' && route !== 'login') {
+    if (Store.user && !Store.isInternal() && Store.isProfileIncomplete() && route !== 'profil' && route !== 'login' && route !== 'nota-ac' && route !== 'verifikasi') {
       App.toast('Lengkapi identitas Anda terlebih dahulu sebelum mengajukan layanan.', 'warn');
       route = 'profil';
     }
