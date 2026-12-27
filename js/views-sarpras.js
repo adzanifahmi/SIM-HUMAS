@@ -4623,15 +4623,31 @@ window.Views = window.Views || {};
     } catch (e) {}
     return [];
   }
-  async function saveAcNotas(list) {
+  async function saveAcNotas(list, uploadExtra) {
     Store.mutate(function (s) {
       if (!s.settings) s.settings = {};
       s.settings.AC_NOTAS_JSON = JSON.stringify(list);
     });
     if (API.isLive && Store.token) {
-      return API.call('ac.saveNotas', { notas: list });
+      const payload = Object.assign({ notas: list }, uploadExtra || {});
+      const res = await API.call('ac.saveNotas', payload);
+      if (res && res.success && res.data && Array.isArray(res.data.notas)) {
+        Store.mutate(function (s) {
+          if (!s.settings) s.settings = {};
+          s.settings.AC_NOTAS_JSON = JSON.stringify(res.data.notas);
+        });
+      }
+      return res;
     }
     return { success: true };
+  }
+  function readFileAsDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      const fr = new FileReader();
+      fr.onload = function () { resolve(fr.result); };
+      fr.onerror = function () { reject(new Error('Gagal membaca file.')); };
+      fr.readAsDataURL(file);
+    });
   }
   function collectUnpaidAcItems() {
     const out = [];
@@ -4704,6 +4720,11 @@ window.Views = window.Views || {};
               <div class="form-group" style="margin:0;"><label class="form-label">Status Awal Nota</label><select class="select" id="acNotaStatus"><option value="Proses Pengajuan">⏳ Proses Pengajuan</option><option value="Lunas">✅ Lunas</option></select></div>
               <div class="form-group" style="margin:0;"><label class="form-label">Catatan (Opsional)</label><input class="input" id="acNotaNote" placeholder="Mis: Cuci rutin Desember"/></div>
             </div>
+            <div class="form-group" style="margin:8px 0 0;">
+              <label class="form-label">Upload Nota Asli Vendor (Opsional — Foto/PDF)</label>
+              <input type="file" class="input" id="acNotaVendorFile" accept="image/*,.pdf" style="padding:6px 10px;height:auto;" />
+              <small style="color:var(--text-muted);display:block;margin-top:2px;">Jika diunggah, bagian bawah PDF Nota &amp; halaman scan QR akan menampilkan hyperlink ke nota asli vendor ini.</small>
+            </div>
             <div style="display:flex;justify-content:flex-end;margin-top:10px;">
               <button type="button" class="btn btn-gold btn-sm" onclick="Views.issueAcNotaBatch()">🧾 Terbitkan Nota Resmi Ber-QR</button>
             </div>
@@ -4726,6 +4747,7 @@ window.Views = window.Views || {};
                   </div>
                   <div class="mobile-stack-actions" style="display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0;">
                     <button type="button" class="btn btn-outline btn-xs" onclick="Views.openAcNotaPrintModal('${esc(n.id)}')">🖨️ Cetak / QR</button>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="Views.triggerUploadVendorNota('${esc(n.id)}')" title="Upload / Ganti Nota Asli Vendor">${n.vendor_nota_url ? '📎 Ganti Nota Vendor' : '📎 Upload Nota Vendor'}</button>
                     ${!isLunas ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.markAcNotaLunas('${esc(n.id)}')">✓ Tandai Lunas</button>` : ''}
                     <button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteAcNota('${esc(n.id)}')">Hapus</button>
                   </div>
@@ -4757,6 +4779,19 @@ window.Views = window.Views || {};
     const items = allUnpaid.filter(x => selectedKeys.indexOf(x.key) > -1);
     if (!items.length) return App.toast('Item tagihan tidak ditemukan.', 'err');
 
+    const vendorFileEl = document.getElementById('acNotaVendorFile');
+    const vendorFile = vendorFileEl && vendorFileEl.files && vendorFileEl.files[0];
+    let uploadExtra = null;
+    if (vendorFile) {
+      const b64 = await readFileAsDataUrl(vendorFile);
+      uploadExtra = {
+        upload_nota_id: '',
+        vendor_nota_base64: b64,
+        vendor_nota_name: vendorFile.name,
+        vendor_nota_mime: vendorFile.type || 'application/pdf'
+      };
+    }
+
     const now = new Date();
     const ym = now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0');
     const existing = getAcNotas();
@@ -4768,20 +4803,46 @@ window.Views = window.Views || {};
       vendor: vendor,
       status: status,
       catatan: catatan,
+      vendor_nota_url: (!API.isLive && uploadExtra) ? uploadExtra.vendor_nota_base64 : '',
       total: items.reduce((s, x) => s + Number(x.biaya || 0), 0),
       items: items,
       created_by: (Store.user && Store.user.nama) || 'Admin Sarpras',
       created_at: now.toISOString(),
       paid_at: status === 'Lunas' ? now.toISOString() : ''
     };
+    if (uploadExtra) uploadExtra.upload_nota_id = nota.id;
     const nextList = [nota].concat(existing);
     if (status === 'Lunas') {
       await syncAcItemsPaidForNota(nota);
     }
-    await saveAcNotas(nextList);
+    await saveAcNotas(nextList, uploadExtra);
     App.rerenderActive();
     App.toast('Nota ' + nota.nomor + ' diterbitkan!', 'ok');
     Views.openAcNotaPrintModal(nota.id);
+  };
+
+  window.Views.triggerUploadVendorNota = function (notaId) {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/*,.pdf';
+    inp.onchange = async function () {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      const b64 = await readFileAsDataUrl(f);
+      const list = getAcNotas().map(n => Object.assign({}, n));
+      const target = list.find(n => String(n.id) === String(notaId));
+      if (!target) return;
+      if (!API.isLive) target.vendor_nota_url = b64;
+      await saveAcNotas(list, {
+        upload_nota_id: notaId,
+        vendor_nota_base64: b64,
+        vendor_nota_name: f.name,
+        vendor_nota_mime: f.type || 'application/pdf'
+      });
+      App.toast('Nota asli vendor berhasil diunggah!', 'ok');
+      Views.openAcNotaManagerModal();
+    };
+    inp.click();
   };
 
   async function syncAcItemsPaidForNota(nota) {
@@ -4885,6 +4946,12 @@ window.Views = window.Views || {};
           </table>
         </div>
         ${nota.catatan ? `<div style="margin-top:10px;font-size:12px;color:var(--text-secondary);">Catatan: ${esc(nota.catatan)}</div>` : ''}
+        ${nota.vendor_nota_url ? `
+          <div style="margin-top:12px;padding:10px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;font-size:12px;">
+            📎 <strong>Lampiran Nota Asli Vendor:</strong>
+            <a href="${esc(nota.vendor_nota_url)}" target="_blank" rel="noopener noreferrer" style="color:#0B2945;font-weight:700;text-decoration:underline;margin-left:4px;">Klik di sini untuk melihat Nota Asli Tagihan Pekerjaan ↗</a>
+          </div>
+        ` : ''}
         <div style="margin-top:14px;font-size:11px;color:var(--text-muted);">Diterbitkan melalui SIM-HUMAS (${esc(nota.created_by || 'Admin Sarpras')}). Vendor dapat memindai QR di atas kapan saja untuk memantau status pengajuan hingga lunas.</div>
       </div>
     `, `
@@ -4967,6 +5034,12 @@ window.Views = window.Views || {};
             </table>
           </div>
           ${nota.catatan ? `<div style="margin-top:10px;font-size:12px;color:var(--text-secondary);">Catatan: ${esc(nota.catatan)}</div>` : ''}
+          ${nota.vendor_nota_url ? `
+            <div style="margin-top:12px;padding:10px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span>📎 <strong>Lampiran Nota Asli Tagihan Vendor</strong></span>
+              <a href="${esc(nota.vendor_nota_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs" style="border-color:var(--navy);color:var(--navy);text-decoration:none;">Buka Nota Asli Vendor ↗</a>
+            </div>
+          ` : ''}
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:10px;border-top:1px solid var(--border-light);">
             <small style="color:var(--text-muted);">Diterbitkan oleh: ${esc(nota.created_by || 'Admin Sarpras')}</small>
             <button type="button" class="btn btn-gold btn-xs" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
