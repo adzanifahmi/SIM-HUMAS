@@ -1890,11 +1890,18 @@
                 })()}
                 ${cell.items.map(c => {
                   const isRec = String(c.brief || '').indexOf('[REKOMENDASI ADMIN]') > -1;
+                  const picNorm = normalizeMediaName(c.pic || '');
+                  const hasPic = Boolean(picNorm && !/^belum\s*(ditugaskan|diisi|ada)|^-$/i.test(picNorm));
+                  const picShort = hasPic ? picNorm.split(/\s+/)[0] : '';
+                  const picBadge = hasPic
+                    ? `<span title="PIC: ${esc(picNorm)}" style="display:inline-block;font-size:9.5px;font-weight:700;color:#047857;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.28);padding:1px 5px;border-radius:4px;margin-top:3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">👤 ${esc(picShort)}</span>`
+                    : `<span title="Belum ada PIC ditugaskan" style="display:inline-block;font-size:9.5px;font-weight:700;color:#B45309;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.32);padding:1px 5px;border-radius:4px;margin-top:3px;">⚠ Belum PIC</span>`;
                   return `
                   <div class="pv-chip" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${esc(c.id)}')" onclick="Views.openContentModal('${esc(c.id)}')" style="border-left-color:${esc(campColor(c.campaignId))};">
                     ${isRec ? `<span style="display:inline-block;font-size:9.5px;font-weight:800;color:#B45309;background:rgba(245,158,11,0.16);padding:1px 5px;border-radius:4px;margin-bottom:2px;">⭐ Rekomendasi Admin</span>` : ''}
                     <span class="pv-chip-title">${esc(c.title)}</span>
                     <span class="pv-chip-meta"><span>${esc(c.time || '')} ${esc(c.platform)}</span><span>${esc(STATUS_LABELS[c.status] || '')}</span></span>
+                    ${picBadge}
                   </div>
                 `; }).join('')}
               </div>
@@ -1915,13 +1922,20 @@
                 ${holidays.map(h => `
                   <div onclick="Views.openHolidayRecommendModal('${esc(cell.iso)}','${esc(h.replace(/'/g, "\\'"))}')" style="margin-bottom:6px;padding:6px 9px;border-radius:8px;border:1px dashed #D97706;background:rgba(245,158,11,0.12);color:#B45309;font-size:11.5px;font-weight:700;cursor:pointer;">📅 ${esc(h)} • Klik untuk rekomendasikan ke Koor</div>
                 `).join('')}
-                ${cell.items.map(c => `
+                ${cell.items.map(c => {
+                  const picNormM = normalizeMediaName(c.pic || '');
+                  const hasPicM = Boolean(picNormM && !/^belum\s*(ditugaskan|diisi|ada)|^-$/i.test(picNormM));
+                  const picBadgeM = hasPicM
+                    ? `<span style="display:inline-block;font-size:9.5px;font-weight:700;color:#047857;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.28);padding:1px 6px;border-radius:4px;margin-top:3px;">👤 ${esc(picNormM)}</span>`
+                    : `<span style="display:inline-block;font-size:9.5px;font-weight:700;color:#B45309;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.32);padding:1px 6px;border-radius:4px;margin-top:3px;">⚠ Belum PIC</span>`;
+                  return `
                   <div class="pv-chip" style="margin-bottom:4px;border-left-color:${esc(campColor(c.campaignId))};" onclick="Views.openContentModal('${esc(c.id)}')">
                     ${String(c.brief || '').indexOf('[REKOMENDASI ADMIN]') > -1 ? `<span style="display:inline-block;font-size:9.5px;font-weight:800;color:#B45309;background:rgba(245,158,11,0.16);padding:1px 5px;border-radius:4px;margin-bottom:2px;">⭐ Rekomendasi Admin</span>` : ''}
                     <span class="pv-chip-title">${esc(c.title)}</span>
                     <span class="pv-chip-meta"><span>${esc(c.platform)} • ${esc(c.time)}</span><span>${esc(STATUS_LABELS[c.status] || '')}</span></span>
+                    ${picBadgeM}
                   </div>
-                `).join('')}
+                `; }).join('')}
               </div>
             `; }).join('') || '<div style="text-align:center;padding:20px;color:var(--text-muted);">Belum ada jadwal di bulan ini.</div>'}
           </div>
