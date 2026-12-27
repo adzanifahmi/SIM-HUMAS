@@ -16,7 +16,7 @@
     'admin-dashboard', 'dasbor', 'tiket',
     'media', 'media-kalender', 'media-toolkit', 'ai-assistant', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'humas',
     'inventaris', 'kelola-fasilitas', 'maintenance', 'procurement',
-    'manajemen', 'arsip', 'laporan', 'admin', 'verifikasi', 'kir'
+    'manajemen', 'arsip', 'laporan', 'admin', 'verifikasi', 'kir', 'nota-ac'
   ];
 
   const I18N = {
@@ -740,7 +740,7 @@
     updateNavHighlight(route);
     if (window.SimI18n) window.SimI18n.refresh();
     closeAllDropdowns();
-    if (window.SimTour && route !== 'login' && route !== 'kir' && route !== 'verifikasi') {
+    if (window.SimTour && route !== 'login' && route !== 'kir' && route !== 'verifikasi' && route !== 'nota-ac') {
       SimTour.autoCheck();
     }
     closeMobileDrawer();

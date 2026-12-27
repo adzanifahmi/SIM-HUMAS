@@ -2760,7 +2760,7 @@ window.Views = window.Views || {};
   function getAcRoomStatusMeta(room) {
     const units = getAcUnits(room);
     const todayMs = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00').getTime();
-    let normalCount = 0, warnCount = 0, brokenCount = 0, dueWashCount = 0, openIssuesCount = 0, totalBiaya = 0;
+    let normalCount = 0, warnCount = 0, brokenCount = 0, dueWashCount = 0, openIssuesCount = 0, totalBiaya = 0, unpaidBiaya = 0, unpaidCount = 0;
     units.forEach(function (u) {
       const k = String(u.kondisi || 'Normal');
       if (k === 'Rusak') brokenCount++;
@@ -2768,7 +2768,9 @@ window.Views = window.Views || {};
       else normalCount++;
       const hist = Array.isArray(u.histori) ? u.histori : [];
       hist.forEach(function (h) {
-        totalBiaya += Number(h.biaya || 0);
+        const b = Number(h.biaya || 0);
+        totalBiaya += b;
+        if (b > 0 && !h.lunas) { unpaidBiaya += b; unpaidCount++; }
         if (h.status === 'Dilaporkan' || h.status === 'Diproses') openIssuesCount++;
       });
       const interval = Math.max(15, Number(u.interval_hari || 75));
@@ -2779,7 +2781,7 @@ window.Views = window.Views || {};
       }
     });
     const statusLevel = (openIssuesCount > 0 || brokenCount > 0 || warnCount > 0) ? 'issue' : (dueWashCount > 0 ? 'wash' : 'ok');
-    return { units, normalCount, warnCount, brokenCount, dueWashCount, openIssuesCount, totalBiaya, statusLevel };
+    return { units, normalCount, warnCount, brokenCount, dueWashCount, openIssuesCount, totalBiaya, unpaidBiaya, unpaidCount, statusLevel };
   }
 
   window.Views.renderAcAlertCard = function () {
@@ -3855,6 +3857,7 @@ window.Views = window.Views || {};
               <input type="search" id="kfAcSearch" class="input" placeholder="Cari ruangan / merk AC..." value="${esc(window._kfAcSearch || '')}" oninput="Views.onKfAcSearch(this.value)" style="width:195px;max-width:100%;height:34px;font-size:12.5px;" />
               ${(Store.role === 'Super Admin' || (Store.user && Store.user.darurat)) ? `<button type="button" id="kfAcDelToggleBtn" class="btn ${window._kfAcDeleteMode ? 'btn-danger-outline' : 'btn-outline'} btn-sm" onclick="Views.toggleKfAcDeleteMode()">${window._kfAcDeleteMode ? '✓ Mode Hapus (×): ON' : '🗑️ Mode Hapus (×): OFF'}</button>` : ''}
               <button type="button" class="btn btn-outline btn-sm" onclick="Views.syncAcFromInventaris()" title="Tarik unit AC &amp; foto dari Daftar Inventaris Aset">${icon('refresh')} Sinkron AC dari Aset</button>
+              <button type="button" class="btn btn-navy btn-sm" onclick="Views.openAcNotaManagerModal()">🧾 Nota Tagihan AC</button>
               <button type="button" class="btn btn-outline btn-sm" onclick="Views.exportAcReportPdf()">${icon('printer')} Laporan PDF AC</button>
               <button type="button" class="btn btn-gold btn-sm" onclick="Views.openAddAcRoomModal()">${icon('plus')} Tambah Ruang Ber-AC</button>
             </div>
@@ -4206,6 +4209,7 @@ window.Views = window.Views || {};
       }
       if (fl === 'issue') return m.statusLevel === 'issue';
       if (fl === 'wash') return m.statusLevel === 'wash';
+      if (fl === 'unpaid') return m.unpaidBiaya > 0;
       if (fl === 'ok') return m.statusLevel === 'ok';
       return true;
     }).sort((a, b) => {
@@ -4221,12 +4225,15 @@ window.Views = window.Views || {};
     });
     const cntIssue = metas.filter(x => x.m.statusLevel === 'issue').length;
     const cntWash = metas.filter(x => x.m.statusLevel === 'wash').length;
+    const cntUnpaid = metas.filter(x => x.m.unpaidBiaya > 0).length;
+    const totalUnpaidAll = metas.reduce((s, x) => s + Number(x.m.unpaidBiaya || 0), 0);
     const cntOk = metas.filter(x => x.m.statusLevel === 'ok').length;
     return `
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
         <button type="button" class="btn ${!fl ? 'btn-gold' : 'btn-outline'} btn-xs" onclick="Views.setKfAcFilter('')">Semua Ruang (${metas.length})</button>
         <button type="button" class="btn ${fl === 'issue' ? 'btn-gold' : 'btn-outline'} btn-xs" onclick="Views.setKfAcFilter('issue')">🔴 Ada Kendala (${cntIssue})</button>
         <button type="button" class="btn ${fl === 'wash' ? 'btn-gold' : 'btn-outline'} btn-xs" onclick="Views.setKfAcFilter('wash')">🟡 Waktunya Cuci ≥75 Hari (${cntWash})</button>
+        <button type="button" class="btn ${fl === 'unpaid' ? 'btn-gold' : 'btn-outline'} btn-xs" style="${cntUnpaid && fl !== 'unpaid' ? 'border-color:#fca5a5;color:#b91c1c;background:rgba(239,68,68,0.06);' : ''}" onclick="Views.setKfAcFilter('unpaid')">⏳ Tanggungan (${cntUnpaid} • ${rp(totalUnpaidAll)})</button>
         <button type="button" class="btn ${fl === 'ok' ? 'btn-gold' : 'btn-outline'} btn-xs" onclick="Views.setKfAcFilter('ok')">🟢 Aman (${cntOk})</button>
       </div>
       <div data-lenis-prevent style="max-height:420px;overflow-y:auto;padding-right:4px;">
@@ -4246,8 +4253,11 @@ window.Views = window.Views || {};
                   <small style="display:block;color:var(--text-muted);margin-top:2px;">${m.units.length ? (m.units.length + ' unit AC terdata') : 'Belum ada unit AC (klik untuk validasi)'}</small>
                   ${m.units.length ? `<div style="margin-top:6px;display:flex;flex-direction:column;gap:3px;font-size:11.5px;">${m.units.slice(0, 2).map(u => `<span>• <strong>${esc(u.label)}</strong>${u.merk ? ' (' + esc(u.merk) + ')' : ''} — <span style="color:${u.kondisi === 'Rusak' ? 'var(--err-text)' : (u.kondisi === 'Kurang Dingin' ? 'var(--warn-text)' : 'var(--ok-text)')};font-weight:700;">${esc(u.kondisi || 'Normal')}</span></span>`).join('')}${m.units.length > 2 ? `<small style="color:var(--text-muted);">+ ${m.units.length - 2} unit lainnya...</small>` : ''}</div>` : ''}
                 </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border-light);padding-top:6px;font-size:11.5px;">
-                  <span style="color:var(--text-muted);">Biaya: <strong>${rp(m.totalBiaya)}</strong></span>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;border-top:1px solid var(--border-light);padding-top:6px;font-size:11.5px;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span style="color:var(--text-muted);">Biaya: <strong>${rp(m.totalBiaya)}</strong></span>
+                    ${m.unpaidBiaya > 0 ? `<span class="pill pill-err" style="font-size:10px;padding:1px 6px;">⏳ Tanggungan: ${rp(m.unpaidBiaya)}</span>` : ''}
+                  </div>
                   <span style="color:var(--navy);font-weight:700;">Kelola / Servis →</span>
                 </div>
               </div>
@@ -4440,7 +4450,10 @@ window.Views = window.Views || {};
             <div style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-subtle);font-size:12px;">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;flex-wrap:wrap;">
                 <strong style="flex:1 1 180px;min-width:0;">[${esc(h.unitLabel)}] ${esc(h.jenis)} — ${esc(h.tindakan || h.keluhan || '-')}</strong>
-                <span class="pill ${h.status === 'Selesai' ? 'pill-ok' : 'pill-warn'}" style="font-size:10px;">${esc(h.status || 'Selesai')}</span>
+                <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+                  <span class="pill ${h.status === 'Selesai' ? 'pill-ok' : 'pill-warn'}" style="font-size:10px;">${esc(h.status || 'Selesai')}</span>
+                  <button type="button" class="adm-btn-danger" style="padding:1px 6px;font-size:11px;line-height:1.2;border-radius:6px;" onclick="Views.deleteAcHistory('${esc(r.id)}','${esc(h.unitId || '')}','${esc(h.id)}')" title="Hapus catatan histori ini (anti-dobel)">×</button>
+                </div>
               </div>
               <small style="color:var(--text-muted);display:block;margin-top:2px;">📅 ${esc(h.tanggal)}${h.teknisi && h.teknisi !== '-' ? ' • 🔧 ' + esc(h.teknisi) : ''} • 👤 ${esc(h.pelapor || '-')}</small>
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
@@ -4566,6 +4579,375 @@ window.Views = window.Views || {};
       API.call('ac.saveUnits', { id: roomId, ac_units: updatedUnits }).catch(function () {});
       if (deletedKode) API.call('aset.delete', { kode_aset: deletedKode }).catch(function () {});
     }
+  };
+
+  window.Views.deleteAcHistory = function (roomId, unitId, histId) {
+    if (!confirm('Hapus catatan histori perawatan AC ini?')) return;
+    let updatedUnits = [];
+    Store.mutate(function (s) {
+      const r = (s.fasilitas || []).find(f => f.id === roomId);
+      if (!r) return;
+      const units = getAcUnits(r);
+      units.forEach(function (u) {
+        if (unitId && String(u.id) !== String(unitId)) return;
+        const before = Array.isArray(u.histori) ? u.histori : [];
+        const after = before.filter(h => String(h.id) !== String(histId));
+        if (after.length !== before.length) {
+          u.histori = after;
+          const lastCuciEntry = after.filter(h => h.jenis === 'Cuci Rutin' && h.tanggal).sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)))[0];
+          if (lastCuciEntry) u.last_cuci = lastCuciEntry.tanggal;
+          else if (!after.some(h => h.jenis === 'Cuci Rutin')) u.last_cuci = '';
+        }
+      });
+      r.ac_units = units;
+      updatedUnits = units;
+    });
+    App.rerenderActive();
+    Views.openRoomAcModal(roomId);
+    App.toast('Catatan histori perawatan AC dihapus.', 'ok');
+    if (API.isLive && Store.token) {
+      API.call('ac.saveUnits', { id: roomId, ac_units: updatedUnits }).catch(function () {});
+    }
+  };
+
+  // ============================================================================
+  // SISTEM NOTA TAGIHAN AC KAMPUS (BATCH) + QR VERIFIKASI PUBLIK VENDOR
+  // ============================================================================
+  function getAcNotas() {
+    try {
+      const raw = Store.data && Store.data.settings && Store.data.settings.AC_NOTAS_JSON;
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return arr;
+      }
+    } catch (e) {}
+    return [];
+  }
+  async function saveAcNotas(list) {
+    Store.mutate(function (s) {
+      if (!s.settings) s.settings = {};
+      s.settings.AC_NOTAS_JSON = JSON.stringify(list);
+    });
+    if (API.isLive && Store.token) {
+      return API.call('ac.saveNotas', { notas: list });
+    }
+    return { success: true };
+  }
+  function collectUnpaidAcItems() {
+    const out = [];
+    const rooms = Store.sortRoomList((Store.data.fasilitas || []).filter(f => String(f.jenis || '').toLowerCase() === 'ruangan' && !isAcExcluded(f)));
+    rooms.forEach(function (r) {
+      getAcUnits(r).forEach(function (u) {
+        (Array.isArray(u.histori) ? u.histori : []).forEach(function (h) {
+          const biaya = Number(h.biaya || 0);
+          if (biaya > 0 && !h.lunas) {
+            out.push({
+              key: r.id + '|' + u.id + '|' + h.id,
+              roomId: r.id,
+              roomName: r.nama,
+              unitId: u.id,
+              unitLabel: u.label || 'AC',
+              merk: u.merk || '',
+              histId: h.id,
+              tanggal: h.tanggal || '',
+              jenis: h.jenis || 'Cuci Rutin',
+              tindakan: h.tindakan || h.keluhan || '-',
+              teknisi: h.teknisi && h.teknisi !== '-' ? h.teknisi : '',
+              biaya: biaya
+            });
+          }
+        });
+      });
+    });
+    out.sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)));
+    return out;
+  }
+
+  window.Views.openAcNotaManagerModal = function () {
+    const unpaid = collectUnpaidAcItems();
+    const notas = getAcNotas().slice().sort((a, b) => String(b.created_at || b.tanggal || '').localeCompare(String(a.created_at || a.tanggal || '')));
+    const totalUnpaid = unpaid.reduce((s, x) => s + x.biaya, 0);
+    const defaultVendor = (unpaid.find(x => x.teknisi) || {}).teknisi || '';
+    App.openModal('🧾 Nota Tagihan Perawatan AC Kampus', `
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div style="border:1px solid var(--border-light);border-radius:12px;padding:12px;background:var(--bg-subtle);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <div>
+              <strong style="font-size:14px;color:var(--navy);">1. Terbitkan Nota Baru dari Tagihan Belum Dibayar</strong>
+              <small style="display:block;color:var(--text-muted);">Centang beberapa unit AC sekaligus (misal 6 unit yang dicuci hari ini) untuk digabung ke 1 Nota resmi Kampus ber-QR.</small>
+            </div>
+            <span class="pill ${unpaid.length ? 'pill-err' : 'pill-ok'}" style="font-size:11px;">${unpaid.length} item (${rp(totalUnpaid)})</span>
+          </div>
+          ${unpaid.length ? `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;">
+                <input type="checkbox" checked onchange="document.querySelectorAll('.ac-nota-chk').forEach(c=>{c.checked=this.checked;});Views.recalcAcNotaBatchTotal();"/> Pilih Semua (${unpaid.length})
+              </label>
+              <strong id="acNotaBatchTotal" style="color:var(--navy);">Total Terpilih: ${rp(totalUnpaid)}</strong>
+            </div>
+            <div data-lenis-prevent style="max-height:175px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;margin-bottom:10px;">
+              ${unpaid.map(it => `
+                <label style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;background:var(--bg-surface);border:1px solid var(--border-light);cursor:pointer;font-size:12px;">
+                  <span style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+                    <input type="checkbox" class="ac-nota-chk" value="${esc(it.key)}" data-biaya="${it.biaya}" checked onchange="Views.recalcAcNotaBatchTotal()"/>
+                    <span style="min-width:0;">
+                      <strong>${esc(it.roomName)} • ${esc(it.unitLabel)}</strong> <small style="color:var(--text-muted);">(${esc(it.tanggal)})</small>
+                      <small style="display:block;color:var(--text-secondary);">${esc(it.jenis)} — ${esc(it.tindakan)}${it.teknisi ? ' • ' + esc(it.teknisi) : ''}</small>
+                    </span>
+                  </span>
+                  <strong class="tabular" style="flex-shrink:0;color:var(--navy);">${rp(it.biaya)}</strong>
+                </label>
+              `).join('')}
+            </div>
+            <div class="grid grid-3" style="gap:8px;">
+              <div class="form-group" style="margin:0;"><label class="form-label">Nama Vendor / Teknisi *</label><input class="input" id="acNotaVendor" value="${esc(defaultVendor)}" placeholder="Contoh: CV Sejuk Teknik"/></div>
+              <div class="form-group" style="margin:0;"><label class="form-label">Status Awal Nota</label><select class="select" id="acNotaStatus"><option value="Proses Pengajuan">⏳ Proses Pengajuan</option><option value="Lunas">✅ Lunas</option></select></div>
+              <div class="form-group" style="margin:0;"><label class="form-label">Catatan (Opsional)</label><input class="input" id="acNotaNote" placeholder="Mis: Cuci rutin Desember"/></div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;margin-top:10px;">
+              <button type="button" class="btn btn-gold btn-sm" onclick="Views.issueAcNotaBatch()">🧾 Terbitkan Nota Resmi Ber-QR</button>
+            </div>
+          ` : '<div style="padding:12px;text-align:center;color:var(--ok-text);font-size:12.5px;">✅ Semua tagihan perawatan AC sudah lunas atau belum ada tagihan baru.</div>'}
+        </div>
+
+        <div>
+          <strong style="font-size:14px;display:block;margin-bottom:8px;">2. Daftar Nota AC Terbit (${notas.length})</strong>
+          <div data-lenis-prevent style="max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
+            ${notas.length ? notas.map(n => {
+              const isLunas = n.status === 'Lunas';
+              return `
+                <div class="mobile-stack-item" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                  <div style="min-width:0;flex:1;">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <strong style="font-size:13px;color:var(--navy);">${esc(n.nomor)}</strong>
+                      <span class="pill ${isLunas ? 'pill-ok' : 'pill-warn'}" style="font-size:10.5px;">${isLunas ? '✅ Lunas' : '⏳ Proses Pengajuan'}</span>
+                    </div>
+                    <small style="display:block;color:var(--text-muted);margin-top:2px;">📅 ${esc(n.tanggal)} • 🔧 ${esc(n.vendor || '-')} • ${(n.items || []).length} unit • <strong>${rp(n.total || 0)}</strong></small>
+                  </div>
+                  <div class="mobile-stack-actions" style="display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0;">
+                    <button type="button" class="btn btn-outline btn-xs" onclick="Views.openAcNotaPrintModal('${esc(n.id)}')">🖨️ Cetak / QR</button>
+                    ${!isLunas ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.markAcNotaLunas('${esc(n.id)}')">✓ Tandai Lunas</button>` : ''}
+                    <button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteAcNota('${esc(n.id)}')">Hapus</button>
+                  </div>
+                </div>
+              `;
+            }).join('') : '<div style="text-align:center;padding:12px;color:var(--text-muted);font-size:12.5px;">Belum ada nota AC yang diterbitkan.</div>'}
+          </div>
+        </div>
+      </div>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`, 'modal-lg');
+  };
+
+  window.Views.recalcAcNotaBatchTotal = function () {
+    let sum = 0;
+    document.querySelectorAll('.ac-nota-chk:checked').forEach(function (c) {
+      sum += Number(c.getAttribute('data-biaya') || 0);
+    });
+    const el = document.getElementById('acNotaBatchTotal');
+    if (el) el.textContent = 'Total Terpilih: ' + rp(sum);
+  };
+
+  window.Views.issueAcNotaBatch = async function () {
+    const selectedKeys = Array.prototype.slice.call(document.querySelectorAll('.ac-nota-chk:checked')).map(c => c.value);
+    if (!selectedKeys.length) return App.toast('Pilih minimal 1 item tagihan AC.', 'warn');
+    const vendor = ((document.getElementById('acNotaVendor') || {}).value || '').trim() || 'Vendor AC Kampus';
+    const status = ((document.getElementById('acNotaStatus') || {}).value || 'Proses Pengajuan');
+    const catatan = ((document.getElementById('acNotaNote') || {}).value || '').trim();
+    const allUnpaid = collectUnpaidAcItems();
+    const items = allUnpaid.filter(x => selectedKeys.indexOf(x.key) > -1);
+    if (!items.length) return App.toast('Item tagihan tidak ditemukan.', 'err');
+
+    const now = new Date();
+    const ym = now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0');
+    const existing = getAcNotas();
+    const seq = String(existing.length + 1).padStart(3, '0');
+    const nota = {
+      id: 'NAC-' + Date.now().toString(36).toUpperCase(),
+      nomor: 'NOTA-AC/' + ym + '/' + seq,
+      tanggal: now.toISOString().slice(0, 10),
+      vendor: vendor,
+      status: status,
+      catatan: catatan,
+      total: items.reduce((s, x) => s + Number(x.biaya || 0), 0),
+      items: items,
+      created_by: (Store.user && Store.user.nama) || 'Admin Sarpras',
+      created_at: now.toISOString(),
+      paid_at: status === 'Lunas' ? now.toISOString() : ''
+    };
+    const nextList = [nota].concat(existing);
+    if (status === 'Lunas') {
+      await syncAcItemsPaidForNota(nota);
+    }
+    await saveAcNotas(nextList);
+    App.rerenderActive();
+    App.toast('Nota ' + nota.nomor + ' diterbitkan!', 'ok');
+    Views.openAcNotaPrintModal(nota.id);
+  };
+
+  async function syncAcItemsPaidForNota(nota) {
+    const keySet = {};
+    (nota.items || []).forEach(it => { keySet[it.key] = true; });
+    const touchedRooms = [];
+    Store.mutate(function (s) {
+      (s.fasilitas || []).forEach(function (r) {
+        let changed = false;
+        const units = getAcUnits(r);
+        units.forEach(function (u) {
+          (Array.isArray(u.histori) ? u.histori : []).forEach(function (h) {
+            const k = r.id + '|' + u.id + '|' + h.id;
+            if (keySet[k] && !h.lunas) {
+              h.lunas = true;
+              h.paid_at = new Date().toISOString().slice(0, 10);
+              changed = true;
+            }
+          });
+        });
+        if (changed) {
+          r.ac_units = units;
+          touchedRooms.push({ id: r.id, ac_units: units });
+        }
+      });
+    });
+    if (API.isLive && Store.token) {
+      for (let i = 0; i < touchedRooms.length; i++) {
+        await API.call('ac.saveUnits', touchedRooms[i]).catch(function () {});
+      }
+    }
+  }
+
+  window.Views.markAcNotaLunas = async function (notaId) {
+    if (!confirm('Tandai nota ini SUDAH LUNAS? Semua histori unit AC di dalam nota ini otomatis ikut ditandai lunas.')) return;
+    const list = getAcNotas().map(n => Object.assign({}, n));
+    const target = list.find(n => String(n.id) === String(notaId));
+    if (!target) return;
+    target.status = 'Lunas';
+    target.paid_at = new Date().toISOString();
+    await syncAcItemsPaidForNota(target);
+    await saveAcNotas(list);
+    App.rerenderActive();
+    App.toast('Nota ' + target.nomor + ' & seluruh unit terkait ditandai LUNAS!', 'ok');
+    Views.openAcNotaManagerModal();
+  };
+
+  window.Views.deleteAcNota = async function (notaId) {
+    if (!confirm('Hapus nota ini dari daftar? (Catatan histori AC tetap aman)')) return;
+    const nextList = getAcNotas().filter(n => String(n.id) !== String(notaId));
+    await saveAcNotas(nextList);
+    App.toast('Nota AC dihapus.', 'ok');
+    Views.openAcNotaManagerModal();
+  };
+
+  window.Views.openAcNotaPrintModal = function (notaId) {
+    const nota = getAcNotas().find(n => String(n.id) === String(notaId));
+    if (!nota) return App.toast('Nota AC tidak ditemukan.', 'err');
+    const kampus = (Store.data.settings && Store.data.settings.NAMA_KAMPUS) || 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
+    const baseUrl = (location.origin && location.origin !== 'null' && location.protocol.startsWith('http')) ? (location.origin + location.pathname) : 'https://simhumas.vercel.app/';
+    const qrUrl = baseUrl.replace(/\/+$/, '') + '/#/nota-ac?id=' + encodeURIComponent(nota.id);
+    const isLunas = nota.status === 'Lunas';
+    App.openModal('Nota Tagihan Perawatan AC — ' + nota.nomor, `
+      <div id="acNotaPrintArea" style="padding:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;border-bottom:2px solid #0B2945;padding-bottom:12px;margin-bottom:14px;flex-wrap:wrap;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--navy);text-transform:uppercase;">${esc(kampus)}</div>
+            <h2 style="margin:2px 0 4px;font-size:18px;">NOTA TAGIHAN PERAWATAN AC</h2>
+            <div style="font-size:12.5px;color:var(--text-secondary);">No. Nota: <strong>${esc(nota.nomor)}</strong> • Tanggal: <strong>${esc(nota.tanggal)}</strong></div>
+            <div style="font-size:12.5px;color:var(--text-secondary);">Vendor / Teknisi: <strong>${esc(nota.vendor || '-')}</strong></div>
+            <div style="margin-top:6px;">
+              <span class="pill ${isLunas ? 'pill-ok' : 'pill-warn'}" style="font-size:12px;font-weight:800;">${isLunas ? '✅ STATUS: SUDAH LUNAS' : '⏳ STATUS: PROSES PENGAJUAN'}</span>
+            </div>
+          </div>
+          <div style="text-align:center;flex-shrink:0;">
+            ${makeQrSvg(qrUrl)}
+            <div style="font-size:10px;font-weight:700;margin-top:4px;max-width:120px;">Scan QR untuk cek status pembayaran</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" style="font-size:12.5px;">
+            <thead><tr><th>No</th><th>Ruangan &amp; Unit AC</th><th>Tanggal</th><th>Tindakan</th><th style="text-align:right;">Biaya</th></tr></thead>
+            <tbody>
+              ${(nota.items || []).map((it, i) => `
+                <tr>
+                  <td class="tabular">${i + 1}</td>
+                  <td><strong>${esc(it.roomName)}</strong><small style="display:block;color:var(--text-muted);">${esc(it.unitLabel)}${it.merk ? ' (' + esc(it.merk) + ')' : ''}</small></td>
+                  <td class="tabular">${esc(it.tanggal)}</td>
+                  <td>${esc(it.jenis)} — ${esc(it.tindakan)}</td>
+                  <td class="tabular" style="text-align:right;"><strong>${rp(it.biaya)}</strong></td>
+                </tr>
+              `).join('')}
+            </tbody>
+            <tfoot>
+              <tr><td colspan="4" style="text-align:right;font-weight:800;">TOTAL TAGIHAN</td><td class="tabular" style="text-align:right;font-weight:800;font-size:14px;color:var(--navy);">${rp(nota.total || 0)}</td></tr>
+            </tfoot>
+          </table>
+        </div>
+        ${nota.catatan ? `<div style="margin-top:10px;font-size:12px;color:var(--text-secondary);">Catatan: ${esc(nota.catatan)}</div>` : ''}
+        <div style="margin-top:14px;font-size:11px;color:var(--text-muted);">Diterbitkan melalui SIM-HUMAS (${esc(nota.created_by || 'Admin Sarpras')}). Vendor dapat memindai QR di atas kapan saja untuk memantau status pengajuan hingga lunas.</div>
+      </div>
+    `, `
+      <button type="button" class="btn btn-outline btn-sm" onclick="Views.openAcNotaManagerModal()">← Daftar Nota</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
+    `, 'modal-lg');
+  };
+
+  window.Views['nota-ac'] = function () {
+    const hashQ = (location.hash.split('?')[1] || '');
+    const id = new URLSearchParams(hashQ).get('id') || '';
+    const kampus = (Store.data.settings && Store.data.settings.NAMA_KAMPUS) || 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
+    if (!id) {
+      return `<div class="container" style="max-width:680px;padding:32px 16px;"><div class="card" style="text-align:center;"><h2>ID Nota AC Tidak Ditemukan</h2><p style="color:var(--text-muted);">Pastikan Anda memindai QR Code resmi dari Nota Perawatan AC SIM-HUMAS.</p></div></div>`;
+    }
+    const localNota = getAcNotas().find(n => String(n.id) === String(id)) || null;
+    if (!localNota && API.isLive && !window._acNotaFetchState) {
+      window._acNotaFetchState = 'loading:' + id;
+      API.call('public.getAcNota', { id: id }, { silent: true }).then(function (res) {
+        if (res && res.success && res.data && res.data.nota) {
+          window._acNotaLoaded = res.data.nota;
+          window._acNotaFetchState = 'done:' + id;
+        } else {
+          window._acNotaFetchState = 'err:' + id;
+        }
+        App.rerenderActive();
+      }).catch(function () {
+        window._acNotaFetchState = 'err:' + id;
+        App.rerenderActive();
+      });
+    }
+    const nota = localNota || (window._acNotaLoaded && String(window._acNotaLoaded.id) === String(id) ? window._acNotaLoaded : null);
+    if (!nota) {
+      const isErr = window._acNotaFetchState === 'err:' + id;
+      return `<div class="container" style="max-width:680px;padding:32px 16px;"><div class="card" style="text-align:center;">${isErr ? '<h2>Nota Tidak Ditemukan</h2><p style="color:var(--text-muted);">Nota AC tidak terdaftar atau telah dihapus.</p>' : '<h2>Memuat Status Nota AC...</h2><p style="color:var(--text-muted);">Mohon tunggu sebentar.</p>'}</div></div>`;
+    }
+    const isLunas = nota.status === 'Lunas';
+    return `
+      <div class="container" style="max-width:740px;padding:24px 16px;">
+        <div class="card" style="border-top:4px solid ${isLunas ? '#15803D' : '#D97706'};">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+            <div>
+              <small style="font-weight:800;letter-spacing:.05em;color:var(--navy);text-transform:uppercase;">${esc(kampus)} • VERIFIKASI NOTA AC</small>
+              <h1 style="margin:4px 0;font-size:22px;">${esc(nota.nomor)}</h1>
+              <div style="font-size:13px;color:var(--text-secondary);">Tanggal: <strong>${esc(nota.tanggal)}</strong> • Vendor: <strong>${esc(nota.vendor || '-')}</strong></div>
+            </div>
+            <span class="pill ${isLunas ? 'pill-ok' : 'pill-warn'}" style="font-size:13px;padding:6px 12px;font-weight:800;">${isLunas ? '✅ SUDAH LUNAS' : '⏳ PROSES PENGAJUAN'}</span>
+          </div>
+          <div style="padding:12px 14px;border-radius:10px;background:${isLunas ? 'rgba(21,128,61,0.08)' : 'rgba(245,158,11,0.10)'};border:1px solid ${isLunas ? '#86efac' : '#fcd34d'};margin-bottom:14px;font-size:13px;">
+            ${isLunas
+              ? '<strong>Pembayaran Telah Selesai.</strong> Seluruh tagihan perawatan AC pada nota ini telah berstatus <strong>Lunas</strong>.'
+              : '<strong>Dalam Proses Pengajuan / Verifikasi Pembayaran.</strong> Status akan otomatis berubah menjadi <strong>Lunas</strong> setelah pembayaran diselesaikan oleh pihak kampus.'}
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" style="font-size:12.5px;">
+              <thead><tr><th>No</th><th>Ruangan &amp; Unit</th><th>Tanggal</th><th>Tindakan</th><th style="text-align:right;">Biaya</th></tr></thead>
+              <tbody>
+                ${(nota.items || []).map((it, i) => `<tr><td class="tabular">${i + 1}</td><td><strong>${esc(it.roomName)}</strong> (${esc(it.unitLabel)})</td><td class="tabular">${esc(it.tanggal)}</td><td>${esc(it.jenis)} — ${esc(it.tindakan)}</td><td class="tabular" style="text-align:right;"><strong>${rp(it.biaya)}</strong></td></tr>`).join('')}
+              </tbody>
+              <tfoot>
+                <tr><td colspan="4" style="text-align:right;font-weight:800;">TOTAL TAGIHAN</td><td class="tabular" style="text-align:right;font-weight:800;font-size:14px;">${rp(nota.total || 0)}</td></tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
   };
 
   function isAcAssetItem(a) {
