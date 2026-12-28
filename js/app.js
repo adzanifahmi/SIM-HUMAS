@@ -583,8 +583,8 @@
                 <span class="sb-link-left">${icon('sparkles')} <span>Tur Panduan</span></span>
                 <span style="font-size:10px;background:#F5C443;color:#0B2945;padding:2px 7px;border-radius:999px;font-weight:800;">Mulai</span>
               </button>
-              <button type="button" class="sb-link" style="width:100%;background:none;border:none;cursor:pointer;" onclick="if(window.SimTour)SimTour.installPwa()">
-                <span class="sb-link-left">${icon('download')} <span>Pasang Aplikasi di HP</span></span>
+              <button type="button" class="sb-link" style="width:100%;background:none;border:none;cursor:pointer;" onclick="if(window.SimTour)SimTour.installPwa('desktop')">
+                <span class="sb-link-left">${icon('download')} <span>Pasang di Desktop / HP</span></span>
               </button>
               <a href="#/servicedesk" class="sb-link" data-nav="servicedesk">
                 <span class="sb-link-left">${icon('eye')} <span>Lihat Web Publik</span></span>

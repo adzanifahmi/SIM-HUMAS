@@ -564,27 +564,40 @@
       }
     },
 
-    installPwa: async function () {
+    installPwa: async function (mode) {
       if (_deferredPrompt) {
         _deferredPrompt.prompt();
         try { await _deferredPrompt.userChoice; } catch (e) {}
         _deferredPrompt = null;
         return;
       }
+      const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone;
       const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const isMobileUa = /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent);
+      const isDesktop = mode === 'desktop' || !isMobileUa;
       if (window.App && App.openModal) {
-        App.openModal('Pasang Aplikasi HUMAS IAIHM di HP', `
+        App.openModal(isDesktop ? 'Pasang Aplikasi HUMAS IAIHM di Desktop' : 'Pasang Aplikasi HUMAS IAIHM di HP', `
           <div style="text-align:center;margin-bottom:14px;">
             <img src="${(window.SimMoments && SimMoments.getActiveIconUrl(192)) || 'assets/app-icon-192.png'}" alt="HUMAS IAIHM" style="width:68px;height:68px;border-radius:16px;box-shadow:0 6px 18px rgba(11,41,69,0.2);background:#0A0C10;"/>
             <h3 style="margin:8px 0 2px;">HUMAS IAIHM</h3>
-            <small style="color:var(--text-muted);">Akses cepat langsung dari layar beranda HP Anda</small>
+            <small style="color:var(--text-muted);">${isDesktop ? 'Akses cepat langsung dari Desktop &amp; Start Menu Laptop/PC Anda' : 'Akses cepat langsung dari layar beranda HP Anda'}</small>
           </div>
-          ${isIos ? `
+          ${isStandalone ? `
+            <div style="padding:12px 14px;border-radius:10px;background:rgba(21,128,61,0.10);border:1px solid #86efac;color:#15803D;font-size:13px;text-align:center;font-weight:600;">
+              ✓ Aplikasi HUMAS IAIHM sudah terpasang dan sedang berjalan dalam mode aplikasi!
+            </div>
+          ` : (isIos ? `
             <ol style="font-size:13.5px;line-height:1.7;padding-left:18px;margin:0;">
               <li>Buka web ini di browser <strong>Safari</strong>.</li>
               <li>Ketuk tombol <strong>Bagikan (ikon kotak panah ke atas ⬆️)</strong> di bagian bawah layar.</li>
               <li>Pilih menu <strong>"Tambahkan ke Layar Utama" (Add to Home Screen)</strong>.</li>
               <li>Pastikan nama aplikasi <strong>HUMAS IAIHM</strong>, lalu ketuk <strong>Tambah</strong>.</li>
+            </ol>
+          ` : (isDesktop ? `
+            <ol style="font-size:13.5px;line-height:1.7;padding-left:18px;margin:0;">
+              <li>Buka <strong>simhumas.iaikahm.ac.id</strong> di <strong>Google Chrome / Microsoft Edge / Brave</strong>.</li>
+              <li>Klik ikon <strong>Install (layar dengan tanda + / panah bawah)</strong> di ujung kanan kolom alamat (address bar), <em>atau</em> klik menu <strong>⋮ / ⋯</strong> di pojok kanan atas → <strong>Cast, save, and share / Apps → Install HUMAS IAIHM</strong>.</li>
+              <li>Klik <strong>Install</strong> — shortcut aplikasi langsung muncul di <strong>Desktop &amp; Start Menu</strong>!</li>
             </ol>
           ` : `
             <ol style="font-size:13.5px;line-height:1.7;padding-left:18px;margin:0;">
@@ -593,7 +606,7 @@
               <li>Pilih <strong>"Tambahkan ke layar utama" / "Instal aplikasi"</strong>.</li>
               <li>Konfirmasi <strong>Instal</strong> — ikon biru-putih <strong>HUMAS IAIHM</strong> langsung muncul di layar HP Anda!</li>
             </ol>
-          `}
+          `))}
         `, `<button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal()">Mengerti</button>`);
       }
     }
