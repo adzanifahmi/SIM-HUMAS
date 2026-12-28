@@ -5,7 +5,24 @@
     (function () {
       var h = String(location.hostname || '').toLowerCase();
       if (h === 'simhumas.vercel.app') {
-        location.replace('https://simhumas.iaikahm.ac.id' + (location.pathname || '/') + (location.search || '') + (location.hash || ''));
+        var targetUrl = 'https://simhumas.iaikahm.ac.id' + (location.pathname || '/') + (location.search || '') + (location.hash || '');
+        document.addEventListener('DOMContentLoaded', function () {
+          var ov = document.createElement('div');
+          ov.id = 'simDomainMoveOverlay';
+          ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(11,41,69,0.92);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Inter,system-ui,sans-serif;';
+          ov.innerHTML =
+            '<div style="max-width:460px;width:100%;background:#ffffff;color:#0f172a;border-radius:18px;padding:26px 24px;box-shadow:0 24px 60px rgba(0,0,0,0.35);text-align:center;">' +
+              '<img src="assets/logo-iaihm.jpg" alt="Logo IAIHM" onerror="this.style.display=\'none\'" style="width:64px;height:64px;object-fit:contain;margin:0 auto 10px;display:block;border-radius:10px;"/>' +
+              '<div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:#0B2945;text-transform:uppercase;">Institut Agama Islam KH. Ahmad Hasyim Muzadi</div>' +
+              '<h2 style="margin:6px 0 8px;font-size:20px;color:#0B2945;">Alamat Resmi SIM-HUMAS Telah Pindah!</h2>' +
+              '<p style="margin:0 0 14px;font-size:13.5px;line-height:1.55;color:#475569;">Alamat lama (<strong>simhumas.vercel.app</strong>) sudah dipindahkan ke domain resmi kampus. Silakan klik tombol di bawah untuk membuka alamat baru dan simpan/bookmark agar terbiasa:</p>' +
+              '<div style="padding:10px 12px;border-radius:10px;background:#f1f5f9;border:1px solid #cbd5e1;font-size:13px;font-weight:700;color:#0B2945;word-break:break-all;margin-bottom:16px;">' +
+                targetUrl.replace(/</g, '&lt;') +
+              '</div>' +
+              '<a href="' + targetUrl.replace(/"/g, '&quot;') + '" style="display:inline-block;width:100%;box-sizing:border-box;padding:12px 18px;border-radius:10px;background:#F5C443;color:#0B2945;font-weight:800;font-size:14px;text-decoration:none;box-shadow:0 4px 12px rgba(245,196,67,0.35);">Buka SIM-HUMAS Resmi Sekarang →</a>' +
+            '</div>';
+          document.body.appendChild(ov);
+        });
       }
     })();
   </script>
