@@ -4494,9 +4494,10 @@ window.Views = window.Views || {};
       });
       r.ac_units = units;
       updatedUnits = units;
+      const invNama = (merk ? (/^ac\b/i.test(merk) ? merk : ('AC ' + merk)) : (/^ac\b/i.test(label) ? label : ('AC ' + label))).trim().toUpperCase();
       createdInv = {
         kode_aset: kodeAset,
-        nama: (label + (merk ? ' - ' + merk : '')).trim().toUpperCase(),
+        nama: invNama,
         kategori: 'Pendingin Ruangan',
         lokasi: r.nama,
         jumlah: 1,
@@ -4533,9 +4534,10 @@ window.Views = window.Views || {};
       u.kode_aset = kodeAset;
       r.ac_units = units;
       updatedUnits = units;
+      const invNama = (u.merk ? (/^ac\b/i.test(u.merk) ? u.merk : ('AC ' + u.merk)) : (/^ac\b/i.test(u.label || '') ? u.label : ('AC ' + (u.label || '1')))).trim().toUpperCase();
       createdInv = {
         kode_aset: kodeAset,
-        nama: ((u.label || 'AC') + (u.merk ? ' - ' + u.merk : '')).trim().toUpperCase(),
+        nama: invNama,
         kategori: 'Pendingin Ruangan',
         lokasi: r.nama,
         jumlah: 1,
