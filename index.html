@@ -22,7 +22,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="HUMAS IAIHM" />
-  <link rel="manifest" href="manifest.json?v=20261222" />
+  <link rel="manifest" href="manifest.json?v=202612281532" />
+  <script>
+    window.__deferredPwaPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.__deferredPwaPrompt = e;
+    });
+  </script>
   <link rel="icon" type="image/png" href="assets/logo-simhumas.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/app-icon-180.png?v=20261222" />
 
@@ -157,7 +164,7 @@
   <script src="js/views-manajerial.js?v=202612281518"></script>
   <script src="js/i18n.js"></script>
   <script src="js/theme-moments.js?v=202612222340"></script>
-  <script src="js/tour.js?v=202612281527"></script>
+  <script src="js/tour.js?v=202612281532"></script>
   <script src="js/app.js?v=202612281527"></script>
 </body>
 </html>

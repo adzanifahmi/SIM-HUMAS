@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "SIM-HUMAS IAIHM — Layanan Media, Humas & Sarpras",
+  "short_name": "HUMAS IAIHM",
+  "description": "Portal layanan sivitas kampus dan workspace internal Media, Humas, Sarana dan Prasarana IAI KH. Ahmad Hasyim Muzadi.",
+  "start_url": "/#/servicedesk",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0B2945",
+  "theme_color": "#0B2945",
+  "icons": [
+    {
+      "src": "assets/app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

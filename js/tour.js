@@ -565,10 +565,12 @@
     },
 
     installPwa: async function (mode) {
-      if (_deferredPrompt) {
-        _deferredPrompt.prompt();
-        try { await _deferredPrompt.userChoice; } catch (e) {}
+      const promptEvt = _deferredPrompt || window.__deferredPwaPrompt;
+      if (promptEvt) {
+        promptEvt.prompt();
+        try { await promptEvt.userChoice; } catch (e) {}
         _deferredPrompt = null;
+        window.__deferredPwaPrompt = null;
         return;
       }
       const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone;
