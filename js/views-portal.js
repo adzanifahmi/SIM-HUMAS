@@ -331,7 +331,77 @@ window.Views = window.Views || {};
     return t || '-';
   }
 
-  window.UIHelpers = { esc: esc, statusPill: statusPill, originPill: originPill, makeTicketQrSvg: makeTicketQrSvg, makeBarcodeSvg: makeBarcodeSvg, qrSvg: qrSvg, qrMatrix: qrMatrix, parseTiketMeta: parseTiketMeta, renderTiketMetaBox: renderTiketMetaBox, getLocalTodayStr: getLocalTodayStr, resolveAgendaStatus: resolveAgendaStatus };
+  function polishAgendaText(raw, kind) {
+    let s = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    // Perbaikan ejaan & spasi umum kehumasan/kampus
+    s = s.replace(/\bpenanda\s+tanganan\b/gi, 'Penandatanganan')
+      .replace(/\bkerjasama\b/gi, 'Kerja Sama')
+      .replace(/\blt\.?\s*(\d+)\b/gi, 'Lt. $1')
+      .replace(/\bmou\b/gi, 'MoU')
+      .replace(/\bmoa\b/gi, 'MoA')
+      .replace(/\biaihm\b/gi, 'IAIHM')
+      .replace(/\bpmb\b/gi, 'PMB')
+      .replace(/\bnu\b/gi, 'NU')
+      .replace(/\bsma\b/gi, 'SMA')
+      .replace(/\bsmp\b/gi, 'SMP')
+      .replace(/\bsmk\b/gi, 'SMK')
+      .replace(/\bmts\b/gi, 'MTs')
+      .replace(/\bma\b/gi, 'MA')
+      .replace(/\bmadrasah aliyah\b/gi, 'Madrasah Aliyah')
+      .replace(/\bwib\b/gi, 'WIB')
+      .replace(/\bse-([a-z])/gi, function (_, c) { return 'se-' + c.toUpperCase(); });
+    const lowerWords = { di: 1, ke: 1, dari: 1, dan: 1, atau: 1, yang: 1, untuk: 1, dalam: 1, pada: 1, per: 1, dengan: 1 };
+    const keepExact = { MoU: 1, MoA: 1, IAIHM: 1, PMB: 1, NU: 1, SMA: 1, SMP: 1, SMK: 1, MTs: 1, MA: 1, SD: 1, TK: 1, WIB: 1, Lt: 1 };
+    const words = s.split(' ');
+    const out = words.map(function (w, idx) {
+      if (!w) return '';
+      const stripped = w.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9.]+$/g, '');
+      if (keepExact[stripped] || /^[A-Z0-9]{2,5}$/.test(stripped)) return w;
+      if (idx > 0 && lowerWords[w.toLowerCase()]) return w.toLowerCase();
+      if (w.indexOf('-') > -1) {
+        return w.split('-').map(function (p, pi) {
+          if (!p) return p;
+          if (pi === 0 && p.toLowerCase() === 'se') return idx === 0 ? 'Se' : 'se';
+          return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+        }).join('-');
+      }
+      if (/^[a-z]/.test(w)) {
+        return w.charAt(0).toUpperCase() + w.slice(1);
+      }
+      return w;
+    });
+    let res = out.join(' ').replace(/\s+([,.)])/g, '$1');
+    if (kind === 'lokasi' && /^kampus iaihm\b/i.test(res)) {
+      res = res.replace(/^kampus iaihm/i, 'Kampus IAIHM');
+    }
+    return res;
+  }
+
+  function polishAgendaJam(raw) {
+    let s = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    s = s.replace(/(\d{1,2})\.(\d{2})/g, function (_, h, m) {
+      return h.padStart(2, '0') + ':' + m;
+    });
+    s = s.replace(/(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})/g, '$1 - $2');
+    if (/\d{1,2}:\d{2}/.test(s) && !/\b(wib|wita|wit)\b/i.test(s)) {
+      s += ' WIB';
+    }
+    return s;
+  }
+
+  function formatAgendaDate(iso) {
+    const s = String(iso || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return s || '-';
+    try {
+      return new Date(s + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    } catch (e) {
+      return s;
+    }
+  }
+
+  window.UIHelpers = { esc: esc, statusPill: statusPill, originPill: originPill, makeTicketQrSvg: makeTicketQrSvg, makeBarcodeSvg: makeBarcodeSvg, qrSvg: qrSvg, qrMatrix: qrMatrix, parseTiketMeta: parseTiketMeta, renderTiketMetaBox: renderTiketMetaBox, getLocalTodayStr: getLocalTodayStr, resolveAgendaStatus: resolveAgendaStatus, polishAgendaText: polishAgendaText, polishAgendaJam: polishAgendaJam, formatAgendaDate: formatAgendaDate };
 
   function extractNoSuratFromText(txt) {
     const clean = String(txt || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ');
@@ -772,11 +842,11 @@ window.Views = window.Views || {};
                         <span class="pill ${pillCls}">${esc(st)}</span>
                         <small class="agenda-card-cat">${esc(k.kategori || 'Agenda')}</small>
                       </div>
-                      <h3 class="agenda-card-title">${esc(k.nama)}</h3>
+                      <h3 class="agenda-card-title">${esc(polishAgendaText(k.nama, 'nama'))}</h3>
                     </div>
                     <div class="agenda-card-meta">
-                      <span>${icon('map-pin')} ${esc(k.lokasi || '-')}</span>
-                      <span>${icon('calendar')} ${esc(k.tanggal || '-')}${k.jam ? ' • ' + esc(k.jam) : ''}</span>
+                      <span>${icon('map-pin')} ${esc(polishAgendaText(k.lokasi || '-', 'lokasi'))}</span>
+                      <span>${icon('calendar')} ${esc(formatAgendaDate(k.tanggal))}${k.jam ? ' • ' + esc(polishAgendaJam(k.jam)) : ''}</span>
                     </div>
                   </div>
                 `;

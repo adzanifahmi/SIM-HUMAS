@@ -7575,6 +7575,10 @@
           <div class="form-group"><label class="form-label">Jam (Opsional)</label><input type="text" class="input" id="agJam" value="${esc(existing && existing.jam ? existing.jam : '')}" placeholder="Contoh: 09:00 - 12:00 WIB"/></div>
         </div>
         <div class="form-group"><label class="form-label">Lokasi *</label><input class="input" id="agLokasi" required value="${esc(existing ? existing.lokasi : '')}" placeholder="Contoh: Auditorium IAIHM"/></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--border-light);font-size:11.5px;color:var(--text-secondary);">
+          <span>✨ Bahasa judul, jam, &amp; lokasi otomatis dirapikan sesuai EYD saat disimpan.</span>
+          <button type="button" class="btn btn-outline btn-xs" onclick="Views.polishAgendaWithAi()">✨ Rapikan dengan AI</button>
+        </div>
       </form>
     `, `
       ${existing ? `<button type="button" class="btn btn-danger-outline btn-sm" style="margin-right:auto;" onclick="Views.deleteAgenda('${esc(existing.id)}', true)">Hapus Permanen</button>` : ''}
@@ -7583,19 +7587,52 @@
     `);
   };
 
+  window.Views.polishAgendaWithAi = async function () {
+    const namaEl = document.getElementById('agNama');
+    const lokEl = document.getElementById('agLokasi');
+    const jamEl = document.getElementById('agJam');
+    const rawNama = (namaEl && namaEl.value.trim()) || '';
+    const rawLok = (lokEl && lokEl.value.trim()) || '';
+    if (!rawNama && !rawLok) return App.toast('Isi Nama Agenda atau Lokasi terlebih dahulu.', 'warn');
+    if (namaEl && window.UIHelpers.polishAgendaText) namaEl.value = window.UIHelpers.polishAgendaText(rawNama, 'nama');
+    if (lokEl && window.UIHelpers.polishAgendaText) lokEl.value = window.UIHelpers.polishAgendaText(rawLok, 'lokasi');
+    if (jamEl && window.UIHelpers.polishAgendaJam) jamEl.value = window.UIHelpers.polishAgendaJam(jamEl.value);
+    if (API.isLive && Store.token) {
+      try {
+        App.toast('Merapikan redaksi agenda dengan AI...', 'info');
+        const prompt = 'Rapikan ejaan, huruf kapital, dan bahasa Indonesia baku yang profesional dan ringkas untuk agenda kampus berikut. Balas HANYA JSON valid {"nama":"...","lokasi":"..."} tanpa penjelasan.\nNama: ' + (namaEl ? namaEl.value : rawNama) + '\nLokasi: ' + (lokEl ? lokEl.value : rawLok);
+        const res = await API.call('media.aiGenerate', { prompt: prompt }, { silent: true });
+        const txt = res && res.success && res.data && (res.data.text || res.data);
+        const m = String(txt || '').match(/\{[\s\S]*\}/);
+        if (m) {
+          const parsed = JSON.parse(m[0]);
+          if (parsed.nama && namaEl) namaEl.value = String(parsed.nama).trim();
+          if (parsed.lokasi && lokEl) lokEl.value = String(parsed.lokasi).trim();
+        }
+      } catch (e) {}
+    }
+    App.toast('Bahasa agenda dirapikan!', 'ok');
+  };
+
   window.Views.saveNewAgenda = async function (e, editId) {
     e.preventDefault();
     const isEdit = !!editId;
     const tempId = editId || ('EVT-' + Date.now().toString().slice(-4));
     const agTgl = document.getElementById('agTgl').value;
+    const rawNama = document.getElementById('agNama').value.trim();
+    const rawJam = document.getElementById('agJam') ? document.getElementById('agJam').value.trim() : '';
+    const rawLok = document.getElementById('agLokasi').value.trim();
+    const cleanNama = (window.UIHelpers && UIHelpers.polishAgendaText) ? UIHelpers.polishAgendaText(rawNama, 'nama') : rawNama;
+    const cleanJam = (window.UIHelpers && UIHelpers.polishAgendaJam) ? UIHelpers.polishAgendaJam(rawJam) : rawJam;
+    const cleanLok = (window.UIHelpers && UIHelpers.polishAgendaText) ? UIHelpers.polishAgendaText(rawLok, 'lokasi') : rawLok;
     const item = {
       id: tempId,
-      nama: document.getElementById('agNama').value.trim(),
+      nama: cleanNama,
       kategori: document.getElementById('agKat').value,
       status: window.UIHelpers.resolveAgendaStatus({ tanggal: agTgl }),
       tanggal: agTgl,
-      jam: (document.getElementById('agJam') ? document.getElementById('agJam').value.trim() : ''),
-      lokasi: document.getElementById('agLokasi').value.trim()
+      jam: cleanJam,
+      lokasi: cleanLok
     };
     Store.mutate(function (s) {
       if (!Array.isArray(s.kegiatan)) s.kegiatan = [];
