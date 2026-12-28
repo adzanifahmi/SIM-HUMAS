@@ -261,7 +261,7 @@ window.Views = window.Views || {};
         </div>
       </div>
       ${penPanelHtml(g)}
-      <div style="max-height:48vh;overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--border);border-radius:10px;">
+      <div class="table-wrap" style="border:1px solid var(--border);border-radius:10px;">
         <table class="data-table" style="font-size:12.5px;">
           <thead><tr><th>Ruangan / Lokasi</th><th>Jumlah</th><th>Baik / Rusak</th><th>Nilai Aset</th><th>Kode Aset</th></tr></thead>
           <tbody>
@@ -3823,14 +3823,15 @@ window.Views = window.Views || {};
           );
           return `
             <div class="card mt-24" style="margin-top:24px;">
-              <div class="sec-head">
+              <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
                 <div>
                   <h2 class="sec-title">Pengecekan Pengembalian Barang &amp; Alat (${activeLoans.length})</h2>
                   <small style="color:var(--text-muted);">Periksa kelengkapan &amp; kondisi barang saat peminjam mengembalikan alat agar stok kembali tersedia atau ditandai pemeliharaan.</small>
                 </div>
+                ${activeLoans.length > 4 ? '<small style="color:var(--text-muted);font-size:11.5px;">Scroll untuk lainnya ↕</small>' : ''}
               </div>
               ${activeLoans.length ? `
-                <div style="display:flex;flex-direction:column;gap:10px;">
+                <div data-lenis-prevent style="display:flex;flex-direction:column;gap:10px;max-height:330px;overflow-y:auto;padding-right:4px;">
                   ${activeLoans.map(t => `
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);">
                       <div style="min-width:220px;flex:1;">
