@@ -1746,26 +1746,30 @@
                 <div style="border:1px solid var(--border-light);border-radius:12px;padding:12px;background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:6px;border-bottom:1px solid var(--border-light);">
                     <strong style="font-size:13.5px;color:var(--navy);">🎯 My Project (${myProjects.length})</strong>
-                    <small style="color:var(--text-muted);">Sebagai PIC</small>
+                    <small style="color:var(--text-muted);">${myProjects.length > 4 ? 'Scroll untuk lainnya ↕' : 'Sebagai PIC'}</small>
                   </div>
-                  ${myProjects.length ? myProjects.map(c => renderProjCard(c, false)).join('') : `
-                    <div style="text-align:center;padding:18px 10px;color:var(--text-muted);font-size:12.5px;">
-                      <div style="margin-bottom:8px;">Belum ada My Project aktif. Segera ambil ide di Bank Ideas atau buat konten baru!</div>
-                      <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
-                        <button type="button" class="btn btn-gold btn-xs" onclick="Views.openContentModal('')">+ Tulis Konten</button>
-                        <button type="button" class="btn btn-outline btn-xs" onclick="App.go('media-ideas')">💡 Bank Ideas</button>
+                  <div data-lenis-prevent style="display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto;padding-right:2px;">
+                    ${myProjects.length ? myProjects.map(c => renderProjCard(c, false)).join('') : `
+                      <div style="text-align:center;padding:18px 10px;color:var(--text-muted);font-size:12.5px;">
+                        <div style="margin-bottom:8px;">Belum ada My Project aktif. Segera ambil ide di Bank Ideas atau buat konten baru!</div>
+                        <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
+                          <button type="button" class="btn btn-gold btn-xs" onclick="Views.openContentModal('')">+ Tulis Konten</button>
+                          <button type="button" class="btn btn-outline btn-xs" onclick="App.go('media-ideas')">💡 Bank Ideas</button>
+                        </div>
                       </div>
-                    </div>
-                  `}
+                    `}
+                  </div>
                 </div>
                 <div style="border:1px solid var(--border-light);border-radius:12px;padding:12px;background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:6px;border-bottom:1px solid var(--border-light);">
                     <strong style="font-size:13.5px;color:var(--navy);">🤝 Project Kolaborasi (${collabProjects.length})</strong>
-                    <small style="color:var(--text-muted);">Diajak Collab</small>
+                    <small style="color:var(--text-muted);">${collabProjects.length > 4 ? 'Scroll untuk lainnya ↕' : 'Diajak Collab'}</small>
                   </div>
-                  ${collabProjects.length ? collabProjects.map(c => renderProjCard(c, true)).join('') : `
-                    <div style="text-align:center;padding:18px 10px;color:var(--text-muted);font-size:12.5px;">Belum ada project kolaborasi aktif saat ini.</div>
-                  `}
+                  <div data-lenis-prevent style="display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto;padding-right:2px;">
+                    ${collabProjects.length ? collabProjects.map(c => renderProjCard(c, true)).join('') : `
+                      <div style="text-align:center;padding:18px 10px;color:var(--text-muted);font-size:12.5px;">Belum ada project kolaborasi aktif saat ini.</div>
+                    `}
+                  </div>
                 </div>
               </div>
             </div>
@@ -4791,7 +4795,7 @@
     const tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
     const logoUrl = (location.origin !== 'null' ? location.origin + '/' : '') + 'assets/logo-iaihm.jpg';
     const docNomor = 'KPI-STAF/' + perTag + '/' + curYr;
-    const verifyBase = (location.origin && location.origin !== 'null') ? (location.origin + location.pathname) : 'https://simhumas.vercel.app/';
+    const verifyBase = (location.origin && location.origin !== 'null') ? (location.origin + location.pathname) : 'https://simhumas.iaikahm.ac.id/';
     const nmQ = encodeURIComponent(u.nama || 'Staf Media');
     const unQ = encodeURIComponent(u.unit || 'Media Center');
 

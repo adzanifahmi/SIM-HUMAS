@@ -1208,7 +1208,7 @@ window.Views = window.Views || {};
   window.Views.exportAsetExcelWithQr = function () {
     const list = Store.data.inventaris || [];
     if (!list.length) return App.toast('Belum ada data aset untuk diekspor.', 'warn');
-    const baseHref = (location.origin && location.origin !== 'null') ? (location.origin + location.pathname) : 'https://simhumas.vercel.app/';
+    const baseHref = (location.origin && location.origin !== 'null') ? (location.origin + location.pathname) : 'https://simhumas.iaikahm.ac.id/';
     const rowsHtml = list.map(function (a) {
       const verifyUrl = baseHref + '#/verifikasi?kode=' + encodeURIComponent(a.kode_aset);
       const qrImgUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=' + encodeURIComponent(verifyUrl);
@@ -1413,7 +1413,7 @@ window.Views = window.Views || {};
   window.Views.openAsetQR = function (kode) {
     const a = Store.data.inventaris.find(x => x.kode_aset === kode);
     if (!a) return;
-    const baseHref = (location.origin && location.origin !== 'null') ? (location.origin + location.pathname) : 'https://simhumas.vercel.app/';
+    const baseHref = (location.origin && location.origin !== 'null') ? (location.origin + location.pathname) : 'https://simhumas.iaikahm.ac.id/';
     const verifyUrl = baseHref + '#/verifikasi?kode=' + encodeURIComponent(a.kode_aset);
     App.openModal('Label QR Inventaris — ' + a.kode_aset, `
       <div style="text-align:center;">
@@ -4902,7 +4902,7 @@ window.Views = window.Views || {};
     const nota = getAcNotas().find(n => String(n.id) === String(notaId));
     if (!nota) return App.toast('Nota AC tidak ditemukan.', 'err');
     const kampus = (Store.data.settings && Store.data.settings.NAMA_KAMPUS) || 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
-    const baseUrl = (location.origin && location.origin !== 'null' && location.protocol.startsWith('http')) ? (location.origin + location.pathname) : 'https://simhumas.vercel.app/';
+    const baseUrl = (location.origin && location.origin !== 'null' && location.protocol.startsWith('http')) ? (location.origin + location.pathname) : 'https://simhumas.iaikahm.ac.id/';
     const qrUrl = baseUrl.replace(/\/+$/, '') + '/#/nota-ac?id=' + encodeURIComponent(nota.id);
     const logoSrc = (location.protocol && location.protocol.startsWith('http')) ? new URL('assets/logo-iaihm.jpg', location.href).href : 'assets/logo-iaihm.jpg';
     const isLunas = nota.status === 'Lunas';

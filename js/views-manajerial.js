@@ -3687,12 +3687,12 @@ window.Views = window.Views || {};
   function getVamNotaBaseOrigin() {
     return (location.origin && location.origin !== 'null')
       ? (location.origin + '/nota.html')
-      : 'https://simhumas.vercel.app/nota.html';
+      : 'https://simhumas.iaikahm.ac.id/nota.html';
   }
   function getVamShortOrigin() {
     return (location.origin && location.origin !== 'null')
       ? (location.origin + '/n')
-      : 'https://simhumas.vercel.app/n';
+      : 'https://simhumas.iaikahm.ac.id/n';
   }
   function getVamSigVerifyUrl(nota) {
     const base = getVamShortOrigin();

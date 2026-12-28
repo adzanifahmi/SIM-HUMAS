@@ -2643,7 +2643,7 @@ window.Views = window.Views || {};
     const t = Store.data.tiket.find(x => x.no_tiket === noTiket) || _trackedResult;
     if (!t) return;
     const hashVerif = 'HMAC-' + t.no_tiket.replace(/[^A-Z0-9]/g, '') + '-OK';
-    const verifyDocUrl = (location.origin !== 'null' ? location.origin + location.pathname : 'https://simhumas.vercel.app/') + '#/verifikasi?kode=' + encodeURIComponent(t.no_tiket);
+    const verifyDocUrl = (location.origin !== 'null' ? location.origin + location.pathname : 'https://simhumas.iaikahm.ac.id/') + '#/verifikasi?kode=' + encodeURIComponent(t.no_tiket);
     App.openModal('Surat / Bukti Persetujuan Resmi — ' + t.no_tiket, `
       <div class="approval-letter-box" style="border:1px solid #CBD5E1;padding:24px;border-radius:12px;background:#FFFFFF;color:#0F2334;">
         <div class="approval-letter-head" style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:3px double #0B2945;padding-bottom:12px;margin-bottom:16px;">
@@ -3198,7 +3198,7 @@ window.Views = window.Views || {};
 
   function buildECardHtml(d) {
     const code = d.kode || 'SH-USER';
-    const verifyUrl = (location.origin !== 'null' ? location.origin + location.pathname : 'https://simhumas.vercel.app/') + '#/verifikasi?kode=' + encodeURIComponent(code);
+    const verifyUrl = (location.origin !== 'null' ? location.origin + location.pathname : 'https://simhumas.iaikahm.ac.id/') + '#/verifikasi?kode=' + encodeURIComponent(code);
     return `
       <div id="eSimHumasCard" class="ecard">
         <div class="ecard-top">
@@ -3913,7 +3913,7 @@ window.Views = window.Views || {};
     ctx.fillText('E-SIMHUMAS', 44, 92);
     ctx.fillStyle = 'rgba(255,255,255,0.68)';
     ctx.font = '500 18px sans-serif';
-    ctx.fillText('simhumas.vercel.app', 44, 122);
+    ctx.fillText('simhumas.iaikahm.ac.id', 44, 122);
 
     // Top band right identity
     ctx.textAlign = 'right';
