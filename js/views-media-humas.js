@@ -66,7 +66,14 @@
         };
       });
     }
-    return Store.data.mediaData;
+    const m = Store.data.mediaData;
+    ['campaigns', 'contents', 'ideas', 'resources', 'notes'].forEach(function (k) {
+      if (!Array.isArray(m[k])) m[k] = [];
+      else if (m[k].some(function (x) { return !x || typeof x !== 'object'; })) {
+        m[k] = m[k].filter(function (x) { return x && typeof x === 'object'; });
+      }
+    });
+    return m;
   }
 
   const NEW_DEFAULT_PILLARS = ['Edukasi & Info', 'Prestasi & Karya', 'Kehidupan Kampus', 'Cerita & Inspirasi', 'Interaksi & Promosi'];
@@ -2267,12 +2274,13 @@
   }
 
   window.Views['media-toolkit'] = function () {
-    const s = mSet();
-    const accList = Array.from(new Set([].concat(s.accounts || [], (Store.data.mediaProfiles || []).map(p => p.handle).filter(Boolean))));
+    const s = mSet() || {};
+    const rawProfiles = Array.isArray(Store.data.mediaProfiles) ? Store.data.mediaProfiles : [];
+    const accList = Array.from(new Set([].concat(Array.isArray(s.accounts) ? s.accounts : [], rawProfiles.map(p => p && p.handle).filter(Boolean))));
     if (!_tkAcc || accList.indexOf(_tkAcc) === -1) _tkAcc = accList[0] || '@simhumas_official';
-    const d = md();
+    const d = md() || {};
     const ctx = tkCtx(_tkAcc);
-    const contents = (d.contents || []).filter(c => !c.account || c.account === _tkAcc);
+    const contents = (Array.isArray(d.contents) ? d.contents : []).filter(c => c && (!c.account || c.account === _tkAcc));
     const thisMonth = new Date().toISOString().slice(0, 7);
     const monthName = new Date().toLocaleDateString('id-ID', { month: 'long' });
     const monthCount = contents.filter(c => String(c.date || '').startsWith(thisMonth)).length;

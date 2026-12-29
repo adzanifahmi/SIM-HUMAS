@@ -729,16 +729,34 @@
     }
 
     const renderer = window.Views && window.Views[route];
-    node.innerHTML = renderer ? renderer(_activeParams) : '<div class="container"><div class="card">Halaman belum tersedia.</div></div>';
+    try {
+      node.innerHTML = renderer ? renderer(_activeParams) : '<div class="container"><div class="card">Halaman belum tersedia.</div></div>';
+    } catch (renderErr) {
+      console.error('[SIM-HUMAS] Render error on route:', route, renderErr);
+      node.innerHTML = `
+        <div class="container">
+          <div class="card" style="max-width:560px;margin:24px auto;padding:22px;">
+            <strong style="display:block;font-size:16px;color:var(--navy);margin-bottom:6px;">Tampilan gagal dimuat</strong>
+            <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px;">Terjadi kendala saat merender halaman <code>${esc(route)}</code>. Silakan muat ulang agar data dan skrip terbaru tersinkron.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-gold btn-sm" onclick="location.reload()">Muat Ulang</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="App.rerenderActive()">Coba Lagi</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
     node.classList.add('active');
-    postRenderHook(route);
+    try { postRenderHook(route); } catch (hookErr) { console.warn('[SIM-HUMAS] postRenderHook warning:', hookErr); }
     if (!skipAnim) {
       _hasAnimatedInitial = true;
       runPageMotion(node);
     }
 
     updateNavHighlight(route);
-    if (window.SimI18n) window.SimI18n.refresh();
+    if (window.SimI18n) {
+      try { window.SimI18n.refresh(); } catch (i18nErr) {}
+    }
     closeAllDropdowns();
     if (window.SimTour && route !== 'login' && route !== 'kir' && route !== 'verifikasi' && route !== 'nota-ac') {
       SimTour.autoCheck();
