@@ -65,7 +65,7 @@
 
       if (typeof Lenis !== 'undefined' && !window.__lenis) {
         const lenis = new Lenis({
-          lerp: 0.15,
+          lerp: 0.11,
           smoothWheel: true,
           wheelMultiplier: 1.0,
           syncTouch: false,
@@ -323,16 +323,17 @@
         return true;
       });
       if (!topBlocks.length) return;
+      const skipReveal = vizOnly || topBlocks.length > 16;
 
       topBlocks.forEach(function (el) {
-        if (!vizOnly) el.classList.add('sim-reveal');
+        if (!skipReveal) el.classList.add('sim-reveal');
         prepareDataVizInitialState(el);
       });
 
       const revealEl = function (el, idx) {
-        const delay = vizOnly ? Math.min(idx, 4) * 18 : Math.min(idx, 4) * 24;
+        const delay = skipReveal ? Math.min(idx, 4) * 18 : Math.min(idx, 4) * 24;
         setTimeout(function () {
-          if (!vizOnly) el.classList.add('sim-revealed');
+          if (!skipReveal) el.classList.add('sim-revealed');
           animateContainerDataViz(el);
         }, delay);
       };
@@ -1300,13 +1301,12 @@
         const box = e.target && e.target.closest ? e.target.closest('[data-swipe-prev],[data-swipe-next]') : null;
         if (!box || isScrollableTable(e.target)) return;
         if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.2 && Math.abs(e.deltaX) >= 8) {
-          if (e.cancelable) e.preventDefault();
           if (Date.now() < swipeCooldownUntil) return;
           if (Math.abs(e.deltaX) >= 32) {
             runSwipe(box, e.deltaX > 0 ? 'data-swipe-next' : 'data-swipe-prev');
           }
         }
-      }, { passive: false });
+      }, { passive: true });
       document.addEventListener('mousedown', function (e) {
         if (e.button !== 0) return;
         const el = e.target;
