@@ -12,7 +12,7 @@
  */
 (function () {
   const GAS_URL = (window.SIMHUMAS_CONFIG && window.SIMHUMAS_CONFIG.GAS_URL || '').trim();
-  const isLive = /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(GAS_URL);
+  const isLive = /^https:\/\/.+/i.test(GAS_URL);
 
   const _inflight = {};
   let _writeEpoch = 0;
