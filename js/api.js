@@ -13,6 +13,7 @@
 (function () {
   const GAS_URL = (window.SIMHUMAS_CONFIG && window.SIMHUMAS_CONFIG.GAS_URL || '').trim();
   const isLive = /^https:\/\/.+/i.test(GAS_URL);
+  const isEdge = /workers\.dev/i.test(GAS_URL);
 
   const _inflight = {};
   let _writeEpoch = 0;
@@ -92,7 +93,7 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const json = await res.json();
         Perf.record(performance.now() - t0, json.ms || 0);
-        setConnUI('', 'Terhubung GAS', false);
+        setConnUI('', isEdge ? 'Terhubung Edge' : 'Terhubung GAS', false);
 
         // Jika server melaporkan antrean notifikasi (res.nq > 0), drain di background tanpa blokir UI
         if (json.nq > 0) {
@@ -108,7 +109,7 @@
       } catch (err) {
         clearTimeout(timer);
         const isAbort = err && (err.name === 'AbortError' || String(err.message || '').indexOf('aborted') !== -1);
-        lastErr = isAbort ? new Error('Server GAS sedang sibuk, silakan coba sesaat lagi.') : err;
+        lastErr = isAbort ? new Error(isEdge ? 'Server sedang sibuk, silakan coba sesaat lagi.' : 'Server GAS sedang sibuk, silakan coba sesaat lagi.') : err;
         if (attempt < maxRetry) {
           const jitter = Math.floor(Math.random() * 500);
           await new Promise(function (r) { setTimeout(r, 900 * (attempt + 1) + jitter); });
@@ -116,7 +117,7 @@
       }
     }
     if (!silentBg && !isBulkSync) {
-      setConnUI('offline', navigator.onLine ? 'Gangguan GAS' : 'Offline', false);
+      setConnUI('offline', navigator.onLine ? (isEdge ? 'Gangguan Edge' : 'Gangguan GAS') : 'Offline', false);
     }
     throw lastErr || new Error('Gagal menghubungi server GAS.');
   }
@@ -297,7 +298,8 @@
       if ((window.__pendingWrites || 0) > 0) return;
       const now = Date.now();
       if (this._lastWriteAt && (now - this._lastWriteAt) < 6000) return;
-      if (this._lastVersionCheckAt && (now - this._lastVersionCheckAt) < 10000) return;
+      const syncCooldown = isEdge ? 4000 : 10000;
+      if (this._lastVersionCheckAt && (now - this._lastVersionCheckAt) < syncCooldown) return;
       this._checkingSync = true;
       this._lastVersionCheckAt = now;
       const epochAtStart = _writeEpoch;

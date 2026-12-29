@@ -29,6 +29,7 @@
     'Portal Resmi Layanan Media, Humas & Sarana Prasarana Kampus': 'Official Campus Media, PR & Facilities Service Portal',
     'Portal Resmi Layanan Administrasi & Sarana Prasarana Kampus': 'Official Campus Administration & Facilities Service Portal',
     'Terhubung GAS': 'Connected (GAS)',
+    'Terhubung Edge': 'Connected (Edge)',
     'Mode Lokal Cepat': 'Fast Local Mode',
     'Menyinkronkan...': 'Syncing...',
     'Sistem Informasi Terpadu': 'Integrated Information System',
