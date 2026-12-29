@@ -1054,7 +1054,7 @@
 
     // 7 hari ke depan
     const next7 = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
-    const upcoming = contents.filter(c => c.date && c.date >= today && c.date <= next7).sort((a, b) => a.date.localeCompare(b.date));
+    const upcoming = contents.filter(c => c.date && c.date >= today && c.date <= next7).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
 
     // Idea siap pakai & Resource favorit
     const readyIdeas = (d.ideas || []).filter(i => i.status !== 'Converted' && i.status !== 'Archived').slice(0, 4);
@@ -1262,7 +1262,7 @@
             const myPctDone = myCont.length ? Math.round((myDone / myCont.length) * 100) : 0;
 
             const myWithDl = myCont.filter(c => c.deadline);
-            const myLate = myWithDl.filter(c => c.status !== 'published' && c.deadline < todayStr).length;
+            const myLate = myWithDl.filter(c => c.status !== 'published' && c.deadline < today).length;
             const myOnTimePct = myWithDl.length ? Math.round(((myWithDl.length - myLate) / myWithDl.length) * 100) : (myCont.length ? 100 : 0);
 
             // Target Karya & Kontribusi Lintas Bidang (3 karya/bulan -> 18/6 bln, 36/tahun)
