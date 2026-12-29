@@ -3125,9 +3125,32 @@
     }
   }
 
+  function resolveIdeaTs(i) {
+    if (!i || typeof i !== 'object') return 0;
+    const raw = i.created_at || i.createdAt || i.tanggal || i.date || i.updated_at || '';
+    if (raw) {
+      const t = new Date(raw).getTime();
+      if (!isNaN(t) && t > 0) return t;
+    }
+    const idMatch = String(i.id || '').match(/(\d{13})/);
+    if (idMatch) return Number(idMatch[1]) || 0;
+    return 0;
+  }
+
+  function formatIdeaDateLabel(i) {
+    const ts = resolveIdeaTs(i);
+    if (!ts) return '-';
+    try {
+      return new Date(ts).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    } catch (_) {
+      return new Date(ts).toISOString().slice(0, 10);
+    }
+  }
+
   function renderIdeaBodyHtml() {
     const d = md();
-    const list = (d.ideas || []).filter(i => {
+    const allIdeas = Array.isArray(d.ideas) ? d.ideas : [];
+    const list = allIdeas.filter(i => {
       if (_ideaF.q && !((i.title || '') + ' ' + (i.brand || '') + ' ' + (i.notes || '')).toLowerCase().includes(_ideaF.q.toLowerCase())) return false;
       if (_ideaF.pil && i.pillar !== _ideaF.pil) return false;
       if (_ideaF.st && i.status !== _ideaF.st) return false;
@@ -3135,12 +3158,23 @@
       if (_ideaF.brand && String(i.brand || '').trim() !== _ideaF.brand) return false;
       if (_ideaF.fav === 'yes' && !i.favorite) return false;
       return true;
-    });
+    }).slice().sort((a, b) => resolveIdeaTs(b) - resolveIdeaTs(a));
+
+    const summaryBar = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:8px 12px;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:10px;font-size:12.5px;color:var(--text-secondary);">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span>💡 Total Ide: <strong style="color:var(--navy);">${allIdeas.length}</strong></span>
+          ${list.length !== allIdeas.length ? `<span>• Ditampilkan: <strong style="color:var(--navy);">${list.length}</strong></span>` : ''}
+        </div>
+        <small style="color:var(--text-muted);">Diurutkan dari waktu input terbaru</small>
+      </div>
+    `;
+
     if (_ideaView !== 'gallery') {
-      return `
+      return summaryBar + `
         <div class="table-wrap">
           <table class="data-table">
-            <thead><tr><th>Favorit</th><th>Judul Idea</th><th>Referensi</th><th>Brand / Platform</th><th>Pillar</th><th>Status</th><th>Aksi</th></tr></thead>
+            <thead><tr><th>Favorit</th><th>Judul Idea</th><th>Tgl Input</th><th>Referensi</th><th>Brand / Platform</th><th>Pillar</th><th>Status</th><th>Aksi</th></tr></thead>
             <tbody>
               ${list.map(i => {
                 const rawSrc = String(i.source || '').trim();
@@ -3149,20 +3183,21 @@
                 <tr>
                   <td><button type="button" class="btn btn-outline btn-xs" onclick="Views.toggleIdeaFav('${esc(i.id)}')">${i.favorite ? '★' : '☆'}</button></td>
                   <td><strong style="cursor:pointer;" onclick="Views.openIdeaModal('${esc(i.id)}')">${esc(i.title)}</strong></td>
+                  <td><small style="white-space:nowrap;color:var(--text-secondary);">${esc(formatIdeaDateLabel(i))}</small></td>
                   <td>${srcHref ? `<a href="${esc(srcHref)}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:var(--navy);text-decoration:underline;">🔗 Buka Link ↗</a>` : '<small style="color:var(--text-muted);">-</small>'}</td>
                   <td><div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px;">${accountBadgeHtml(i.brand)} <span>• ${esc(i.platform)}</span></div></td>
                   <td><small>${esc(i.pillar)}</small></td>
                   <td><span class="pill pill-muted">${esc(i.status)}</span></td>
                   <td>${i.status !== 'Converted' ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.convertIdeaToContent('${esc(i.id)}')">Jadikan Konten</button>` : '✓'}</td>
                 </tr>`;
-              }).join('') || '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted);">Belum ada ide yang cocok.</td></tr>'}
+              }).join('') || '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted);">Belum ada ide yang cocok.</td></tr>'}
             </tbody>
           </table>
         </div>
       `;
     }
-    return `
-      <div class="grid grid-3">
+    return summaryBar + `
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;">
         ${list.map(i => {
           const au = getIdeaAuthor(i);
           const u = Store.user || {};
@@ -3172,25 +3207,29 @@
           const canEditIdea = isOwn || Store.role === 'Super Admin' || Store.role === 'Kepala Unit';
           const rawSrc = String(i.source || '').trim();
           const srcHref = rawSrc ? (/^https?:\/\//i.test(rawSrc) ? rawSrc : (/\./.test(rawSrc) ? 'https://' + rawSrc : '')) : '';
+          const dateLabel = formatIdeaDateLabel(i);
           return `
-          <div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+          <div class="card card-hover" style="padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;gap:7px;">
             <div>
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <span class="pill ${i.status === 'Converted' ? 'pill-ok' : i.status === 'Selected' ? 'pill-info' : 'pill-muted'}">${esc(i.status)}</span>
-                <button type="button" class="btn btn-outline btn-xs" onclick="Views.toggleIdeaFav('${esc(i.id)}')" title="Favorit">${i.favorite ? '★' : '☆'}</button>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span class="pill ${i.status === 'Converted' ? 'pill-ok' : i.status === 'Selected' ? 'pill-info' : 'pill-muted'}" style="font-size:10.5px;padding:2px 8px;">${esc(i.status)}</span>
+                  <small style="font-size:11px;color:var(--text-muted);white-space:nowrap;">📅 ${esc(dateLabel)}</small>
+                </div>
+                <button type="button" class="btn btn-outline btn-xs" style="padding:2px 7px;font-size:11px;" onclick="Views.toggleIdeaFav('${esc(i.id)}')" title="Favorit">${i.favorite ? '★' : '☆'}</button>
               </div>
-              <h3 style="margin:0 0 6px;font-size:15.5px;cursor:pointer;" onclick="Views.openIdeaModal('${esc(i.id)}')">${esc(i.title)}</h3>
-              <div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-bottom:6px;font-size:12px;color:var(--text-muted);">${accountBadgeHtml(i.brand)} <span>• ${esc(i.platform)} • ${esc(i.format)} • ${esc(i.pillar)}</span></div>
-              ${au.nama ? `<small style="color:var(--text-secondary);display:block;margin-bottom:6px;">💡 Pengusul: <strong>${esc(au.nama)}</strong></small>` : ''}
-              ${srcHref ? `<a href="${esc(srcHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--navy);background:rgba(11,41,69,0.08);padding:4px 10px;border-radius:8px;text-decoration:none;margin-bottom:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🔗 Buka Link Referensi ↗</a>` : ''}
-              ${i.thumb_url ? `<div style="margin-bottom:8px;"><img src="${esc(i.thumb_url)}" alt="${esc(i.title)}" onclick="event.stopPropagation();Views.previewContentImage('${esc(i.thumb_url)}')" style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;border:1px solid var(--border-light);cursor:pointer;background:#fff;" title="Klik untuk perbesar gambar referensi"/></div>` : ''}
-              <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">${esc(i.notes || i.adaptation || '-')}</p>
+              <h3 style="margin:0 0 4px;font-size:13.5px;line-height:1.3;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;" onclick="Views.openIdeaModal('${esc(i.id)}')">${esc(i.title)}</h3>
+              <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:4px;font-size:11px;color:var(--text-muted);">${accountBadgeHtml(i.brand)} <span>• ${esc(i.platform)} • ${esc(i.format)} • ${esc(i.pillar)}</span></div>
+              ${au.nama ? `<small style="color:var(--text-secondary);display:block;font-size:11px;margin-bottom:4px;">💡 ${esc(au.nama)}</small>` : ''}
+              ${srcHref ? `<a href="${esc(srcHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:var(--navy);background:rgba(11,41,69,0.08);padding:2px 8px;border-radius:6px;text-decoration:none;margin-bottom:5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🔗 Referensi ↗</a>` : ''}
+              ${i.thumb_url ? `<div style="margin-bottom:5px;"><img src="${esc(i.thumb_url)}" alt="${esc(i.title)}" onclick="event.stopPropagation();Views.previewContentImage('${esc(i.thumb_url)}')" style="width:100%;max-height:88px;object-fit:cover;border-radius:7px;border:1px solid var(--border-light);cursor:pointer;background:#fff;" title="Klik untuk perbesar gambar referensi"/></div>` : ''}
+              <p style="margin:0;font-size:11.5px;line-height:1.35;color:var(--text-secondary);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(i.notes || i.adaptation || '-')}</p>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
-              <button type="button" class="btn btn-outline btn-xs" onclick="Views.openIdeaModal('${esc(i.id)}')">${canEditIdea ? 'Ubah' : 'Lihat Detail'}</button>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:7px;border-top:1px solid var(--border-light);gap:6px;">
+              <button type="button" class="btn btn-outline btn-xs" style="padding:3px 9px;font-size:11px;" onclick="Views.openIdeaModal('${esc(i.id)}')">${canEditIdea ? 'Ubah' : 'Detail'}</button>
               ${i.status !== 'Converted'
-                ? `<button type="button" class="btn btn-gold btn-xs" onclick="Views.convertIdeaToContent('${esc(i.id)}')">Jadikan Konten →</button>`
-                : `<small style="color:var(--ok-text);font-weight:700;">✓ Sudah jadi konten</small>`}
+                ? `<button type="button" class="btn btn-gold btn-xs" style="padding:3px 9px;font-size:11px;" onclick="Views.convertIdeaToContent('${esc(i.id)}')">Jadikan Konten →</button>`
+                : `<small style="color:var(--ok-text);font-weight:700;font-size:11px;">✓ Jadi konten</small>`}
             </div>
           </div>`;
         }).join('') || '<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-muted);">Belum ada ide.</div>'}
