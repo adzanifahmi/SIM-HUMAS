@@ -1379,6 +1379,12 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   .approval-letter-box { padding: 14px !important; }
   .approval-letter-head, .approval-letter-foot { flex-wrap: wrap !important; }
   .approval-letter-addr { white-space: normal !important; font-size: 10px !important; }
+  .ac-nota-head { flex-direction: column !important; align-items: stretch !important; gap: 12px !important; }
+  .ac-nota-brand { width: 100% !important; min-width: 0 !important; flex: none !important; }
+  .ac-nota-qr { align-self: center; padding: 10px 14px !important; background: #fff; border: 1px solid var(--border-light); border-radius: 10px; }
+  .modal-body .grid-2, .modal-body .grid-3, .modal-body .grid-4 { grid-template-columns: 1fr !important; }
+  .modal-body pre { white-space: pre-wrap; word-break: break-word; }
+  .page-actions .btn, .page-actions a.btn { flex: 1 1 auto; justify-content: center; }
   .user-dropdown { max-width: calc(100vw - 24px); right: 0; }
   .site-footer { padding: 14px 0 calc(76px + env(safe-area-inset-bottom)); }
   .footer-inner { flex-direction: column; align-items: flex-start; gap: 6px; }

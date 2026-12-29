@@ -3944,7 +3944,7 @@ window.Views = window.Views || {};
     return `
       <div id="kirPrintArea" style="padding:12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:2px solid #0B2945;padding-bottom:12px;margin-bottom:14px;flex-wrap:wrap;">
-          <div>
+          <div style="min-width:220px;flex:1 1 220px;">
             <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--warn-text);text-transform:uppercase;">KARTU INVENTARIS RUANGAN (KIR) RESMI</div>
             <h2 style="margin:2px 0 4px;font-size:18px;">Ruangan: ${esc(roomName)}</h2>
             <small style="color:var(--text-secondary);display:block;">${esc(kampus)} • ${esc((roomObj && roomObj.lokasi) || 'Gedung Kampus')} • Kapasitas: ${esc((roomObj && roomObj.kapasitas) || '-')} org</small>
@@ -4913,13 +4913,13 @@ window.Views = window.Views || {};
     const logoSrc = (location.protocol && location.protocol.startsWith('http')) ? new URL('assets/logo-iaihm.jpg', location.href).href : 'assets/logo-iaihm.jpg';
     const isLunas = nota.status === 'Lunas';
     App.openModal('Nota Tagihan Perawatan AC — ' + nota.nomor, `
-      <div id="acNotaPrintArea" style="padding:16px 14px;">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;border-bottom:2px solid #0B2945;padding-bottom:14px;margin-bottom:16px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:flex-start;gap:14px;min-width:0;flex:1;">
-            <img src="${esc(logoSrc)}" alt="Logo IAIHM" onerror="this.style.display='none'" style="width:62px;height:62px;object-fit:contain;border-radius:8px;flex-shrink:0;background:#fff;" />
+      <div id="acNotaPrintArea" style="padding:14px 12px;">
+        <div class="ac-nota-head" style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #0B2945;padding-bottom:14px;margin-bottom:16px;flex-wrap:wrap;">
+          <div class="ac-nota-brand" style="display:flex;align-items:flex-start;gap:12px;min-width:220px;flex:1 1 220px;">
+            <img src="${esc(logoSrc)}" alt="Logo IAIHM" onerror="this.style.display='none'" style="width:58px;height:58px;object-fit:contain;border-radius:8px;flex-shrink:0;background:#fff;" />
             <div style="min-width:0;flex:1;">
               <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--navy);text-transform:uppercase;">${esc(kampus)}</div>
-              <h2 style="margin:3px 0 6px;font-size:18px;">NOTA TAGIHAN PERAWATAN AC</h2>
+              <h2 style="margin:3px 0 6px;font-size:17px;line-height:1.25;">NOTA TAGIHAN PERAWATAN AC</h2>
               <div style="font-size:12.5px;color:var(--text-secondary);">No. Nota: <strong>${esc(nota.nomor)}</strong> • Tanggal: <strong>${esc(nota.tanggal)}</strong></div>
               <div style="font-size:12.5px;color:var(--text-secondary);margin-top:2px;">Vendor / Teknisi: <strong>${esc(nota.vendor || '-')}</strong></div>
               <div style="margin-top:8px;">
@@ -4927,7 +4927,7 @@ window.Views = window.Views || {};
               </div>
             </div>
           </div>
-          <div style="text-align:center;flex-shrink:0;padding:2px 0;">
+          <div class="ac-nota-qr" style="text-align:center;flex-shrink:0;padding:2px 0;">
             ${makeQrSvg(qrUrl)}
             <div style="font-size:10px;font-weight:700;margin-top:6px;max-width:128px;line-height:1.3;color:#334155;">Scan QR untuk cek status pembayaran</div>
           </div>
@@ -5013,11 +5013,11 @@ window.Views = window.Views || {};
             <span style="font-size:11px;color:var(--text-muted);">ID: ${esc(nota.id)}</span>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
-            <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+            <div style="display:flex;align-items:center;gap:12px;min-width:220px;flex:1 1 220px;">
               <img src="${esc(logoSrc)}" alt="Logo IAIHM" onerror="this.style.display='none'" style="width:52px;height:52px;object-fit:contain;border-radius:8px;flex-shrink:0;background:#fff;" />
-              <div>
+              <div style="min-width:0;flex:1;">
                 <small style="font-weight:800;letter-spacing:.05em;color:var(--navy);text-transform:uppercase;">${esc(kampus)} • VERIFIKASI NOTA AC</small>
-                <h1 style="margin:4px 0;font-size:22px;">${esc(nota.nomor)}</h1>
+                <h1 style="margin:4px 0;font-size:20px;word-break:break-word;">${esc(nota.nomor)}</h1>
                 <div style="font-size:13px;color:var(--text-secondary);">Tanggal: <strong>${esc(nota.tanggal)}</strong> • Vendor: <strong>${esc(nota.vendor || '-')}</strong></div>
               </div>
             </div>
