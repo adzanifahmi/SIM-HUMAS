@@ -102,7 +102,7 @@
 [data-theme="dark"] .modal-card { background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border); }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: auto; overflow-x: clip; max-width: 100%; }
+html { scroll-behavior: smooth; overflow-x: clip; max-width: 100%; }
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth { scroll-behavior: auto !important; }
 .lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
@@ -1863,6 +1863,7 @@ html[data-theme="dark"] .brand-logo-img {
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
 }
 [data-lenis-prevent], .modal-body, .table-wrap, .admin-sidebar, .sb-nav-scroll, .mobile-drawer {
+  scroll-behavior: smooth;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
 }

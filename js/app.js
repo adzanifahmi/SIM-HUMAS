@@ -65,9 +65,10 @@
 
       if (typeof Lenis !== 'undefined' && !window.__lenis) {
         const lenis = new Lenis({
-          lerp: 0.11,
+          lerp: 0.085,
           smoothWheel: true,
-          wheelMultiplier: 1.0,
+          wheelMultiplier: 0.95,
+          touchMultiplier: 1.5,
           syncTouch: false,
           prevent: function (node) {
             // Cek cepat O(1) tanpa getComputedStyle/scrollHeight agar tidak memicu reflow tiap putaran wheel
@@ -93,6 +94,18 @@
           }
         });
         window.__lenis = lenis;
+        if (typeof ResizeObserver !== 'undefined') {
+          let resizeRaf = 0;
+          const ro = new ResizeObserver(function () {
+            if (resizeRaf) return;
+            resizeRaf = requestAnimationFrame(function () {
+              resizeRaf = 0;
+              if (window.__lenis) window.__lenis.resize();
+            });
+          });
+          const appMain = document.getElementById('appRoot');
+          if (appMain) ro.observe(appMain);
+        }
         (function raf(time) {
           lenis.raf(time);
           requestAnimationFrame(raf);
