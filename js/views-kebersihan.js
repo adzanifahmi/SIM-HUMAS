@@ -83,15 +83,29 @@
     ];
   }
 
+  function sortRoomsNatural(rooms) {
+    if (!Array.isArray(rooms)) return [];
+    return rooms.slice().sort(function (a, b) {
+      const sa = String(a || '').trim();
+      const sb = String(b || '').trim();
+      const aIsKelas = /^kelas\b/i.test(sa);
+      const bIsKelas = /^kelas\b/i.test(sb);
+      if (aIsKelas !== bIsKelas) return aIsKelas ? -1 : 1;
+      return sa.localeCompare(sb, 'id', { numeric: true, sensitivity: 'base' });
+    });
+  }
+
   function getZones() {
     try {
       const raw = Store.data.settings && Store.data.settings.KEBERSIHAN_ZONA_JSON;
       if (raw) {
         const arr = JSON.parse(raw);
-        if (Array.isArray(arr) && arr.length) return arr;
+        if (Array.isArray(arr) && arr.length) {
+          return arr.map(z => Object.assign({}, z, { rooms: sortRoomsNatural(z.rooms) }));
+        }
       }
     } catch (_) {}
-    return buildDefaultZones();
+    return buildDefaultZones().map(z => Object.assign({}, z, { rooms: sortRoomsNatural(z.rooms) }));
   }
 
   function getZonePjs(z) {
