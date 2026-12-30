@@ -645,6 +645,10 @@
       localStorage.removeItem('simhumas:v2:session');
       localStorage.removeItem('simhumas:v1:session');
       try { localStorage.removeItem('simhumas:last_activity_at'); } catch (e) {}
+      if (window.API) {
+        window.API._lastVer = '';
+        window.API._lastVersionCheckAt = 0;
+      }
       this.emit('auth');
     },
 

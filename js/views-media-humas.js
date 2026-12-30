@@ -6825,7 +6825,11 @@
           });
           if (res.data.thumb_url && App.rerenderActive) App.rerenderActive();
         }
-        App.toast('Resource tersimpan permanen di server!', 'ok');
+        if (pendingImg && (!res.data || !res.data.thumb_url)) {
+          App.toast('Teks tersimpan, tapi gambar belum tersimpan ke Drive. Pastikan backend GAS (05_Media_Center.gs) sudah di-deploy versi terbaru!', 'warn');
+        } else {
+          App.toast('Resource tersimpan permanen di server!', 'ok');
+        }
       } else {
         rollbackRes(res && res.message);
       }
