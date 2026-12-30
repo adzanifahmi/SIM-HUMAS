@@ -66,6 +66,32 @@
     return buildDefaultZones();
   }
 
+  function getZonePjs(z) {
+    if (!z) return [];
+    if (Array.isArray(z.pjs) && z.pjs.length) return z.pjs.filter(p => p && (p.email || p.nama));
+    if (z.petugas_email || z.petugas_nama) {
+      const emails = String(z.petugas_email || '').split(',').map(x => x.trim());
+      const names = String(z.petugas_nama || '').split(',').map(x => x.trim());
+      const hps = String(z.petugas_hp || '').split(',').map(x => x.trim());
+      const len = Math.max(emails.length, names.length);
+      const out = [];
+      for (let i = 0; i < len; i++) {
+        if (emails[i] || names[i]) out.push({ email: emails[i] || '', nama: names[i] || emails[i] || '', hp: hps[i] || '' });
+      }
+      return out;
+    }
+    return [];
+  }
+
+  function isUserAssignedToZone(z, u) {
+    const meEm = String((u && u.email) || '').trim().toLowerCase();
+    const meNm = String((u && u.nama) || '').trim().toLowerCase();
+    return getZonePjs(z).some(p =>
+      (meEm && String(p.email || '').trim().toLowerCase() === meEm) ||
+      (meNm && String(p.nama || '').trim().toLowerCase() === meNm)
+    );
+  }
+
   function getKebLogs() {
     return Array.isArray(Store.data.kebersihan) ? Store.data.kebersihan : [];
   }
@@ -128,12 +154,7 @@
     // Isolasi ketat: tiap Petugas Kebersihan HANYA melihat zona tugasnya sendiri
     let visibleZones = allZones;
     if (isPetugasOnly) {
-      const meEm = String(u.email || '').trim().toLowerCase();
-      const meNm = String(u.nama || '').trim().toLowerCase();
-      visibleZones = allZones.filter(z =>
-        (meEm && String(z.petugas_email || '').trim().toLowerCase() === meEm) ||
-        (meNm && String(z.petugas_nama || '').trim().toLowerCase() === meNm)
-      );
+      visibleZones = allZones.filter(z => isUserAssignedToZone(z, u));
     } else if (_kebZona !== 'ALL') {
       visibleZones = allZones.filter(z => z.id === _kebZona);
     }
@@ -222,7 +243,8 @@
             <p class="page-sub">${isPetugasOnly ? 'Daftar area tugas kebersihan Anda (Pagi, Siang, Sore) & tugas berkala hari ini.' : 'Pantau kebersihan setiap zona kampus 3 sesi sehari dengan foto kamera real-time ber-watermark & pengingat WA.'}</p>
           </div>
           <div class="page-actions">
-            ${['Super Admin', 'Kepala Unit'].indexOf(Store.role) !== -1 ? `<button type="button" class="btn btn-outline btn-sm" onclick="Views.openKebAddAreaModal()">+ Tambah Area</button><button type="button" class="btn btn-navy btn-sm" onclick="Views.openKebZoneConfigModal()">⚙️ Atur Zona &amp; 3 Petugas</button>` : ''}
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.openKebSupplyModal()">🧹 Ajukan Alat Kebersihan</button>
+            ${['Super Admin', 'Kepala Unit'].indexOf(Store.role) !== -1 ? `<button type="button" class="btn btn-outline btn-sm" onclick="Views.openKebAddAreaModal()">+ Tambah Area</button><button type="button" class="btn btn-navy btn-sm" onclick="Views.openKebZoneConfigModal()">⚙️ Atur Zona &amp; Petugas</button>` : ''}
           </div>
         </div>
 
@@ -409,6 +431,10 @@
 
   window.Views.kebAdminAction = function (logId, mode, zonaId, roomName, catatan) {
     const z = getZones().find(x => x.id === zonaId) || {};
+    const pjs = getZonePjs(z);
+    const pjNames = pjs.map(p => p.nama).filter(Boolean).join(', ') || z.petugas_nama || '';
+    const pjEmails = pjs.map(p => p.email).filter(Boolean).join(', ') || z.petugas_email || '';
+    const pjHps = pjs.map(p => p.hp).filter(Boolean);
     const sesiObj = SESSIONS.find(s => s.id === _kebSesi) || SESSIONS[0];
     if (mode === 'verify' && logId) {
       Store.mutate(s => {
@@ -425,9 +451,10 @@
       sesi: _kebSesi,
       sesi_label: sesiObj.label,
       tanggal: _kebDate || todayIsoLocal(),
-      petugas_nama: z.petugas_nama || '',
-      petugas_email: z.petugas_email || '',
-      petugas_hp: z.petugas_hp || '',
+      petugas_nama: pjNames,
+      petugas_email: pjEmails,
+      petugas_hp: pjHps.join(', '),
+      petugas_hps: pjHps,
       catatan: catatan || ''
     }).then(function (res) {
       App.toast((res && res.message) || 'Tindakan terkirim.', res && res.success ? 'ok' : 'err');
@@ -544,31 +571,41 @@
   window.Views.openKebZoneConfigModal = function () {
     const zones = getZones();
     const petugasUsers = (Store.data.users || []).filter(u => u.peran === 'Petugas Kebersihan' && u.status_aktif !== false);
-    App.openModal('Atur Zona & 3 Petugas Kebersihan', `
+    App.openModal('Atur Zona & Petugas Kebersihan', `
       <form id="frmKebZones" onsubmit="Views.saveKebZoneConfig(event)">
-        <small style="display:block;color:var(--text-muted);margin-bottom:10px;">Setiap petugas hanya melihat zona &amp; ruangan yang ditugaskan kepadanya sendiri.</small>
+        <small style="display:block;color:var(--text-muted);margin-bottom:10px;">Bisa pilih lebih dari 1 Petugas PJ per zona. Setiap petugas hanya melihat zona yang ditugaskan kepadanya.</small>
         <div style="display:flex;flex-direction:column;gap:12px;">
-          ${zones.map((z, idx) => `
+          ${zones.map((z, idx) => {
+            const curPjs = getZonePjs(z);
+            return `
             <div style="padding:10px 12px;border:1px solid var(--border-light);border-radius:10px;background:var(--bg-subtle);">
-              <div class="grid grid-2">
-                <div class="form-group">
-                  <label class="form-label">Nama Zona ${idx + 1}</label>
-                  <input class="input" id="kzNama-${idx}" value="${esc(z.nama)}" required/>
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Petugas PJ</label>
-                  <select class="select" id="kzPetugas-${idx}">
-                    <option value="">-- Pilih Akun Petugas Kebersihan --</option>
-                    ${petugasUsers.map(u => `<option value="${esc(u.email)}" data-nama="${esc(u.nama)}" data-hp="${esc(u.hp || '')}" ${String(z.petugas_email || '').toLowerCase() === String(u.email || '').toLowerCase() ? 'selected' : ''}>${esc(u.nama)} (${esc(u.hp || 'no WA kosong')})</option>`).join('')}
-                  </select>
+              <div class="form-group">
+                <label class="form-label">Nama Zona ${idx + 1}</label>
+                <input class="input" id="kzNama-${idx}" value="${esc(z.nama)}" required/>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Petugas PJ (boleh pilih lebih dari 1)</label>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                  ${petugasUsers.length ? petugasUsers.map(u => {
+                    const isChk = curPjs.some(p =>
+                      (u.email && String(p.email || '').toLowerCase() === String(u.email).toLowerCase()) ||
+                      (u.nama && String(p.nama || '').toLowerCase() === String(u.nama).toLowerCase())
+                    );
+                    return `
+                      <label style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-surface);font-size:12.5px;cursor:pointer;">
+                        <input type="checkbox" name="kzPj-${idx}" value="${esc(u.email)}" data-nama="${esc(u.nama)}" data-hp="${esc(u.hp || '')}" ${isChk ? 'checked' : ''}/>
+                        <span>${esc(u.nama)} <small style="color:var(--text-muted);">(${esc(u.hp || 'no WA')})</small></span>
+                      </label>
+                    `;
+                  }).join('') : '<small style="color:var(--text-muted);">Belum ada akun peran Petugas Kebersihan di Data Pengguna.</small>'}
                 </div>
               </div>
               <div class="form-group" style="margin-bottom:0;">
                 <label class="form-label">Daftar Ruangan / Area (pisahkan koma)</label>
                 <textarea class="textarea" id="kzRooms-${idx}" rows="2">${esc((z.rooms || []).join(', '))}</textarea>
               </div>
-            </div>
-          `).join('')}
+            </div>`;
+          }).join('')}
         </div>
       </form>
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmKebZones').requestSubmit()">Simpan Zona</button>`, 'modal-lg');
@@ -578,15 +615,20 @@
     e.preventDefault();
     const prevZones = getZones();
     const nextZones = prevZones.map((z, idx) => {
-      const sel = document.getElementById('kzPetugas-' + idx);
-      const opt = sel && sel.selectedOptions && sel.selectedOptions[0];
+      const chks = Array.from(document.querySelectorAll('#frmKebZones input[name="kzPj-' + idx + '"]:checked'));
+      const pjs = chks.map(el => ({
+        email: el.value || '',
+        nama: (el.dataset && el.dataset.nama) || '',
+        hp: (el.dataset && el.dataset.hp) || ''
+      }));
       const roomsStr = (document.getElementById('kzRooms-' + idx) && document.getElementById('kzRooms-' + idx).value) || '';
       return {
         id: z.id,
         nama: (document.getElementById('kzNama-' + idx) && document.getElementById('kzNama-' + idx).value.trim()) || z.nama,
-        petugas_email: sel ? sel.value : '',
-        petugas_nama: (opt && opt.dataset && opt.dataset.nama) || '',
-        petugas_hp: (opt && opt.dataset && opt.dataset.hp) || '',
+        pjs: pjs,
+        petugas_email: pjs.map(p => p.email).filter(Boolean).join(', '),
+        petugas_nama: pjs.map(p => p.nama).filter(Boolean).join(', '),
+        petugas_hp: pjs.map(p => p.hp).filter(Boolean).join(', '),
         rooms: roomsStr.split(',').map(x => x.trim()).filter(Boolean)
       };
     });
@@ -596,7 +638,90 @@
     });
     App.closeModal();
     App.rerenderActive();
-    App.toast('Pengaturan zona kebersihan disimpan!', 'ok');
-    API.call('kebersihan.saveZones', { zones: nextZones }).catch(function () {});
+    App.toast('Menyimpan zona & PJ ke server...', 'ok');
+    API.call('kebersihan.saveZones', { zones: nextZones }).then(function (res) {
+      if (res && res.success) App.toast('Pengaturan zona & PJ tersimpan di server!', 'ok');
+      else App.toast((res && res.message) || 'Gagal menyimpan zona ke server. Pastikan GAS sudah di-deploy!', 'err');
+    }).catch(function (err) {
+      App.toast((err && err.message) || 'Gagal menghubungi server.', 'err');
+    });
+  };
+
+  window.Views.openKebSupplyModal = function () {
+    const u = Store.user || {};
+    const allZones = getZones();
+    const myZones = Store.role === 'Petugas Kebersihan' ? allZones.filter(z => isUserAssignedToZone(z, u)) : allZones;
+    const zoneOpts = myZones.length ? myZones : allZones;
+    App.openModal('Ajukan Alat / Bahan Kebersihan', `
+      <form id="frmKebSupply" onsubmit="Views.saveKebSupply(event)">
+        <div class="form-group">
+          <label class="form-label">Nama Alat / Bahan Kebersihan *</label>
+          <input class="input" id="ksNama" required placeholder="Contoh: Sapu Ijuk, Pel Lantai, Pembersih Lantai 5L, Tempat Sampah"/>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group"><label class="form-label">Jumlah *</label><input type="number" min="1" class="input" id="ksQty" value="1" required/></div>
+          <div class="form-group"><label class="form-label">Satuan</label><input class="input" id="ksSatuan" value="Unit" placeholder="Unit / Botol / Pack"/></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label class="form-label">Zona / Area Penggunaan</label>
+            <select class="select" id="ksZona">
+              ${zoneOpts.map(z => `<option value="${esc(z.nama)}">${esc(z.nama)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Urgensi</label>
+            <select class="select" id="ksUrgensi">
+              <option value="Normal">Normal</option>
+              <option value="Mendesak">Mendesak (Stok Habis)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Keterangan / Alasan (Opsional)</label>
+          <textarea class="textarea" id="ksAlasan" rows="2" placeholder="Contoh: Pel lantai lama patah / stok sabun toilet lt 2 habis"></textarea>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmKebSupply').requestSubmit()">Kirim ke Staf Sarpras</button>`);
+  };
+
+  window.Views.saveKebSupply = function (e) {
+    e.preventDefault();
+    const kebutuhan = document.getElementById('ksNama').value.trim();
+    const qty = Math.max(1, Number(document.getElementById('ksQty').value || 1));
+    const satuan = document.getElementById('ksSatuan').value.trim() || 'Unit';
+    const zona = document.getElementById('ksZona').value;
+    const urgensi = document.getElementById('ksUrgensi').value;
+    const alasan = document.getElementById('ksAlasan').value.trim();
+    App.closeModal();
+    App.toast('Mengirim pengajuan ke Staf Sarpras...', 'ok');
+    API.call('kebersihan.requestSupply', {
+      kebutuhan: kebutuhan,
+      qty: qty,
+      satuan: satuan,
+      zona: zona,
+      urgensi: urgensi,
+      alasan: alasan
+    }).then(function (res) {
+      if (res && res.success) {
+        if (res.data) {
+          Store.mutate(s => {
+            if (res.data.proc) {
+              if (!Array.isArray(s.pengadaan)) s.pengadaan = [];
+              s.pengadaan.unshift(res.data.proc);
+            }
+            if (res.data.tiket) {
+              if (!Array.isArray(s.tiket)) s.tiket = [];
+              s.tiket.unshift(res.data.tiket);
+            }
+          });
+        }
+        App.toast(res.message || 'Pengajuan berhasil masuk ke Staf Sarpras!', 'ok');
+      } else {
+        App.toast((res && res.message) || 'Gagal mengirim pengajuan ke server.', 'err');
+      }
+    }).catch(function (err) {
+      App.toast((err && err.message) || 'Gagal menghubungi server.', 'err');
+    });
   };
 })();
