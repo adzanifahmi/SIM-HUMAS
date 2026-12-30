@@ -26,12 +26,24 @@
       if (_swReloading) return;
       try {
         const lastReload = Number(sessionStorage.getItem('simhumas_sw_reloaded_at') || 0);
-        if (Date.now() - lastReload < 15000) return;
+        if (Date.now() - lastReload < 10000) return;
         sessionStorage.setItem('simhumas_sw_reloaded_at', String(Date.now()));
       } catch (_) {}
       _swReloading = true;
-      if (window.App && App.toast) App.toast('Pembaruan aplikasi tersedia, memuat versi terbaru...', 'info');
-      setTimeout(function () { window.location.reload(); }, 450);
+      const doReload = function () {
+        if (window.App && App.toast) App.toast('Pembaruan aplikasi tersedia, memuat versi terbaru...', 'info');
+        setTimeout(function () { window.location.reload(); }, 350);
+      };
+      if (document.querySelector('.modal-backdrop.open')) {
+        const waitModal = setInterval(function () {
+          if (!document.querySelector('.modal-backdrop.open')) {
+            clearInterval(waitModal);
+            doReload();
+          }
+        }, 600);
+      } else {
+        doReload();
+      }
     };
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (hadController) triggerSwReload();
@@ -39,8 +51,16 @@
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
         window.__swReg = reg;
+        let lastChk = 0;
         const activateWaiting = function () {
           if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        };
+        const checkUpdateNow = function () {
+          const now = Date.now();
+          if (now - lastChk < 10000) return;
+          lastChk = now;
+          reg.update().catch(function () {});
+          activateWaiting();
         };
         activateWaiting();
         reg.addEventListener('updatefound', function () {
@@ -53,19 +73,15 @@
             });
           }
         });
-        reg.update().catch(function () {});
+        checkUpdateNow();
         document.addEventListener('visibilitychange', function () {
-          if (document.visibilityState === 'visible') {
-            reg.update().catch(function () {});
-            activateWaiting();
-          }
+          if (document.visibilityState === 'visible') checkUpdateNow();
         });
+        window.addEventListener('focus', checkUpdateNow);
+        window.addEventListener('hashchange', checkUpdateNow);
         setInterval(function () {
-          if (document.visibilityState === 'visible') {
-            reg.update().catch(function () {});
-            activateWaiting();
-          }
-        }, 120000);
+          if (document.visibilityState === 'visible') checkUpdateNow();
+        }, 25000);
       }).catch(function () {});
     });
   }
