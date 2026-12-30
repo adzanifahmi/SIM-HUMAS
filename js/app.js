@@ -58,59 +58,8 @@
       if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
         gsap.registerPlugin(ScrollTrigger);
       }
-      // Mobile / layar sentuh gunakan native hardware momentum scrolling (paling mulus 60-120fps)
-      const isCoarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-      const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (isCoarsePointer || prefersReduced) return;
-
-      if (typeof Lenis !== 'undefined' && !window.__lenis) {
-        const lenis = new Lenis({
-          lerp: 0.085,
-          smoothWheel: true,
-          wheelMultiplier: 0.95,
-          touchMultiplier: 1.5,
-          syncTouch: false,
-          prevent: function (node) {
-            // Cek cepat O(1) tanpa getComputedStyle/scrollHeight agar tidak memicu reflow tiap putaran wheel
-            let el = node;
-            while (el && el !== document.body && el !== document.documentElement) {
-              if (el.hasAttribute && el.hasAttribute('data-lenis-prevent')) return true;
-              if (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;
-              if (el.classList && (
-                el.classList.contains('dropdown-menu') ||
-                el.classList.contains('modal-backdrop') ||
-                el.classList.contains('modal-card') ||
-                el.classList.contains('modal-body') ||
-                el.classList.contains('admin-sidebar') ||
-                el.classList.contains('sb-nav-scroll') ||
-                el.classList.contains('mobile-drawer') ||
-                el.classList.contains('drawer-body') ||
-                el.classList.contains('pv-chat-box')
-              )) return true;
-              if (el.style && (el.style.overflowY === 'auto' || el.style.overflowY === 'scroll')) return true;
-              el = el.parentElement;
-            }
-            return false;
-          }
-        });
-        window.__lenis = lenis;
-        if (typeof ResizeObserver !== 'undefined') {
-          let resizeRaf = 0;
-          const ro = new ResizeObserver(function () {
-            if (resizeRaf) return;
-            resizeRaf = requestAnimationFrame(function () {
-              resizeRaf = 0;
-              if (window.__lenis) window.__lenis.resize();
-            });
-          });
-          const appMain = document.getElementById('appRoot');
-          if (appMain) ro.observe(appMain);
-        }
-        (function raf(time) {
-          lenis.raf(time);
-          requestAnimationFrame(raf);
-        })(performance.now());
-      }
+      // Gunakan native GPU-composited scrolling (terkunci 60-120fps tanpa intersep wheel di main thread JS)
+      window.__lenis = null;
     } catch (e) {}
   }
 
@@ -314,9 +263,8 @@
     });
   }
 
-  function runPageMotion(node, vizOnly) {
+  function runPageMotion(node) {
     if (!node) return;
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     try {
       if (_pageAnimObserver) {
         _pageAnimObserver.disconnect();
@@ -324,52 +272,6 @@
       }
       if (typeof ScrollTrigger !== 'undefined') {
         ScrollTrigger.getAll().forEach(function (st) { st.kill(); });
-      }
-      const blocks = Array.from(node.querySelectorAll('.page-header, .hero-card, .ecard, .card, .kpi-card, .service-card, .pv-stat'));
-      // Filter out nested cards inside already-tracked cards so stagger stays crisp
-      const topBlocks = blocks.filter(function (el) {
-        let p = el.parentElement;
-        while (p && p !== node) {
-          if (blocks.indexOf(p) > -1) return false;
-          p = p.parentElement;
-        }
-        return true;
-      });
-      if (!topBlocks.length) return;
-      const skipReveal = vizOnly || topBlocks.length > 16;
-
-      topBlocks.forEach(function (el) {
-        if (!skipReveal) el.classList.add('sim-reveal');
-        prepareDataVizInitialState(el);
-      });
-
-      const revealEl = function (el, idx) {
-        const delay = skipReveal ? Math.min(idx, 4) * 18 : Math.min(idx, 4) * 24;
-        setTimeout(function () {
-          if (!skipReveal) el.classList.add('sim-revealed');
-          animateContainerDataViz(el);
-        }, delay);
-      };
-
-      if (typeof IntersectionObserver !== 'undefined') {
-        let batchIdx = 0;
-        let batchTimer = null;
-        _pageAnimObserver = new IntersectionObserver(function (entries) {
-          entries.forEach(function (entry) {
-            if (!entry.isIntersecting) return;
-            const target = entry.target;
-            _pageAnimObserver.unobserve(target);
-            revealEl(target, batchIdx++);
-            clearTimeout(batchTimer);
-            batchTimer = setTimeout(function () { batchIdx = 0; }, 80);
-          });
-        }, { threshold: 0.01, rootMargin: '120px 0px 120px 0px' });
-
-        topBlocks.forEach(function (el) {
-          _pageAnimObserver.observe(el);
-        });
-      } else {
-        topBlocks.forEach(function (el, i) { revealEl(el, i); });
       }
     } catch (e) {}
   }
@@ -1311,14 +1213,11 @@
         }
       }, { passive: true });
       document.addEventListener('wheel', function (e) {
+        if (Math.abs(e.deltaX) < 32 || Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.2) return;
+        if (Date.now() < swipeCooldownUntil) return;
         const box = e.target && e.target.closest ? e.target.closest('[data-swipe-prev],[data-swipe-next]') : null;
         if (!box || isScrollableTable(e.target)) return;
-        if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.2 && Math.abs(e.deltaX) >= 8) {
-          if (Date.now() < swipeCooldownUntil) return;
-          if (Math.abs(e.deltaX) >= 32) {
-            runSwipe(box, e.deltaX > 0 ? 'data-swipe-next' : 'data-swipe-prev');
-          }
-        }
+        runSwipe(box, e.deltaX > 0 ? 'data-swipe-next' : 'data-swipe-prev');
       }, { passive: true });
       document.addEventListener('mousedown', function (e) {
         if (e.button !== 0) return;
