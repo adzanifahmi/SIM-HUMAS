@@ -313,8 +313,9 @@
     });
   }
 
-  function runPageMotion(node) {
+  function runPageMotion(node, vizOnly) {
     if (!node) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     try {
       if (_pageAnimObserver) {
         _pageAnimObserver.disconnect();
@@ -322,6 +323,51 @@
       }
       if (typeof ScrollTrigger !== 'undefined') {
         ScrollTrigger.getAll().forEach(function (st) { st.kill(); });
+      }
+      const blocks = Array.from(node.querySelectorAll('.page-header, .hero-card, .ecard, .card, .kpi-card, .service-card, .pv-stat'));
+      const topBlocks = blocks.filter(function (el) {
+        let p = el.parentElement;
+        while (p && p !== node) {
+          if (blocks.indexOf(p) > -1) return false;
+          p = p.parentElement;
+        }
+        return true;
+      });
+      if (!topBlocks.length) return;
+      const skipReveal = vizOnly || topBlocks.length > 16;
+
+      topBlocks.forEach(function (el) {
+        if (!skipReveal) el.classList.add('sim-reveal');
+        prepareDataVizInitialState(el);
+      });
+
+      const revealEl = function (el, idx) {
+        const delay = skipReveal ? Math.min(idx, 4) * 18 : Math.min(idx, 4) * 24;
+        setTimeout(function () {
+          if (!skipReveal) el.classList.add('sim-revealed');
+          animateContainerDataViz(el);
+        }, delay);
+      };
+
+      if (typeof IntersectionObserver !== 'undefined') {
+        let batchIdx = 0;
+        let batchTimer = null;
+        _pageAnimObserver = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            const target = entry.target;
+            _pageAnimObserver.unobserve(target);
+            revealEl(target, batchIdx++);
+            clearTimeout(batchTimer);
+            batchTimer = setTimeout(function () { batchIdx = 0; }, 80);
+          });
+        }, { threshold: 0.01, rootMargin: '120px 0px 120px 0px' });
+
+        topBlocks.forEach(function (el) {
+          _pageAnimObserver.observe(el);
+        });
+      } else {
+        topBlocks.forEach(function (el, i) { revealEl(el, i); });
       }
     } catch (e) {}
   }
