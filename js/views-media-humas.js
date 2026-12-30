@@ -3304,6 +3304,8 @@
   let _resTab = 'resources';
   let _resF = { q: '', kind: '', cat: '', fav: '' };
   let _damCat = 'Semua';
+  let _pendingResImg = null;
+  let _removedResImg = false;
 
   function getFilteredResources() {
     const d = md();
@@ -3349,19 +3351,43 @@
 
   function renderResourceThumbHtml(r) {
     const meta = parseResourceProfileMeta(r && r.url);
-    if (!meta) return '';
-    const mshotUrl = 'https://s0.wp.com/mshots/v1/' + encodeURIComponent(meta.href) + '?w=600';
-    return `
-      <a href="${esc(meta.href)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="display:block;position:relative;height:112px;border-radius:8px;overflow:hidden;border:1px solid var(--border-light);margin-bottom:8px;background:${meta.bg};text-decoration:none;color:#fff;" title="Buka ${esc(meta.href)}">
-        <img src="${esc(mshotUrl)}" alt="${esc(r.title || meta.platform)}" loading="lazy" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';" style="width:100%;height:100%;object-fit:cover;object-position:top;display:block;background:#fff;"/>
-        <div style="display:none;width:100%;height:100%;padding:12px;flex-direction:column;justify-content:space-between;background:${meta.bg};color:#fff;">
-          <span style="display:inline-block;align-self:flex-start;background:rgba(255,255,255,0.18);padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;">${esc(meta.platform)}</span>
-          <div>
-            <strong style="display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(meta.handle)}</strong>
-            <small style="opacity:.85;font-size:11px;">Klik untuk buka profil kampus ↗</small>
-          </div>
+    const customThumb = String((r && r.thumb_url) || '').trim();
+    if (!meta && !customThumb) return '';
+    const href = meta ? meta.href : '#';
+    const isSocial = meta && ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Threads'].indexOf(meta.platform) !== -1;
+    if (customThumb) {
+      return `
+        <div style="position:relative;height:132px;border-radius:8px;overflow:hidden;border:1px solid var(--border-light);margin-bottom:8px;background:#0f172a;">
+          <img src="${esc(customThumb)}" alt="${esc((r && r.title) || 'Referensi')}" onclick="event.stopPropagation();Views.previewContentImage('${esc(customThumb)}')" style="width:100%;height:100%;object-fit:cover;object-position:top;display:block;cursor:pointer;" title="Klik untuk perbesar tampilan"/>
+          ${meta ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="position:absolute;left:8px;bottom:8px;background:rgba(15,23,42,0.82);color:#fff;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:700;max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:none;">🔗 ${esc(meta.platform)} • ${esc(meta.handle)} ↗</a>` : ''}
         </div>
-        <span style="position:absolute;left:8px;bottom:8px;background:rgba(15,23,42,0.78);color:#fff;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🔗 ${esc(meta.platform)} • ${esc(meta.handle)} ↗</span>
+      `;
+    }
+    const cardInner = `
+      <div style="display:flex;width:100%;height:100%;padding:12px 14px;flex-direction:column;justify-content:space-between;background:${meta.bg};color:#fff;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <span style="display:inline-block;background:rgba(255,255,255,0.2);padding:2px 9px;border-radius:999px;font-size:10.5px;font-weight:700;">${esc(meta.platform)}</span>
+          <small style="opacity:.85;font-size:10.5px;">Buka ↗</small>
+        </div>
+        <div>
+          <strong style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(meta.handle)}</strong>
+          <small style="opacity:.85;font-size:11px;">Klik untuk lihat profil kampus ↗</small>
+        </div>
+      </div>
+    `;
+    if (isSocial) {
+      return `
+        <a href="${esc(href)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="display:block;height:104px;border-radius:8px;overflow:hidden;border:1px solid var(--border-light);margin-bottom:8px;text-decoration:none;" title="Buka ${esc(href)}">
+          ${cardInner}
+        </a>
+      `;
+    }
+    const mshotUrl = 'https://s0.wp.com/mshots/v1/' + encodeURIComponent(href) + '?w=600';
+    return `
+      <a href="${esc(href)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="display:block;position:relative;height:112px;border-radius:8px;overflow:hidden;border:1px solid var(--border-light);margin-bottom:8px;background:${meta.bg};text-decoration:none;color:#fff;" title="Buka ${esc(href)}">
+        <img src="${esc(mshotUrl)}" alt="${esc((r && r.title) || meta.platform)}" loading="lazy" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';" style="width:100%;height:100%;object-fit:cover;object-position:top;display:block;background:#fff;"/>
+        <div style="display:none;width:100%;height:100%;">${cardInner}</div>
+        <span style="position:absolute;left:8px;bottom:8px;background:rgba(15,23,42,0.82);color:#fff;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🔗 ${esc(meta.platform)} • ${esc(meta.handle)} ↗</span>
       </a>
     `;
   }
@@ -6558,9 +6584,50 @@
     API.call('media.deleteCampaign', { id: id }).catch(function () {});
   };
 
+  async function handleResImageFile(f, fromPaste) {
+    if (!f) return;
+    if (!/^image\//i.test(f.type)) return App.toast('Harap pilih/tempel file gambar (JPG/PNG/WEBP).', 'warn');
+    const item = await compressImageFile(f);
+    if (fromPaste && (!item.name || item.name === 'image.png')) {
+      item.name = 'paste-res-' + Date.now().toString(36) + '.png';
+    }
+    _pendingResImg = item;
+    _removedResImg = false;
+    const wrap = document.getElementById('rsImgPreviewWrap');
+    if (wrap) {
+      wrap.innerHTML = `
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <img src="${esc(item.previewUrl)}" alt="Preview" onclick="Views.previewContentImage('${esc(item.previewUrl)}')" style="width:120px;height:78px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--border-light);cursor:pointer;background:#fff;"/>
+          <div style="min-width:0;flex:1;">
+            <strong style="display:block;font-size:12.5px;">${esc(item.name)}</strong>
+            <small style="color:var(--ok-text, #15803D);display:block;">${fromPaste ? '📋 Berhasil ditempel (Ctrl+V)! ' : ''}Siap diunggah saat klik Simpan Resource</small>
+            <button type="button" class="btn btn-danger-outline btn-xs" style="margin-top:6px;" onclick="Views.removeResImage()">Hapus Gambar</button>
+          </div>
+        </div>
+      `;
+    }
+    if (fromPaste) App.toast('Screenshot berhasil ditempel (Ctrl+V)!', 'ok');
+  }
+
+  window.Views.onResImageSelect = async function (inp) {
+    const f = inp && inp.files && inp.files[0];
+    if (f) await handleResImageFile(f, false);
+  };
+
+  window.Views.removeResImage = function () {
+    _pendingResImg = null;
+    _removedResImg = true;
+    const inp = document.getElementById('rsImgFile');
+    if (inp) inp.value = '';
+    const wrap = document.getElementById('rsImgPreviewWrap');
+    if (wrap) wrap.innerHTML = '<small style="color:var(--text-muted);">Gambar dihapus. Klik Simpan Resource untuk menyimpan.</small>';
+  };
+
   window.Views.openResourceModal = function (id) {
+    _pendingResImg = null;
+    _removedResImg = false;
     const cur = id ? (md().resources || []).find(x => x.id === id) : null;
-    const r = cur || { id: '', title: '', type: 'Notes', resourceType: RES_CATS[0], content: '', url: '', tags: '', favorite: false };
+    const r = cur || { id: '', title: '', type: 'Resources', resourceType: RES_CATS[0], content: '', url: '', thumb_url: '', tags: '', favorite: false };
     const u = Store.user || {};
     const meNama = String(u.nama || '').trim().toLowerCase();
     const meEmail = String(u.email || '').trim().toLowerCase();
@@ -6571,12 +6638,32 @@
     App.openModal(cur ? 'Edit Resource' : 'Resource Baru', `
       <form id="frmPvRes" onsubmit="Views.savePvResource(event, '${esc(r.id)}')">
         <div class="grid grid-2">
-          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Judul *</label><input class="input" id="rsTitle" required value="${esc(r.title)}"/></div>
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Judul *</label><input class="input" id="rsTitle" required value="${esc(r.title)}" placeholder="Contoh: IG Unmuh Jember / Master Prompt Berita"/></div>
           <div class="form-group"><label class="form-label">Tipe</label><select class="select" id="rsType"><option value="Notes" ${r.type === 'Notes' ? 'selected' : ''}>Catatan / Prompt</option><option value="Resources" ${r.type === 'Resources' ? 'selected' : ''}>Referensi / Link</option></select></div>
           <div class="form-group"><label class="form-label">Kategori</label><select class="select" id="rsCat">${RES_CATS.map(c => `<option ${r.resourceType === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
-          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Isi / Catatan / Formula</label><textarea class="textarea" id="rsContent" rows="4">${esc(r.content)}</textarea></div>
-          <div class="form-group"><label class="form-label">URL (Opsional)</label><input class="input" id="rsUrl" value="${esc(r.url)}" placeholder="https://..."/></div>
-          <div class="form-group"><label class="form-label">Tags (pisahkan koma)</label><input class="input" id="rsTags" value="${esc(r.tags)}" placeholder="hook, reels, kampus"/></div>
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Isi / Catatan / Formula</label><textarea class="textarea" id="rsContent" rows="3">${esc(r.content)}</textarea></div>
+          <div class="form-group"><label class="form-label">URL Profil / Link (Opsional)</label><input class="input" id="rsUrl" value="${esc(r.url)}" placeholder="https://instagram.com/..."/></div>
+          <div class="form-group"><label class="form-label">Tags (pisahkan koma)</label><input class="input" id="rsTags" value="${esc(r.tags)}" placeholder="kampus, ig, referensi"/></div>
+          <div class="form-group" style="grid-column:1/-1;">
+            <label class="form-label">Screenshot / Thumbnail Tampilan Profil (Opsional — bisa Ctrl+V)</label>
+            <div tabindex="0" style="padding:10px 12px;border:1.5px dashed var(--border);border-radius:10px;background:var(--bg-subtle);" title="Klik di sini lalu tekan Ctrl+V untuk menempel screenshot profil">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                <input type="file" id="rsImgFile" accept="image/*" class="input" style="flex:1;min-width:190px;padding:6px;" onchange="Views.onResImageSelect(this)"/>
+                <small style="color:var(--text-muted);">Atau screenshot profil IG (Win+Shift+S) lalu tekan <strong>Ctrl+V</strong> di form ini</small>
+              </div>
+              <div id="rsImgPreviewWrap">
+                ${r.thumb_url ? `
+                  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                    <img src="${esc(r.thumb_url)}" alt="Thumbnail" onclick="Views.previewContentImage('${esc(r.thumb_url)}')" style="width:120px;height:78px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--border-light);cursor:pointer;background:#fff;"/>
+                    <div>
+                      <small style="display:block;color:var(--text-secondary);">Thumbnail tersimpan • Klik untuk perbesar</small>
+                      <button type="button" class="btn btn-danger-outline btn-xs" style="margin-top:6px;" onclick="Views.removeResImage()">Hapus Gambar</button>
+                    </div>
+                  </div>
+                ` : '<small style="color:var(--text-muted);">Belum ada gambar screenshot. (Instagram memblokir pratinjau otomatis, jadi tempel screenshot dengan Ctrl+V agar tampilan profilnya muncul di kartu.)</small>'}
+              </div>
+            </div>
+          </div>
           <div class="form-group" style="grid-column:1/-1;"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="rsFav" ${r.favorite ? 'checked' : ''}/> <span>Tandai Favorit ★</span></label></div>
         </div>
       </form>
@@ -6585,6 +6672,22 @@
       <button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button>
       <button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmPvRes').requestSubmit()">Simpan Resource</button>
     `);
+    const frm = document.getElementById('frmPvRes');
+    if (frm) {
+      frm.addEventListener('paste', function (ev) {
+        const items = (ev.clipboardData && ev.clipboardData.items) || [];
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type && items[i].type.indexOf('image/') === 0) {
+            const f = items[i].getAsFile();
+            if (f) {
+              ev.preventDefault();
+              handleResImageFile(f, true);
+              break;
+            }
+          }
+        }
+      });
+    }
   };
 
   window.Views.openDamAssetModal = function () {
@@ -6664,6 +6767,12 @@
     const prevList = Array.isArray(md().resources) ? md().resources : [];
     const prevIdx = prevList.findIndex(x => x.id === id);
     const prevSnapshot = prevIdx >= 0 ? Object.assign({}, prevList[prevIdx]) : null;
+    const pendingImg = _pendingResImg;
+    const nextThumbUrl = pendingImg
+      ? pendingImg.previewUrl
+      : (_removedResImg ? '' : String((prevSnapshot && prevSnapshot.thumb_url) || ''));
+    _pendingResImg = null;
+    _removedResImg = false;
     const item = {
       id: id,
       title: document.getElementById('rsTitle').value.trim(),
@@ -6671,6 +6780,7 @@
       resourceType: document.getElementById('rsCat').value,
       content: document.getElementById('rsContent').value.trim(),
       url: document.getElementById('rsUrl').value.trim(),
+      thumb_url: nextThumbUrl,
       tags: document.getElementById('rsTags').value.trim(),
       favorite: document.getElementById('rsFav').checked,
       createdAt: (prevSnapshot && prevSnapshot.createdAt) || new Date().toISOString(),
@@ -6684,7 +6794,14 @@
     });
     App.closeModal();
     App.rerenderActive();
-    App.toast('Menyimpan resource ke server...', 'ok');
+    App.toast(pendingImg ? 'Mengunggah thumbnail & menyimpan resource...' : 'Menyimpan resource ke server...', 'ok');
+    const apiPayload = Object.assign({}, item);
+    if (pendingImg && pendingImg.base64) {
+      apiPayload.thumb_url = '';
+      apiPayload.fileBase64 = pendingImg.base64;
+      apiPayload.fileName = 'res-' + id + '-' + (pendingImg.name || 'referensi.jpg');
+      apiPayload.fileMime = pendingImg.mimeType || 'image/jpeg';
+    }
     const rollbackRes = function (msg) {
       Store.mutate(function (s) {
         if (!Array.isArray(s.mediaData.resources)) s.mediaData.resources = [];
@@ -6699,13 +6816,14 @@
       if (App.rerenderActive) App.rerenderActive();
       App.toast('Gagal simpan resource ke server: ' + (msg || 'Periksa koneksi / sheet Media_Resources'), 'err');
     };
-    API.call('media.saveResource', item).then(function (res) {
+    API.call('media.saveResource', apiPayload).then(function (res) {
       if (res && res.success) {
         if (res.data) {
           Store.mutate(function (s) {
             const idx = (s.mediaData.resources || []).findIndex(x => x.id === id);
             if (idx >= 0) s.mediaData.resources[idx] = Object.assign({}, s.mediaData.resources[idx], res.data);
           });
+          if (res.data.thumb_url && App.rerenderActive) App.rerenderActive();
         }
         App.toast('Resource tersimpan permanen di server!', 'ok');
       } else {
