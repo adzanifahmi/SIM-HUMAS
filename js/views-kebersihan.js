@@ -183,6 +183,11 @@
     });
   }
 
+  function isRoomPhotoRequired(z, roomName) {
+    if (!z || !Array.isArray(z.no_photo_rooms)) return true;
+    return z.no_photo_rooms.indexOf(roomName) === -1;
+  }
+
   window.Views.kebersihan = function () {
     const today = todayIsoLocal();
     if (!_kebDate) _kebDate = today;
@@ -201,7 +206,7 @@
       visibleZones = allZones.filter(z => z.id === _kebZona);
     }
 
-    const allLogs = getKebLogs();
+    const allLogs = getKebLogs().slice().sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
     const logs = allLogs.filter(l => String(l.tanggal || '').slice(0, 10) === _kebDate);
     const sesiObj = SESSIONS.find(s => s.id === _kebSesi) || SESSIONS[0];
     const biweeklyPeriod = getBiweeklyPeriod(_kebDate);
@@ -214,7 +219,13 @@
     const zoneBlocks = visibleZones.map(z => {
       const rooms = Array.isArray(z.rooms) ? z.rooms : [];
       const cards = rooms.map(roomName => {
-        const matchLog = logs.find(l => l.ruang === roomName && matchSession(l, _kebSesi) && (l.zona === z.nama || !l.zona) && (!l.jenis_tugas || l.jenis_tugas === 'Harian' || l.jenis_tugas === 'Audit Mendadak'));
+        const roomLogsToday = logs.filter(l => l.ruang === roomName && (l.zona === z.nama || !l.zona) && (!l.jenis_tugas || l.jenis_tugas === 'Harian' || l.jenis_tugas === 'Audit Mendadak'));
+        const latestAuditAny = roomLogsToday.find(l => l.status === 'Perlu Perbaikan');
+        const sessionLog = roomLogsToday.find(l => matchSession(l, _kebSesi));
+        const matchLog = (latestAuditAny && (!sessionLog || String(latestAuditAny.created_at || '') >= String(sessionLog.created_at || '')))
+          ? latestAuditAny
+          : sessionLog;
+        const needPhoto = isRoomPhotoRequired(z, roomName);
         const isAudit = matchLog && matchLog.status === 'Perlu Perbaikan';
         const isOk = matchLog && (matchLog.status === 'Bersih' || matchLog.status === 'Terverifikasi');
         if (isAudit) cntPerlu++;
@@ -249,7 +260,7 @@
               </small>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--border-light);">
-              ${isPetugasOnly || isAdminOrSarpras ? `<button type="button" class="btn ${isAudit ? 'btn-danger' : (isOk ? 'btn-outline' : 'btn-gold')} ${isPetugasOnly ? 'btn-sm btn-block' : 'btn-xs'}" onclick="Views.openKebLogModal('${esc(z.id)}','${esc(roomName)}','${esc(_kebSesi)}','Harian')">📷 ${isAudit ? 'Upload Hasil Tindakan' : (isOk ? 'Foto Ulang' : 'Lapor Bersih')}</button>` : ''}
+              ${isPetugasOnly || isAdminOrSarpras ? `<button type="button" class="btn ${isAudit ? 'btn-danger' : (isOk ? 'btn-outline' : 'btn-gold')} ${isPetugasOnly ? 'btn-sm btn-block' : 'btn-xs'}" onclick="Views.openKebLogModal('${esc(z.id)}','${esc(roomName)}','${esc(_kebSesi)}','Harian',${isAudit ? 'true' : 'false'})">${isAudit ? '📷 Upload Hasil Tindakan' : (needPhoto ? ('📷 ' + (isOk ? 'Foto Ulang' : 'Lapor Bersih')) : ('✅ ' + (isOk ? 'Cek Ulang' : 'Lapor Bersih')))}</button>` : ''}
               ${matchLog && matchLog.foto_url ? `<button type="button" class="btn btn-outline ${isPetugasOnly ? 'btn-sm' : 'btn-xs'}" onclick="Views.previewKebPhoto('${esc(matchLog.id)}')">🖼️ Lihat Bukti</button>` : ''}
               ${isAdminOrSarpras && matchLog && matchLog.status === 'Bersih' ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.kebAdminAction('${esc(matchLog.id)}','verify','${esc(z.id)}','${esc(roomName)}')">✅ Verifikasi</button>` : ''}
               ${isAdminOrSarpras ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.openKebMoveAreaModal('${esc(z.id)}','${esc(roomName)}')" title="Pindah zona / ubah / hapus area">⇄ Pindah</button>` : ''}
@@ -407,12 +418,13 @@
   window.Views.setKebZona = function (z) { _kebZona = z; App.rerenderActive(); };
 
   let _pendingKebPhoto = null;
-  window.Views.openKebLogModal = function (zonaId, roomName, sesiId, jenisTugas) {
+  window.Views.openKebLogModal = function (zonaId, roomName, sesiId, jenisTugas, forcePhoto) {
     _pendingKebPhoto = null;
     const z = getZones().find(x => x.id === zonaId) || { id: zonaId, nama: 'Zona Tugas' };
     const sesiObj = SESSIONS.find(s => s.id === sesiId) || SESSIONS[0];
-    App.openModal('Lapor Kebersihan — ' + roomName, `
-      <form id="frmKebLog" onsubmit="Views.saveKebLog(event, '${esc(z.id)}', '${esc(roomName)}', '${esc(sesiId)}', '${esc(jenisTugas || 'Harian')}')">
+    const wajibFoto = Boolean(forcePhoto) || (jenisTugas && jenisTugas !== 'Harian') || isRoomPhotoRequired(z, roomName);
+    App.openModal((forcePhoto ? 'Upload Hasil Tindakan — ' : 'Lapor Kebersihan — ') + roomName, `
+      <form id="frmKebLog" onsubmit="Views.saveKebLog(event, '${esc(z.id)}', '${esc(roomName)}', '${esc(sesiId)}', '${esc(jenisTugas || 'Harian')}', ${wajibFoto ? 'true' : 'false'})">
         <div style="padding:8px 12px;border-radius:8px;background:var(--bg-subtle);font-size:12.5px;margin-bottom:12px;">
           📍 <strong>${esc(z.nama)}</strong> • 🕒 <strong>${esc(sesiObj.label)}</strong>
         </div>
@@ -427,10 +439,10 @@
           </div>
         </div>
         <div class="form-group">
-          <label class="form-label">Foto Bukti Kamera Langsung * <small style="color:var(--text-muted);font-weight:400;">(Otomatis diberi watermark jam)</small></label>
+          <label class="form-label">Foto Bukti Kamera Langsung ${wajibFoto ? '*' : '<small style="color:var(--text-muted);font-weight:400;">(Opsional untuk area ini)</small>'} <small style="color:var(--text-muted);font-weight:400;">(Otomatis diberi watermark jam)</small></label>
           <input type="file" id="kebCamFile" accept="image/*" capture="environment" style="display:none;" onchange="Views.onKebPhotoSelect(this, '${esc(roomName)}', '${esc(sesiObj.short)}')"/>
           <button type="button" class="btn btn-navy btn-sm" onclick="document.getElementById('kebCamFile').click()">📷 Ambil Foto Kamera</button>
-          <div id="kebCamPreview" style="margin-top:8px;font-size:12px;color:var(--text-muted);">Belum ada foto diambil.</div>
+          <div id="kebCamPreview" style="margin-top:8px;font-size:12px;color:var(--text-muted);">${wajibFoto ? 'Belum ada foto diambil.' : 'Area ini tidak wajib foto (boleh langsung simpan atau tambah foto opsional).'}</div>
         </div>
         <div class="form-group">
           <label class="form-label">Catatan Kondisi (Opsional)</label>
@@ -451,14 +463,15 @@
     }
   };
 
-  window.Views.saveKebLog = function (e, zonaId, roomName, sesiId, jenisTugas) {
+  window.Views.saveKebLog = function (e, zonaId, roomName, sesiId, jenisTugas, wajibFoto) {
     e.preventDefault();
-    if (!_pendingKebPhoto) return App.toast('Wajib ambil foto bukti lewat kamera terlebih dahulu!', 'warn');
+    const needPhoto = wajibFoto !== false;
+    if (needPhoto && !_pendingKebPhoto) return App.toast('Wajib ambil foto bukti lewat kamera terlebih dahulu!', 'warn');
     const z = getZones().find(x => x.id === zonaId) || { nama: 'Zona Tugas' };
     const u = Store.user || {};
     const checklist = Array.from(document.querySelectorAll('#frmKebLog input[name="kebChk"]:checked')).map(el => el.value);
     const catatan = (document.getElementById('kebNote') && document.getElementById('kebNote').value.trim()) || '';
-    const photo = _pendingKebPhoto;
+    const photo = _pendingKebPhoto || { previewUrl: '', base64: '', name: '', mimeType: '' };
     _pendingKebPhoto = null;
     const id = 'KBR-' + Date.now().toString(36).toUpperCase();
     const item = {
@@ -757,9 +770,23 @@
                   }).join('') : '<small style="color:var(--text-muted);">Belum ada akun peran Petugas Kebersihan di Data Pengguna.</small>'}
                 </div>
               </div>
-              <div class="form-group" style="margin-bottom:0;">
+              <div class="form-group">
                 <label class="form-label">Daftar Ruangan / Area (pisahkan koma)</label>
                 <textarea class="textarea" id="kzRooms-${idx}" rows="2">${esc((z.rooms || []).join(', '))}</textarea>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label">Area Wajib Upload Foto <small style="color:var(--text-muted);font-weight:400;">(Hilangkan centang jika area cukup laporan tanpa foto)</small></label>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:110px;overflow-y:auto;padding:6px 8px;border:1px solid var(--border-light);border-radius:8px;background:var(--bg-surface);">
+                  ${(z.rooms || []).map(rm => {
+                    const reqPhoto = isRoomPhotoRequired(z, rm);
+                    return `
+                      <label style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;border:1px solid var(--border-light);font-size:12px;cursor:pointer;">
+                        <input type="checkbox" name="kzPhoto-${idx}" value="${esc(rm)}" ${reqPhoto ? 'checked' : ''}/>
+                        <span>${esc(rm)}</span>
+                      </label>
+                    `;
+                  }).join('') || '<small style="color:var(--text-muted);">Belum ada ruangan.</small>'}
+                </div>
               </div>
             </div>`;
           }).join('')}
@@ -779,6 +806,11 @@
         hp: (el.dataset && el.dataset.hp) || ''
       }));
       const roomsStr = (document.getElementById('kzRooms-' + idx) && document.getElementById('kzRooms-' + idx).value) || '';
+      const roomsList = roomsStr.split(',').map(x => x.trim()).filter(Boolean);
+      const photoChks = Array.from(document.querySelectorAll('#frmKebZones input[name="kzPhoto-' + idx + '"]'));
+      const uncheckedRooms = photoChks.filter(el => !el.checked).map(el => el.value);
+      const prevNoPhoto = Array.isArray(z.no_photo_rooms) ? z.no_photo_rooms : [];
+      const noPhotoRooms = roomsList.filter(rm => uncheckedRooms.indexOf(rm) !== -1 || (photoChks.every(el => el.value !== rm) && prevNoPhoto.indexOf(rm) !== -1));
       return {
         id: z.id,
         nama: (document.getElementById('kzNama-' + idx) && document.getElementById('kzNama-' + idx).value.trim()) || z.nama,
@@ -786,7 +818,8 @@
         petugas_email: pjs.map(p => p.email).filter(Boolean).join(', '),
         petugas_nama: pjs.map(p => p.nama).filter(Boolean).join(', '),
         petugas_hp: pjs.map(p => p.hp).filter(Boolean).join(', '),
-        rooms: roomsStr.split(',').map(x => x.trim()).filter(Boolean)
+        rooms: roomsList,
+        no_photo_rooms: noPhotoRooms
       };
     });
     Store.mutate(s => {
@@ -807,18 +840,26 @@
   window.Views.openKebMoveAreaModal = function (fromZoneId, roomName) {
     const zones = getZones();
     const curZone = zones.find(z => z.id === fromZoneId) || zones[0];
+    const reqPhoto = isRoomPhotoRequired(curZone, roomName);
     App.openModal('Pindah / Edit Area — ' + roomName, `
       <form id="frmKebMoveArea" onsubmit="Views.saveKebMoveArea(event, '${esc(fromZoneId)}', '${esc(roomName)}')">
         <div class="form-group">
           <label class="form-label">Nama Ruangan / Area *</label>
           <input class="input" id="kmRoomName" required value="${esc(roomName)}" />
         </div>
-        <div class="form-group" style="margin-bottom:0;">
+        <div class="form-group">
           <label class="form-label">Pindahkan ke Zona</label>
           <select class="select" id="kmTargetZone">
             ${zones.map(z => `<option value="${esc(z.id)}" ${z.id === fromZoneId ? 'selected' : ''}>${esc(z.nama)} (${esc(z.petugas_nama || 'Belum ada PJ')})</option>`).join('')}
           </select>
           <small style="display:block;color:var(--text-muted);margin-top:4px;">Saat ini berada di: <strong>${esc(curZone ? curZone.nama : fromZoneId)}</strong></small>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;font-weight:600;">
+            <input type="checkbox" id="kmWajibFoto" ${reqPhoto ? 'checked' : ''}/>
+            <span>📷 Wajib Upload Foto Bukti saat Lapor Bersih</span>
+          </label>
+          <small style="display:block;color:var(--text-muted);margin-top:3px;padding-left:24px;">Hilangkan centang jika area ini cukup checklist tanpa wajib foto (kecuali saat ada Audit Tindaklanjut).</small>
         </div>
       </form>
     `, `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.deleteKebArea('${esc(fromZoneId)}','${esc(roomName)}')">🗑️ Hapus Area</button><div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmKebMoveArea').requestSubmit()">Simpan</button></div>`);
@@ -828,12 +869,23 @@
     e.preventDefault();
     const newName = (document.getElementById('kmRoomName')?.value || '').trim();
     const targetZoneId = (document.getElementById('kmTargetZone')?.value || fromZoneId).trim();
+    const wajibFoto = Boolean(document.getElementById('kmWajibFoto')?.checked);
     if (!newName) return App.toast('Nama ruangan wajib diisi.', 'warn');
-    const nextZones = getZones().map(z => Object.assign({}, z, { rooms: Array.isArray(z.rooms) ? z.rooms.slice() : [] }));
+    const nextZones = getZones().map(z => Object.assign({}, z, {
+      rooms: Array.isArray(z.rooms) ? z.rooms.slice() : [],
+      no_photo_rooms: Array.isArray(z.no_photo_rooms) ? z.no_photo_rooms.slice() : []
+    }));
     const srcZone = nextZones.find(z => z.id === fromZoneId);
     const dstZone = nextZones.find(z => z.id === targetZoneId);
-    if (srcZone) srcZone.rooms = srcZone.rooms.filter(r => r !== oldRoomName);
-    if (dstZone && dstZone.rooms.indexOf(newName) === -1) dstZone.rooms.push(newName);
+    if (srcZone) {
+      srcZone.rooms = srcZone.rooms.filter(r => r !== oldRoomName);
+      srcZone.no_photo_rooms = srcZone.no_photo_rooms.filter(r => r !== oldRoomName);
+    }
+    if (dstZone) {
+      if (dstZone.rooms.indexOf(newName) === -1) dstZone.rooms.push(newName);
+      dstZone.no_photo_rooms = dstZone.no_photo_rooms.filter(r => r !== newName);
+      if (!wajibFoto) dstZone.no_photo_rooms.push(newName);
+    }
     Store.mutate(s => {
       if (!s.settings) s.settings = {};
       s.settings.KEBERSIHAN_ZONA_JSON = JSON.stringify(nextZones);
