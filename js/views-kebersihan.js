@@ -214,7 +214,7 @@
     const zoneBlocks = visibleZones.map(z => {
       const rooms = Array.isArray(z.rooms) ? z.rooms : [];
       const cards = rooms.map(roomName => {
-        const matchLog = logs.find(l => l.ruang === roomName && matchSession(l, _kebSesi) && (l.zona === z.nama || !l.zona) && (!l.jenis_tugas || l.jenis_tugas === 'Harian'));
+        const matchLog = logs.find(l => l.ruang === roomName && matchSession(l, _kebSesi) && (l.zona === z.nama || !l.zona) && (!l.jenis_tugas || l.jenis_tugas === 'Harian' || l.jenis_tugas === 'Audit Mendadak'));
         const isAudit = matchLog && matchLog.status === 'Perlu Perbaikan';
         const isOk = matchLog && (matchLog.status === 'Bersih' || matchLog.status === 'Terverifikasi');
         if (isAudit) cntPerlu++;
@@ -223,7 +223,7 @@
 
         const borderCol = isAudit ? '#DC2626' : (isOk ? '#15803D' : '#D97706');
         const pillHtml = isAudit
-          ? '<span class="pill pill-err">🔴 Perlu Perbaikan</span>'
+          ? '<span class="pill pill-err">🔴 Perlu Tindaklanjut</span>'
           : (matchLog && matchLog.status === 'Terverifikasi'
             ? '<span class="pill pill-ok">✅ Terverifikasi</span>'
             : (isOk ? '<span class="pill pill-ok">🟢 Bersih</span>' : '<span class="pill pill-warn">🟡 Belum Dicek</span>'));
@@ -241,13 +241,15 @@
               </div>
               <small style="color:var(--text-muted);display:block;">
                 ${matchLog
-                  ? (`👤 ${esc(matchLog.petugas_nama || z.petugas_nama || '-')}${timeLabel ? ' • 🕒 ' + esc(timeLabel) : ''}${matchLog.catatan ? '<br/>💬 ' + esc(matchLog.catatan) : ''}`)
+                  ? (isAudit
+                    ? (`<span style="color:#b91c1c;font-weight:600;">⚠️ Perlu Tindaklanjut Audit</span>${timeLabel ? ' • 🕒 ' + esc(timeLabel) : ''}${matchLog.catatan ? '<br/>📝 ' + esc(matchLog.catatan) : ''}`)
+                    : (`👤 ${esc(matchLog.petugas_nama || z.petugas_nama || '-')}${timeLabel ? ' • 🕒 ' + esc(timeLabel) : ''}${matchLog.catatan ? '<br/>💬 ' + esc(matchLog.catatan) : ''}`))
                   : `PJ: ${esc(z.petugas_nama || 'Belum diatur')}`
                 }
               </small>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--border-light);">
-              ${isPetugasOnly || isAdminOrSarpras ? `<button type="button" class="btn ${isOk ? 'btn-outline' : 'btn-gold'} ${isPetugasOnly ? 'btn-sm btn-block' : 'btn-xs'}" onclick="Views.openKebLogModal('${esc(z.id)}','${esc(roomName)}','${esc(_kebSesi)}','Harian')">📷 ${isOk ? 'Foto Ulang' : 'Lapor Bersih'}</button>` : ''}
+              ${isPetugasOnly || isAdminOrSarpras ? `<button type="button" class="btn ${isAudit ? 'btn-danger' : (isOk ? 'btn-outline' : 'btn-gold')} ${isPetugasOnly ? 'btn-sm btn-block' : 'btn-xs'}" onclick="Views.openKebLogModal('${esc(z.id)}','${esc(roomName)}','${esc(_kebSesi)}','Harian')">📷 ${isAudit ? 'Upload Hasil Tindakan' : (isOk ? 'Foto Ulang' : 'Lapor Bersih')}</button>` : ''}
               ${matchLog && matchLog.foto_url ? `<button type="button" class="btn btn-outline ${isPetugasOnly ? 'btn-sm' : 'btn-xs'}" onclick="Views.previewKebPhoto('${esc(matchLog.id)}')">🖼️ Lihat Bukti</button>` : ''}
               ${isAdminOrSarpras && matchLog && matchLog.status === 'Bersih' ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.kebAdminAction('${esc(matchLog.id)}','verify','${esc(z.id)}','${esc(roomName)}')">✅ Verifikasi</button>` : ''}
               ${isAdminOrSarpras ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.openKebMoveAreaModal('${esc(z.id)}','${esc(roomName)}')" title="Pindah zona / ubah / hapus area">⇄ Pindah</button>` : ''}
@@ -560,6 +562,18 @@
     Views.kebAdminAction('', 'remind', zonaId, 'Area ' + (getZones().find(z => z.id === zonaId)?.nama || 'Zona'), '');
   };
 
+  window.Views.toggleKebAuditRoomNote = function (chk) {
+    const wrap = chk && chk.closest ? chk.closest('.kza-room-item') : null;
+    const inpWrap = wrap ? wrap.querySelector('.kza-room-note-wrap') : null;
+    if (inpWrap) {
+      inpWrap.style.display = chk.checked ? 'block' : 'none';
+      if (chk.checked) {
+        const inp = inpWrap.querySelector('input');
+        if (inp) inp.focus();
+      }
+    }
+  };
+
   window.Views.openKebZoneAuditModal = function (zonaId) {
     const z = getZones().find(x => x.id === zonaId);
     if (!z) return;
@@ -571,19 +585,24 @@
           👤 Petugas PJ: <strong>${esc(z.petugas_nama || 'Belum diatur')}</strong> • 🕒 <strong>${esc(sesiObj.label)}</strong>
         </div>
         <div class="form-group">
-          <label class="form-label">Pilih Area yang Kurang Pas / Belum Dicek (boleh lebih dari 1)</label>
-          <div style="max-height:170px;overflow-y:auto;border:1px solid var(--border-light);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;">
-            ${rooms.map(rm => `
-              <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-                <input type="checkbox" name="kzaRoom" value="${esc(rm)}"/> <span>${esc(rm)}</span>
-              </label>
+          <label class="form-label">Pilih Area yang Perlu Tindaklanjut (centang untuk isi catatan per ruang)</label>
+          <div style="max-height:220px;overflow-y:auto;border:1px solid var(--border-light);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:8px;">
+            ${rooms.map((rm, idx) => `
+              <div class="kza-room-item" style="padding-bottom:6px;${idx < rooms.length - 1 ? 'border-bottom:1px dashed var(--border-light);' : ''}">
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;font-weight:600;color:var(--navy);">
+                  <input type="checkbox" name="kzaRoom" value="${esc(rm)}" onchange="Views.toggleKebAuditRoomNote(this)"/> <span>${esc(rm)}</span>
+                </label>
+                <div class="kza-room-note-wrap" style="display:none;margin-top:6px;padding-left:22px;">
+                  <input type="text" class="input kza-room-note" data-room="${esc(rm)}" placeholder="Catatan khusus ${esc(rm)} (mis. kaca berdebu / lantai lengket)..." style="padding:6px 10px;font-size:12.5px;" />
+                </div>
+              </div>
             `).join('') || '<small style="color:var(--text-muted);">Belum ada area di zona ini.</small>'}
           </div>
-          <small style="color:var(--text-muted);display:block;margin-top:4px;">Jika tidak dicentang, pengingat WA akan dikirim untuk seluruh zona ini.</small>
+          <small style="color:var(--text-muted);display:block;margin-top:4px;">Ruang yang dicentang otomatis berstatus <strong>Perlu Tindaklanjut</strong> &amp; petugas wajib upload foto hasil tindakan.</small>
         </div>
-        <div class="form-group">
-          <label class="form-label">Catatan / Instruksi (Opsional)</label>
-          <textarea class="textarea" id="kzaNote" rows="3" placeholder="Contoh: Toilet masih berbau / sampah kelas belum dikosongkan, mohon segera dirapikan &amp; foto ulang."></textarea>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Catatan General / Instruksi Umum (Opsional)</label>
+          <textarea class="textarea" id="kzaNote" rows="2" placeholder="Contoh: Mohon segera dirapikan sebelum jam perkuliahan siang &amp; upload foto hasil tindakan."></textarea>
         </div>
       </form>
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmKebZoneAudit').requestSubmit()">📲 Kirim Audit &amp; WA</button>`);
@@ -591,29 +610,75 @@
 
   window.Views.submitKebZoneAudit = function (e, zonaId) {
     e.preventDefault();
-    const picked = Array.from(document.querySelectorAll('#frmKebZoneAudit input[name="kzaRoom"]:checked')).map(el => el.value);
-    const note = (document.getElementById('kzaNote') && document.getElementById('kzaNote').value.trim()) || '';
+    const checkedEls = Array.from(document.querySelectorAll('#frmKebZoneAudit input[name="kzaRoom"]:checked'));
+    const generalNote = (document.getElementById('kzaNote') && document.getElementById('kzaNote').value.trim()) || '';
     const z = getZones().find(x => x.id === zonaId) || {};
+    const pjs = getZonePjs(z);
+    const pjNames = pjs.map(p => p.nama).filter(Boolean).join(', ') || z.petugas_nama || '';
+    const pjEmails = pjs.map(p => p.email).filter(Boolean).join(', ') || z.petugas_email || '';
+    const pjHps = pjs.map(p => p.hp).filter(Boolean);
+    const sesiObj = SESSIONS.find(s => s.id === _kebSesi) || SESSIONS[0];
+    const tgl = _kebDate || todayIsoLocal();
     App.closeModal();
-    if (!picked.length) {
-      Views.kebAdminAction('', 'remind', zonaId, z.nama || 'Zona Kebersihan', note);
+
+    if (!checkedEls.length) {
+      Views.kebAdminAction('', 'remind', zonaId, z.nama || 'Zona Kebersihan', generalNote);
       return;
     }
-    const roomSummary = picked.join(', ');
-    const logs = getKebLogs().filter(l => String(l.tanggal || '').slice(0, 10) === (_kebDate || todayIsoLocal()) && l.sesi === _kebSesi);
-    picked.forEach(function (rm, idx) {
+
+    const logs = getKebLogs().filter(l => String(l.tanggal || '').slice(0, 10) === tgl && (l.sesi === _kebSesi || (_kebSesi === 'kontrol' && (l.sesi === 'siang' || l.sesi === 'sore'))));
+    const auditItems = checkedEls.map(function (chk) {
+      const rm = chk.value;
+      const wrap = chk.closest ? chk.closest('.kza-room-item') : null;
+      const rmNote = (wrap && wrap.querySelector('.kza-room-note')?.value || '').trim();
+      const combinedNote = [rmNote, generalNote].filter(Boolean).join(' • ') || 'Perlu tindaklanjut audit';
       const hit = logs.find(l => l.ruang === rm);
-      if (hit) {
-        Store.mutate(s => {
-          const r = (s.kebersihan || []).find(x => x.id === hit.id);
-          if (r) { r.status = 'Perlu Perbaikan'; if (note) r.catatan = note; }
-        });
-      }
-      if (idx === 0) {
-        Views.kebAdminAction(hit ? hit.id : '', 'audit', zonaId, roomSummary, note);
-      }
+      const itemId = hit ? hit.id : ('KBR-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2, 5).toUpperCase());
+      Store.mutate(s => {
+        if (!Array.isArray(s.kebersihan)) s.kebersihan = [];
+        if (hit) {
+          const r = s.kebersihan.find(x => x.id === hit.id);
+          if (r) { r.status = 'Perlu Perbaikan'; r.catatan = combinedNote; }
+        } else {
+          s.kebersihan.unshift({
+            id: itemId,
+            tanggal: tgl,
+            sesi: _kebSesi,
+            zona: z.nama || '',
+            ruang: rm,
+            jenis_tugas: 'Audit Mendadak',
+            checklist_json: '[]',
+            catatan: combinedNote,
+            foto_url: '',
+            petugas_nama: pjNames,
+            petugas_email: pjEmails,
+            status: 'Perlu Perbaikan',
+            created_at: new Date().toISOString()
+          });
+        }
+      });
+      return { id: itemId, has_existing: Boolean(hit), ruang: rm, room_note: rmNote, catatan: combinedNote };
     });
+
     App.rerenderActive();
+    API.call('kebersihan.verifyOrRemind', {
+      mode: 'audit',
+      zona: z.nama || '',
+      ruang: auditItems.map(i => i.ruang).join(', '),
+      items: auditItems,
+      sesi: _kebSesi,
+      sesi_label: sesiObj.label,
+      tanggal: tgl,
+      petugas_nama: pjNames,
+      petugas_email: pjEmails,
+      petugas_hp: pjHps.join(', '),
+      petugas_hps: pjHps,
+      catatan: generalNote
+    }).then(function (res) {
+      App.toast((res && res.message) || 'Audit & WA tindaklanjut terkirim.', res && res.success ? 'ok' : 'err');
+    }).catch(function (err) {
+      App.toast((err && err.message) || 'Gagal menghubungi server.', 'err');
+    });
   };
 
   window.Views.openKebAddAreaModal = function (presetZonaId) {
