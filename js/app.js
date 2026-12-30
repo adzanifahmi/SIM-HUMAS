@@ -66,7 +66,6 @@
       }
       if (typeof Lenis !== 'undefined' && !window.__lenis) {
         const lenis = new Lenis({
-          autoRaf: true,
           lerp: 0.1,
           smoothWheel: true,
           wheelMultiplier: 1.0,
@@ -94,6 +93,10 @@
           }
         });
         window.__lenis = lenis;
+        (function raf(time) {
+          lenis.raf(time);
+          requestAnimationFrame(raf);
+        })(performance.now());
       }
     } catch (e) {}
   }
