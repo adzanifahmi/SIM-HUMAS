@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * SIM-HUMAS — Pemantauan Kebersihan Kampus (3 Sesi Harian + Berkala + Audit)
+ * SIM-HUMAS — Pemantauan Kebersihan Kampus (Kontrol Harian + 2 Mingguan + Audit)
  * ============================================================================
  */
 (function () {
@@ -10,19 +10,47 @@
   const icon = (typeof window.icon === 'function' && window.icon) || (window.UIHelpers && window.UIHelpers.icon) || (() => '');
 
   const SESSIONS = [
-    { id: 'pagi', label: 'Sesi 1 • Pagi (06.30–08.00)', short: 'Pagi', startMin: 0, endMin: 10 * 60 + 30 },
-    { id: 'siang', label: 'Sesi 2 • Siang (11.30–13.30)', short: 'Siang', startMin: 10 * 60 + 30, endMin: 14 * 60 + 30 },
-    { id: 'sore', label: 'Sesi 3 • Sore (15.00–16.30)', short: 'Sore', startMin: 14 * 60 + 30, endMin: 24 * 60 }
+    { id: 'pagi', label: 'Bersih Pagi (Pembersihan Utama)', short: 'Pagi', startMin: 0, endMin: 10 * 60 + 30 },
+    { id: 'kontrol', label: 'Kontrol Siang / Sore (Cek Tetap Bersih)', short: 'Siang/Sore', startMin: 10 * 60 + 30, endMin: 24 * 60 }
   ];
 
-  const WEEKLY_DEFAULT = {
-    1: 'Senin: Lap kaca jendela, pintu & papan tulis',
-    2: 'Selasa: Bersihkan sawang plafon, sudut tangga & reling',
-    3: 'Rabu: Bersihkan kipas/ventilasi & dinding toilet',
-    4: 'Kamis: Cuci tempat sampah & bersihkan area luar/halaman',
-    5: 'Jumat: Deep clean Musala, Auditorium & ruang pimpinan',
-    6: 'Sabtu: Rapikan gudang alat, cek stok sabun/pewangi & lap kaca'
-  };
+  const DAILY_EXTRA_TASKS = [
+    'Cek & kosongkan tempat sampah ruang/koridor (siang & sore)',
+    'Cek kebersihan & bau toilet + isi ulang sabun/air',
+    'Rapikan meja, kursi & papan tulis setelah jam kuliah',
+    'Cek area umum, resepsionis, tangga & musala tetap rapi'
+  ];
+
+  const BIWEEKLY_TASKS = [
+    'Lap kaca jendela, pintu kaca & partisi ruangan',
+    'Bersihkan sawang plafon, sudut atas & reling tangga',
+    'Bersihkan kipas angin / kisi AC / exhaust & ventilasi',
+    'Cuci tempat sampah & sikat lantai toilet menyeluruh',
+    'Deep clean Musala, Auditorium & ruang pimpinan',
+    'Rapikan gudang alat & cek stok bahan kebersihan'
+  ];
+
+  function getBiweeklyPeriod(dateStr) {
+    const d = new Date((dateStr || todayIsoLocal()) + 'T00:00:00');
+    const y = d.getFullYear();
+    const m = d.getMonth();
+    const day = d.getDate();
+    const lastDay = new Date(y, m + 1, 0).getDate();
+    const monthName = d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    const pad = n => String(n).padStart(2, '0');
+    if (day <= 15) {
+      return {
+        label: 'Periode 1–15 ' + monthName,
+        startIso: y + '-' + pad(m + 1) + '-01',
+        endIso: y + '-' + pad(m + 1) + '-15'
+      };
+    }
+    return {
+      label: 'Periode 16–' + lastDay + ' ' + monthName,
+      startIso: y + '-' + pad(m + 1) + '-16',
+      endIso: y + '-' + pad(m + 1) + '-' + pad(lastDay)
+    };
+  }
 
   const CHECKLIST_ITEMS = [
     'Lantai disapu & dipel bersih',
@@ -159,16 +187,20 @@
       visibleZones = allZones.filter(z => z.id === _kebZona);
     }
 
-    const logs = getKebLogs().filter(l => String(l.tanggal || '').slice(0, 10) === _kebDate);
+    const allLogs = getKebLogs();
+    const logs = allLogs.filter(l => String(l.tanggal || '').slice(0, 10) === _kebDate);
     const sesiObj = SESSIONS.find(s => s.id === _kebSesi) || SESSIONS[0];
-    const dow = new Date(_kebDate + 'T00:00:00').getDay();
-    const weeklyTaskToday = WEEKLY_DEFAULT[dow] || 'Cek kebersihan menyeluruh & kerapian area';
+    const biweeklyPeriod = getBiweeklyPeriod(_kebDate);
+    const matchSession = (l, sesiId) => {
+      if (sesiId === 'kontrol') return l.sesi === 'kontrol' || l.sesi === 'siang' || l.sesi === 'sore';
+      return l.sesi === sesiId;
+    };
 
     let cntBersih = 0, cntBelum = 0, cntPerlu = 0;
     const zoneBlocks = visibleZones.map(z => {
       const rooms = Array.isArray(z.rooms) ? z.rooms : [];
       const cards = rooms.map(roomName => {
-        const matchLog = logs.find(l => l.ruang === roomName && l.sesi === _kebSesi && (l.zona === z.nama || !l.zona));
+        const matchLog = logs.find(l => l.ruang === roomName && matchSession(l, _kebSesi) && (l.zona === z.nama || !l.zona) && (!l.jenis_tugas || l.jenis_tugas === 'Harian'));
         const isAudit = matchLog && matchLog.status === 'Perlu Perbaikan';
         const isOk = matchLog && (matchLog.status === 'Bersih' || matchLog.status === 'Terverifikasi');
         if (isAudit) cntPerlu++;
@@ -204,6 +236,7 @@
               ${isPetugasOnly || isAdminOrSarpras ? `<button type="button" class="btn ${isOk ? 'btn-outline' : 'btn-gold'} ${isPetugasOnly ? 'btn-sm btn-block' : 'btn-xs'}" onclick="Views.openKebLogModal('${esc(z.id)}','${esc(roomName)}','${esc(_kebSesi)}','Harian')">📷 ${isOk ? 'Foto Ulang' : 'Lapor Bersih'}</button>` : ''}
               ${matchLog && matchLog.foto_url ? `<button type="button" class="btn btn-outline ${isPetugasOnly ? 'btn-sm' : 'btn-xs'}" onclick="Views.previewKebPhoto('${esc(matchLog.id)}')">🖼️ Lihat Bukti</button>` : ''}
               ${isAdminOrSarpras && matchLog && matchLog.status === 'Bersih' ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.kebAdminAction('${esc(matchLog.id)}','verify','${esc(z.id)}','${esc(roomName)}')">✅ Verifikasi</button>` : ''}
+              ${isAdminOrSarpras ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.openKebMoveAreaModal('${esc(z.id)}','${esc(roomName)}')" title="Pindah zona / ubah / hapus area">⇄ Pindah</button>` : ''}
             </div>
           </div>
         `;
@@ -228,19 +261,25 @@
       `;
     }).join('');
 
-    const periodicLogs = logs.filter(l => l.jenis_tugas === 'Berkala' && (
+    const isOwnLog = l => (
       !isPetugasOnly ||
       String(l.petugas_email || '').toLowerCase() === String(u.email || '').toLowerCase() ||
       String(l.petugas_nama || '').trim().toLowerCase() === String(u.nama || '').trim().toLowerCase()
-    ));
+    );
+    const dailyTaskLogs = logs.filter(l => (l.jenis_tugas === 'Tugas Harian' || l.jenis_tugas === 'Berkala') && isOwnLog(l));
+    const biweeklyLogs = allLogs.filter(l => {
+      const dt = String(l.tanggal || '').slice(0, 10);
+      return l.jenis_tugas === '2 Mingguan' && dt >= biweeklyPeriod.startIso && dt <= biweeklyPeriod.endIso && isOwnLog(l);
+    });
+    const totalTugasMasuk = dailyTaskLogs.length + biweeklyLogs.length;
 
     return `
       <div class="container">
         <div class="page-header">
           <div>
-            <div class="page-eyebrow">SARANA &amp; PRASARANA • KONTROL HARIAN 3 SESI</div>
+            <div class="page-eyebrow">SARANA &amp; PRASARANA • KONTROL HARIAN &amp; 2 MINGGUAN</div>
             <h1 class="page-title">Pemantauan Kebersihan Kampus</h1>
-            <p class="page-sub">${isPetugasOnly ? 'Daftar area tugas kebersihan Anda (Pagi, Siang, Sore) & tugas berkala hari ini.' : 'Pantau kebersihan setiap zona kampus 3 sesi sehari dengan foto kamera real-time ber-watermark & pengingat WA.'}</p>
+            <p class="page-sub">${isPetugasOnly ? 'Daftar area tugas Anda (Bersih Pagi &amp; Kontrol Siang/Sore) serta tugas harian &amp; 2 mingguan.' : 'Pantau kebersihan area secara fleksibel (Bersih Pagi + Kontrol Siang/Sore agar tetap aktif) serta tugas harian &amp; 2 mingguan.'}</p>
           </div>
           <div class="page-actions">
             <button type="button" class="btn btn-gold btn-sm" onclick="Views.openKebSupplyModal()">🧹 Ajukan Alat Kebersihan</button>
@@ -251,19 +290,19 @@
         ${isPetugasOnly && !visibleZones.length ? `
           <div class="card" style="text-align:center;padding:28px;">
             <strong style="display:block;font-size:15px;margin-bottom:6px;">Zona Tugas Anda Belum Diatur</strong>
-            <p style="color:var(--text-muted);margin:0;">Silakan hubungi Admin Darurat untuk menetapkan zona lantai tugas Anda di menu <em>Atur Zona &amp; 3 Petugas</em>.</p>
+            <p style="color:var(--text-muted);margin:0;">Silakan hubungi Admin Darurat untuk menetapkan zona lantai tugas Anda di menu <em>Atur Zona &amp; Petugas</em>.</p>
           </div>
         ` : `
           <div class="pv-stat-grid mb-16">
-            <div class="pv-stat"><div class="pv-stat-top"><span>Bersih (${esc(sesiObj.short)})</span>${icon('check-circle')}</div><div class="pv-stat-val tabular" style="color:#15803D;">${cntBersih}</div><div class="pv-stat-sub">area selesai sesi ini</div></div>
+            <div class="pv-stat"><div class="pv-stat-top"><span>Bersih (${esc(sesiObj.short)})</span>${icon('check-circle')}</div><div class="pv-stat-val tabular" style="color:#15803D;">${cntBersih}</div><div class="pv-stat-sub">area selesai dicek</div></div>
             <div class="pv-stat"><div class="pv-stat-top"><span>Belum Dicek</span>${icon('clock')}</div><div class="pv-stat-val tabular" style="color:#D97706;">${cntBelum}</div><div class="pv-stat-sub">menunggu laporan kamera</div></div>
             <div class="pv-stat"><div class="pv-stat-top"><span>Perlu Perbaikan / Audit</span>${icon('alert')}</div><div class="pv-stat-val tabular" style="color:#DC2626;">${cntPerlu}</div><div class="pv-stat-sub">harus segera dirapikan</div></div>
-            <div class="pv-stat"><div class="pv-stat-top"><span>Tugas Berkala Hari Ini</span>${icon('sparkles')}</div><div class="pv-stat-val tabular" style="color:var(--navy);">${periodicLogs.length}</div><div class="pv-stat-sub">laporan berkala masuk</div></div>
+            <div class="pv-stat"><div class="pv-stat-top"><span>Tugas Harian &amp; 2 Mingguan</span>${icon('sparkles')}</div><div class="pv-stat-val tabular" style="color:var(--navy);">${totalTugasMasuk}</div><div class="pv-stat-sub">${dailyTaskLogs.length} harian • ${biweeklyLogs.length} 2-mingguan</div></div>
           </div>
 
           <div class="tab-bar mb-16">
-            <button type="button" class="tab-btn ${_kebTab === 'harian' ? 'active' : ''}" onclick="Views.setKebTab('harian')">🧹 Rutin 3 Sesi Harian</button>
-            <button type="button" class="tab-btn ${_kebTab === 'berkala' ? 'active' : ''}" onclick="Views.setKebTab('berkala')">🗓️ Tugas Berkala Hari Ini</button>
+            <button type="button" class="tab-btn ${_kebTab === 'harian' ? 'active' : ''}" onclick="Views.setKebTab('harian')">🧹 Kontrol Area (Pagi &amp; Siang/Sore)</button>
+            <button type="button" class="tab-btn ${_kebTab === 'berkala' ? 'active' : ''}" onclick="Views.setKebTab('berkala')">🗓️ Tugas Harian &amp; 2 Mingguan</button>
           </div>
 
           ${_kebTab === 'harian' ? `
@@ -281,24 +320,63 @@
             </div>
             ${zoneBlocks}
           ` : `
-            <div class="card">
-              <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
+            <div class="card mb-16">
+              <div class="sec-head" style="flex-wrap:wrap;gap:8px;margin-bottom:12px;">
                 <div>
-                  <h2 class="sec-title">Tugas Berkala • ${esc(weeklyTaskToday)}</h2>
-                  <small style="color:var(--text-muted);">Pekerjaan detail selain sapu/pel harian (kaca, sawang, ventilasi, halaman) • Tanggal ${esc(_kebDate)}</small>
+                  <h2 class="sec-title">1. Tugas Harian (Kontrol Aktif Setelah Jam 08.00)</h2>
+                  <small style="color:var(--text-muted);">Memastikan petugas tetap peduli kebersihan sepanjang hari, tidak hanya pagi hari • Tanggal ${esc(_kebDate)}</small>
                 </div>
-                ${(visibleZones[0] && (isPetugasOnly || isAdminOrSarpras)) ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openKebLogModal('${esc(visibleZones[0].id)}','${esc(weeklyTaskToday)}','${esc(_kebSesi)}','Berkala')">📷 Lapor Tugas Berkala (Kamera)</button>` : ''}
               </div>
-              <div style="display:flex;flex-direction:column;gap:8px;">
-                ${periodicLogs.length ? periodicLogs.map(l => `
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);">
-                    <div>
-                      <strong>${esc(l.ruang)}</strong>
-                      <small style="display:block;color:var(--text-muted);">👤 ${esc(l.petugas_nama)} • Zona: ${esc(l.zona || '-')} ${l.catatan ? '• ' + esc(l.catatan) : ''}</small>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;">
+                ${DAILY_EXTRA_TASKS.map((taskTitle, idx) => {
+                  const hit = dailyTaskLogs.find(l => l.ruang === taskTitle);
+                  const tTime = hit && hit.created_at ? new Date(hit.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB' : '';
+                  return `
+                    <div class="card" style="padding:12px 14px;border-left:4px solid ${hit ? '#15803D' : '#D97706'};display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+                      <div>
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:4px;">
+                          <strong style="font-size:13px;color:var(--navy);">${idx + 1}. ${esc(taskTitle)}</strong>
+                          ${hit ? '<span class="pill pill-ok">✅ Selesai</span>' : '<span class="pill pill-warn">⏳ Belum</span>'}
+                        </div>
+                        <small style="color:var(--text-muted);">${hit ? ('👤 ' + esc(hit.petugas_nama) + (tTime ? ' • 🕒 ' + esc(tTime) : '')) : 'Belum ada laporan hari ini'}</small>
+                      </div>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        ${(visibleZones[0] && (isPetugasOnly || isAdminOrSarpras)) ? `<button type="button" class="btn ${hit ? 'btn-outline' : 'btn-gold'} btn-xs" onclick="Views.openKebLogModal('${esc(visibleZones[0].id)}','${esc(taskTitle)}','kontrol','Tugas Harian')">📷 ${hit ? 'Lapor Ulang' : 'Lapor Selesai'}</button>` : ''}
+                        ${hit && hit.foto_url ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.previewKebPhoto('${esc(hit.id)}')">🖼️ Bukti</button>` : ''}
+                      </div>
                     </div>
-                    ${l.foto_url ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.previewKebPhoto('${esc(l.id)}')">🖼️ Lihat Foto</button>` : ''}
-                  </div>
-                `).join('') : '<div style="padding:18px;text-align:center;color:var(--text-muted);">Belum ada laporan tugas berkala hari ini.</div>'}
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="sec-head" style="flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+                <div>
+                  <h2 class="sec-title">2. Tugas 2 Mingguan (Deep Clean Berkala)</h2>
+                  <small style="color:var(--text-muted);">Pembersihan mendalam agar kualitas kebersihan kampus maksimal • <strong>${esc(biweeklyPeriod.label)}</strong></small>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;">
+                ${BIWEEKLY_TASKS.map((taskTitle, idx) => {
+                  const hit = biweeklyLogs.find(l => l.ruang === taskTitle);
+                  const tDate = hit && hit.tanggal ? String(hit.tanggal).slice(0, 10) : '';
+                  return `
+                    <div class="card" style="padding:12px 14px;border-left:4px solid ${hit ? '#15803D' : '#1E3A8A'};display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+                      <div>
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:4px;">
+                          <strong style="font-size:13px;color:var(--navy);">${idx + 1}. ${esc(taskTitle)}</strong>
+                          ${hit ? '<span class="pill pill-ok">✅ Selesai</span>' : '<span class="pill pill-muted">📌 Terjadwal</span>'}
+                        </div>
+                        <small style="color:var(--text-muted);">${hit ? ('👤 ' + esc(hit.petugas_nama) + (tDate ? ' • 📅 ' + esc(tDate) : '')) : 'Target selesai dalam ' + esc(biweeklyPeriod.label)}</small>
+                      </div>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        ${(visibleZones[0] && (isPetugasOnly || isAdminOrSarpras)) ? `<button type="button" class="btn ${hit ? 'btn-outline' : 'btn-navy'} btn-xs" onclick="Views.openKebLogModal('${esc(visibleZones[0].id)}','${esc(taskTitle)}','kontrol','2 Mingguan')">📷 ${hit ? 'Foto Ulang' : 'Lapor 2 Mingguan'}</button>` : ''}
+                        ${hit && hit.foto_url ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.previewKebPhoto('${esc(hit.id)}')">🖼️ Bukti</button>` : ''}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
               </div>
             </div>
           `}
@@ -642,6 +720,70 @@
     API.call('kebersihan.saveZones', { zones: nextZones }).then(function (res) {
       if (res && res.success) App.toast('Pengaturan zona & PJ tersimpan di server!', 'ok');
       else App.toast((res && res.message) || 'Gagal menyimpan zona ke server. Pastikan GAS sudah di-deploy!', 'err');
+    }).catch(function (err) {
+      App.toast((err && err.message) || 'Gagal menghubungi server.', 'err');
+    });
+  };
+
+  window.Views.openKebMoveAreaModal = function (fromZoneId, roomName) {
+    const zones = getZones();
+    const curZone = zones.find(z => z.id === fromZoneId) || zones[0];
+    App.openModal('Pindah / Edit Area — ' + roomName, `
+      <form id="frmKebMoveArea" onsubmit="Views.saveKebMoveArea(event, '${esc(fromZoneId)}', '${esc(roomName)}')">
+        <div class="form-group">
+          <label class="form-label">Nama Ruangan / Area *</label>
+          <input class="input" id="kmRoomName" required value="${esc(roomName)}" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Pindahkan ke Zona</label>
+          <select class="select" id="kmTargetZone">
+            ${zones.map(z => `<option value="${esc(z.id)}" ${z.id === fromZoneId ? 'selected' : ''}>${esc(z.nama)} (${esc(z.petugas_nama || 'Belum ada PJ')})</option>`).join('')}
+          </select>
+          <small style="display:block;color:var(--text-muted);margin-top:4px;">Saat ini berada di: <strong>${esc(curZone ? curZone.nama : fromZoneId)}</strong></small>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-danger-outline btn-sm" onclick="Views.deleteKebArea('${esc(fromZoneId)}','${esc(roomName)}')">🗑️ Hapus Area</button><div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmKebMoveArea').requestSubmit()">Simpan</button></div>`);
+  };
+
+  window.Views.saveKebMoveArea = function (e, fromZoneId, oldRoomName) {
+    e.preventDefault();
+    const newName = (document.getElementById('kmRoomName')?.value || '').trim();
+    const targetZoneId = (document.getElementById('kmTargetZone')?.value || fromZoneId).trim();
+    if (!newName) return App.toast('Nama ruangan wajib diisi.', 'warn');
+    const nextZones = getZones().map(z => Object.assign({}, z, { rooms: Array.isArray(z.rooms) ? z.rooms.slice() : [] }));
+    const srcZone = nextZones.find(z => z.id === fromZoneId);
+    const dstZone = nextZones.find(z => z.id === targetZoneId);
+    if (srcZone) srcZone.rooms = srcZone.rooms.filter(r => r !== oldRoomName);
+    if (dstZone && dstZone.rooms.indexOf(newName) === -1) dstZone.rooms.push(newName);
+    Store.mutate(s => {
+      if (!s.settings) s.settings = {};
+      s.settings.KEBERSIHAN_ZONA_JSON = JSON.stringify(nextZones);
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Menyimpan perpindahan area ke server...', 'ok');
+    API.call('kebersihan.saveZones', { zones: nextZones }).then(function (res) {
+      if (res && res.success) App.toast('Area "' + newName + '" tersimpan!', 'ok');
+      else App.toast((res && res.message) || 'Gagal menyimpan ke server.', 'err');
+    }).catch(function (err) {
+      App.toast((err && err.message) || 'Gagal menghubungi server.', 'err');
+    });
+  };
+
+  window.Views.deleteKebArea = function (zoneId, roomName) {
+    const nextZones = getZones().map(z => Object.assign({}, z, {
+      rooms: (Array.isArray(z.rooms) ? z.rooms : []).filter(r => !(z.id === zoneId && r === roomName))
+    }));
+    Store.mutate(s => {
+      if (!s.settings) s.settings = {};
+      s.settings.KEBERSIHAN_ZONA_JSON = JSON.stringify(nextZones);
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Menghapus area dari zona...', 'ok');
+    API.call('kebersihan.saveZones', { zones: nextZones }).then(function (res) {
+      if (res && res.success) App.toast('Area "' + roomName + '" dihapus.', 'ok');
+      else App.toast((res && res.message) || 'Gagal menyimpan ke server.', 'err');
     }).catch(function (err) {
       App.toast((err && err.message) || 'Gagal menghubungi server.', 'err');
     });
