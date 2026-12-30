@@ -11,7 +11,7 @@
 (function () {
   const NS = 'simhumas:v22:';
   const GAS_URL = (window.SIMHUMAS_CONFIG && window.SIMHUMAS_CONFIG.GAS_URL || '').trim();
-  const IS_LIVE_GAS = /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(GAS_URL);
+  const IS_LIVE_GAS = /^https:\/\/.+/i.test(GAS_URL);
 
   const ROLES_LIST = [
     'Kepala Unit',
@@ -20,6 +20,7 @@
     'Staf Media',
     'Staf Sarpras',
     'Driver',
+    'Petugas Kebersihan',
     'Dosen & Tendik',
     'Mahasiswa',
     'Eksternal'
@@ -38,7 +39,7 @@
   const ADMIN_SHELL_ROUTES = [
     'admin-dashboard', 'dasbor', 'tiket',
     'media', 'media-kalender', 'media-toolkit', 'ai-assistant', 'media-campaign', 'media-ideas', 'dam', 'analytics', 'humas',
-    'inventaris', 'kelola-fasilitas', 'booking', 'maintenance', 'procurement',
+    'inventaris', 'kelola-fasilitas', 'booking', 'maintenance', 'procurement', 'kebersihan',
     'manajemen', 'arsip', 'laporan', 'admin', 'verifikasi'
   ];
 
@@ -58,8 +59,9 @@
     'Pimpinan Kampus':   ['*'],
     'Koordinator Media': PUBLIC_FOUR_ROUTES.concat(MEDIA_ONLY_ROUTES, ['dasbor', 'tiket']),
     'Staf Media':        PUBLIC_FOUR_ROUTES.concat(MEDIA_ONLY_ROUTES),
-    'Staf Sarpras':      PUBLIC_FOUR_ROUTES.concat(['inventaris', 'kelola-fasilitas', 'maintenance', 'procurement', 'tiket', 'verifikasi']),
-    'Driver':            ['booking', 'profil', 'login']
+    'Staf Sarpras':      PUBLIC_FOUR_ROUTES.concat(['inventaris', 'kelola-fasilitas', 'maintenance', 'procurement', 'kebersihan', 'tiket', 'verifikasi']),
+    'Driver':            ['booking', 'profil', 'login'],
+    'Petugas Kebersihan':['kebersihan', 'profil', 'login']
   };
 
   // Katalog layanan: SATU daftar yang sama untuk semua pemohon.
@@ -102,6 +104,7 @@
     { route: 'kelola-fasilitas', group: 'Sarana & Prasarana', ico: 'building', bg: 'bg-navy-soft', title: 'Kelola Fasilitas & Stok', sub: 'Blokir pemeliharaan & stok unit AV' },
     { route: 'maintenance', group: 'Sarana & Prasarana', ico: 'wrench', bg: 'bg-rose-soft', title: 'Papan Pemeliharaan', sub: 'Kanban perbaikan & penugasan teknisi', badgeFn: s => s.perbaikan.filter(p => p.status !== 'Selesai').length },
     { route: 'procurement', group: 'Sarana & Prasarana', ico: 'shopping-cart', bg: 'bg-gold-soft', title: 'Procurement Barang', sub: 'Alur 6 tahap & komparasi vendor', badgeFn: s => (s.pengadaan || []).filter(p => p.status !== 'Selesai' && p.status !== 'Disetujui' && p.status !== 'Ditolak' && String(p.tahap || '').indexOf('06') !== 0).length },
+    { route: 'kebersihan', group: 'Sarana & Prasarana', ico: 'sparkles', bg: 'bg-teal-soft', title: 'Kebersihan Kampus', sub: 'Kontrol 3 sesi, tugas berkala & audit' },
 
     { route: 'manajemen', group: 'Manajerial & Sistem', ico: 'check-square', bg: 'bg-green-soft', title: 'Tugas, Anggaran & KPI', sub: 'Distribusi tugas staf & serapan RKA' },
     { route: 'arsip', group: 'Manajerial & Sistem', ico: 'folder-archive', bg: 'bg-teal-soft', title: 'E-Arsip & Surat Keluar', sub: 'Distribusi surat & hash konfirmasi' },
@@ -396,6 +399,7 @@
 
     getHomeRoute: function () {
       if (this.role === 'Driver') return 'booking';
+      if (this.role === 'Petugas Kebersihan') return 'kebersihan';
       if (this.isInternal()) {
         if (this.role === 'Super Admin' || this.role === 'Kepala Unit' || this.isPimpinan()) return 'admin-dashboard';
         if (this.role === 'Koordinator Media' || this.role === 'Staf Media') return 'media';

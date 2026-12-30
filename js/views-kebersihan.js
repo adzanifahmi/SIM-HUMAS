@@ -1,0 +1,511 @@
+/**
+ * ============================================================================
+ * SIM-HUMAS — Pemantauan Kebersihan Kampus (3 Sesi Harian + Berkala + Audit)
+ * ============================================================================
+ */
+(function () {
+  window.Views = window.Views || {};
+
+  const esc = window.UIHelpers ? window.UIHelpers.esc : s => String(s == null ? '' : s);
+  const icon = window.UIHelpers ? window.UIHelpers.icon : () => '';
+
+  const SESSIONS = [
+    { id: 'pagi', label: 'Sesi 1 • Pagi (06.30–08.00)', short: 'Pagi', startMin: 0, endMin: 10 * 60 + 30 },
+    { id: 'siang', label: 'Sesi 2 • Siang (11.30–13.30)', short: 'Siang', startMin: 10 * 60 + 30, endMin: 14 * 60 + 30 },
+    { id: 'sore', label: 'Sesi 3 • Sore (15.00–16.30)', short: 'Sore', startMin: 14 * 60 + 30, endMin: 24 * 60 }
+  ];
+
+  const WEEKLY_DEFAULT = {
+    1: 'Senin: Lap kaca jendela, pintu & papan tulis',
+    2: 'Selasa: Bersihkan sawang plafon, sudut tangga & reling',
+    3: 'Rabu: Bersihkan kipas/ventilasi & dinding toilet',
+    4: 'Kamis: Cuci tempat sampah & bersihkan area luar/halaman',
+    5: 'Jumat: Deep clean Musala, Auditorium & ruang pimpinan',
+    6: 'Sabtu: Rapikan gudang alat, cek stok sabun/pewangi & lap kaca'
+  };
+
+  const CHECKLIST_ITEMS = [
+    'Lantai disapu & dipel bersih',
+    'Meja, kursi & fasilitas tertata rapi',
+    'Tempat sampah dikosongkan',
+    'Kaca, sudut & area bebas debu/bau'
+  ];
+
+  function todayIsoLocal() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function detectCurrentSessionId() {
+    const d = new Date();
+    const mins = d.getHours() * 60 + d.getMinutes();
+    const hit = SESSIONS.find(s => mins >= s.startMin && mins < s.endMin);
+    return (hit && hit.id) || 'pagi';
+  }
+
+  function buildDefaultZones() {
+    const allRooms = (Store.data.fasilitas || []).filter(f => f.jenis === 'Ruangan').map(f => String(f.nama || '').trim()).filter(Boolean);
+    const lt1 = allRooms.filter(n => /\b1\d{2}\b|lt\.?\s*1|lobi|resepsionis|rektor|dosen|kantor|auditorium|aula|masjid|musala|halaman|parkir/i.test(n));
+    const lt2 = allRooms.filter(n => /\b2\d{2}\b|lt\.?\s*2/i.test(n));
+    const lt3 = allRooms.filter(n => /\b3\d{2}\b|lt\.?\s*3/i.test(n));
+    return [
+      { id: 'Z1', nama: 'Zona 1 — Lantai 1 & Area Umum', petugas_nama: '', petugas_email: '', petugas_hp: '', rooms: lt1.length ? lt1 : ['Lobi & Area Umum Lt 1', 'Toilet Lt 1', 'Halaman & Parkiran', 'Musala'] },
+      { id: 'Z2', nama: 'Zona 2 — Lantai 2', petugas_nama: '', petugas_email: '', petugas_hp: '', rooms: lt2.length ? lt2 : ['Ruang Kelas Lt 2', 'Koridor & Tangga Lt 2', 'Toilet Lt 2'] },
+      { id: 'Z3', nama: 'Zona 3 — Lantai 3', petugas_nama: '', petugas_email: '', petugas_hp: '', rooms: lt3.length ? lt3 : ['Ruang Kelas Lt 3', 'Koridor & Tangga Lt 3', 'Toilet Lt 3'] }
+    ];
+  }
+
+  function getZones() {
+    try {
+      const raw = Store.data.settings && Store.data.settings.KEBERSIHAN_ZONA_JSON;
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr) && arr.length) return arr;
+      }
+    } catch (_) {}
+    return buildDefaultZones();
+  }
+
+  function getKebLogs() {
+    return Array.isArray(Store.data.kebersihan) ? Store.data.kebersihan : [];
+  }
+
+  let _kebDate = '';
+  let _kebSesi = '';
+  let _kebZona = 'ALL';
+  let _kebTab = 'harian';
+
+  function compressWatermarkedPhoto(file, meta) {
+    return new Promise(function (resolve) {
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onload = function () {
+          const maxW = 1280;
+          const scale = img.width > maxW ? (maxW / img.width) : 1;
+          const w = Math.round(img.width * scale);
+          const h = Math.round(img.height * scale);
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          // Watermark timestamp + lokasi + petugas di pojok bawah
+          const now = new Date();
+          const stamp = now.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' +
+            String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ' WIB';
+          const barH = Math.max(36, Math.round(h * 0.075));
+          ctx.fillStyle = 'rgba(11, 41, 69, 0.78)';
+          ctx.fillRect(0, h - barH, w, barH);
+          ctx.fillStyle = '#F5C443';
+          const fs = Math.max(12, Math.round(barH * 0.38));
+          ctx.font = 'bold ' + fs + 'px Inter, Arial, sans-serif';
+          const txt = 'SIM-HUMAS • ' + stamp + ' • ' + (meta.ruang || '') + ' (' + (meta.sesiLabel || '') + ') • ' + (meta.petugas || '');
+          ctx.fillText(txt, 12, h - Math.round(barH * 0.35), w - 24);
+          const dataUrl = c.toDataURL('image/jpeg', 0.8);
+          resolve({ name: 'kebersihan-' + Date.now().toString(36) + '.jpg', mimeType: 'image/jpeg', base64: dataUrl.split(',')[1] || '', previewUrl: dataUrl });
+        };
+        img.onerror = function () {
+          const dUrl = String(ev.target.result || '');
+          resolve({ name: 'kebersihan.jpg', mimeType: file.type || 'image/jpeg', base64: dUrl.split(',')[1] || '', previewUrl: dUrl });
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  window.Views.kebersihan = function () {
+    const today = todayIsoLocal();
+    if (!_kebDate) _kebDate = today;
+    if (!_kebSesi) _kebSesi = detectCurrentSessionId();
+
+    const u = Store.user || {};
+    const isPetugasOnly = Store.role === 'Petugas Kebersihan';
+    const isAdminOrSarpras = ['Super Admin', 'Kepala Unit', 'Staf Sarpras'].indexOf(Store.role) !== -1;
+    const allZones = getZones();
+
+    // Isolasi ketat: tiap Petugas Kebersihan HANYA melihat zona tugasnya sendiri
+    let visibleZones = allZones;
+    if (isPetugasOnly) {
+      const meEm = String(u.email || '').trim().toLowerCase();
+      const meNm = String(u.nama || '').trim().toLowerCase();
+      visibleZones = allZones.filter(z =>
+        (meEm && String(z.petugas_email || '').trim().toLowerCase() === meEm) ||
+        (meNm && String(z.petugas_nama || '').trim().toLowerCase() === meNm)
+      );
+    } else if (_kebZona !== 'ALL') {
+      visibleZones = allZones.filter(z => z.id === _kebZona);
+    }
+
+    const logs = getKebLogs().filter(l => String(l.tanggal || '').slice(0, 10) === _kebDate);
+    const sesiObj = SESSIONS.find(s => s.id === _kebSesi) || SESSIONS[0];
+    const dow = new Date(_kebDate + 'T00:00:00').getDay();
+    const weeklyTaskToday = WEEKLY_DEFAULT[dow] || 'Cek kebersihan menyeluruh & kerapian area';
+
+    let cntBersih = 0, cntBelum = 0, cntPerlu = 0;
+    const zoneBlocks = visibleZones.map(z => {
+      const rooms = Array.isArray(z.rooms) ? z.rooms : [];
+      const cards = rooms.map(roomName => {
+        const matchLog = logs.find(l => l.ruang === roomName && l.sesi === _kebSesi && (l.zona === z.nama || !l.zona));
+        const isAudit = matchLog && matchLog.status === 'Perlu Perbaikan';
+        const isOk = matchLog && (matchLog.status === 'Bersih' || matchLog.status === 'Terverifikasi');
+        if (isAudit) cntPerlu++;
+        else if (isOk) cntBersih++;
+        else cntBelum++;
+
+        const borderCol = isAudit ? '#DC2626' : (isOk ? '#15803D' : '#D97706');
+        const pillHtml = isAudit
+          ? '<span class="pill pill-err">🔴 Perlu Perbaikan</span>'
+          : (matchLog && matchLog.status === 'Terverifikasi'
+            ? '<span class="pill pill-ok">✅ Terverifikasi</span>'
+            : (isOk ? '<span class="pill pill-ok">🟢 Bersih</span>' : '<span class="pill pill-warn">🟡 Belum Dicek</span>'));
+
+        const timeLabel = matchLog && matchLog.created_at
+          ? new Date(matchLog.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB'
+          : '';
+
+        return `
+          <div class="card" style="padding:12px 14px;border-left:4px solid ${borderCol};display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:4px;">
+                <strong style="font-size:13.5px;color:var(--navy);">${esc(roomName)}</strong>
+                ${pillHtml}
+              </div>
+              <small style="color:var(--text-muted);display:block;">
+                ${matchLog
+                  ? (`👤 ${esc(matchLog.petugas_nama || z.petugas_nama || '-')}${timeLabel ? ' • 🕒 ' + esc(timeLabel) : ''}${matchLog.catatan ? '<br/>💬 ' + esc(matchLog.catatan) : ''}`)
+                  : `PJ: ${esc(z.petugas_nama || 'Belum diatur')}`
+                }
+              </small>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--border-light);">
+              ${isPetugasOnly || isAdminOrSarpras ? `<button type="button" class="btn ${isOk ? 'btn-outline' : 'btn-gold'} btn-xs" onclick="Views.openKebLogModal('${esc(z.id)}','${esc(roomName)}','${esc(_kebSesi)}','Harian')">📷 ${isOk ? 'Foto Ulang' : 'Lapor Bersih'}</button>` : ''}
+              ${matchLog && matchLog.foto_url ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.previewKebPhoto('${esc(matchLog.id)}')">🖼️ Lihat Bukti</button>` : ''}
+              ${isAdminOrSarpras && matchLog && matchLog.status === 'Bersih' ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.kebAdminAction('${esc(matchLog.id)}','verify','${esc(z.id)}','${esc(roomName)}')">✅ Verifikasi</button>` : ''}
+              ${isAdminOrSarpras ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.openKebAuditModal('${esc(matchLog ? matchLog.id : '')}','${esc(z.id)}','${esc(roomName)}')">⚡ Audit / WA</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="card mb-16">
+          <div class="sec-head" style="margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h2 class="sec-title">${esc(z.nama)}</h2>
+              <small style="color:var(--text-muted);">Petugas PJ: <strong>${esc(z.petugas_nama || 'Belum ditugaskan')}</strong> • ${rooms.length} area</small>
+            </div>
+            ${isAdminOrSarpras && z.petugas_hp ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.kebRemindZone('${esc(z.id)}')">📲 WA Ingatkan ${esc(z.petugas_nama || 'Petugas')}</button>` : ''}
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;">
+            ${cards || '<div style="color:var(--text-muted);font-size:12.5px;">Belum ada ruangan pada zona ini.</div>'}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const periodicLogs = logs.filter(l => l.jenis_tugas === 'Berkala' && (
+      !isPetugasOnly ||
+      String(l.petugas_email || '').toLowerCase() === String(u.email || '').toLowerCase() ||
+      String(l.petugas_nama || '').trim().toLowerCase() === String(u.nama || '').trim().toLowerCase()
+    ));
+
+    return `
+      <div class="container">
+        <div class="page-header">
+          <div>
+            <div class="page-eyebrow">SARANA &amp; PRASARANA • KONTROL HARIAN 3 SESI</div>
+            <h1 class="page-title">Pemantauan Kebersihan Kampus</h1>
+            <p class="page-sub">${isPetugasOnly ? 'Daftar area tugas kebersihan Anda (Pagi, Siang, Sore) & tugas berkala hari ini.' : 'Pantau kebersihan setiap zona kampus 3 sesi sehari dengan foto kamera real-time ber-watermark & pengingat WA.'}</p>
+          </div>
+          <div class="page-actions">
+            ${['Super Admin', 'Kepala Unit'].indexOf(Store.role) !== -1 ? `<button type="button" class="btn btn-navy btn-sm" onclick="Views.openKebZoneConfigModal()">⚙️ Atur Zona &amp; 3 Petugas</button>` : ''}
+          </div>
+        </div>
+
+        ${isPetugasOnly && !visibleZones.length ? `
+          <div class="card" style="text-align:center;padding:28px;">
+            <strong style="display:block;font-size:15px;margin-bottom:6px;">Zona Tugas Anda Belum Diatur</strong>
+            <p style="color:var(--text-muted);margin:0;">Silakan hubungi Admin Darurat untuk menetapkan zona lantai tugas Anda di menu <em>Atur Zona &amp; 3 Petugas</em>.</p>
+          </div>
+        ` : `
+          <div class="pv-stat-grid mb-16">
+            <div class="pv-stat"><div class="pv-stat-top"><span>Bersih (${esc(sesiObj.short)})</span>${icon('check-circle')}</div><div class="pv-stat-val tabular" style="color:#15803D;">${cntBersih}</div><div class="pv-stat-sub">area selesai sesi ini</div></div>
+            <div class="pv-stat"><div class="pv-stat-top"><span>Belum Dicek</span>${icon('clock')}</div><div class="pv-stat-val tabular" style="color:#D97706;">${cntBelum}</div><div class="pv-stat-sub">menunggu laporan kamera</div></div>
+            <div class="pv-stat"><div class="pv-stat-top"><span>Perlu Perbaikan / Audit</span>${icon('alert')}</div><div class="pv-stat-val tabular" style="color:#DC2626;">${cntPerlu}</div><div class="pv-stat-sub">harus segera dirapikan</div></div>
+            <div class="pv-stat"><div class="pv-stat-top"><span>Tugas Berkala Hari Ini</span>${icon('sparkles')}</div><div class="pv-stat-val tabular" style="color:var(--navy);">${periodicLogs.length}</div><div class="pv-stat-sub">laporan berkala masuk</div></div>
+          </div>
+
+          <div class="tab-bar mb-16">
+            <button type="button" class="tab-btn ${_kebTab === 'harian' ? 'active' : ''}" onclick="Views.setKebTab('harian')">🧹 Rutin 3 Sesi Harian</button>
+            <button type="button" class="tab-btn ${_kebTab === 'berkala' ? 'active' : ''}" onclick="Views.setKebTab('berkala')">🗓️ Tugas Berkala Hari Ini</button>
+          </div>
+
+          ${_kebTab === 'harian' ? `
+            <div class="pv-toolbar">
+              <div class="tab-bar" style="margin:0;">
+                ${SESSIONS.map(s => `<button type="button" class="tab-btn ${_kebSesi === s.id ? 'active' : ''}" onclick="Views.setKebSesi('${s.id}')">${esc(s.label)}</button>`).join('')}
+              </div>
+              <input type="date" class="input" style="width:auto;" value="${esc(_kebDate)}" onchange="Views.setKebDate(this.value)"/>
+              ${!isPetugasOnly ? `
+                <select class="select" onchange="Views.setKebZona(this.value)">
+                  <option value="ALL" ${_kebZona === 'ALL' ? 'selected' : ''}>Semua Zona (${allZones.length})</option>
+                  ${allZones.map(z => `<option value="${esc(z.id)}" ${_kebZona === z.id ? 'selected' : ''}>${esc(z.nama)} (${esc(z.petugas_nama || '-')})</option>`).join('')}
+                </select>
+              ` : ''}
+            </div>
+            ${zoneBlocks}
+          ` : `
+            <div class="card">
+              <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
+                <div>
+                  <h2 class="sec-title">Tugas Berkala • ${esc(weeklyTaskToday)}</h2>
+                  <small style="color:var(--text-muted);">Pekerjaan detail selain sapu/pel harian (kaca, sawang, ventilasi, halaman) • Tanggal ${esc(_kebDate)}</small>
+                </div>
+                ${(visibleZones[0] && (isPetugasOnly || isAdminOrSarpras)) ? `<button type="button" class="btn btn-gold btn-sm" onclick="Views.openKebLogModal('${esc(visibleZones[0].id)}','${esc(weeklyTaskToday)}','${esc(_kebSesi)}','Berkala')">📷 Lapor Tugas Berkala (Kamera)</button>` : ''}
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                ${periodicLogs.length ? periodicLogs.map(l => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);">
+                    <div>
+                      <strong>${esc(l.ruang)}</strong>
+                      <small style="display:block;color:var(--text-muted);">👤 ${esc(l.petugas_nama)} • Zona: ${esc(l.zona || '-')} ${l.catatan ? '• ' + esc(l.catatan) : ''}</small>
+                    </div>
+                    ${l.foto_url ? `<button type="button" class="btn btn-outline btn-xs" onclick="Views.previewKebPhoto('${esc(l.id)}')">🖼️ Lihat Foto</button>` : ''}
+                  </div>
+                `).join('') : '<div style="padding:18px;text-align:center;color:var(--text-muted);">Belum ada laporan tugas berkala hari ini.</div>'}
+              </div>
+            </div>
+          `}
+        `}
+      </div>
+    `;
+  };
+
+  window.Views.setKebTab = function (t) { _kebTab = t; App.rerenderActive(); };
+  window.Views.setKebSesi = function (s) { _kebSesi = s; App.rerenderActive(); };
+  window.Views.setKebDate = function (d) { _kebDate = d || todayIsoLocal(); App.rerenderActive(); };
+  window.Views.setKebZona = function (z) { _kebZona = z; App.rerenderActive(); };
+
+  let _pendingKebPhoto = null;
+  window.Views.openKebLogModal = function (zonaId, roomName, sesiId, jenisTugas) {
+    _pendingKebPhoto = null;
+    const z = getZones().find(x => x.id === zonaId) || { id: zonaId, nama: 'Zona Tugas' };
+    const sesiObj = SESSIONS.find(s => s.id === sesiId) || SESSIONS[0];
+    App.openModal('Lapor Kebersihan — ' + roomName, `
+      <form id="frmKebLog" onsubmit="Views.saveKebLog(event, '${esc(z.id)}', '${esc(roomName)}', '${esc(sesiId)}', '${esc(jenisTugas || 'Harian')}')">
+        <div style="padding:8px 12px;border-radius:8px;background:var(--bg-subtle);font-size:12.5px;margin-bottom:12px;">
+          📍 <strong>${esc(z.nama)}</strong> • 🕒 <strong>${esc(sesiObj.label)}</strong>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Checklist Kebersihan</label>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            ${CHECKLIST_ITEMS.map((c, idx) => `
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                <input type="checkbox" name="kebChk" value="${esc(c)}" ${idx < 3 ? 'checked' : ''}/> <span>${esc(c)}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Foto Bukti Kamera Langsung * <small style="color:var(--text-muted);font-weight:400;">(Otomatis diberi watermark jam)</small></label>
+          <input type="file" id="kebCamFile" accept="image/*" capture="environment" style="display:none;" onchange="Views.onKebPhotoSelect(this, '${esc(roomName)}', '${esc(sesiObj.short)}')"/>
+          <button type="button" class="btn btn-navy btn-sm" onclick="document.getElementById('kebCamFile').click()">📷 Ambil Foto Kamera</button>
+          <div id="kebCamPreview" style="margin-top:8px;font-size:12px;color:var(--text-muted);">Belum ada foto diambil.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Catatan Kondisi (Opsional)</label>
+          <input class="input" id="kebNote" placeholder="Contoh: Sabun toilet habis / lampu berkedip"/>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmKebLog').requestSubmit()">Simpan Laporan</button>`);
+  };
+
+  window.Views.onKebPhotoSelect = async function (inp, roomName, sesiLabel) {
+    const f = inp && inp.files && inp.files[0];
+    if (!f) return;
+    const u = Store.user || {};
+    _pendingKebPhoto = await compressWatermarkedPhoto(f, { ruang: roomName, sesiLabel: sesiLabel, petugas: u.nama || 'Petugas' });
+    const prev = document.getElementById('kebCamPreview');
+    if (prev && _pendingKebPhoto) {
+      prev.innerHTML = `<img src="${esc(_pendingKebPhoto.previewUrl)}" alt="Bukti" style="width:100%;max-height:180px;object-fit:cover;border-radius:8px;border:1px solid var(--border-light);"/>`;
+    }
+  };
+
+  window.Views.saveKebLog = function (e, zonaId, roomName, sesiId, jenisTugas) {
+    e.preventDefault();
+    if (!_pendingKebPhoto) return App.toast('Wajib ambil foto bukti lewat kamera terlebih dahulu!', 'warn');
+    const z = getZones().find(x => x.id === zonaId) || { nama: 'Zona Tugas' };
+    const u = Store.user || {};
+    const checklist = Array.from(document.querySelectorAll('#frmKebLog input[name="kebChk"]:checked')).map(el => el.value);
+    const catatan = (document.getElementById('kebNote') && document.getElementById('kebNote').value.trim()) || '';
+    const photo = _pendingKebPhoto;
+    _pendingKebPhoto = null;
+    const id = 'KBR-' + Date.now().toString(36).toUpperCase();
+    const item = {
+      id: id,
+      tanggal: _kebDate || todayIsoLocal(),
+      sesi: sesiId,
+      zona: z.nama,
+      ruang: roomName,
+      jenis_tugas: jenisTugas,
+      checklist: checklist,
+      checklist_json: JSON.stringify(checklist),
+      catatan: catatan,
+      foto_url: photo.previewUrl,
+      petugas_nama: u.nama || 'Petugas Kebersihan',
+      petugas_email: u.email || '',
+      status: 'Bersih',
+      created_at: new Date().toISOString()
+    };
+    Store.mutate(function (s) {
+      if (!Array.isArray(s.kebersihan)) s.kebersihan = [];
+      s.kebersihan.unshift(item);
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Mengunggah foto bukti & menyimpan laporan...', 'ok');
+    if (Store.token) {
+      API.call('kebersihan.log', Object.assign({}, item, {
+        foto_url: '',
+        fileBase64: photo.base64,
+        fileName: photo.name,
+        fileMime: photo.mimeType
+      })).then(function (res) {
+        if (res && res.success && res.data) {
+          Store.mutate(function (s) {
+            const idx = (s.kebersihan || []).findIndex(x => x.id === id);
+            if (idx >= 0) s.kebersihan[idx] = Object.assign({}, s.kebersihan[idx], res.data);
+          });
+          App.toast('Laporan kebersihan tersimpan di server!', 'ok');
+        } else if (!res || !res.success) {
+          App.toast((res && res.message) || 'Gagal menyimpan ke server.', 'err');
+        }
+      }).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
+  };
+
+  window.Views.previewKebPhoto = function (logId) {
+    const l = getKebLogs().find(x => String(x.id) === String(logId));
+    if (!l || !l.foto_url) return App.toast('Foto tidak ditemukan.', 'warn');
+    let chk = [];
+    try { chk = Array.isArray(l.checklist) ? l.checklist : JSON.parse(l.checklist_json || '[]'); } catch (_) {}
+    App.openModal('Bukti Kebersihan — ' + l.ruang, `
+      <div style="text-align:center;background:#0f172a;border-radius:10px;padding:8px;margin-bottom:10px;">
+        <img src="${esc(l.foto_url)}" alt="Bukti" style="max-width:100%;max-height:60vh;border-radius:8px;object-fit:contain;display:block;margin:0 auto;"/>
+      </div>
+      <div style="font-size:12.5px;">
+        <div><strong>Petugas:</strong> ${esc(l.petugas_nama)} • <strong>Sesi:</strong> ${esc(l.sesi)} • <strong>Tanggal:</strong> ${esc(l.tanggal)}</div>
+        ${chk.length ? `<div style="margin-top:6px;"><strong>Checklist:</strong> ${chk.map(c => '✓ ' + esc(c)).join(' • ')}</div>` : ''}
+        ${l.catatan ? `<div style="margin-top:4px;"><strong>Catatan:</strong> ${esc(l.catatan)}</div>` : ''}
+      </div>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`, 'modal-lg');
+  };
+
+  window.Views.kebAdminAction = function (logId, mode, zonaId, roomName, catatan) {
+    const z = getZones().find(x => x.id === zonaId) || {};
+    const sesiObj = SESSIONS.find(s => s.id === _kebSesi) || SESSIONS[0];
+    if (mode === 'verify' && logId) {
+      Store.mutate(s => {
+        const hit = (s.kebersihan || []).find(x => x.id === logId);
+        if (hit) hit.status = 'Terverifikasi';
+      });
+      App.rerenderActive();
+    }
+    API.call('kebersihan.verifyOrRemind', {
+      id: logId,
+      mode: mode,
+      zona: z.nama || '',
+      ruang: roomName,
+      sesi: _kebSesi,
+      sesi_label: sesiObj.label,
+      tanggal: _kebDate || todayIsoLocal(),
+      petugas_nama: z.petugas_nama || '',
+      petugas_email: z.petugas_email || '',
+      petugas_hp: z.petugas_hp || '',
+      catatan: catatan || ''
+    }).then(function (res) {
+      App.toast((res && res.message) || 'Tindakan terkirim.', res && res.success ? 'ok' : 'err');
+      if (res && res.success && mode === 'audit') App.rerenderActive();
+    }).catch(function (err) {
+      App.toast((err && err.message) || 'Gagal menghubungi server.', 'err');
+    });
+  };
+
+  window.Views.kebRemindZone = function (zonaId) {
+    Views.kebAdminAction('', 'remind', zonaId, 'Area ' + (getZones().find(z => z.id === zonaId)?.nama || 'Zona'), '');
+  };
+
+  window.Views.openKebAuditModal = function (logId, zonaId, roomName) {
+    App.openModal('Audit Mendadak / Minta Rapikan — ' + roomName, `
+      <form id="frmKebAudit" onsubmit="event.preventDefault();App.closeModal();Views.kebAdminAction('${esc(logId)}','audit','${esc(zonaId)}','${esc(roomName)}',document.getElementById('kebAudNote').value.trim())">
+        <div class="form-group">
+          <label class="form-label">Instruksi / Catatan untuk Petugas (akan dikirim via WA otomatis)</label>
+          <textarea class="textarea" id="kebAudNote" rows="3" placeholder="Contoh: Tolong cek sudut ruangan dan kosongkan tempat sampah sekarang lalu kirim foto terbaru."></textarea>
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmKebAudit').requestSubmit()">⚡ Kirim Audit &amp; WA</button>`);
+  };
+
+  window.Views.openKebZoneConfigModal = function () {
+    const zones = getZones();
+    const petugasUsers = (Store.data.users || []).filter(u => u.peran === 'Petugas Kebersihan' && u.status_aktif !== false);
+    App.openModal('Atur Zona & 3 Petugas Kebersihan', `
+      <form id="frmKebZones" onsubmit="Views.saveKebZoneConfig(event)">
+        <small style="display:block;color:var(--text-muted);margin-bottom:10px;">Setiap petugas hanya melihat zona &amp; ruangan yang ditugaskan kepadanya sendiri.</small>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          ${zones.map((z, idx) => `
+            <div style="padding:10px 12px;border:1px solid var(--border-light);border-radius:10px;background:var(--bg-subtle);">
+              <div class="grid grid-2">
+                <div class="form-group">
+                  <label class="form-label">Nama Zona ${idx + 1}</label>
+                  <input class="input" id="kzNama-${idx}" value="${esc(z.nama)}" required/>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Petugas PJ</label>
+                  <select class="select" id="kzPetugas-${idx}">
+                    <option value="">-- Pilih Akun Petugas Kebersihan --</option>
+                    ${petugasUsers.map(u => `<option value="${esc(u.email)}" data-nama="${esc(u.nama)}" data-hp="${esc(u.hp || '')}" ${String(z.petugas_email || '').toLowerCase() === String(u.email || '').toLowerCase() ? 'selected' : ''}>${esc(u.nama)} (${esc(u.hp || 'no WA kosong')})</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label">Daftar Ruangan / Area (pisahkan koma)</label>
+                <textarea class="textarea" id="kzRooms-${idx}" rows="2">${esc((z.rooms || []).join(', '))}</textarea>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </form>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmKebZones').requestSubmit()">Simpan Zona</button>`, 'modal-lg');
+  };
+
+  window.Views.saveKebZoneConfig = function (e) {
+    e.preventDefault();
+    const prevZones = getZones();
+    const nextZones = prevZones.map((z, idx) => {
+      const sel = document.getElementById('kzPetugas-' + idx);
+      const opt = sel && sel.selectedOptions && sel.selectedOptions[0];
+      const roomsStr = (document.getElementById('kzRooms-' + idx) && document.getElementById('kzRooms-' + idx).value) || '';
+      return {
+        id: z.id,
+        nama: (document.getElementById('kzNama-' + idx) && document.getElementById('kzNama-' + idx).value.trim()) || z.nama,
+        petugas_email: sel ? sel.value : '',
+        petugas_nama: (opt && opt.dataset && opt.dataset.nama) || '',
+        petugas_hp: (opt && opt.dataset && opt.dataset.hp) || '',
+        rooms: roomsStr.split(',').map(x => x.trim()).filter(Boolean)
+      };
+    });
+    Store.mutate(s => {
+      if (!s.settings) s.settings = {};
+      s.settings.KEBERSIHAN_ZONA_JSON = JSON.stringify(nextZones);
+    });
+    App.closeModal();
+    App.rerenderActive();
+    App.toast('Pengaturan zona kebersihan disimpan!', 'ok');
+    API.call('kebersihan.saveZones', { zones: nextZones }).catch(function () {});
+  };
+})();
