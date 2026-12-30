@@ -5685,6 +5685,14 @@ window.Views = window.Views || {};
           <label class="form-label">Tanggal Jatuh Tempo Pajak Berikutnya</label>
           <input type="date" class="input" id="vsTaxNext"/>
         </div>
+        <div class="form-group">
+          <label class="form-label">Foto Nota / Kwitansi <small style="color:var(--text-muted);font-weight:400;">(Opsional — Kamera)</small></label>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <input type="file" id="vsNotaCam" accept="image/*" capture="environment" style="display:none;" onchange="Views.onVehNotaCamSelect(this)"/>
+            <button type="button" class="btn btn-outline btn-xs" onclick="document.getElementById('vsNotaCam').click()">📷 Foto Nota (Kamera)</button>
+            <span id="vsNotaCamPreview" style="font-size:12px;color:var(--text-muted);">Belum ada foto nota</span>
+          </div>
+        </div>
         <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:10px;cursor:pointer;">
           <input type="checkbox" id="vsBlokir" checked/>
           <span>Masukkan ke Kalender Internal (Admin, Staf, Driver) pada tanggal di atas (tidak tampil di web publik)</span>
@@ -5703,12 +5711,107 @@ window.Views = window.Views || {};
                 <span class="pill ${h.status === 'Selesai' ? 'pill-ok' : 'pill-warn'}" style="font-size:10.5px;">${esc(h.status)}</span>
               </div>
               <small style="display:block;color:var(--text-muted);margin-top:2px;">📅 ${esc(h.tanggal)} • 📏 ${Number(h.km || 0).toLocaleString('id-ID')} km${h.bengkel && h.bengkel !== '-' ? ' • 🏪 ' + esc(h.bengkel) : ''} • 👤 ${esc(h.pelapor || '-')}</small>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;">
+                <input type="file" id="vsNotaItem-${esc(h.id)}" accept="image/*" capture="environment" style="display:none;" onchange="Views.attachVehHistNota(this, '${esc(cur.id)}', '${esc(h.id)}')"/>
+                ${h.nota_url ? `
+                  <button type="button" class="btn btn-outline btn-xs" onclick="Views.previewVehNota('${esc(h.nota_url)}', '${esc(h.judul)}')">🧾 Lihat Nota</button>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="document.getElementById('vsNotaItem-${esc(h.id)}').click()">📷 Ganti Nota</button>
+                ` : `
+                  <button type="button" class="btn btn-outline btn-xs" onclick="document.getElementById('vsNotaItem-${esc(h.id)}').click()">📷 Upload Nota (Kamera)</button>
+                `}
+              </div>
               ${Views.payRowHtml('kendaraan', cur.id, '', h)}
             </div>
           `).join('') : '<div style="text-align:center;padding:12px;color:var(--text-muted);font-size:12.5px;">Belum ada histori servis atau perbaikan.</div>'}
         </div>
       </div>
     `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`, 'modal-lg');
+  };
+
+  let _pendingVehNota = null;
+  function compressVehNotaFile(file) {
+    return new Promise(function (resolve) {
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onload = function () {
+          const maxW = 1200;
+          const scale = img.width > maxW ? (maxW / img.width) : 1;
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * scale);
+          c.height = Math.round(img.height * scale);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          const dataUrl = c.toDataURL('image/jpeg', 0.78);
+          resolve({ name: (file.name || 'nota.jpg').replace(/\.[^.]+$/, '') + '.jpg', mimeType: 'image/jpeg', base64: dataUrl.split(',')[1] || '', previewUrl: dataUrl });
+        };
+        img.onerror = function () {
+          const dataUrl = String(ev.target.result || '');
+          resolve({ name: file.name || 'nota.jpg', mimeType: file.type || 'image/jpeg', base64: dataUrl.split(',')[1] || '', previewUrl: dataUrl });
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  window.Views.onVehNotaCamSelect = async function (inp) {
+    const f = inp && inp.files && inp.files[0];
+    if (!f) return;
+    _pendingVehNota = await compressVehNotaFile(f);
+    const lbl = document.getElementById('vsNotaCamPreview');
+    if (lbl && _pendingVehNota) {
+      lbl.innerHTML = `<img src="${esc(_pendingVehNota.previewUrl)}" alt="Nota" style="width:42px;height:42px;object-fit:cover;border-radius:6px;vertical-align:middle;border:1px solid var(--border-light);"/> <strong style="color:var(--ok-text,#15803D);">Siap diunggah</strong>`;
+    }
+  };
+
+  window.Views.previewVehNota = function (url, title) {
+    App.openModal('Foto Nota — ' + (title || 'Servis Kendaraan'), `
+      <div style="text-align:center;background:#0f172a;border-radius:10px;padding:10px;">
+        <img src="${esc(url)}" alt="Nota" style="max-width:100%;max-height:70vh;border-radius:8px;object-fit:contain;display:block;margin:0 auto;"/>
+      </div>
+    `, `<a href="${esc(url)}" target="_blank" rel="noopener" class="btn btn-gold btn-sm" style="text-decoration:none;">Buka Penuh ↗</a><button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`, 'modal-lg');
+  };
+
+  window.Views.attachVehHistNota = async function (inp, fasId, entryId) {
+    const f = inp && inp.files && inp.files[0];
+    if (!f) return;
+    const comp = await compressVehNotaFile(f);
+    let updatedHist = null;
+    Store.mutate(function (s) {
+      const fac = (s.fasilitas || []).find(x => x.id === fasId);
+      if (!fac) return;
+      let hist = [];
+      try { hist = typeof fac.histori_servis === 'string' ? JSON.parse(fac.histori_servis || '[]') : (Array.isArray(fac.histori_servis) ? fac.histori_servis : []); } catch (_) { hist = []; }
+      const hit = hist.find(h => String(h.id) === String(entryId));
+      if (hit) hit.nota_url = comp.previewUrl;
+      fac.histori_servis = hist;
+      updatedHist = hist;
+    });
+    App.toast('Mengunggah foto nota ke Drive...', 'ok');
+    Views.openVehicleServiceModal(fasId);
+    if (Store.token && updatedHist) {
+      API.call('kendaraan.attachNota', {
+        id: fasId,
+        entry_id: entryId,
+        fileBase64: comp.base64,
+        fileName: 'nota-' + fasId + '-' + entryId + '.jpg',
+        fileMime: comp.mimeType
+      }).then(function (res) {
+        if (res && res.success && res.data && res.data.nota_url) {
+          Store.mutate(function (s) {
+            const fac = (s.fasilitas || []).find(x => x.id === fasId);
+            if (!fac) return;
+            const hist = Array.isArray(fac.histori_servis) ? fac.histori_servis : [];
+            const hit = hist.find(h => String(h.id) === String(entryId));
+            if (hit) hit.nota_url = res.data.nota_url;
+          });
+          Views.openVehicleServiceModal(fasId);
+          App.toast('Foto nota tersimpan di Drive!', 'ok');
+        }
+      }).catch(function (err) {
+        if (err && err.message) App.toast(err.message, 'err');
+      });
+    }
   };
 
   window.Views.saveVehicleService = function (e) {
@@ -5724,6 +5827,8 @@ window.Views = window.Views || {};
     const taxNext = document.getElementById('vsTaxNext')?.value || '';
     const blokir = Boolean(document.getElementById('vsBlokir')?.checked);
     const pelapor = (Store.user && Store.user.nama) || 'Petugas';
+    const pendingNota = _pendingVehNota;
+    _pendingVehNota = null;
     const entry = {
       id: 'SRV-' + Date.now().toString().slice(-6),
       tanggal: tgl,
@@ -5734,7 +5839,8 @@ window.Views = window.Views || {};
       biaya: biaya,
       lunas: biaya > 0 && Boolean(document.getElementById('vsLunas')?.checked),
       pelapor: pelapor,
-      status: status
+      status: status,
+      nota_url: pendingNota ? pendingNota.previewUrl : ''
     };
     let fasNama = '';
     Store.mutate(function (s) {
@@ -5782,7 +5888,10 @@ window.Views = window.Views || {};
         pelapor: pelapor,
         status: status,
         pajak_berikutnya: taxNext,
-        blokir_kalender: blokir
+        blokir_kalender: blokir,
+        fileBase64: pendingNota ? pendingNota.base64 : '',
+        fileName: pendingNota ? ('nota-' + id + '-' + entry.id + '.jpg') : '',
+        fileMime: pendingNota ? pendingNota.mimeType : ''
       }).catch(function (err) {
         if (err && err.message) App.toast(err.message, 'err');
       });
