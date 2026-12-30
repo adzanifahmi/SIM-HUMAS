@@ -1857,7 +1857,8 @@ html[data-theme="light"] .brand-logo-img {
 html[data-theme="dark"] .brand-logo-img {
   filter: none;
 }
-.navbar { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.navbar { backdrop-filter: none; -webkit-backdrop-filter: none; transform: translate3d(0, 0, 0); backface-visibility: hidden; }
+.admin-sidebar { transform: translate3d(0, 0, 0); backface-visibility: hidden; }
 .card, .kpi-card, .service-card, .ecard {
   contain: layout style;
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
