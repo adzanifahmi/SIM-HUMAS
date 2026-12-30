@@ -5307,6 +5307,8 @@
       overdue_post: { title: 'Konten Lewat Jadwal Tayang', list: lateUnique }
     };
     const cfg = map[kind] || { title: 'Daftar Konten', list: contents };
+    const isAdminDarurat = Store.role === 'Super Admin';
+    const todayMs = new Date(today + 'T00:00:00').getTime();
     App.openModal(cfg.title + ' (' + cfg.list.length + ')', cfg.list.length ? `
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
         <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#B45309;background:rgba(217,119,6,0.12);padding:2px 8px;border-radius:999px;">● PMB</span>
@@ -5316,22 +5318,65 @@
       <div style="display:flex;flex-direction:column;gap:8px;">
         ${cfg.list.map(c => {
           const ch = getChannelStyle(c.account, c.platform);
+          let reviewMetaHtml = '';
+          let remindBtnHtml = '';
+          if (kind === 'content_done' && isAdminDarurat) {
+            const doneRaw = String(c.content_done_at || c.updated_at || c.date || '').trim();
+            const doneIso = doneRaw ? doneRaw.slice(0, 10) : '';
+            let doneLbl = '-';
+            let diffDays = 0;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(doneIso)) {
+              const dtMs = new Date(doneIso + 'T00:00:00').getTime();
+              diffDays = Math.max(0, Math.round((todayMs - dtMs) / 86400000));
+              try {
+                doneLbl = new Date(doneIso + 'T00:00:00').toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+              } catch (_) { doneLbl = doneIso; }
+            }
+            const pillCls = diffDays >= 3 ? 'pill-err' : (diffDays >= 1 ? 'pill-warn' : 'pill-info');
+            const waitTxt = doneLbl === '-' ? 'Tanggal siap review belum tercatat' : ('Siap Review: ' + doneLbl + ' • ' + (diffDays === 0 ? 'Hari ini' : ('Lewat ' + diffDays + ' hari')));
+            reviewMetaHtml = `<div style="margin-top:5px;"><span class="pill ${pillCls}" style="font-size:10.5px;padding:2px 8px;">🕒 ${esc(waitTxt)}</span></div>`;
+            const isPmb = /pmb/i.test(String(c.account || c.brand || c.title || ''));
+            const koorLbl = isPmb ? '📲 WA Koor PMB' : '📲 WA Koor Kampus';
+            remindBtnHtml = `<button type="button" class="btn btn-gold btn-xs" onclick="event.stopPropagation();Views.sendReviewReminderWa('${esc(c.id)}', this)" title="Kirim pengingat WA otomatis ke Koordinator terkait">${koorLbl}</button>`;
+          }
           return `
-          <div onclick="App.closeModal();Views.openContentModal('${esc(c.id)}')" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-subtle);border-left:4px solid ${ch.fg};border-radius:10px;cursor:pointer;">
+          <div class="mobile-stack-item" onclick="App.closeModal();Views.openContentModal('${esc(c.id)}')" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-subtle);border-left:4px solid ${ch.fg};border-radius:10px;cursor:pointer;">
             <div style="min-width:0;flex:1;">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
                 <strong style="font-size:13.5px;">${esc(c.title)}</strong>
                 ${accountBadgeHtml(c.account, c.platform)}
               </div>
-              <small style="color:var(--text-muted);">PIC: ${esc(normalizeMediaName(c.pic) || 'Belum ditugaskan')} • ${esc(c.platform)} • ${c.date ? 'Tayang: ' + esc(c.date) + (c.time ? ' ' + esc(c.time) : '') : 'Deadline: ' + esc(c.deadline || '-')}</small>
+              <small style="color:var(--text-muted);display:block;">PIC: ${esc(normalizeMediaName(c.pic) || 'Belum ditugaskan')} • ${esc(c.platform)} • ${c.date ? 'Tayang: ' + esc(c.date) + (c.time ? ' ' + esc(c.time) : '') : 'Deadline: ' + esc(c.deadline || '-')}</small>
+              ${reviewMetaHtml}
               ${c.status === 'published' ? renderPublishCheckButtons(c, kind) : ''}
             </div>
-            <span class="pill pill-info">${esc(STATUS_LABELS[c.status] || c.status)}</span>
+            <div class="mobile-stack-actions" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0;">
+              <span class="pill pill-info">${esc(STATUS_LABELS[c.status] || c.status)}</span>
+              ${remindBtnHtml}
+            </div>
           </div>
           `;
         }).join('')}
       </div>
     ` : '<div style="padding:20px;text-align:center;color:var(--text-muted);">Belum ada konten pada kategori ini.</div>', `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>`);
+  };
+
+  window.Views.sendReviewReminderWa = function (contentId, btnEl) {
+    if (Store.role !== 'Super Admin') return App.toast('Fitur ini khusus Admin Darurat.', 'err');
+    const origText = btnEl ? btnEl.textContent : '';
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Mengirim WA...'; }
+    API.call('media.remindReviewWa', { id: contentId }).then(function (res) {
+      if (res && res.success) {
+        App.toast(res.message || 'Pengingat WA otomatis terkirim ke Koordinator!', 'ok');
+        if (btnEl) { btnEl.textContent = '✓ Terkirim'; }
+      } else {
+        App.toast((res && res.message) || 'Gagal mengirim WA pengingat.', 'err');
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = origText; }
+      }
+    }).catch(function (err) {
+      App.toast((err && err.message) || 'Gagal menghubungi server untuk kirim WA.', 'err');
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = origText; }
+    });
   };
 
   let _metricImgs = [];
@@ -6011,7 +6056,11 @@
       likes: Number((prev && prev.likes) || 0),
       comments: Number((prev && prev.comments) || 0),
       shares: Number((prev && prev.shares) || 0),
-      saves: Number((prev && prev.saves) || 0)
+      saves: Number((prev && prev.saves) || 0),
+      content_done_at: statusVal === 'content_done'
+        ? ((prev && prev.status === 'content_done' && prev.content_done_at) ? prev.content_done_at : new Date().toISOString())
+        : ((prev && prev.content_done_at) || ''),
+      updated_at: new Date().toISOString()
     };
     _pendingContentImg = null;
     _removedContentImg = false;
