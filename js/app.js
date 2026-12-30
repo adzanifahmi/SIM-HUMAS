@@ -86,13 +86,25 @@
                 el.classList.contains('drawer-body') ||
                 el.classList.contains('pv-chat-box')
               )) return true;
-              if (el.style && (el.style.overflowY === 'auto' || el.style.overflowY === 'scroll')) return true;
+              if (el.style && (el.style.overflowY === 'auto' || el.style.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 2) return true;
               el = el.parentElement;
             }
             return false;
           }
         });
         window.__lenis = lenis;
+        if (typeof ResizeObserver !== 'undefined') {
+          let resizeRaf = 0;
+          const ro = new ResizeObserver(function () {
+            if (resizeRaf) return;
+            resizeRaf = requestAnimationFrame(function () {
+              resizeRaf = 0;
+              if (window.__lenis) window.__lenis.resize();
+            });
+          });
+          const appMain = document.getElementById('appRoot');
+          if (appMain) ro.observe(appMain);
+        }
         (function raf(time) {
           lenis.raf(time);
           requestAnimationFrame(raf);

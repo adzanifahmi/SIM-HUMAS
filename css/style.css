@@ -1161,8 +1161,7 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 20, 41, 0.56);
-  backdrop-filter: blur(2px);
+  background: rgba(0, 20, 41, 0.58);
   display: none;
   align-items: center;
   justify-content: center;
@@ -1863,7 +1862,9 @@ html[data-theme="dark"] .brand-logo-img {
   contain: layout style;
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
 }
-[data-lenis-prevent], .modal-body, .table-wrap, .admin-sidebar, .sb-nav-scroll, .mobile-drawer {
+.modal-card { transform: translate3d(0, 0, 0); backface-visibility: hidden; }
+[data-lenis-prevent], .modal-body, .table-wrap, .admin-sidebar, .sb-nav-scroll, .mobile-drawer, .pv-chat-box {
+  scroll-behavior: smooth;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
 }
