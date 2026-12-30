@@ -183,6 +183,98 @@
     });
   }
 
+  let _kebMonth = '';
+
+  function computeKebMatrix(monthIso, allZones, allLogs, isPetugasOnly, currentUser) {
+    const mPrefix = String(monthIso || todayIsoLocal().slice(0, 7)).slice(0, 7);
+    const monthLogs = allLogs.filter(l => String(l.tanggal || '').slice(0, 7) === mPrefix);
+    const activeDates = Array.from(new Set(monthLogs.map(l => String(l.tanggal || '').slice(0, 10)).filter(Boolean)));
+    const activeDays = Math.max(1, activeDates.length);
+
+    const peopleMap = {};
+    (Store.data.users || []).filter(u => u.peran === 'Petugas Kebersihan' && u.status_aktif !== false).forEach(u => {
+      const key = String(u.email || u.nama || '').toLowerCase().trim();
+      if (key) peopleMap[key] = { nama: u.nama || u.email, email: String(u.email || '').toLowerCase().trim(), zones: [] };
+    });
+    allZones.forEach(z => {
+      getZonePjs(z).forEach(p => {
+        const key = String(p.email || p.nama || '').toLowerCase().trim();
+        if (!key) return;
+        if (!peopleMap[key]) peopleMap[key] = { nama: p.nama || p.email, email: String(p.email || '').toLowerCase().trim(), zones: [] };
+        if (peopleMap[key].zones.indexOf(z) === -1) peopleMap[key].zones.push(z);
+      });
+    });
+
+    let people = Object.values(peopleMap);
+    if (isPetugasOnly && currentUser) {
+      const meEm = String(currentUser.email || '').toLowerCase().trim();
+      const meNm = String(currentUser.nama || '').toLowerCase().trim();
+      people = people.filter(p => (meEm && p.email === meEm) || (meNm && p.nama.toLowerCase().trim() === meNm));
+    }
+
+    return people.map(p => {
+      const pEmail = p.email;
+      const pName = String(p.nama || '').toLowerCase().trim();
+      const assignedRoomsCount = p.zones.reduce((sum, z) => sum + (Array.isArray(z.rooms) ? z.rooms.length : 0), 0);
+      const zoneNames = p.zones.map(z => z.nama);
+
+      const pLogs = monthLogs.filter(l => {
+        const ems = String(l.petugas_email || '').toLowerCase().split(',').map(s => s.trim());
+        const nms = String(l.petugas_nama || '').toLowerCase().split(',').map(s => s.trim());
+        const matchPerson = (pEmail && ems.indexOf(pEmail) !== -1) || (pName && nms.indexOf(pName) !== -1);
+        const matchZone = zoneNames.indexOf(l.zona) !== -1;
+        return matchPerson || matchZone;
+      });
+
+      const areaOkLogs = pLogs.filter(l => (!l.jenis_tugas || l.jenis_tugas === 'Harian') && (l.status === 'Bersih' || l.status === 'Terverifikasi'));
+      const kontrolLogs = pLogs.filter(l => (l.sesi === 'kontrol' || l.sesi === 'siang' || l.sesi === 'sore') && (l.status === 'Bersih' || l.status === 'Terverifikasi'));
+      const dailyTaskLogs = pLogs.filter(l => l.jenis_tugas === 'Tugas Harian' || l.jenis_tugas === 'Berkala');
+      const biweeklyLogs = pLogs.filter(l => l.jenis_tugas === '2 Mingguan');
+      const openAudit = pLogs.filter(l => l.status === 'Perlu Perbaikan').length;
+      const resolvedAudit = pLogs.filter(l => l.jenis_tugas === 'Audit Mendadak' && (l.status === 'Bersih' || l.status === 'Terverifikasi')).length;
+
+      const targetArea = Math.max(1, assignedRoomsCount * 2 * activeDays);
+      const tuntasCount = areaOkLogs.length;
+      const tanpaLaporan = activeDates.length ? Math.max(0, targetArea - tuntasCount - openAudit) : 0;
+
+      const skorKetuntasan = activeDates.length ? Math.min(100, Math.round((tuntasCount / targetArea) * 100)) : 0;
+      const skorSiangSore = activeDates.length ? Math.min(100, Math.round(((kontrolLogs.length + dailyTaskLogs.length) / Math.max(1, assignedRoomsCount * activeDays)) * 100)) : 0;
+      const skorKualitas = activeDates.length ? Math.max(0, 100 - (openAudit * 15) - (resolvedAudit * 5)) : 0;
+      const skorBerkala = activeDates.length ? Math.min(100, Math.round(((dailyTaskLogs.length + biweeklyLogs.length * 3) / Math.max(1, activeDays * 4 + 6)) * 100)) : 0;
+      const skorTotal = activeDates.length ? Math.round((0.45 * skorKetuntasan) + (0.25 * skorSiangSore) + (0.15 * skorKualitas) + (0.15 * skorBerkala)) : 0;
+
+      let rewardLabel = 'Belum Ada Data', rewardCls = 'pill-muted';
+      if (activeDates.length) {
+        if (skorTotal >= 90) { rewardLabel = '🏆 Layak Reward Penuh'; rewardCls = 'pill-ok'; }
+        else if (skorTotal >= 75) { rewardLabel = '🌟 Baik (Reward Standar)'; rewardCls = 'pill-ok'; }
+        else if (skorTotal >= 60) { rewardLabel = '⚠️ Cukup (Pembinaan)'; rewardCls = 'pill-warn'; }
+        else { rewardLabel = '🔴 Kurang (Evaluasi)'; rewardCls = 'pill-err'; }
+      }
+
+      return {
+        nama: p.nama,
+        zonesLabel: zoneNames.length ? zoneNames.join(', ') : 'Belum ada zona',
+        assignedRoomsCount: assignedRoomsCount,
+        activeDays: activeDates.length,
+        targetArea: activeDates.length ? targetArea : 0,
+        tuntasCount: tuntasCount,
+        tanpaLaporan: tanpaLaporan,
+        kontrolCount: kontrolLogs.length,
+        dailyTaskCount: dailyTaskLogs.length,
+        biweeklyCount: biweeklyLogs.length,
+        openAudit: openAudit,
+        resolvedAudit: resolvedAudit,
+        skorKetuntasan: skorKetuntasan,
+        skorSiangSore: skorSiangSore,
+        skorKualitas: skorKualitas,
+        skorBerkala: skorBerkala,
+        skorTotal: skorTotal,
+        rewardLabel: rewardLabel,
+        rewardCls: rewardCls
+      };
+    }).sort((a, b) => b.skorTotal - a.skorTotal);
+  }
+
   function isRoomPhotoRequired(z, roomName) {
     if (!z || !Array.isArray(z.no_photo_rooms)) return true;
     return z.no_photo_rooms.indexOf(roomName) === -1;
@@ -330,9 +422,70 @@
           <div class="tab-bar mb-16">
             <button type="button" class="tab-btn ${_kebTab === 'harian' ? 'active' : ''}" onclick="Views.setKebTab('harian')">🧹 Kontrol Area (Pagi &amp; Siang/Sore)</button>
             <button type="button" class="tab-btn ${_kebTab === 'berkala' ? 'active' : ''}" onclick="Views.setKebTab('berkala')">🗓️ Tugas Harian &amp; 2 Mingguan</button>
+            <button type="button" class="tab-btn ${_kebTab === 'matrix' ? 'active' : ''}" onclick="Views.setKebTab('matrix')">📊 Matrix Kinerja &amp; Reward</button>
           </div>
 
-          ${_kebTab === 'harian' ? `
+          ${_kebTab === 'matrix' ? (() => {
+            const curMonth = _kebMonth || (_kebDate || today).slice(0, 7);
+            const matrixRows = computeKebMatrix(curMonth, allZones, allLogs, isPetugasOnly, u);
+            return `
+              <div class="card mb-16">
+                <div class="sec-head" style="flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+                  <div>
+                    <h2 class="sec-title">Matrix Kinerja Totalitas &amp; Evaluasi Reward</h2>
+                    <small style="color:var(--text-muted);">Penilaian otomatis: <strong>45% Ketuntasan Area</strong> + <strong>25% Keaktifan Siang/Sore</strong> + <strong>15% Kualitas Bebas Audit</strong> + <strong>15% Tugas Harian &amp; 2 Mingguan</strong>.</small>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <input type="month" class="input" style="width:auto;" value="${esc(curMonth)}" onchange="Views.setKebMonth(this.value)"/>
+                    ${!isPetugasOnly ? `<button type="button" class="btn btn-navy btn-sm" onclick="Views.exportKebMatrixPdf()">🖨️ Cetak Rekap Reward</button>` : ''}
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Petugas &amp; Zona Tugas</th>
+                        <th>Tuntas / Target</th>
+                        <th>Kontrol Siang/Sore</th>
+                        <th>Tanpa Laporan</th>
+                        <th>Audit / Tindaklanjut</th>
+                        <th>Harian &amp; 2 Mingguan</th>
+                        <th>Skor Totalitas</th>
+                        <th>Rekomendasi Reward</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${matrixRows.length ? matrixRows.map(r => `
+                        <tr>
+                          <td>
+                            <strong>${esc(r.nama)}</strong>
+                            <small style="display:block;color:var(--text-muted);">${esc(r.zonesLabel)} • ${r.assignedRoomsCount} area</small>
+                          </td>
+                          <td class="tabular"><strong>${r.tuntasCount}</strong> / ${r.targetArea} <small style="display:block;color:var(--text-muted);">${r.skorKetuntasan}% (${r.activeDays} hari aktif)</small></td>
+                          <td class="tabular"><strong>${r.kontrolCount}</strong> lap. <small style="display:block;color:var(--text-muted);">${r.skorSiangSore}% aktif</small></td>
+                          <td class="tabular"><strong style="color:${r.tanpaLaporan > 0 ? '#D97706' : '#15803D'};">${r.tanpaLaporan}</strong> <small style="display:block;color:var(--text-muted);">area terlewat</small></td>
+                          <td class="tabular">
+                            <span style="color:${r.openAudit > 0 ? '#DC2626' : '#15803D'};font-weight:700;">${r.openAudit} terbuka</span>
+                            <small style="display:block;color:var(--text-muted);">${r.resolvedAudit} selesai • Kualitas ${r.skorKualitas}%</small>
+                          </td>
+                          <td class="tabular"><strong>${r.dailyTaskCount}</strong> harian • <strong>${r.biweeklyCount}</strong> 2-mgg <small style="display:block;color:var(--text-muted);">Skor ${r.skorBerkala}%</small></td>
+                          <td class="tabular" style="min-width:120px;">
+                            <div style="display:flex;align-items:center;gap:6px;">
+                              <strong style="font-size:15px;color:var(--navy);">${r.skorTotal}</strong><small style="color:var(--text-muted);">/100</small>
+                            </div>
+                            <div style="height:6px;background:var(--bg-subtle);border-radius:99px;overflow:hidden;margin-top:4px;border:1px solid var(--border-light);">
+                              <div style="height:100%;width:${r.skorTotal}%;background:${r.skorTotal >= 75 ? '#15803D' : (r.skorTotal >= 60 ? '#D97706' : '#DC2626')};"></div>
+                            </div>
+                          </td>
+                          <td><span class="pill ${r.rewardCls}">${esc(r.rewardLabel)}</span></td>
+                        </tr>
+                      `).join('') : `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted);">Belum ada petugas kebersihan terdaftar pada zona tugas.</td></tr>`}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            `;
+          })() : _kebTab === 'harian' ? `
             <div class="pv-toolbar">
               <div class="tab-bar" style="margin:0;">
                 ${SESSIONS.map(s => `<button type="button" class="tab-btn ${_kebSesi === s.id ? 'active' : ''}" onclick="Views.setKebSesi('${s.id}')">${esc(s.label)}</button>`).join('')}
@@ -416,6 +569,15 @@
   window.Views.setKebSesi = function (s) { _kebSesi = s; App.rerenderActive(); };
   window.Views.setKebDate = function (d) { _kebDate = d || todayIsoLocal(); App.rerenderActive(); };
   window.Views.setKebZona = function (z) { _kebZona = z; App.rerenderActive(); };
+  window.Views.setKebMonth = function (m) { _kebMonth = m || todayIsoLocal().slice(0, 7); App.rerenderActive(); };
+  window.Views.exportKebMatrixPdf = function () {
+    const curMonth = _kebMonth || (_kebDate || todayIsoLocal()).slice(0, 7);
+    const rows = computeKebMatrix(curMonth, getZones(), getKebLogs(), false, null);
+    const win = window.open('', '_blank', 'width=960,height=720');
+    if (!win) return App.toast('Izinkan pop-up browser untuk mencetak rekap.', 'warn');
+    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rekap Kinerja Kebersihan ${esc(curMonth)}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a}h2{margin:0 0 4px}p{margin:0 0 16px;color:#475569;font-size:13px}table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left}th{background:#f1f5f9}</style></head><body><h2>Rekap Matrix Kinerja &amp; Reward Petugas Kebersihan</h2><p>Periode: ${esc(curMonth)} • Dicetak: ${new Date().toLocaleDateString('id-ID')}</p><table><thead><tr><th>Petugas</th><th>Zona</th><th>Tuntas/Target</th><th>Siang/Sore</th><th>Tanpa Laporan</th><th>Audit</th><th>Harian &amp; 2-Mgg</th><th>Skor</th><th>Rekomendasi</th></tr></thead><tbody>${rows.map(r => `<tr><td><strong>${esc(r.nama)}</strong></td><td>${esc(r.zonesLabel)}</td><td>${r.tuntasCount}/${r.targetArea} (${r.skorKetuntasan}%)</td><td>${r.kontrolCount} (${r.skorSiangSore}%)</td><td>${r.tanpaLaporan}</td><td>${r.openAudit} terbuka / ${r.resolvedAudit} selesai</td><td>${r.dailyTaskCount} harian, ${r.biweeklyCount} 2-mgg</td><td><strong>${r.skorTotal}/100</strong></td><td>${esc(r.rewardLabel)}</td></tr>`).join('')}</tbody></table><script>window.onload=function(){window.print();};<\/script></body></html>`);
+    win.document.close();
+  };
 
   let _pendingKebPhoto = null;
   window.Views.openKebLogModal = function (zonaId, roomName, sesiId, jenisTugas, forcePhoto) {
