@@ -22,7 +22,7 @@
   };
   const STATUS_LIST = ['draft', 'in_progress', 'content_done', 'revision', 'scheduled', 'published'];
   const CAMP_STATUS_LABELS = { active: 'Aktif', draft: 'Persiapan', paused: 'Dijeda', done: 'Selesai' };
-  const RES_CATS = ['AI Prompt', 'Hook & Copywriting', 'Template & Checklist', 'Referensi Konten', 'Lainnya'];
+  const RES_CATS = ['AI Prompt', 'Hook & Copywriting', 'Template & Checklist', 'Referensi Kampus', 'Lainnya'];
   function getChannelStyle(acc, plat) {
     const raw = String(acc || '').trim();
     const pl = String(plat || '').trim();
@@ -3302,17 +3302,68 @@
   // 6. RESOURCES & DIGITAL ASSET (DAM) — Gabungan Publivia Resources + DAM
   // ==========================================================================
   let _resTab = 'resources';
-  let _resF = { q: '', kind: '', fav: '' };
+  let _resF = { q: '', kind: '', cat: '', fav: '' };
   let _damCat = 'Semua';
 
   function getFilteredResources() {
     const d = md();
     return (d.resources || []).filter(r => {
-      if (_resF.q && !((r.title || '') + ' ' + (r.content || '') + ' ' + (r.tags || '')).toLowerCase().includes(_resF.q.toLowerCase())) return false;
+      if (_resF.q && !((r.title || '') + ' ' + (r.content || '') + ' ' + (r.tags || '') + ' ' + (r.url || '')).toLowerCase().includes(_resF.q.toLowerCase())) return false;
       if (_resF.kind && r.type !== _resF.kind) return false;
+      if (_resF.cat && r.resourceType !== _resF.cat) return false;
       if (_resF.fav === 'yes' && !r.favorite) return false;
       return true;
     });
+  }
+
+  function parseResourceProfileMeta(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    if (!u) return null;
+    const href = /^https?:\/\//i.test(u) ? u : ('https://' + u);
+    let host = '', path = '';
+    try {
+      const p = new URL(href);
+      host = p.hostname.replace(/^www\./i, '').toLowerCase();
+      path = p.pathname.replace(/^\/+|\/+$/g, '');
+    } catch (_) {
+      return { href, platform: 'Link Referensi', handle: u, bg: 'linear-gradient(135deg,#0B2945,#1E3A5F)' };
+    }
+    const seg = path.split('/')[0] || '';
+    if (host.includes('instagram.com')) {
+      return { href, platform: 'Instagram', handle: seg ? ('@' + seg.replace(/^@/, '')) : 'instagram.com', bg: 'linear-gradient(135deg,#833AB4,#FD1D1D,#F77737)' };
+    }
+    if (host.includes('tiktok.com')) {
+      return { href, platform: 'TikTok', handle: seg ? (seg.startsWith('@') ? seg : '@' + seg) : 'tiktok.com', bg: 'linear-gradient(135deg,#0f172a,#1e293b 65%,#0891b2)' };
+    }
+    if (host.includes('youtube.com') || host.includes('youtu.be')) {
+      return { href, platform: 'YouTube', handle: seg || 'youtube.com', bg: 'linear-gradient(135deg,#991b1b,#dc2626)' };
+    }
+    if (host.includes('facebook.com') || host.includes('fb.com')) {
+      return { href, platform: 'Facebook', handle: seg || 'facebook.com', bg: 'linear-gradient(135deg,#1e3a8a,#2563eb)' };
+    }
+    if (host.includes('threads.net')) {
+      return { href, platform: 'Threads', handle: seg || 'threads.net', bg: 'linear-gradient(135deg,#111827,#374151)' };
+    }
+    return { href, platform: 'Web / Referensi', handle: host + (seg ? '/' + seg : ''), bg: 'linear-gradient(135deg,#0B2945,#1E3A5F)' };
+  }
+
+  function renderResourceThumbHtml(r) {
+    const meta = parseResourceProfileMeta(r && r.url);
+    if (!meta) return '';
+    const mshotUrl = 'https://s0.wp.com/mshots/v1/' + encodeURIComponent(meta.href) + '?w=600';
+    return `
+      <a href="${esc(meta.href)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="display:block;position:relative;height:112px;border-radius:8px;overflow:hidden;border:1px solid var(--border-light);margin-bottom:8px;background:${meta.bg};text-decoration:none;color:#fff;" title="Buka ${esc(meta.href)}">
+        <img src="${esc(mshotUrl)}" alt="${esc(r.title || meta.platform)}" loading="lazy" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';" style="width:100%;height:100%;object-fit:cover;object-position:top;display:block;background:#fff;"/>
+        <div style="display:none;width:100%;height:100%;padding:12px;flex-direction:column;justify-content:space-between;background:${meta.bg};color:#fff;">
+          <span style="display:inline-block;align-self:flex-start;background:rgba(255,255,255,0.18);padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;">${esc(meta.platform)}</span>
+          <div>
+            <strong style="display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(meta.handle)}</strong>
+            <small style="opacity:.85;font-size:11px;">Klik untuk buka profil kampus ↗</small>
+          </div>
+        </div>
+        <span style="position:absolute;left:8px;bottom:8px;background:rgba(15,23,42,0.78);color:#fff;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🔗 ${esc(meta.platform)} • ${esc(meta.handle)} ↗</span>
+      </a>
+    `;
   }
 
   function renderResGridHtml(list) {
@@ -3324,6 +3375,7 @@
             <button type="button" class="btn btn-outline btn-xs" onclick="Views.toggleResourceFav('${esc(r.id)}')">${r.favorite ? '★' : '☆'}</button>
           </div>
           <h3 style="margin:0 0 6px;font-size:15.5px;cursor:pointer;" onclick="Views.openResourceModal('${esc(r.id)}')">${esc(r.title)}</h3>
+          ${renderResourceThumbHtml(r)}
           <p style="margin:0;font-size:12.5px;color:var(--text-secondary);white-space:pre-line;max-height:90px;overflow:hidden;">${esc(r.content || '-')}</p>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border-light);">
@@ -3366,6 +3418,10 @@
               <option value="">Semua tipe</option>
               <option value="Notes" ${_resF.kind === 'Notes' ? 'selected' : ''}>Notes</option>
               <option value="Resources" ${_resF.kind === 'Resources' ? 'selected' : ''}>Resources</option>
+            </select>
+            <select class="select" onchange="Views.setResFilter('cat', this.value)">
+              <option value="">Semua kategori</option>
+              ${RES_CATS.map(c => `<option value="${esc(c)}" ${_resF.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
             </select>
             <select class="select" onchange="Views.setResFilter('fav', this.value)">
               <option value="">Semua</option>
@@ -6605,11 +6661,20 @@
   window.Views.savePvResource = function (e, existId) {
     e.preventDefault();
     const id = existId || ('RES' + Date.now().toString(36).toUpperCase());
+    const prevList = Array.isArray(md().resources) ? md().resources : [];
+    const prevIdx = prevList.findIndex(x => x.id === id);
+    const prevSnapshot = prevIdx >= 0 ? Object.assign({}, prevList[prevIdx]) : null;
     const item = {
-      id: id, title: document.getElementById('rsTitle').value.trim(), type: document.getElementById('rsType').value,
-      resourceType: document.getElementById('rsCat').value, content: document.getElementById('rsContent').value.trim(),
-      url: document.getElementById('rsUrl').value.trim(), tags: document.getElementById('rsTags').value.trim(),
-      favorite: document.getElementById('rsFav').checked, updatedAt: new Date().toISOString()
+      id: id,
+      title: document.getElementById('rsTitle').value.trim(),
+      type: document.getElementById('rsType').value,
+      resourceType: document.getElementById('rsCat').value,
+      content: document.getElementById('rsContent').value.trim(),
+      url: document.getElementById('rsUrl').value.trim(),
+      tags: document.getElementById('rsTags').value.trim(),
+      favorite: document.getElementById('rsFav').checked,
+      createdAt: (prevSnapshot && prevSnapshot.createdAt) || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
     };
     Store.mutate(function (s) {
       if (!Array.isArray(s.mediaData.resources)) s.mediaData.resources = [];
@@ -6619,9 +6684,35 @@
     });
     App.closeModal();
     App.rerenderActive();
-    App.toast('Resource disimpan!', 'ok');
-    API.call('media.saveResource', item).catch(function (err) {
-      if (err && err.message) App.toast('Gagal simpan ke server: ' + err.message, 'err');
+    App.toast('Menyimpan resource ke server...', 'ok');
+    const rollbackRes = function (msg) {
+      Store.mutate(function (s) {
+        if (!Array.isArray(s.mediaData.resources)) s.mediaData.resources = [];
+        const idx = s.mediaData.resources.findIndex(x => x.id === id);
+        if (prevSnapshot) {
+          if (idx >= 0) s.mediaData.resources[idx] = prevSnapshot;
+          else s.mediaData.resources.unshift(prevSnapshot);
+        } else if (idx >= 0) {
+          s.mediaData.resources.splice(idx, 1);
+        }
+      });
+      if (App.rerenderActive) App.rerenderActive();
+      App.toast('Gagal simpan resource ke server: ' + (msg || 'Periksa koneksi / sheet Media_Resources'), 'err');
+    };
+    API.call('media.saveResource', item).then(function (res) {
+      if (res && res.success) {
+        if (res.data) {
+          Store.mutate(function (s) {
+            const idx = (s.mediaData.resources || []).findIndex(x => x.id === id);
+            if (idx >= 0) s.mediaData.resources[idx] = Object.assign({}, s.mediaData.resources[idx], res.data);
+          });
+        }
+        App.toast('Resource tersimpan permanen di server!', 'ok');
+      } else {
+        rollbackRes(res && res.message);
+      }
+    }).catch(function (err) {
+      rollbackRes(err && err.message);
     });
   };
 
