@@ -759,7 +759,7 @@
         <div class="container">
           <div class="card" style="max-width:560px;margin:24px auto;padding:22px;">
             <strong style="display:block;font-size:16px;color:var(--navy);margin-bottom:6px;">Tampilan gagal dimuat</strong>
-            <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px;">Terjadi kendala saat merender halaman <code>${esc(route)}</code>. Silakan muat ulang agar data dan skrip terbaru tersinkron.</p>
+            <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px;">Terjadi kendala saat merender halaman <code>${String(route || '').replace(/[<>&"]/g, '')}</code>. Silakan muat ulang agar data dan skrip terbaru tersinkron.</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn btn-gold btn-sm" onclick="location.reload()">Muat Ulang</button>
               <button type="button" class="btn btn-outline btn-sm" onclick="App.rerenderActive()">Coba Lagi</button>

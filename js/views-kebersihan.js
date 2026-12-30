@@ -6,8 +6,8 @@
 (function () {
   window.Views = window.Views || {};
 
-  const esc = window.UIHelpers ? window.UIHelpers.esc : s => String(s == null ? '' : s);
-  const icon = window.UIHelpers ? window.UIHelpers.icon : () => '';
+  const esc = (window.UIHelpers && window.UIHelpers.esc) || (s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+  const icon = (typeof window.icon === 'function' && window.icon) || (window.UIHelpers && window.UIHelpers.icon) || (() => '');
 
   const SESSIONS = [
     { id: 'pagi', label: 'Sesi 1 • Pagi (06.30–08.00)', short: 'Pagi', startMin: 0, endMin: 10 * 60 + 30 },
