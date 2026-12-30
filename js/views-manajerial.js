@@ -2820,6 +2820,55 @@ window.Views = window.Views || {};
           </div>
           ` : ''}
 
+          ${isSuper ? (() => {
+            let waT = {};
+            try { waT = JSON.parse((d.settings && d.settings.WA_FEATURE_TOGGLES_JSON) || '{}') || {}; } catch (_) { waT = {}; }
+            const masterOn = waT.master !== false;
+            const waItems = [
+              { k: 'tiket', label: 'Tiket Layanan & Status', desc: 'Peminjaman, kerusakan, berita & update status' },
+              { k: 'kendaraan', label: 'Jadwal & Servis Kendaraan', desc: 'Booking driver & laporan kendala mobil' },
+              { k: 'media_tugas', label: 'Tugas & Kolaborasi Media', desc: 'Penugasan PIC, kolaborasi & rekomendasi' },
+              { k: 'media_review', label: 'Siap Review & Revisi Media', desc: 'Notif siap review, revisi & pengingat Koor' },
+              { k: 'kebersihan_audit', label: 'Audit & Pengingat Kebersihan', desc: 'Komplain/audit zona & pengingat sesi CS' },
+              { k: 'kebersihan_alat', label: 'Pengajuan Alat Kebersihan', desc: 'Notif pengajuan sapu/pel ke Staf Sarpras' },
+              { k: 'aset_ac', label: 'Perawatan AC & Aset', desc: 'Pengingat cuci AC & laporan aset' },
+              { k: 'lainnya', label: 'Notifikasi Sistem Lainnya', desc: 'Reset sandi & pemberitahuan umum' }
+            ];
+            return `
+          <div class="card mb-20" style="padding:16px 20px;border-left:4px solid ${masterOn ? '#15803D' : '#DC2626'};">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px;">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <strong style="font-size:15px;">📲 Kontrol WA Otomatis (Khusus Admin Darurat)</strong>
+                  <span class="pill ${masterOn ? 'pill-green' : 'pill-rose'}">${masterOn ? 'Master WA: AKTIF' : 'Mode Uji Coba (Semua WA OFF)'}</span>
+                </div>
+                <div style="font-size:12.5px;color:var(--text-muted);margin-top:3px;">Matikan fungsi WA tertentu (atau matikan Master WA) saat uji coba fitur agar pesan tidak langsung terkirim ke staf/petugas.</div>
+              </div>
+              <label class="adm-switch" title="Master ON/OFF semua WA otomatis">
+                <input type="checkbox" ${masterOn ? 'checked' : ''} onchange="Views.toggleWaFeature('master', this.checked)"/>
+                <span class="adm-switch-slider"></span>
+              </label>
+            </div>
+            <div class="grid grid-2" style="gap:8px;${masterOn ? '' : 'opacity:0.55;pointer-events:none;'}">
+              ${waItems.map(it => {
+                const isOn = waT[it.k] !== false;
+                return `
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--border-light);border-radius:10px;background:var(--bg-subtle);">
+                    <div style="min-width:0;">
+                      <strong style="font-size:12.5px;display:block;">${esc(it.label)}</strong>
+                      <small style="color:var(--text-muted);font-size:11px;">${esc(it.desc)}</small>
+                    </div>
+                    <label class="adm-switch" style="flex-shrink:0;">
+                      <input type="checkbox" ${isOn ? 'checked' : ''} onchange="Views.toggleWaFeature('${it.k}', this.checked)"/>
+                      <span class="adm-switch-slider"></span>
+                    </label>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>`;
+          })() : ''}
+
           <div class="card">
             <div class="sec-head">
               <div>
@@ -3429,6 +3478,24 @@ window.Views = window.Views || {};
       if (err && err.message) App.toast(err.message, 'err');
     });
   };
+  window.Views.toggleWaFeature = function (key, enabled) {
+    let cur = {};
+    try { cur = JSON.parse((Store.data.settings && Store.data.settings.WA_FEATURE_TOGGLES_JSON) || '{}') || {}; } catch (_) { cur = {}; }
+    cur[key] = !!enabled;
+    const val = JSON.stringify(cur);
+    Store.mutate(function (s) {
+      if (!s.settings) s.settings = {};
+      s.settings.WA_FEATURE_TOGGLES_JSON = val;
+    });
+    App.rerenderActive();
+    App.toast((key === 'master' ? (enabled ? 'Master WA Otomatis diaktifkan.' : 'Mode Uji Coba: Semua WA Otomatis dimatikan.') : ('WA ' + key + ': ' + (enabled ? 'ON' : 'OFF'))), 'ok');
+    API.call('admin.savePublicSettings', { WA_FEATURE_TOGGLES_JSON: val }).then(function (res) {
+      if (!res || !res.success) App.toast((res && res.message) || 'Gagal menyimpan sakelar WA ke server.', 'err');
+    }).catch(function (err) {
+      if (err && err.message) App.toast('Gagal menyimpan ke server: ' + err.message, 'err');
+    });
+  };
+
   window.Views.togglePimpinanAccess = function (enabled) {
     const val = enabled ? 'true' : 'false';
     Store.mutate(function (s) {
