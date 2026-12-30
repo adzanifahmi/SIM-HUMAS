@@ -341,7 +341,7 @@
       const epochAtStart = _writeEpoch;
       try {
         const act = Store.token ? 'app.bootstrap' : 'public.bootstrap';
-        const res = await this.call(act, {}, { silent: true });
+        const res = await this.call(act, force ? { fresh: true } : {}, { silent: true });
         if (epochAtStart !== _writeEpoch || (window.__pendingWrites || 0) > 0) return;
         if (res && res.success && res.data) {
           if (Store.token && !Store.isInternal()) {
