@@ -647,27 +647,86 @@
     });
   };
 
+  window.Views.onKebSupplyRowInput = function () {
+    const list = document.getElementById('ksRowsWrap');
+    if (!list) return;
+    const rows = list.querySelectorAll('.ks-item-row');
+    if (!rows.length) return;
+    const lastInp = rows[rows.length - 1].querySelector('input[name="ksItemNama"]');
+    if (lastInp && lastInp.value.trim()) {
+      const row = document.createElement('div');
+      row.className = 'ks-item-row';
+      row.style.cssText = 'display:grid;grid-template-columns:1fr 92px;gap:8px;align-items:center;';
+      row.innerHTML = `
+        <input class="input" name="ksItemNama" placeholder="Tambah alat / bahan lain..." oninput="Views.onKebSupplyRowInput()"/>
+        <input type="number" min="1" class="input" name="ksItemQty" value="1" placeholder="Jml"/>
+      `;
+      list.appendChild(row);
+    }
+  };
+
   window.Views.openKebSupplyModal = function () {
     const u = Store.user || {};
+    const isPetugasOnly = Store.role === 'Petugas Kebersihan';
     const allZones = getZones();
-    const myZones = Store.role === 'Petugas Kebersihan' ? allZones.filter(z => isUserAssignedToZone(z, u)) : allZones;
+    const myZones = isPetugasOnly ? allZones.filter(z => isUserAssignedToZone(z, u)) : allZones;
     const zoneOpts = myZones.length ? myZones : allZones;
+    const lockedZona = (myZones[0] && myZones[0].nama) || (zoneOpts[0] && zoneOpts[0].nama) || 'Kebersihan Kampus';
+
+    const meEmailLow = String(u.email || '').trim().toLowerCase();
+    const meNamaLow = String(u.nama || '').trim().toLowerCase();
+    const kebHist = (Store.data.pengadaan || []).filter(p => {
+      if (String(p.unit || '') !== 'Kebersihan Kampus') return false;
+      if (!isPetugasOnly) return true;
+      try {
+        const meta = JSON.parse(p.perbandingan_json || '{}');
+        if (meta.pemohon_email && meEmailLow && String(meta.pemohon_email).toLowerCase() === meEmailLow) return true;
+        if (meta.pemohon && meNamaLow && String(meta.pemohon).toLowerCase() === meNamaLow) return true;
+      } catch (_) {}
+      return String(p.penggunaan || '').toLowerCase().includes(lockedZona.toLowerCase());
+    });
+
+    const fmtDateId = function (iso) {
+      const s = String(iso || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '-';
+      try { return new Date(s + 'T00:00:00').toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }); } catch (_) { return s; }
+    };
+    const fmtMonthYearId = function (iso) {
+      const s = String(iso || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+      try { return new Date(s + 'T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }); } catch (_) { return s.slice(0, 7); }
+    };
+
     App.openModal('Ajukan Alat / Bahan Kebersihan', `
       <form id="frmKebSupply" onsubmit="Views.saveKebSupply(event)">
         <div class="form-group">
-          <label class="form-label">Nama Alat / Bahan Kebersihan *</label>
-          <input class="input" id="ksNama" required placeholder="Contoh: Sapu Ijuk, Pel Lantai, Pembersih Lantai 5L, Tempat Sampah"/>
-        </div>
-        <div class="grid grid-2">
-          <div class="form-group"><label class="form-label">Jumlah *</label><input type="number" min="1" class="input" id="ksQty" value="1" required/></div>
-          <div class="form-group"><label class="form-label">Satuan</label><input class="input" id="ksSatuan" value="Unit" placeholder="Unit / Botol / Pack"/></div>
+          <div style="display:grid;grid-template-columns:1fr 92px;gap:8px;margin-bottom:4px;">
+            <label class="form-label" style="margin:0;">Nama Alat / Bahan Kebersihan *</label>
+            <label class="form-label" style="margin:0;">Jumlah *</label>
+          </div>
+          <div id="ksRowsWrap" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="ks-item-row" style="display:grid;grid-template-columns:1fr 92px;gap:8px;align-items:center;">
+              <input class="input" name="ksItemNama" required placeholder="Contoh: Sapu Ijuk / Pel Lantai" oninput="Views.onKebSupplyRowInput()"/>
+              <input type="number" min="1" class="input" name="ksItemQty" value="1" required placeholder="Jml"/>
+            </div>
+            <div class="ks-item-row" style="display:grid;grid-template-columns:1fr 92px;gap:8px;align-items:center;">
+              <input class="input" name="ksItemNama" placeholder="Tambah alat / bahan lain..." oninput="Views.onKebSupplyRowInput()"/>
+              <input type="number" min="1" class="input" name="ksItemQty" value="1" placeholder="Jml"/>
+            </div>
+          </div>
+          <small style="color:var(--text-muted);display:block;margin-top:4px;">Baris baru otomatis muncul di bawahnya jika mengisi lebih dari 1 alat.</small>
         </div>
         <div class="grid grid-2">
           <div class="form-group">
             <label class="form-label">Zona / Area Penggunaan</label>
-            <select class="select" id="ksZona">
-              ${zoneOpts.map(z => `<option value="${esc(z.nama)}">${esc(z.nama)}</option>`).join('')}
-            </select>
+            ${isPetugasOnly ? `
+              <input type="hidden" id="ksZona" value="${esc(lockedZona)}"/>
+              <input class="input" value="🔒 ${esc(lockedZona)}" readonly style="background:var(--bg-subtle);font-weight:700;cursor:not-allowed;"/>
+            ` : `
+              <select class="select" id="ksZona">
+                ${zoneOpts.map(z => `<option value="${esc(z.nama)}">${esc(z.nama)}</option>`).join('')}
+              </select>
+            `}
           </div>
           <div class="form-group">
             <label class="form-label">Urgensi</label>
@@ -682,23 +741,46 @@
           <textarea class="textarea" id="ksAlasan" rows="2" placeholder="Contoh: Pel lantai lama patah / stok sabun toilet lt 2 habis"></textarea>
         </div>
       </form>
-    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Batal</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmKebSupply').requestSubmit()">Kirim ke Staf Sarpras</button>`);
+      <div style="border-top:1px solid var(--border-light);margin-top:12px;padding-top:12px;">
+        <strong style="font-size:13px;display:block;margin-bottom:8px;">📜 Riwayat Pengajuan &amp; Realisasi (${kebHist.length})</strong>
+        <div data-lenis-prevent style="max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
+          ${kebHist.length ? kebHist.map(p => {
+            const isDone = String(p.status || '').toLowerCase() === 'selesai' || String(p.status || '').toLowerCase() === 'disetujui' || String(p.tahap || '').indexOf('06') === 0;
+            const realMonth = isDone ? fmtMonthYearId(p.updated_at || p.created_at) : '';
+            return `
+              <div style="padding:8px 11px;border-radius:9px;border:1px solid var(--border-light);background:var(--bg-subtle);font-size:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;flex-wrap:wrap;">
+                  <strong style="flex:1 1 200px;min-width:0;">${esc(p.kebutuhan)}</strong>
+                  <span class="pill ${isDone ? 'pill-ok' : 'pill-warn'}" style="font-size:10.5px;">${esc(p.status || p.tahap || 'Menunggu')}</span>
+                </div>
+                <small style="display:block;color:var(--text-muted);margin-top:3px;">
+                  📅 Diajukan: ${esc(fmtDateId(p.created_at))} • ${realMonth ? `<strong style="color:#15803D;">✅ Direalisasikan: ${esc(realMonth)}</strong>` : '⏳ Menunggu realisasi Staf Sarpras'}
+                </small>
+              </div>
+            `;
+          }).join('') : '<div style="text-align:center;padding:12px;color:var(--text-muted);font-size:12px;">Belum ada riwayat pengajuan alat kebersihan.</div>'}
+        </div>
+      </div>
+    `, `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button><button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('frmKebSupply').requestSubmit()">Kirim ke Staf Sarpras</button>`, 'modal-lg');
   };
 
   window.Views.saveKebSupply = function (e) {
     e.preventDefault();
-    const kebutuhan = document.getElementById('ksNama').value.trim();
-    const qty = Math.max(1, Number(document.getElementById('ksQty').value || 1));
-    const satuan = document.getElementById('ksSatuan').value.trim() || 'Unit';
-    const zona = document.getElementById('ksZona').value;
+    const rowEls = Array.from(document.querySelectorAll('#ksRowsWrap .ks-item-row'));
+    const items = [];
+    rowEls.forEach(r => {
+      const nm = (r.querySelector('input[name="ksItemNama"]') && r.querySelector('input[name="ksItemNama"]').value.trim()) || '';
+      const q = Math.max(1, Number((r.querySelector('input[name="ksItemQty"]') && r.querySelector('input[name="ksItemQty"]').value) || 1));
+      if (nm) items.push({ nama: nm, qty: q });
+    });
+    if (!items.length) return App.toast('Minimal isi 1 nama alat / bahan kebersihan.', 'warn');
+    const zona = (document.getElementById('ksZona') && document.getElementById('ksZona').value) || 'Kebersihan Kampus';
     const urgensi = document.getElementById('ksUrgensi').value;
     const alasan = document.getElementById('ksAlasan').value.trim();
     App.closeModal();
-    App.toast('Mengirim pengajuan ke Staf Sarpras...', 'ok');
+    App.toast('Mengirim pengajuan (' + items.length + ' item) ke Staf Sarpras...', 'ok');
     API.call('kebersihan.requestSupply', {
-      kebutuhan: kebutuhan,
-      qty: qty,
-      satuan: satuan,
+      items: items,
       zona: zona,
       urgensi: urgensi,
       alasan: alasan
