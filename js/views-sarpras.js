@@ -6349,6 +6349,18 @@ window.Views = window.Views || {};
                 const qtyNum = Math.max(1, Number(p.qty || (String(p.jumlah || '').match(/\d+/) || [1])[0] || 1));
                 const hargaSat = Number(p.harga_satuan || 0);
                 const biayaLain = Number(p.biaya_lain || 0);
+                const procItems = parseProcItems_(p);
+                const isMultiItem = procItems.length > 1;
+                const procItemsHtml = isMultiItem ? `
+                  <div style="margin-top:5px;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:8px;padding:6px 8px;max-height:130px;overflow-y:auto;">
+                    ${procItems.map((it, itemIdx) => `
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;padding:2px 0;${itemIdx < procItems.length - 1 ? 'border-bottom:1px dashed var(--border-light);' : ''}">
+                        <span style="color:var(--text-primary);">${itemIdx + 1}. ${esc(it.nama)}</span>
+                        <span class="tabular" style="white-space:nowrap;color:var(--navy);font-weight:700;">${it.qty} unit${it.harga_satuan ? ' · ' + rp(it.harga_satuan) : ''}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : '';
                 let actionHtml = '';
                 if (isRejected) {
                   actionHtml = `<span class="pill pill-err">Ditolak</span>`;
@@ -6370,8 +6382,9 @@ window.Views = window.Views || {};
                 return `
                 <tr onclick="Views.selectProc('${esc(p.id)}')" style="cursor:pointer;${isSel ? 'background:var(--bg-subtle);outline:1px solid var(--gold);' : ''}">
                   <td>
-                    <strong>${esc(p.id)} · ${esc(p.kebutuhan)}</strong>
-                    <small style="display:block;color:var(--text-muted);">${esc(p.unit)} • ${esc(p.jumlah)}</small>
+                    <strong>${esc(p.id)}${isMultiItem ? ` · Pengajuan ${procItems.length} Item` : ` · ${esc(p.kebutuhan)}`}</strong>
+                    ${procItemsHtml}
+                    <small style="display:block;color:var(--text-muted);margin-top:3px;">${esc(p.unit)} • ${esc(p.jumlah)}</small>
                     <small style="display:block;color:var(--text-secondary);font-size:11px;">Penanggung Jawab: <strong>${esc(p.penanggung_jawab || '-')}</strong></small>
                     ${p.created_at ? `<small class="tabular" style="display:block;font-size:11px;color:var(--text-muted);margin-top:2px;">🕒 ${esc(fmtProcDt(p.created_at))}</small>` : ''}
                   </td>
@@ -6380,7 +6393,7 @@ window.Views = window.Views || {};
                   <td class="tabular"><span style="font-size:12.5px;">${biayaLain ? rp(biayaLain) : '-'}</span></td>
                   <td class="tabular">
                     <strong>${rp(p.estimasi_harga)}</strong>
-                    ${hargaSat ? `<small style="display:block;color:var(--text-muted);font-size:11px;">${qtyNum} × ${rp(hargaSat)}</small>` : ''}
+                    ${isMultiItem ? `<small style="display:block;color:var(--text-muted);font-size:11px;">${procItems.length} jenis • ${qtyNum} unit</small>` : (hargaSat ? `<small style="display:block;color:var(--text-muted);font-size:11px;">${qtyNum} × ${rp(hargaSat)}</small>` : '')}
                   </td>
                   <td onclick="event.stopPropagation()">
                     <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -6494,20 +6507,123 @@ window.Views = window.Views || {};
       });
     }
   };
+  function parseProcMeta_(p) {
+    if (!p) return {};
+    if (p.perbandingan_json && typeof p.perbandingan_json === 'object' && !Array.isArray(p.perbandingan_json)) {
+      return Object.assign({}, p.perbandingan_json);
+    }
+    if (typeof p.perbandingan_json === 'string' && p.perbandingan_json.trim().startsWith('{')) {
+      try { return JSON.parse(p.perbandingan_json); } catch (e) {}
+    }
+    return {};
+  }
+
+  function parseProcItems_(p) {
+    if (!p) return [{ nama: '', qty: 1, harga_satuan: 0 }];
+    const meta = parseProcMeta_(p);
+    if (Array.isArray(meta.items) && meta.items.length) {
+      return meta.items.map(function (it) {
+        return {
+          nama: String(it.nama || it.name || '').trim(),
+          qty: Math.max(1, Number(it.qty || it.jumlah || 1)),
+          harga_satuan: Math.max(0, Number(it.harga_satuan || it.harga || 0))
+        };
+      }).filter(function (it) { return it.nama; });
+    }
+    const rawKeb = String(p.kebutuhan || '').trim();
+    if (rawKeb) {
+      const parts = rawKeb.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      const hasQtyPattern = parts.length > 1 && parts.some(function (part) { return /\(\s*\d+\s*\)$/.test(part); });
+      if (hasQtyPattern || parts.length > 1 && parts.every(function (part) { return /\(\s*\d+\s*\)$/.test(part); })) {
+        const parsed = parts.map(function (part) {
+          const m = part.match(/^(.+?)\s*\(\s*(\d+)\s*\)$/);
+          if (m) return { nama: m[1].trim(), qty: Math.max(1, Number(m[2] || 1)), harga_satuan: 0 };
+          return { nama: part, qty: 1, harga_satuan: 0 };
+        }).filter(function (it) { return it.nama; });
+        if (parsed.length) return parsed;
+      }
+    }
+    const defQty = Math.max(1, Number(p.qty || (String(p.jumlah || '').match(/\d+/) || [1])[0] || 1));
+    const defHSat = Number(p.harga_satuan || 0) || (defQty > 0 ? Math.round(Math.max(0, Number(p.estimasi_harga || 0) - Number(p.biaya_lain || 0)) / defQty) : 0);
+    return [{ nama: rawKeb, qty: defQty, harga_satuan: Math.max(0, defHSat) }];
+  }
+
+  function renderProcItemRowHtml_(idx, item) {
+    const nama = item ? String(item.nama || '') : '';
+    const qty = item ? Math.max(1, Number(item.qty || 1)) : 1;
+    const hSat = item ? Math.max(0, Number(item.harga_satuan || 0)) : 0;
+    const sub = qty * hSat;
+    return `
+      <tr class="pr-item-row" style="border-bottom:1px solid var(--border-light);">
+        <td class="pr-row-no" style="padding:6px 4px;text-align:center;font-size:12px;color:var(--text-muted);font-weight:700;width:28px;">${idx + 1}</td>
+        <td style="padding:6px 4px;">
+          <input type="text" class="input pr-item-nama" required value="${esc(nama)}" placeholder="Nama barang / alat..." style="padding:7px 10px;font-size:13px;" />
+        </td>
+        <td style="padding:6px 4px;width:78px;">
+          <input type="number" min="1" class="input pr-item-qty tabular" required value="${qty}" oninput="Views.recalcProcTotal()" style="padding:7px 8px;font-size:13px;text-align:center;" />
+        </td>
+        <td style="padding:6px 4px;width:130px;">
+          <input type="number" min="0" class="input pr-item-harga tabular" value="${hSat ? hSat : ''}" placeholder="0" oninput="Views.recalcProcTotal()" style="padding:7px 8px;font-size:13px;" />
+        </td>
+        <td class="pr-item-sub tabular" style="padding:6px 6px;font-size:12.5px;font-weight:700;color:var(--navy);text-align:right;white-space:nowrap;width:105px;">${rp(sub)}</td>
+        <td style="padding:6px 2px;text-align:center;width:30px;">
+          <button type="button" class="btn btn-outline btn-xs" onclick="Views.removeProcItemRow(this)" title="Hapus baris" style="padding:4px 7px;color:#b91c1c;border-color:#fecaca;">✕</button>
+        </td>
+      </tr>
+    `;
+  }
+
+  window.Views.addProcItemRow = function () {
+    const tbody = document.getElementById('prItemsBody');
+    if (!tbody) return;
+    const idx = tbody.querySelectorAll('.pr-item-row').length;
+    tbody.insertAdjacentHTML('beforeend', renderProcItemRowHtml_(idx, { nama: '', qty: 1, harga_satuan: 0 }));
+    Views.recalcProcTotal();
+    const rows = tbody.querySelectorAll('.pr-item-nama');
+    if (rows.length) rows[rows.length - 1].focus();
+  };
+
+  window.Views.removeProcItemRow = function (btn) {
+    const tbody = document.getElementById('prItemsBody');
+    if (!tbody) return;
+    const rows = tbody.querySelectorAll('.pr-item-row');
+    if (rows.length <= 1) return App.toast('Minimal harus ada 1 baris barang.', 'warn');
+    const tr = btn && btn.closest ? btn.closest('.pr-item-row') : null;
+    if (tr) tr.remove();
+    tbody.querySelectorAll('.pr-item-row').forEach(function (r, i) {
+      const noEl = r.querySelector('.pr-row-no');
+      if (noEl) noEl.textContent = String(i + 1);
+    });
+    Views.recalcProcTotal();
+  };
+
   window.Views.recalcProcTotal = function () {
-    const qty = Math.max(1, Number(document.getElementById('prQty')?.value || 1));
-    const hSat = Math.max(0, Number(document.getElementById('prHargaSatuan')?.value || 0));
+    const rows = document.querySelectorAll('#prItemsBody .pr-item-row');
+    let itemsSum = 0;
+    let totalQty = 0;
+    rows.forEach(function (row) {
+      const q = Math.max(1, Number(row.querySelector('.pr-item-qty')?.value || 1));
+      const h = Math.max(0, Number(row.querySelector('.pr-item-harga')?.value || 0));
+      const sub = q * h;
+      itemsSum += sub;
+      totalQty += q;
+      const subEl = row.querySelector('.pr-item-sub');
+      if (subEl) subEl.textContent = rp(sub);
+    });
     const bLain = Math.max(0, Number(document.getElementById('prBiayaLain')?.value || 0));
-    const tot = qty * hSat + bLain;
+    const tot = itemsSum + bLain;
+    const qtyBadge = document.getElementById('prTotalQtyBadge');
+    if (qtyBadge) qtyBadge.textContent = totalQty + ' unit (' + rows.length + ' item)';
     const prevEl = document.getElementById('prTotalPreview');
     if (prevEl) prevEl.textContent = rp(tot);
   };
 
   window.Views.openAddProcModal = function (editId) {
     const existing = editId ? (Store.data.pengadaan || []).find(x => x.id === editId) : null;
-    const defQty = existing ? Math.max(1, Number(existing.qty || (String(existing.jumlah || '').match(/\d+/) || [1])[0] || 1)) : 1;
-    const defHSat = existing ? (Number(existing.harga_satuan || 0) || Math.round((Number(existing.estimasi_harga || 0) - Number(existing.biaya_lain || 0)) / defQty)) : 0;
+    const items = existing ? parseProcItems_(existing) : [{ nama: '', qty: 1, harga_satuan: 0 }];
     const defBiayaLain = existing ? Number(existing.biaya_lain || 0) : 0;
+    const defTotalQty = items.reduce((s, it) => s + Math.max(1, Number(it.qty || 1)), 0);
+    const defItemsSum = items.reduce((s, it) => s + (Math.max(1, Number(it.qty || 1)) * Math.max(0, Number(it.harga_satuan || 0))), 0);
     const defPj = existing ? ((existing.penanggung_jawab && existing.penanggung_jawab !== '-') ? existing.penanggung_jawab : ((Store.user && Store.user.nama) || '')) : ((Store.user && Store.user.nama) || 'Pengusul');
     const canEditPj = Store.role === 'Staf Sarpras' || Store.role === 'Super Admin' || Store.role === 'Kepala Unit' || Boolean(Store.user && Store.user.darurat);
     const pjSuggestions = Array.from(new Set(
@@ -6517,22 +6633,35 @@ window.Views = window.Views || {};
     App.openModal(existing ? ('Edit Pengajuan Pengadaan — ' + existing.id) : 'Ajukan Kebutuhan Pengadaan Barang', `
       <form id="frmProc" onsubmit="Views.saveNewProc(event, '${esc(existing ? existing.id : '')}')">
         <div class="form-group">
-          <label class="form-label">Nama Barang / Kebutuhan *</label>
-          <input class="input" id="prNama" required value="${esc(existing ? existing.kebutuhan : '')}" placeholder="Contoh: Standing Banner &amp; Lighting Studio"/>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;">
+            <label class="form-label" style="margin:0;">Rincian Barang / Kebutuhan *</label>
+            <span id="prTotalQtyBadge" class="pill pill-muted tabular" style="font-size:11px;">${defTotalQty} unit (${items.length} item)</span>
+          </div>
+          <div style="border:1px solid var(--border-light);border-radius:10px;overflow-x:auto;background:var(--bg-card,#fff);">
+            <table style="width:100%;border-collapse:collapse;min-width:440px;">
+              <thead>
+                <tr style="background:var(--bg-subtle);border-bottom:1px solid var(--border-light);font-size:11px;color:var(--text-secondary);text-align:left;">
+                  <th style="padding:7px 4px;text-align:center;width:28px;">No</th>
+                  <th style="padding:7px 4px;">Nama Barang / Alat</th>
+                  <th style="padding:7px 4px;text-align:center;width:78px;">Qty</th>
+                  <th style="padding:7px 4px;width:130px;">Harga Satuan (Rp)</th>
+                  <th style="padding:7px 6px;text-align:right;width:105px;">Subtotal</th>
+                  <th style="padding:7px 2px;width:30px;"></th>
+                </tr>
+              </thead>
+              <tbody id="prItemsBody">
+                ${items.map((it, idx) => renderProcItemRowHtml_(idx, it)).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;">
+            <button type="button" class="btn btn-outline btn-xs" onclick="Views.addProcItemRow()">+ Tambah Baris Barang</button>
+            <small style="color:var(--text-muted);font-size:11px;">Isi harga per item agar subtotal &amp; total anggaran otomatis dihitung.</small>
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label">Penggunaan Barang / Alat *</label>
           <input class="input" id="prPenggunaan" required value="${esc(existing ? (existing.penggunaan || '') : '')}" placeholder="Contoh: Untuk Kegiatan Wisuda &amp; Ruang Lab Media"/>
-        </div>
-        <div class="grid grid-2">
-          <div class="form-group">
-            <label class="form-label">Jumlah Unit *</label>
-            <input type="number" min="1" class="input" id="prQty" required value="${defQty}" oninput="Views.recalcProcTotal()" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Harga Satuan (Rp) *</label>
-            <input type="number" min="0" class="input" id="prHargaSatuan" required value="${defHSat ? defHSat : ''}" placeholder="0" oninput="Views.recalcProcTotal()" />
-          </div>
         </div>
         <div class="grid grid-2">
           <div class="form-group">
@@ -6545,8 +6674,8 @@ window.Views = window.Views || {};
           </div>
         </div>
         <div style="background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-size:12.5px;font-weight:700;color:var(--text-secondary);">Total Anggaran (Jumlah × Harga + Biaya Lain):</span>
-          <strong id="prTotalPreview" class="tabular" style="font-size:16px;color:var(--navy);">${rp(defQty * defHSat + defBiayaLain)}</strong>
+          <span style="font-size:12.5px;font-weight:700;color:var(--text-secondary);">Total Anggaran (Subtotal Barang + Biaya Lain):</span>
+          <strong id="prTotalPreview" class="tabular" style="font-size:16px;color:var(--navy);">${rp(defItemsSum + defBiayaLain)}</strong>
         </div>
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label">Penanggung Jawab Barang ${canEditPj ? '<small style="color:var(--text-muted);font-weight:400;">(Pilih / ketik nama penanggung jawab)</small>' : icon('lock')}</label>
@@ -6563,17 +6692,33 @@ window.Views = window.Views || {};
 
   window.Views.saveNewProc = function (e, editId) {
     e.preventDefault();
-    const qty = Math.max(1, Number(document.getElementById('prQty').value || 1));
-    const hargaSatuan = Math.max(0, Number(document.getElementById('prHargaSatuan').value || 0));
+    const itemRows = Array.from(document.querySelectorAll('#prItemsBody .pr-item-row'));
+    const parsedItems = itemRows.map(function (row) {
+      return {
+        nama: String(row.querySelector('.pr-item-nama')?.value || '').trim(),
+        qty: Math.max(1, Number(row.querySelector('.pr-item-qty')?.value || 1)),
+        harga_satuan: Math.max(0, Number(row.querySelector('.pr-item-harga')?.value || 0))
+      };
+    }).filter(function (it) { return it.nama; });
+    if (!parsedItems.length) return App.toast('Minimal isi 1 nama barang / kebutuhan.', 'warn');
+
+    const qty = parsedItems.reduce((s, it) => s + it.qty, 0);
+    const itemsSubtotal = parsedItems.reduce((s, it) => s + (it.qty * it.harga_satuan), 0);
+    const hargaSatuan = parsedItems.length === 1 ? parsedItems[0].harga_satuan : 0;
     const biayaLain = Math.max(0, Number(document.getElementById('prBiayaLain')?.value || 0));
-    const totalEstimasi = qty * hargaSatuan + biayaLain;
-    const kebutuhan = document.getElementById('prNama').value.trim();
+    const totalEstimasi = itemsSubtotal + biayaLain;
+    const kebutuhan = parsedItems.length === 1
+      ? parsedItems[0].nama
+      : parsedItems.map(it => it.nama + ' (' + it.qty + ')').join(', ');
     const penggunaan = document.getElementById('prPenggunaan').value.trim();
     const vendor = document.getElementById('prVendor').value.trim() || '-';
     const pj = document.getElementById('prPj')?.value.trim() || ((Store.user && Store.user.nama) || '-');
     rememberPjName(pj);
 
     if (editId) {
+      const existing = (Store.data.pengadaan || []).find(x => x.id === editId);
+      const prevMeta = parseProcMeta_(existing);
+      const nextMeta = Object.assign({}, prevMeta, { items: parsedItems });
       const upd = {
         id: editId,
         kebutuhan: kebutuhan,
@@ -6587,6 +6732,7 @@ window.Views = window.Views || {};
         harga_terendah: totalEstimasi,
         vendor_terpilih: vendor,
         penanggung_jawab: pj,
+        perbandingan_json: JSON.stringify(nextMeta),
         updated_at: new Date().toISOString()
       };
       Store.mutate(function (s) {
@@ -6620,7 +6766,7 @@ window.Views = window.Views || {};
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
       stage_logs: { '01': new Date().toISOString() },
-      perbandingan_json: JSON.stringify({ stage_logs: { '01': new Date().toISOString() } })
+      perbandingan_json: JSON.stringify({ stage_logs: { '01': new Date().toISOString() }, items: parsedItems })
     };
     Store.mutate(function (s) { s.pengadaan.unshift(item); });
     App.closeModal();
