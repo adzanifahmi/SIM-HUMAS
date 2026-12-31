@@ -203,13 +203,13 @@ window.Views = window.Views || {};
       const driveThumb = (!isWord && driveIdMatch) ? ('https://drive.google.com/thumbnail?id=' + driveIdMatch[1] + '&sz=w400') : '';
       html += `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);margin-bottom:12px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;${safeUrl ? 'cursor:pointer;' : ''}" ${safeUrl ? `onclick="Views.openSuratPreview('${esc(safeUrl)}','${esc(safeName)}')"` : ''}>
+          <div style="display:flex;align-items:center;gap:10px;min-width:160px;flex:1 1 200px;${safeUrl ? 'cursor:pointer;' : ''}" ${safeUrl ? `onclick="Views.openSuratPreview('${esc(safeUrl)}','${esc(safeName)}')"` : ''}>
             ${driveThumb
               ? `<img src="${esc(driveThumb)}" alt="Preview Dokumen" onerror="this.style.display='none'" style="width:44px;height:54px;object-fit:cover;border-radius:6px;border:1px solid var(--border);flex-shrink:0;background:#fff;" />`
               : `<span class="drop-ico ${isWord ? 'bg-blue-soft' : 'bg-gold-soft'}" style="flex-shrink:0;">${icon('file-text')}</span>`}
-            <div style="min-width:0;">
+            <div style="min-width:0;flex:1;">
               <small style="display:block;color:var(--text-muted);font-size:11px;font-weight:700;letter-spacing:0.03em;">${labelTitle}</small>
-              <strong style="display:block;font-size:13.5px;word-break:break-word;">${esc(safeName)}</strong>
+              <strong style="display:block;font-size:13.5px;overflow-wrap:anywhere;line-height:1.35;">${esc(safeName)}</strong>
               ${safeUrl ? `<small style="color:var(--navy);font-weight:600;font-size:11.5px;">Klik untuk pratinjau / unduh dokumen</small>` : ''}
             </div>
           </div>

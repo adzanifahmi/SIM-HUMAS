@@ -2339,6 +2339,299 @@ window.Views = window.Views || {};
     `;
   };
 
+  window.Views['surat-tugas'] = function () {
+    const arsipList = (Store.data.arsip || []).filter(a => /surat tugas/i.test(String(a.jenis || '')));
+    const tikets = (Store.data.tiket || []).filter(t => !/ditolak|dibatalkan/i.test(String(t.status || '')));
+    const staffRoles = ['Super Admin', 'Kepala Unit', 'Koordinator Media', 'Staf Media', 'Staf Humas', 'Staf Sarpras', 'Teknisi'];
+    const picOpts = [];
+    (Store.data.users || []).forEach(function (usr) {
+      if (staffRoles.indexOf(usr.peran) > -1 && usr.status_aktif !== false) {
+        const nm = String(usr.nama || '').trim();
+        if (nm && !picOpts.some(p => p.nama.toLowerCase() === nm.toLowerCase())) {
+          picOpts.push({ nama: nm, peran: usr.peran || '' });
+        }
+      }
+    });
+    if (!picOpts.some(p => p.nama === 'Admin Darurat')) picOpts.push({ nama: 'Admin Darurat', peran: 'Super Admin' });
+
+    const now = new Date();
+    const romawi = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][now.getMonth()] || 'XII';
+    const nextNo = String(arsipList.length + 1).padStart(3, '0') + '/ST-MH/' + romawi + '/' + now.getFullYear();
+    const todayStr = now.toISOString().slice(0, 10);
+
+    return `
+      <div class="container">
+        <div class="page-header">
+          <div>
+            <div class="page-eyebrow">MEDIA &amp; HUMAS • TEMPLATE RESMI BER-QR</div>
+            <h1 class="page-title">Penerbitan Surat Tugas Staf</h1>
+            <p class="page-sub">Terbitkan Surat Tugas resmi dengan kop kampus, tanda tangan QR Kepala Bagian Media dan Humas, serta QR verifikasi surat terbit.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-2-1" style="align-items:start;">
+          <div class="card">
+            <h2 class="sec-title mb-16">📝 Form Penerbitan Surat Tugas</h2>
+            <form id="frmSuratTugas" onsubmit="Views.publishSuratTugas(event)">
+              <div class="grid grid-2">
+                <div class="form-group">
+                  <label class="form-label">Nomor Tiket Referensi (Opsional)</label>
+                  <input class="input" id="stNoTiket" list="stTiketList" placeholder="Ketik / pilih no. tiket..." onchange="Views.onStTiketPick(this.value)" autocomplete="off" />
+                  <datalist id="stTiketList">
+                    ${tikets.map(t => `<option value="${esc(t.no_tiket)}">${esc(t.no_tiket)} — ${esc(t.judul || '')}</option>`).join('')}
+                  </datalist>
+                  <small style="color:var(--text-muted);font-size:11px;">Pilih nomor tiket agar kegiatan, lokasi, &amp; PIC terisi otomatis.</small>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Nomor Surat Tugas *</label>
+                  <input class="input" id="stNoSurat" required value="${esc(nextNo)}" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">PIC / Staf yang Terlibat * <small style="color:var(--text-muted);font-weight:400;">(urutan ke-1 ★ PIC Utama, berikutnya PIC Pendukung)</small></label>
+                <input type="hidden" id="stPics" value="" />
+                <div id="stPicChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;"></div>
+                <div style="position:relative;">
+                  <input type="text" class="input" id="stPicSearch" placeholder="Ketik nama staf atau koordinator..." autocomplete="off"
+                    oninput="Views.filterStPicSuggest(this.value)" onfocus="Views.filterStPicSuggest(this.value)" />
+                  <div id="stPicSuggest" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:50;background:var(--bg-card,#fff);border:1px solid var(--border-light);border-radius:10px;box-shadow:0 10px 25px rgba(15,23,42,0.12);max-height:165px;overflow-y:auto;"></div>
+                </div>
+                <script type="application/json" id="stPicPool">${JSON.stringify(picOpts).replace(/</g, '\\u003c')}</script>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Nama / Perihal Kegiatan *</label>
+                <input class="input" id="stKegiatan" required placeholder="Contoh: Dokumentasi &amp; Publikasi Wisuda Sarjana ke-XII" />
+              </div>
+
+              <div class="grid grid-2">
+                <div class="form-group">
+                  <label class="form-label">Tanggal Pelaksanaan *</label>
+                  <input type="date" class="input" id="stTanggal" required value="${esc(todayStr)}" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Lokasi / Tempat Tugas</label>
+                  <input class="input" id="stLokasi" placeholder="Contoh: Auditorium Lt. 2 IAIHM" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Uraian Tugas / Keterangan Tambahan</label>
+                <textarea class="textarea" id="stUraian" rows="3" placeholder="Contoh: Melakukan peliputan foto/video, penataan audio visual, dan publikasi berita resmi kampus."></textarea>
+              </div>
+
+              <div style="display:flex;justify-content:flex-end;gap:8px;">
+                <button type="submit" class="btn btn-gold">${icon('printer')} Terbitkan &amp; Cetak Surat Tugas (QR)</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2 class="sec-title mb-12">📜 Riwayat Surat Tugas (${arsipList.length})</h2>
+            <div style="display:flex;flex-direction:column;gap:8px;max-height:480px;overflow-y:auto;">
+              ${arsipList.length ? arsipList.map(a => `
+                <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);">
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:4px;">
+                    <strong style="font-size:12.5px;color:var(--navy);">${esc(a.no_surat || a.no_agenda)}</strong>
+                    <span class="pill pill-ok" style="font-size:10px;">Terbit</span>
+                  </div>
+                  <div style="font-size:12.5px;font-weight:600;margin-bottom:2px;">${esc(a.perihal || '-')}</div>
+                  <small style="display:block;color:var(--text-muted);margin-bottom:6px;">👥 ${esc(a.tujuan || '-')} • 📅 ${esc(a.tanggal || '-')}</small>
+                  <button type="button" class="btn btn-navy btn-xs" onclick="Views.openSuratTugasPreview('${esc(a.no_agenda || a.no_surat)}')">🖨️ Lihat / Cetak QR</button>
+                </div>
+              `).join('') : '<small style="color:var(--text-muted);">Belum ada Surat Tugas yang diterbitkan.</small>'}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  function getStPics_() {
+    const raw = (document.getElementById('stPics')?.value || '').trim();
+    return raw ? raw.split(',').map(x => x.trim()).filter(Boolean) : [];
+  }
+
+  function renderStPicChips_(list) {
+    const hidden = document.getElementById('stPics');
+    const box = document.getElementById('stPicChips');
+    if (hidden) hidden.value = list.join(', ');
+    if (box) {
+      box.innerHTML = list.map((cp, idx) => `
+        <span class="pill ${idx === 0 ? 'pill-navy' : 'pill-muted'}" style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;font-size:12px;">
+          ${idx === 0 ? '★ ' : ''}${esc(cp)}${idx === 0 ? ' <small style="opacity:.85;">(Utama)</small>' : ' <small style="opacity:.8;">(Pendukung)</small>'}
+          <button type="button" onclick="Views.removeStPicTag('${esc(cp)}')" style="border:none;background:none;color:inherit;cursor:pointer;font-weight:800;padding:0 2px;line-height:1;">×</button>
+        </span>
+      `).join('');
+    }
+  }
+
+  window.Views.filterStPicSuggest = function (q) {
+    const sug = document.getElementById('stPicSuggest');
+    const poolEl = document.getElementById('stPicPool');
+    if (!sug || !poolEl) return;
+    let pool = [];
+    try { pool = JSON.parse(poolEl.textContent || '[]'); } catch (_) {}
+    const selected = getStPics_().map(x => x.toLowerCase());
+    const needle = String(q || '').toLowerCase().trim();
+    const hits = pool.filter(p => {
+      if (selected.indexOf(p.nama.toLowerCase()) !== -1) return false;
+      if (!needle) return true;
+      const hay = (p.nama + ' ' + p.peran).toLowerCase();
+      return hay.indexOf(needle) !== -1 || needle.split(/\s+/).every(tok => hay.indexOf(tok) !== -1);
+    }).slice(0, 8);
+    if (!hits.length) { sug.style.display = 'none'; sug.innerHTML = ''; return; }
+    sug.innerHTML = hits.map(p => `
+      <button type="button" onclick="Views.addStPicTag('${esc(p.nama)}')" style="width:100%;text-align:left;padding:8px 12px;border:none;border-bottom:1px solid var(--border-light);background:transparent;cursor:pointer;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <strong>${esc(p.nama)}</strong>
+        <small style="color:var(--text-muted);">${esc(p.peran)}</small>
+      </button>
+    `).join('');
+    sug.style.display = 'block';
+  };
+
+  window.Views.addStPicTag = function (name) {
+    const list = getStPics_();
+    if (name && !list.some(x => x.toLowerCase() === name.toLowerCase())) list.push(name);
+    renderStPicChips_(list);
+    const inp = document.getElementById('stPicSearch');
+    const sug = document.getElementById('stPicSuggest');
+    if (inp) { inp.value = ''; inp.focus(); }
+    if (sug) sug.style.display = 'none';
+  };
+
+  window.Views.removeStPicTag = function (name) {
+    renderStPicChips_(getStPics_().filter(x => x.toLowerCase() !== String(name || '').toLowerCase()));
+  };
+
+  window.Views.onStTiketPick = function (noTiket) {
+    const t = (Store.data.tiket || []).find(x => String(x.no_tiket || '').trim() === String(noTiket || '').trim());
+    if (!t) return;
+    const kegEl = document.getElementById('stKegiatan');
+    const tglEl = document.getElementById('stTanggal');
+    const lokEl = document.getElementById('stLokasi');
+    const urEl = document.getElementById('stUraian');
+    if (kegEl && t.judul) kegEl.value = t.judul;
+    if (tglEl && t.target_selesai && /^\d{4}-\d{2}-\d{2}/.test(String(t.target_selesai))) tglEl.value = String(t.target_selesai).slice(0, 10);
+    if (lokEl && t.lokasi) lokEl.value = t.lokasi;
+    if (urEl && t.catatan_keputusan) urEl.value = t.catatan_keputusan;
+    const pics = String(t.pic || '').split(',').map(x => x.trim()).filter(x => x && x !== 'Belum Ditugaskan');
+    if (pics.length) renderStPicChips_(pics);
+  };
+
+  window.Views.publishSuratTugas = function (e) {
+    e.preventDefault();
+    const pics = getStPics_();
+    if (!pics.length) return App.toast('Pilih minimal 1 PIC yang ditugaskan.', 'warn');
+    const noTiket = (document.getElementById('stNoTiket')?.value || '').trim();
+    const noSurat = (document.getElementById('stNoSurat')?.value || '').trim();
+    const kegiatan = (document.getElementById('stKegiatan')?.value || '').trim();
+    const tanggal = (document.getElementById('stTanggal')?.value || '').trim();
+    const lokasi = (document.getElementById('stLokasi')?.value || '').trim();
+    const uraian = (document.getElementById('stUraian')?.value || '').trim();
+    const agendaId = 'ST-' + Date.now().toString(36).toUpperCase();
+    const metaObj = { no_tiket: noTiket, pics: pics, lokasi: lokasi, uraian: uraian, penerbit: (Store.user && Store.user.nama) || 'Admin' };
+    const item = {
+      no_agenda: agendaId,
+      no_surat: noSurat,
+      jenis: 'Surat Tugas',
+      perihal: kegiatan,
+      tujuan: pics.join(', '),
+      tanggal: tanggal,
+      kanal: 'Portal Kampus',
+      status: 'Diterima',
+      ringkasan: JSON.stringify(metaObj),
+      created_at: new Date().toISOString()
+    };
+    Store.mutate(function (s) {
+      if (!Array.isArray(s.arsip)) s.arsip = [];
+      s.arsip.unshift(item);
+    });
+    App.rerenderActive();
+    App.toast('Surat Tugas ' + noSurat + ' berhasil diterbitkan!', 'ok');
+    API.call('arsip.create', item).catch(function () {});
+    Views.openSuratTugasPreview(agendaId);
+  };
+
+  window.Views.openSuratTugasPreview = function (keyId) {
+    const a = (Store.data.arsip || []).find(x => x.no_agenda === keyId || x.no_surat === keyId);
+    if (!a) return;
+    let meta = {};
+    try { meta = JSON.parse(a.ringkasan || '{}'); } catch (_) {}
+    const pics = Array.isArray(meta.pics) && meta.pics.length ? meta.pics : String(a.tujuan || '').split(',').map(x => x.trim()).filter(Boolean);
+    const kampus = (Store.data.settings && Store.data.settings.NAMA_KAMPUS) || 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
+    const unit = (Store.data.settings && Store.data.settings.NAMA_UNIT) || 'Bagian Media, Humas & Sarana Prasarana';
+    const codeVerif = String(a.no_surat || a.no_agenda || '');
+    const baseUrl = (location.origin !== 'null' ? location.origin + location.pathname : 'https://simhumas.iaikahm.ac.id/');
+    const verifyDocUrl = baseUrl + '#/verifikasi?kode=' + encodeURIComponent(codeVerif);
+    const ttdQrUrl = baseUrl + '#/verifikasi?ttd=' + encodeURIComponent('KABAG-MEDIA-HUMAS|' + codeVerif);
+    const qrFn = (window.UIHelpers && window.UIHelpers.qrSvg) || (typeof qrSvg === 'function' ? qrSvg : null);
+    const makeQr = (url, sz) => qrFn ? qrFn(url, sz, '#0B2945') : '';
+    const tglFmt = a.tanggal ? new Date(a.tanggal + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : '-';
+
+    App.openModal('Surat Tugas Resmi — ' + codeVerif, `
+      <div class="approval-letter-box" style="border:1px solid #CBD5E1;padding:24px;border-radius:12px;background:#FFFFFF;color:#0F2334;">
+        <div style="display:flex;align-items:center;gap:14px;border-bottom:3px double #0B2945;padding-bottom:12px;margin-bottom:16px;">
+          <img src="assets/logo-iaihm.jpg" alt="Logo IAIHM" style="width:56px;height:56px;object-fit:contain;flex-shrink:0;" onerror="this.style.display='none'"/>
+          <div style="min-width:0;flex:1;">
+            <strong style="font-size:15px;line-height:1.25;display:block;color:#0B2945;">${esc(kampus).replace(/\s+(KH\.\s*)/i, '<br/>$1')}</strong>
+            <small style="color:#4B5D6B;display:block;margin-top:2px;font-weight:700;">${esc(unit)}</small>
+            <small style="color:#64748B;font-size:10px;display:block;">Jl. Cengger Ayam No. 24 Tulusrejo, Lowokwaru, Kota Malang</small>
+          </div>
+        </div>
+
+        <div style="text-align:center;margin-bottom:16px;">
+          <strong style="font-size:16px;text-decoration:underline;letter-spacing:0.06em;display:block;color:#0B2945;">SURAT TUGAS</strong>
+          <small class="tabular" style="display:block;margin-top:2px;">Nomor: <strong>${esc(a.no_surat || a.no_agenda)}</strong></small>
+          ${meta.no_tiket ? `<small style="color:#475569;display:block;">Referensi Tiket: <strong>${esc(meta.no_tiket)}</strong></small>` : ''}
+        </div>
+
+        <div style="font-size:13px;line-height:1.6;margin-bottom:14px;">
+          <p style="margin:0 0 10px;">Yang bertanda tangan di bawah ini, <strong>Kepala Bagian Media dan Humas</strong> ${esc(kampus)}, menugaskan kepada nama-nama berikut:</p>
+          <table style="width:100%;border-collapse:collapse;margin-bottom:12px;font-size:12.5px;">
+            <thead>
+              <tr style="background:#F1F5F9;border-bottom:1px solid #CBD5E1;">
+                <th style="padding:6px 8px;text-align:center;width:36px;">No</th>
+                <th style="padding:6px 8px;text-align:left;">Nama Staf / Petugas</th>
+                <th style="padding:6px 8px;text-align:left;">Peran Penugasan</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${pics.map((nm, i) => `
+                <tr style="border-bottom:1px solid #E2E8F0;">
+                  <td style="padding:6px 8px;text-align:center;">${i + 1}</td>
+                  <td style="padding:6px 8px;"><strong>${esc(nm)}</strong></td>
+                  <td style="padding:6px 8px;">${i === 0 ? '★ PIC Utama' : 'PIC Pendukung'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div><strong>Kegiatan:</strong> ${esc(a.perihal || '-')}</div>
+          <div><strong>Hari / Tanggal:</strong> ${esc(tglFmt)}</div>
+          ${meta.lokasi ? `<div><strong>Lokasi:</strong> ${esc(meta.lokasi)}</div>` : ''}
+          ${meta.uraian ? `<div style="margin-top:8px;padding:10px;background:#F8FAFC;border-radius:8px;border:1px solid #E2E8F0;"><strong>Uraian Tugas:</strong><br/>${esc(meta.uraian)}</div>` : ''}
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;padding-top:14px;border-top:1px solid #E2E8F0;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="flex-shrink:0;">${makeQr(verifyDocUrl, 74)}</div>
+            <div style="font-size:10.5px;color:#475569;line-height:1.4;">
+              <strong>QR Verifikasi Surat Terbit</strong><br/>
+              No: ${esc(codeVerif)}<br/>
+              <span style="color:#15803D;font-weight:700;">Sah &amp; Tercatat di SIM-HUMAS</span>
+            </div>
+          </div>
+          <div style="text-align:center;min-width:170px;">
+            <div style="font-size:11px;color:#475569;margin-bottom:4px;">Kepala Bagian Media dan Humas</div>
+            <div style="display:inline-block;padding:4px;border:1px solid #E2E8F0;border-radius:8px;background:#fff;">${makeQr(ttdQrUrl, 68)}</div>
+            <div style="font-size:10.5px;font-weight:700;color:#0B2945;margin-top:4px;">Ditandatangani Secara Elektronik</div>
+          </div>
+        </div>
+      </div>
+    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button><button class="btn btn-gold btn-sm" onclick="window.print()">${icon('printer')} Cetak / Simpan PDF</button>`, 'modal-lg');
+  };
+
   window.Views.openAddArsipModal = function () {
     const today = new Date().toISOString().slice(0, 10);
     App.openModal('Catat Surat Keluar / Arsip Baru', `
