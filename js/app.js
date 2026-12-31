@@ -1109,11 +1109,16 @@
           if (reg) {
             await reg.update().catch(function () {});
             if (reg.waiting) {
+              reg.waiting.postMessage({ type: 'SKIP_WAITING' });
               App.toast('Pembaruan aplikasi ditemukan, memuat versi terbaru...', 'info');
               setTimeout(function () { window.location.reload(); }, 450);
               return;
             }
           }
+        }
+        if (window.caches && caches.keys) {
+          const ks = await caches.keys();
+          await Promise.all(ks.map(k => caches.delete(k)));
         }
         if (API.isLive) {
           await API.revalidateIfStale('bypassEdge');
@@ -1417,7 +1422,7 @@
             const match = hasMe(t.pic) || hasMe(t.kolaborator) || ((role === 'Kepala Unit' || role === 'Super Admin') && /menunggu/i.test(st));
             if (match) {
               out.tiket++;
-              out.items.push({ label: '🎫 ' + (t.no_tiket ? t.no_tiket + ' — ' : '') + (t.judul || 'Tiket'), status: st || 'Aktif', route: 'tiket' });
+              out.items.push({ label: '🎫 ' + (t.no_tiket ? t.no_tiket + ' — ' : '') + (t.judul || 'Tiket'), status: st || 'Aktif', route: 'tiket', noTiket: t.no_tiket || '' });
             }
           });
 
@@ -1581,8 +1586,13 @@
                   Jika aktif, Anda akan langsung menerima notifikasi di layar HP/Desktop ketika ada tiket baru, penugasan, konten siap review, atau audit kebersihan — meskipun aplikasi sedang ditutup.
                 </small>
                 ${bd.items.length ? `
-                  <div style="margin-top:8px;max-height:110px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;">
-                    ${bd.items.map(it => `<a href="#/${it.route}" onclick="App.closeModal()" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 8px;border-radius:6px;background:var(--bg-card,#fff);border:1px solid var(--border-light);font-size:11.5px;text-decoration:none;color:var(--text-primary);"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${safeEsc(it.label)}</span><span class="pill pill-warn" style="font-size:10px;flex-shrink:0;">${safeEsc(it.status)}</span></a>`).join('')}
+                  <div style="margin-top:8px;max-height:130px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;">
+                    ${bd.items.map(it => {
+                      const clickAct = it.noTiket
+                        ? `App.closeModal(); if(window.Views && Views.openTiketDetail){ Views.openTiketDetail('${safeEsc(it.noTiket)}'); } else { location.hash='#/tiket'; }`
+                        : `App.closeModal(); location.hash='#/${it.route}';`;
+                      return `<button type="button" onclick="${clickAct}" style="width:100%;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:var(--bg-card,#fff);border:1px solid var(--border-light);font-size:11.5px;color:var(--text-primary);"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${safeEsc(it.label)}</span><span class="pill pill-warn" style="font-size:10px;flex-shrink:0;">${safeEsc(it.status)} ↗</span></button>`;
+                    }).join('')}
                   </div>
                 ` : ''}
               </div>

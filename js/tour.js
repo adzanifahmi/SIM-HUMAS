@@ -48,6 +48,9 @@
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (hadController) triggerSwReload();
     });
+    navigator.serviceWorker.addEventListener('message', function (ev) {
+      if (ev.data && ev.data.type === 'SW_UPDATED' && hadController) triggerSwReload();
+    });
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
         window.__swReg = reg;
