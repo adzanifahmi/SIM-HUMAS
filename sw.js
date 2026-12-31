@@ -1,6 +1,6 @@
 // SIM-HUMAS (HUMAS IAIHM) — Service Worker (Offline Ringan untuk App Shell & Inventaris)
-const SW_VERSION = 'humas-iaihm-v126';
-const SHELL_CACHE = 'simhumas-shell-v126';
+const SW_VERSION = 'humas-iaihm-v127';
+const SHELL_CACHE = 'simhumas-shell-v127';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -69,6 +69,42 @@ self.addEventListener('fetch', function (event) {
       return caches.match(event.request, { ignoreSearch: true }).then(function (hit) {
         return hit || caches.match('./index.html');
       });
+    })
+  );
+});
+
+self.addEventListener('push', function (event) {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) {
+    data = { title: 'SIM-HUMAS IAIHM', body: event.data ? event.data.text() : 'Ada pembaruan baru.' };
+  }
+  const title = data.title || 'SIM-HUMAS IAIHM';
+  const options = {
+    body: data.body || 'Ada pembaruan atau tugas baru di SIM-HUMAS.',
+    icon: './assets/logo-iaihm.jpg',
+    badge: './assets/logo-iaihm.jpg',
+    tag: data.tag || ('simhumas-' + Date.now()),
+    renotify: true,
+    vibrate: [150, 80, 150],
+    data: { url: data.url || '/#/dasbor' }
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  const targetPath = (event.notification && event.notification.data && event.notification.data.url) || '/#/dasbor';
+  const targetUrl = new URL(targetPath, self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
+      for (let i = 0; i < clientList.length; i++) {
+        const c = clientList[i];
+        if (c.url && c.url.indexOf(self.location.origin) === 0 && 'focus' in c) {
+          c.navigate(targetUrl).catch(function () {});
+          return c.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
     })
   );
 });

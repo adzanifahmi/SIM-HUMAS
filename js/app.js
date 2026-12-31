@@ -1348,6 +1348,119 @@
     })();
     mountAndShow(init.route, init.params);
 
+    // Web Push Notification Manager (Desktop & Mobile PWA)
+    (function setupWebPush() {
+      function urlB64ToUint8Array(base64String) {
+        const pad = '='.repeat((4 - (base64String.length % 4)) % 4);
+        const b64 = (base64String + pad).replace(/-/g, '+').replace(/_/g, '/');
+        const raw = atob(b64);
+        const out = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+        return out;
+      }
+      async function getRegAndSub() {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) return { reg: null, sub: null };
+        const reg = await navigator.serviceWorker.ready;
+        const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+        return { reg, sub };
+      }
+      async function refreshBtnState() {
+        const btn = document.getElementById('btnWebPush');
+        const dot = document.getElementById('webPushDot');
+        if (!btn) return;
+        const isLoggedIn = Store.user && Store.role !== 'Eksternal';
+        if (!isLoggedIn || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+          btn.style.display = 'none';
+          return;
+        }
+        btn.style.display = 'inline-flex';
+        try {
+          const { sub } = await getRegAndSub();
+          const active = Boolean(sub && Notification.permission === 'granted');
+          if (dot) dot.style.background = active ? '#15803D' : (Notification.permission === 'denied' ? '#DC2626' : '#D97706');
+          btn.title = active ? 'Notifikasi Push Aktif (Klik untuk kelola / tes)' : 'Aktifkan Notifikasi Push di Perangkat Ini';
+        } catch (_) {}
+      }
+      window.App.WebPush = {
+        refresh: refreshBtnState,
+        enable: async function () {
+          if (!('Notification' in window) || !('PushManager' in window)) {
+            return App.toast('Browser/perangkat ini belum mendukung Web Push.', 'warn');
+          }
+          const perm = await Notification.requestPermission();
+          if (perm !== 'granted') {
+            refreshBtnState();
+            return App.toast('Izin notifikasi ditolak. Aktifkan izin notifikasi di pengaturan browser.', 'warn');
+          }
+          const reg = await navigator.serviceWorker.ready;
+          let sub = await reg.pushManager.getSubscription();
+          if (!sub) {
+            const pkRes = await API.call('push.publicKey', {});
+            const pubKey = pkRes && pkRes.data && pkRes.data.publicKey;
+            if (!pubKey) return App.toast('Gagal mengambil kunci VAPID dari server Edge.', 'err');
+            sub = await reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlB64ToUint8Array(pubKey)
+            });
+          }
+          const u = Store.user || {};
+          await API.call('push.subscribe', {
+            subscription: sub.toJSON ? sub.toJSON() : sub,
+            email: u.email || '',
+            nama: u.nama || '',
+            role: Store.role || u.role || '',
+            unit: u.unit || ''
+          });
+          await refreshBtnState();
+          App.toast('Notifikasi Push aktif di perangkat ini!', 'ok');
+          App.closeModal();
+        },
+        disable: async function () {
+          const { sub } = await getRegAndSub();
+          if (sub) {
+            await API.call('push.unsubscribe', { endpoint: sub.endpoint }).catch(function () {});
+            await sub.unsubscribe().catch(function () {});
+          }
+          await refreshBtnState();
+          App.toast('Notifikasi Push dinonaktifkan di perangkat ini.', 'info');
+          App.closeModal();
+        },
+        sendTest: async function () {
+          const { sub } = await getRegAndSub();
+          const u = Store.user || {};
+          const res = await API.call('push.test', { endpoint: sub ? sub.endpoint : '', email: u.email || '' });
+          App.toast((res && res.message) || 'Tes notifikasi dikirim.', res && res.success ? 'ok' : 'err');
+        },
+        openModal: async function () {
+          const { sub } = await getRegAndSub();
+          const perm = ('Notification' in window) ? Notification.permission : 'default';
+          const active = Boolean(sub && perm === 'granted');
+          const u = Store.user || {};
+          App.openModal('Notifikasi Push Desktop & HP', `
+            <div style="padding:12px 14px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-light);margin-bottom:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <strong>Status Perangkat Ini</strong>
+                <span class="pill ${active ? 'pill-ok' : (perm === 'denied' ? 'pill-err' : 'pill-warn')}">${active ? '🟢 Aktif' : (perm === 'denied' ? '🔴 Diblokir Browser' : '🟡 Belum Aktif')}</span>
+              </div>
+              <small style="color:var(--text-muted);display:block;line-height:1.5;">
+                Akun: <strong>${esc(u.nama || '-')}</strong> (${esc(Store.role || '-')})<br/>
+                Jika aktif, Anda akan langsung menerima notifikasi di layar HP/Desktop ketika ada tiket baru, penugasan, konten siap review, atau audit kebersihan — meskipun aplikasi sedang ditutup.
+              </small>
+            </div>
+            <small style="color:var(--text-muted);display:block;">💡 Untuk HP (Android/iOS), disarankan pasang aplikasi lewat menu <strong>Pasang di Desktop / HP</strong> agar notifikasi berjalan optimal seperti aplikasi native.</small>
+          `, active
+            ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="App.WebPush.disable()">Nonaktifkan</button><div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline btn-sm" onclick="App.WebPush.sendTest()">🔔 Tes Kirim Notif</button><button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button></div>`
+            : `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Nanti</button><button type="button" class="btn btn-gold btn-sm" onclick="App.WebPush.enable()">🔔 Aktifkan Notifikasi Sekarang</button>`
+          );
+        }
+      };
+      document.getElementById('btnWebPush')?.addEventListener('click', function () {
+        App.WebPush.openModal();
+      });
+      Store.subscribe(function () { refreshBtnState(); });
+      setTimeout(refreshBtnState, 600);
+    })();
+
     // Segera tarik bootstrap terbaru dari GAS saat halaman pertama dimuat
     API.revalidateIfStale(true);
 
