@@ -1,6 +1,6 @@
 // SIM-HUMAS (HUMAS IAIHM) — Service Worker (Offline Ringan untuk App Shell & Inventaris)
-const SW_VERSION = 'humas-iaihm-v135';
-const SHELL_CACHE = 'simhumas-shell-v135';
+const SW_VERSION = 'humas-iaihm-v136';
+const SHELL_CACHE = 'simhumas-shell-v136';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -54,7 +54,7 @@ self.addEventListener('fetch', function (event) {
   if (event.request.method !== 'GET') return;
   const reqUrl = new URL(event.request.url);
   if (reqUrl.origin !== self.location.origin) return;
-  if (/^\/api\//i.test(reqUrl.pathname) || /\/manifest\.json$/i.test(reqUrl.pathname)) return;
+  if (/^\/api\//i.test(reqUrl.pathname) || /\/(manifest\.json|sw\.js)$/i.test(reqUrl.pathname)) return;
 
   const isCodeOrDoc = event.request.mode === 'navigate' || /\.(html|js|css)$/i.test(reqUrl.pathname) || reqUrl.pathname === '/';
   const netReq = isCodeOrDoc ? new Request(event.request, { cache: 'no-cache' }) : event.request;

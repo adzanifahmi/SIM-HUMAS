@@ -77,6 +77,7 @@
         document.addEventListener('visibilitychange', function () {
           if (document.visibilityState === 'visible') checkUpdateNow();
         });
+        window.addEventListener('pageshow', checkUpdateNow);
         window.addEventListener('focus', checkUpdateNow);
         window.addEventListener('hashchange', checkUpdateNow);
         setInterval(function () {
