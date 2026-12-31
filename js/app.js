@@ -1116,7 +1116,7 @@
           }
         }
         if (API.isLive) {
-          await API.revalidateIfStale(true);
+          await API.revalidateIfStale('bypassEdge');
         }
         App.rerenderActive();
         App.toast('Tampilan & data terbaru berhasil disegarkan.', 'ok');
@@ -1375,7 +1375,7 @@
         }
       }
       function computePersonalBadgeDetail() {
-        const out = { total: 0, konten: 0, tiket: 0, pengadaan: 0, kebersihan: 0 };
+        const out = { total: 0, konten: 0, tiket: 0, pengadaan: 0, kebersihan: 0, items: [] };
         try {
           if (!Store.user || Store.role === 'Eksternal') return out;
           const u = Store.user || {};
@@ -1401,41 +1401,51 @@
               }
             });
             const keb = Array.isArray(Store.data.kebersihan) ? Store.data.kebersihan : [];
-            out.kebersihan = keb.filter(l => l.status === 'Perlu Perbaikan' && (hasMe(l.petugas_email) || hasMe(l.petugas_nama) || myZoneNames.has(String(l.zona || '').toLowerCase().trim()))).length;
+            keb.filter(l => l.status === 'Perlu Perbaikan' && (hasMe(l.petugas_email) || hasMe(l.petugas_nama) || myZoneNames.has(String(l.zona || '').toLowerCase().trim()))).forEach(l => {
+              out.kebersihan++;
+              out.items.push({ label: '🧹 ' + (l.ruang || l.zona || 'Area'), status: 'Perlu Tindaklanjut', route: 'kebersihan' });
+            });
             out.total = out.kebersihan;
             return out;
           }
 
           // Tiket yang terkait langsung (PIC / Kolaborator) dan masih butuh tindakan
           const tikets = Array.isArray(Store.data.tiket) ? Store.data.tiket : [];
-          out.tiket = tikets.filter(t => {
+          tikets.forEach(t => {
             const st = String(t.status || '');
-            if (/selesai|ditolak|closed/i.test(st)) return false;
-            if (hasMe(t.pic) || hasMe(t.kolaborator)) return true;
-            if ((role === 'Kepala Unit' || role === 'Super Admin') && /menunggu/i.test(st)) return true;
-            return false;
-          }).length;
+            if (/selesai|ditolak|closed|dibatalkan|arsip/i.test(st)) return;
+            const match = hasMe(t.pic) || hasMe(t.kolaborator) || ((role === 'Kepala Unit' || role === 'Super Admin') && /menunggu/i.test(st));
+            if (match) {
+              out.tiket++;
+              out.items.push({ label: '🎫 ' + (t.no_tiket ? t.no_tiket + ' — ' : '') + (t.judul || 'Tiket'), status: st || 'Aktif', route: 'tiket' });
+            }
+          });
 
           // Konten media yang masih butuh tindakan dirinya (Draft / In Progress / Revisi; Siap Review hanya untuk Koordinator/Admin)
           const contents = (Store.data.mediaData && Array.isArray(Store.data.mediaData.contents)) ? Store.data.mediaData.contents : [];
           const isReviewer = (role === 'Koordinator Media' || role === 'Kepala Unit' || role === 'Super Admin');
-          out.konten = contents.filter(c => {
+          contents.forEach(c => {
             const st = String(c.status || '');
-            if (/content done|scheduled|published|selesai/i.test(st)) return false;
-            if (isReviewer && /siap review/i.test(st)) return true;
-            if (/siap review/i.test(st)) return false;
-            return hasMe(c.pic) || hasMe(c.collab) || hasMe(c.kolaborator);
-          }).length;
+            if (/content done|scheduled|published|selesai/i.test(st)) return;
+            const match = (isReviewer && /siap review/i.test(st)) || (!/siap review/i.test(st) && (hasMe(c.pic) || hasMe(c.collab) || hasMe(c.kolaborator)));
+            if (match) {
+              out.konten++;
+              out.items.push({ label: '🎬 ' + (c.title || c.judul || 'Konten'), status: st || 'Draft', route: 'konten' });
+            }
+          });
 
           // Pengadaan barang (khusus Staf Sarpras / Kepala Unit / Admin saat perlu tindakan)
           if (role === 'Staf Sarpras' || role === 'Kepala Unit' || role === 'Super Admin') {
             const procs = Array.isArray(Store.data.pengadaan) ? Store.data.pengadaan : [];
-            out.pengadaan = procs.filter(p => {
+            procs.forEach(p => {
               const st = String(p.status || '');
-              if (/selesai|ditolak/i.test(st)) return false;
-              if (role === 'Staf Sarpras') return /menunggu|verifikasi|disetujui|barang diterima/i.test(st);
-              return /menunggu persetujuan/i.test(st);
-            }).length;
+              if (/selesai|ditolak/i.test(st)) return;
+              const match = (role === 'Staf Sarpras') ? /menunggu|verifikasi|disetujui|barang diterima/i.test(st) : /menunggu persetujuan/i.test(st);
+              if (match) {
+                out.pengadaan++;
+                out.items.push({ label: '📦 ' + (p.id ? p.id + ' — ' : '') + (p.kebutuhan || 'Pengadaan'), status: st, route: 'procurement' });
+              }
+            });
           }
           out.total = out.tiket + out.konten + out.pengadaan + out.kebersihan;
           return out;
@@ -1570,6 +1580,11 @@
                   Angka Badge Ikon App Anda: <strong>${bd.total}</strong>${bdParts.length ? ' (' + bdParts.join(', ') + ')' : ' (tidak ada tugas tertunda)'}<br/>
                   Jika aktif, Anda akan langsung menerima notifikasi di layar HP/Desktop ketika ada tiket baru, penugasan, konten siap review, atau audit kebersihan — meskipun aplikasi sedang ditutup.
                 </small>
+                ${bd.items.length ? `
+                  <div style="margin-top:8px;max-height:110px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;">
+                    ${bd.items.map(it => `<a href="#/${it.route}" onclick="App.closeModal()" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 8px;border-radius:6px;background:var(--bg-card,#fff);border:1px solid var(--border-light);font-size:11.5px;text-decoration:none;color:var(--text-primary);"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${safeEsc(it.label)}</span><span class="pill pill-warn" style="font-size:10px;flex-shrink:0;">${safeEsc(it.status)}</span></a>`).join('')}
+                  </div>
+                ` : ''}
               </div>
               ${isAdminDarurat ? `
                 <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-card,#fff);margin-bottom:12px;">
@@ -1640,8 +1655,8 @@
       }, 1500);
     })();
 
-    // Segera tarik bootstrap terbaru dari GAS saat halaman pertama dimuat
-    API.revalidateIfStale(true);
+    // Segera tarik bootstrap terbaru (via Cloudflare Edge KV cache terlebih dahulu agar super cepat)
+    API.revalidateIfStale(false);
 
     if (API.isLive) {
       setInterval(function () {
