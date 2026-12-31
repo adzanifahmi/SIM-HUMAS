@@ -4886,48 +4886,47 @@ window.Views = window.Views || {};
       : 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
 
     // 0. Verifikasi Tanda Tangan Elektronik / Surat Tugas Resmi (dari QR Surat Tugas)
-    if (kode.indexOf('KABAG-MEDIA-HUMAS|') === 0) {
-      const docCode = kode.split('|')[1] || '';
-      const stDoc = (Store.data.arsip || []).find(a => String(a.no_surat || '').toUpperCase() === docCode || String(a.no_agenda || '').toUpperCase() === docCode);
-      const hmacTtd = 'TTD-HMAC-' + docCode.replace(/[^A-Z0-9]/g, '').slice(0, 12) + '-VALID';
+    const renderSuratTugasVerif = function (stDoc, isTtdScan, codeVal) {
+      const hmacSt = (isTtdScan ? 'TTD-HMAC-' : 'ST-HMAC-') + codeVal.replace(/[^A-Z0-9]/g, '').slice(0, 12) + '-VALID';
       box.innerHTML = `
         <div class="card" style="text-align:center;padding:30px 24px;">
           <div style="width:56px;height:56px;border-radius:999px;background:#ECFDF5;color:#059669;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 14px;">${icon('check')}</div>
-          <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">TANDA TANGAN ELEKTRONIK SAH</span></div>
-          <h2 style="margin:12px 0 6px;font-size:21px;">Verifikasi Tanda Tangan Pimpinan</h2>
-          <p style="margin:0 0 16px;font-size:13px;color:var(--text-secondary);">Tanda tangan QR ini sah diterbitkan secara elektronik oleh sistem SIM-HUMAS.</p>
+          <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">${isTtdScan ? 'TANDA TANGAN ELEKTRONIK SAH' : 'SURAT TUGAS RESMI TERVERIFIKASI'}</span></div>
+          <h2 style="margin:12px 0 6px;font-size:21px;">${isTtdScan ? 'Verifikasi Tanda Tangan Pimpinan' : 'Surat Tugas Staf Resmi'}</h2>
+          <p style="margin:0 0 16px;font-size:13px;color:var(--text-secondary);">${isTtdScan ? 'Tanda tangan QR ini sah diterbitkan secara elektronik oleh Kepala Bagian Media dan Humas.' : 'Dokumen Surat Tugas ini sah dan tercatat di sistem SIM-HUMAS.'}</p>
           <div style="text-align:left;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;font-size:13.5px;line-height:1.75;">
-            <div><strong>Penandatangan:</strong> Kepala Bagian Media dan Humas</div>
-            <div><strong>Nomor Surat Tugas:</strong> ${esc(docCode)}</div>
-            ${stDoc ? `<div><strong>Kegiatan:</strong> ${esc(stDoc.perihal || '-')}</div><div><strong>PIC Ditugaskan:</strong> ${esc(stDoc.penerima || stDoc.tujuan || '-')}</div><div><strong>Tanggal:</strong> ${esc(stDoc.tgl_terbit || stDoc.tanggal || '-')}</div>` : ''}
-            <div><strong>Kode Autentikasi TTD:</strong> <code style="font-size:12px;">${esc(hmacTtd)}</code></div>
+            <div><strong>Penandatangan:</strong> Fahmi Rahmatulloh Adzani, S.Pd.</div>
+            <div><strong>Jabatan:</strong> Kepala Bagian Media dan Humas</div>
+            <div><strong>Nomor Surat Tugas:</strong> ${esc((stDoc && (stDoc.no_surat || stDoc.no_agenda)) || codeVal)}</div>
+            ${stDoc ? `<div><strong>Kegiatan:</strong> ${esc(stDoc.perihal || '-')}</div><div><strong>PIC Ditugaskan:</strong> ${esc(stDoc.penerima || stDoc.tujuan || '-')}</div><div><strong>Tanggal Pelaksanaan:</strong> ${esc(stDoc.tgl_terbit || stDoc.tanggal || '-')}</div>` : ''}
+            <div><strong>Kode Autentikasi:</strong> <code style="font-size:12px;">${esc(hmacSt)}</code></div>
           </div>
           <div style="margin-top:16px;font-size:12px;color:var(--text-muted);">Terverifikasi resmi oleh <strong>${esc(kampusName)}</strong></div>
         </div>
       `;
-      return;
-    }
+    };
 
-    const hitSuratTugas = (Store.data.arsip || []).find(a => /surat tugas/i.test(String(a.jenis_surat || a.jenis || '')) && (String(a.no_surat || '').toUpperCase() === kode || String(a.no_agenda || '').toUpperCase() === kode));
-    if (hitSuratTugas) {
-      const hmacSt = 'ST-HMAC-' + kode.replace(/[^A-Z0-9]/g, '').slice(0, 12) + '-OK';
-      box.innerHTML = `
-        <div class="card" style="text-align:center;padding:30px 24px;">
-          <div style="width:56px;height:56px;border-radius:999px;background:#ECFDF5;color:#059669;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 14px;">${icon('check')}</div>
-          <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">SURAT TUGAS RESMI TERVERIFIKASI</span></div>
-          <h2 style="margin:12px 0 16px;font-size:21px;">Surat Tugas Staf Resmi</h2>
-          <div style="text-align:left;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:14px 16px;font-size:13.5px;line-height:1.75;">
-            <div><strong>Nomor Surat:</strong> ${esc(hitSuratTugas.no_surat || hitSuratTugas.no_agenda)}</div>
-            <div><strong>Kegiatan:</strong> ${esc(hitSuratTugas.perihal || '-')}</div>
-            <div><strong>PIC Ditugaskan:</strong> ${esc(hitSuratTugas.penerima || hitSuratTugas.tujuan || '-')}</div>
-            <div><strong>Tanggal Pelaksanaan:</strong> ${esc(hitSuratTugas.tgl_terbit || hitSuratTugas.tanggal || '-')}</div>
-            <div><strong>Penandatangan:</strong> Kepala Bagian Media dan Humas</div>
-            <div><strong>Kode Verifikasi:</strong> <code style="font-size:12px;">${esc(hmacSt)}</code></div>
-          </div>
-          <div style="margin-top:16px;font-size:12px;color:var(--text-muted);">Terverifikasi resmi oleh <strong>${esc(kampusName)}</strong></div>
-        </div>
-      `;
-      return;
+    if (kode.indexOf('KABAG-MEDIA-HUMAS|') === 0 || kode.indexOf('/ST/') !== -1 || kode.indexOf('ST-') === 0) {
+      const isTtdScan = kode.indexOf('KABAG-MEDIA-HUMAS|') === 0;
+      const docCode = isTtdScan ? (kode.split('|')[1] || '') : kode;
+      const stDoc = (Store.data.arsip || []).find(a => String(a.no_surat || '').toUpperCase() === docCode || String(a.no_agenda || '').toUpperCase() === docCode);
+      if (stDoc) {
+        renderSuratTugasVerif(stDoc, isTtdScan, docCode);
+        return;
+      }
+      if (API.isLive) {
+        try {
+          const vRes = await API.call('public.verifyArsip', { kode: docCode }, { silent: true });
+          if (vRes && vRes.success && vRes.data) {
+            renderSuratTugasVerif(vRes.data, isTtdScan, docCode);
+            return;
+          }
+        } catch (_) {}
+      }
+      if (isTtdScan) {
+        renderSuratTugasVerif(null, true, docCode);
+        return;
+      }
     }
 
     const renderDocCard = function (doc, hmac) {
