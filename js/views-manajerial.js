@@ -2442,7 +2442,10 @@ window.Views = window.Views || {};
                   </div>
                   <div style="font-size:12.5px;font-weight:600;margin-bottom:2px;">${esc(a.perihal || '-')}</div>
                   <small style="display:block;color:var(--text-muted);margin-bottom:6px;">👥 ${esc(a.penerima || a.tujuan || '-')} • 📅 ${esc(a.tgl_terbit || a.tanggal || '-')}</small>
-                  <button type="button" class="btn btn-navy btn-xs" onclick="Views.openSuratTugasPreview('${esc(a.no_agenda || a.no_surat)}')">🖨️ Lihat / Cetak QR</button>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-navy btn-xs" onclick="Views.openSuratTugasPreview('${esc(a.no_agenda || a.no_surat)}')">🖨️ Lihat / Cetak QR</button>
+                    ${(Store.canDelete() || (Store.user && Store.user.darurat)) ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteSuratTugas('${esc(a.no_agenda || a.no_surat)}')">🗑️ Hapus</button>` : ''}
+                  </div>
                 </div>
               `).join('') : '<small style="color:var(--text-muted);">Belum ada Surat Tugas yang diterbitkan.</small>'}
             </div>
@@ -2700,6 +2703,19 @@ window.Views = window.Views || {};
     const baseHref = location.origin !== 'null' ? (location.origin + '/') : '';
     win.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">${baseHref ? `<base href="${baseHref}">` : ''}<title>&nbsp;</title><style>@page{size:A4 portrait;margin:0;}html,body{margin:0;padding:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;}.st-a4-sheet{border:none !important;border-radius:0 !important;padding:16mm 18mm !important;width:210mm !important;min-height:297mm !important;max-width:none !important;box-sizing:border-box !important;}</style></head><body>${html}<script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script></body></html>`);
     win.document.close();
+  };
+
+  window.Views.deleteSuratTugas = function (noAgenda) {
+    if (!Store.canDelete() && !(Store.user && Store.user.darurat)) {
+      return App.toast('Hanya Admin Darurat / Super Admin yang dapat menghapus Surat Tugas.', 'err');
+    }
+    if (!confirm('Hapus permanen Surat Tugas ' + noAgenda + '?')) return;
+    Store.mutate(function (s) {
+      s.arsip = (s.arsip || []).filter(x => x.no_agenda !== noAgenda && x.no_surat !== noAgenda);
+    });
+    App.rerenderActive();
+    App.toast('Surat Tugas ' + noAgenda + ' dihapus.', 'ok');
+    API.call('arsip.delete', { no_agenda: noAgenda }).catch(function () {});
   };
 
   window.Views.openSuratTugasPreview = function (keyId) {

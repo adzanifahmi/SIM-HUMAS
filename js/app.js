@@ -410,7 +410,12 @@
     if (route === 'humas' && Views.autoSyncBeritaDatesIfNeeded) Views.autoSyncBeritaDatesIfNeeded();
     if (route === 'login' && Views.initGoogleSignIn) Views.initGoogleSignIn();
     if (route === 'ajukan' && Views.onFormJenisChange) Views.onFormJenisChange();
-    if (route === 'tiket' && Views.renderTiketRows) Views.renderTiketRows();
+    if (route === 'tiket' && Views.renderTiketRows) {
+      Views.renderTiketRows();
+      if (_activeParams && _activeParams.no && Views.openTiketDetail) {
+        setTimeout(function () { Views.openTiketDetail(_activeParams.no); }, 120);
+      }
+    }
     if (route === 'inventaris' && Views.renderAsetRows) Views.renderAsetRows();
     if (route === 'dam' && Views.renderDamGrid) Views.renderDamGrid();
     if (route === 'arsip' && Views.renderArsipRows) Views.renderArsipRows();

@@ -58,7 +58,7 @@
     'Pimpinan':          ['*'],
     'Pimpinan Kampus':   ['*'],
     'Koordinator Media': PUBLIC_FOUR_ROUTES.concat(MEDIA_ONLY_ROUTES, ['dasbor', 'tiket', 'surat-tugas']),
-    'Staf Media':        PUBLIC_FOUR_ROUTES.concat(MEDIA_ONLY_ROUTES),
+    'Staf Media':        PUBLIC_FOUR_ROUTES.concat(MEDIA_ONLY_ROUTES, ['tiket']),
     'Staf Sarpras':      PUBLIC_FOUR_ROUTES.concat(['inventaris', 'kelola-fasilitas', 'maintenance', 'procurement', 'kebersihan', 'tiket', 'verifikasi']),
     'Driver':            ['booking', 'profil', 'login'],
     'Petugas Kebersihan':['kebersihan', 'profil', 'login']
