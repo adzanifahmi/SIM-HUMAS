@@ -19,6 +19,15 @@
     if (btn) btn.style.display = 'inline-flex';
   });
 
+  // Bersihkan parameter _upd dari URL setelah reload update PWA
+  try {
+    if (location.search && /[?&]_upd=/.test(location.search) && window.history && history.replaceState) {
+      history.replaceState(null, '', location.pathname + (location.hash || ''));
+    }
+  } catch (_) {}
+
+  const CLIENT_SW_VER = 'humas-iaihm-v138';
+
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     const hadController = !!navigator.serviceWorker.controller;
     let _swReloading = false;
@@ -30,9 +39,17 @@
         sessionStorage.setItem('simhumas_sw_reloaded_at', String(Date.now()));
       } catch (_) {}
       _swReloading = true;
-      const doReload = function () {
+      const doReload = async function () {
         if (window.App && App.toast) App.toast('Pembaruan aplikasi tersedia, memuat versi terbaru...', 'info');
-        setTimeout(function () { window.location.reload(); }, 350);
+        try {
+          if (window.caches && caches.keys) {
+            const ks = await caches.keys();
+            await Promise.all(ks.map(function (k) { return caches.delete(k); }));
+          }
+        } catch (_) {}
+        setTimeout(function () {
+          location.replace(location.pathname + '?_upd=' + Date.now() + (location.hash || ''));
+        }, 350);
       };
       if (document.querySelector('.modal-backdrop.open')) {
         const waitModal = setInterval(function () {
@@ -64,6 +81,14 @@
           lastChk = now;
           reg.update().catch(function () {});
           activateWaiting();
+          fetch('./sw.js?t=' + now, { cache: 'no-store' }).then(function (r) {
+            return r && r.ok ? r.text() : '';
+          }).then(function (txt) {
+            const m = txt && txt.match(/SW_VERSION\s*=\s*['"]([^'"]+)['"]/);
+            if (m && m[1] && m[1] !== CLIENT_SW_VER) {
+              triggerSwReload();
+            }
+          }).catch(function () {});
         };
         activateWaiting();
         reg.addEventListener('updatefound', function () {

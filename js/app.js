@@ -1110,8 +1110,12 @@
             await reg.update().catch(function () {});
             if (reg.waiting) {
               reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+              if (window.caches && caches.keys) {
+                const ks = await caches.keys();
+                await Promise.all(ks.map(k => caches.delete(k)));
+              }
               App.toast('Pembaruan aplikasi ditemukan, memuat versi terbaru...', 'info');
-              setTimeout(function () { window.location.reload(); }, 450);
+              setTimeout(function () { location.replace(location.pathname + '?_upd=' + Date.now() + (location.hash || '')); }, 450);
               return;
             }
           }
