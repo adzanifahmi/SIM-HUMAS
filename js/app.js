@@ -1374,6 +1374,85 @@
           return { reg: null, sub: null };
         }
       }
+      function computePersonalBadgeCount() {
+        try {
+          if (!Store.user || Store.role === 'Eksternal') return 0;
+          const u = Store.user || {};
+          const role = Store.role || u.role || '';
+          const meNm = String(u.nama || '').toLowerCase().trim();
+          const meEm = String(u.email || '').toLowerCase().trim();
+          const hasMe = (val) => {
+            const s = String(val || '').toLowerCase();
+            if (!s) return false;
+            return (meNm && s.indexOf(meNm) !== -1) || (meEm && s.indexOf(meEm) !== -1);
+          };
+          let count = 0;
+
+          if (role === 'Petugas Kebersihan') {
+            const zones = (function () {
+              try { return JSON.parse((Store.data.settings && Store.data.settings.KEBERSIHAN_ZONA_JSON) || '[]'); } catch (_) { return []; }
+            })();
+            const myZoneNames = new Set();
+            zones.forEach(z => {
+              const pjs = Array.isArray(z.pjs) ? z.pjs : [];
+              const inPjs = pjs.some(p => hasMe(p.email) || hasMe(p.nama));
+              if (inPjs || hasMe(z.petugas_email) || hasMe(z.petugas_nama)) {
+                myZoneNames.add(String(z.nama || '').toLowerCase().trim());
+              }
+            });
+            const keb = Array.isArray(Store.data.kebersihan) ? Store.data.kebersihan : [];
+            count += keb.filter(l => l.status === 'Perlu Perbaikan' && (hasMe(l.petugas_email) || hasMe(l.petugas_nama) || myZoneNames.has(String(l.zona || '').toLowerCase().trim()))).length;
+            return count;
+          }
+
+          // Tiket yang terkait langsung (PIC / Kolaborator) dan belum selesai
+          const tikets = Array.isArray(Store.data.tiket) ? Store.data.tiket : [];
+          count += tikets.filter(t => {
+            if (/selesai|ditolak|closed/i.test(String(t.status || ''))) return false;
+            if (hasMe(t.pic) || hasMe(t.kolaborator)) return true;
+            if ((role === 'Kepala Unit' || role === 'Super Admin') && /menunggu/i.test(String(t.status || ''))) return true;
+            return false;
+          }).length;
+
+          // Konten media yang terkait langsung (PIC / Kolaborator) atau butuh review (Koordinator/Admin)
+          const contents = (Store.data.mediaData && Array.isArray(Store.data.mediaData.contents)) ? Store.data.mediaData.contents : [];
+          count += contents.filter(c => {
+            const st = String(c.status || '');
+            if (/content done|published|selesai/i.test(st)) return false;
+            if (hasMe(c.pic) || hasMe(c.collab) || hasMe(c.kolaborator)) return true;
+            if ((role === 'Koordinator Media' || role === 'Kepala Unit' || role === 'Super Admin') && /siap review/i.test(st)) return true;
+            return false;
+          }).length;
+
+          // Pengadaan barang (khusus Staf Sarpras / Kepala Unit / Admin saat perlu tindakan)
+          if (role === 'Staf Sarpras' || role === 'Kepala Unit' || role === 'Super Admin') {
+            const procs = Array.isArray(Store.data.pengadaan) ? Store.data.pengadaan : [];
+            count += procs.filter(p => {
+              const st = String(p.status || '');
+              if (/selesai|ditolak/i.test(st)) return false;
+              if (role === 'Staf Sarpras') return /menunggu|verifikasi|disetujui|barang diterima/i.test(st);
+              return /menunggu persetujuan/i.test(st);
+            }).length;
+          }
+          return count;
+        } catch (_) {
+          return 0;
+        }
+      }
+
+      function updatePersonalAppBadge() {
+        try {
+          const n = computePersonalBadgeCount();
+          if (navigator.setAppBadge) {
+            if (n > 0) navigator.setAppBadge(n).catch(function () {});
+            else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {});
+          }
+          if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+            navigator.serviceWorker.controller.postMessage({ type: 'SET_BADGE', count: n });
+          }
+        } catch (_) {}
+      }
+
       async function refreshBtnState() {
         const btn = document.getElementById('btnWebPush');
         const dot = document.getElementById('webPushDot');
@@ -1526,9 +1605,10 @@
           }
         }
       };
-      Store.subscribe(function () { refreshBtnState(); });
+      Store.subscribe(function () { refreshBtnState(); updatePersonalAppBadge(); });
       setTimeout(function () {
         refreshBtnState();
+        updatePersonalAppBadge();
         (async function autoPromptStaffPush() {
           try {
             if (!Store.user || Store.role === 'Eksternal') return;

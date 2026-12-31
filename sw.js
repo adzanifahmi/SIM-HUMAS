@@ -1,6 +1,6 @@
 // SIM-HUMAS (HUMAS IAIHM) — Service Worker (Offline Ringan untuk App Shell & Inventaris)
-const SW_VERSION = 'humas-iaihm-v132';
-const SHELL_CACHE = 'simhumas-shell-v132';
+const SW_VERSION = 'humas-iaihm-v133';
+const SHELL_CACHE = 'simhumas-shell-v133';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -73,6 +73,23 @@ self.addEventListener('fetch', function (event) {
   );
 });
 
+let _swBadgeCount = 0;
+function applySwBadge(n) {
+  _swBadgeCount = Math.max(0, Number(n) || 0);
+  try {
+    if (self.navigator && self.navigator.setAppBadge) {
+      if (_swBadgeCount > 0) self.navigator.setAppBadge(_swBadgeCount).catch(function () {});
+      else if (self.navigator.clearAppBadge) self.navigator.clearAppBadge().catch(function () {});
+    }
+  } catch (_) {}
+}
+
+self.addEventListener('message', function (event) {
+  if (event.data && event.data.type === 'SET_BADGE') {
+    applySwBadge(event.data.count);
+  }
+});
+
 self.addEventListener('push', function (event) {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) {
@@ -88,6 +105,7 @@ self.addEventListener('push', function (event) {
     vibrate: [150, 80, 150],
     data: { url: data.url || '/#/dasbor' }
   };
+  applySwBadge((typeof data.badgeCount === 'number' ? data.badgeCount : (_swBadgeCount + 1)));
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
