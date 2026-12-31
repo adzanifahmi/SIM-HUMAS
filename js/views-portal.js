@@ -4423,6 +4423,11 @@ window.Views = window.Views || {};
     const canEditPic = canApprove || Store.role === 'Koordinator Media';
     const isStaffOnly = canDecide && !canEditPic;
     const currentPics = String(t.pic || '').split(',').map(x => x.trim()).filter(x => x && x !== 'Belum Ditugaskan');
+    const primaryPic = currentPics[0] || '';
+    const supportPics = currentPics.slice(1);
+    const meNm = String((Store.user && Store.user.nama) || '').trim().toLowerCase();
+    const isPrimaryPic = !primaryPic || (meNm && primaryPic.toLowerCase() === meNm);
+    const canMarkDone = canApprove || Store.role === 'Koordinator Media' || isPrimaryPic;
     const staffRoles = ['Super Admin', 'Kepala Unit', 'Koordinator Media', 'Staf Media', 'Staf Humas', 'Staf Sarpras', 'Teknisi'];
     const picOpts = [];
     (Store.data.users || []).forEach(function (usr) {
@@ -4448,7 +4453,12 @@ window.Views = window.Views || {};
       <div class="grid grid-2 mb-16" style="background:var(--bg-subtle);padding:12px;border-radius:10px;font-size:13px;gap:10px 14px;">
         <div style="min-width:0;overflow-wrap:anywhere;"><small style="color:var(--text-muted);display:block;">Pemohon</small><strong>${esc(t.pemohon)} (${esc(t.unit)})</strong></div>
         <div style="min-width:0;overflow-wrap:anywhere;"><small style="color:var(--text-muted);display:block;">Lokasi / Jadwal</small><strong>${esc(t.lokasi)}</strong></div>
-        <div style="min-width:0;overflow-wrap:anywhere;"><small style="color:var(--text-muted);display:block;">PIC Penangan ${!canEditPic ? '🔒' : ''}</small><strong>${esc(t.pic || 'Belum Ditugaskan')}</strong></div>
+        <div style="min-width:0;overflow-wrap:anywhere;">
+          <small style="color:var(--text-muted);display:block;">PIC Penangan ${!canEditPic ? '🔒' : ''}</small>
+          ${primaryPic
+            ? `<strong>★ ${esc(primaryPic)}</strong> <small style="color:var(--navy);font-weight:700;">(PIC Utama)</small>${supportPics.length ? `<small style="display:block;color:var(--text-secondary);margin-top:2px;">Pendukung: ${esc(supportPics.join(', '))}</small>` : ''}`
+            : `<strong>Belum Ditugaskan</strong>`}
+        </div>
         <div style="min-width:0;overflow-wrap:anywhere;"><small style="color:var(--text-muted);display:block;">Urgensi / Target</small><strong>${esc(t.urgensi)} • ${esc(t.target_selesai)}</strong></div>
         ${(Store.role === 'Super Admin' || Store.role === 'Kepala Unit') && t.status === 'Disetujui' && t.disetujui_oleh ? `<div style="grid-column:1/-1;"><small style="color:var(--text-muted);display:block;">Disetujui Oleh</small><strong>${esc(t.disetujui_oleh)}</strong></div>` : ''}
       </div>
@@ -4492,12 +4502,12 @@ window.Views = window.Views || {};
           </div>
         ` : ''}
         <div class="form-group">
-          <label class="form-label">Tugaskan PIC (ketik nama untuk cari, bisa lebih dari 1 termasuk Koordinator)</label>
+          <label class="form-label">Tugaskan PIC <small style="color:var(--text-muted);font-weight:400;">(urutan ke-1 otomatis <strong>★ PIC Utama</strong>, berikutnya <strong>PIC Pendukung</strong>)</small></label>
           <input type="hidden" id="mdTiketPic" value="${esc(currentPics.join(', '))}" />
           <div id="mdTiketPicChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
-            ${currentPics.map(cp => `
-              <span class="pill pill-navy" style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;font-size:12px;">
-                ${esc(cp)}
+            ${currentPics.map((cp, idx) => `
+              <span class="pill ${idx === 0 ? 'pill-navy' : 'pill-muted'}" style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;font-size:12px;">
+                ${idx === 0 ? '★ ' : ''}${esc(cp)}${idx === 0 ? ' <small style="opacity:.85;">(Utama)</small>' : ' <small style="opacity:.8;">(Pendukung)</small>'}
                 <button type="button" onclick="Views.removeTiketPicTag('${esc(cp)}')" style="border:none;background:none;color:inherit;cursor:pointer;font-weight:800;padding:0 2px;line-height:1;">×</button>
               </span>
             `).join('')}
@@ -4542,14 +4552,18 @@ window.Views = window.Views || {};
           </div>
         ` : ''}
       ` : ''}
-      ${(!canApprove && (canEditPic || isStaffOnly) && t.status !== 'Selesai') ? `
-        <div style="margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(217,119,6,0.35);background:rgba(245,158,11,0.08);">
+      ${(!canApprove && (canEditPic || isStaffOnly) && t.status !== 'Selesai') ? (canMarkDone ? `
+        <div id="mdTiketDoneConfirmWrap" style="margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(217,119,6,0.35);background:rgba(245,158,11,0.08);transition:box-shadow 0.25s,border-color 0.25s;">
           <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;cursor:pointer;color:var(--navy);">
-            <input type="checkbox" id="mdTiketDoneConfirm" onchange="var b=document.getElementById('btnTiketDoneByPic'); if(b) b.disabled=!this.checked;" />
+            <input type="checkbox" id="mdTiketDoneConfirm" />
             <span>Saya pastikan kegiatan / tugas ini sudah benar-benar selesai</span>
           </label>
         </div>
-      ` : ''}
+      ` : `
+        <div style="margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);font-size:12px;color:var(--text-secondary);">
+          ℹ️ Anda tercatat sebagai <strong>PIC Pendukung</strong>. Konfirmasi <em>Kegiatan Selesai</em> dilakukan oleh PIC Utama (<strong>${esc(primaryPic)}</strong>).
+        </div>
+      `) : ''}
     `, canApprove ? `
       ${Store.canDelete() ? `<button type="button" class="adm-btn-danger" onclick="App.closeModal();Views.deleteTicket('${esc(t.no_tiket)}')" style="margin-right:auto;">${icon('trash')} Hapus Tiket</button>` : ''}
       <button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
@@ -4559,13 +4573,13 @@ window.Views = window.Views || {};
       <button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
       ${(t.status === 'Disetujui' || t.status === 'Selesai') ? `<button class="btn btn-outline btn-sm" onclick="Views.openApprovalLetter('${esc(t.no_tiket)}')">${icon('printer')} Lihat Surat QR</button>` : ''}
       <button class="btn btn-navy btn-sm" onclick="Views.saveTiketPicOnly('${esc(t.no_tiket)}')">${icon('check')} Simpan PIC</button>
-      ${t.status !== 'Selesai' ? `<button type="button" id="btnTiketDoneByPic" disabled class="btn btn-gold btn-sm" onclick="Views.markTiketDoneByPic('${esc(t.no_tiket)}')">✅ Kegiatan Selesai</button>` : ''}
+      ${t.status !== 'Selesai' && canMarkDone ? `<button type="button" id="btnTiketDoneByPic" class="btn btn-gold btn-sm" onclick="Views.markTiketDoneByPic('${esc(t.no_tiket)}')">✅ Kegiatan Selesai</button>` : ''}
     ` : (isStaffOnly ? `
       <button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button>
       ${(t.status === 'Disetujui' || t.status === 'Selesai') ? `<button class="btn btn-outline btn-sm" onclick="Views.openApprovalLetter('${esc(t.no_tiket)}')">${icon('printer')} Lihat Surat QR</button>` : ''}
       ${t.status === 'Selesai'
         ? `<button class="btn btn-outline btn-sm" disabled>✓ Kegiatan Selesai</button>`
-        : `<button type="button" id="btnTiketDoneByPic" disabled class="btn btn-gold btn-sm" onclick="Views.markTiketDoneByPic('${esc(t.no_tiket)}')">✅ Kegiatan Selesai</button>`}
+        : (canMarkDone ? `<button type="button" id="btnTiketDoneByPic" class="btn btn-gold btn-sm" onclick="Views.markTiketDoneByPic('${esc(t.no_tiket)}')">✅ Kegiatan Selesai</button>` : '')}
     ` : `
       <button class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button>
     `)));
@@ -4581,9 +4595,9 @@ window.Views = window.Views || {};
     const box = document.getElementById('mdTiketPicChips');
     if (hidden) hidden.value = list.join(', ');
     if (box) {
-      box.innerHTML = list.map(cp => `
-        <span class="pill pill-navy" style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;font-size:12px;">
-          ${esc(cp)}
+      box.innerHTML = list.map((cp, idx) => `
+        <span class="pill ${idx === 0 ? 'pill-navy' : 'pill-muted'}" style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;font-size:12px;">
+          ${idx === 0 ? '★ ' : ''}${esc(cp)}${idx === 0 ? ' <small style="opacity:.85;">(Utama)</small>' : ' <small style="opacity:.8;">(Pendukung)</small>'}
           <button type="button" onclick="Views.removeTiketPicTag('${esc(cp)}')" style="border:none;background:none;color:inherit;cursor:pointer;font-weight:800;padding:0 2px;line-height:1;">×</button>
         </span>
       `).join('');
@@ -4652,7 +4666,20 @@ window.Views = window.Views || {};
 
   window.Views.markTiketDoneByPic = function (noTiket) {
     const chk = document.getElementById('mdTiketDoneConfirm');
-    if (chk && !chk.checked) return App.toast('Centang konfirmasi kegiatan selesai terlebih dahulu.', 'warn');
+    if (chk && !chk.checked) {
+      const wrap = document.getElementById('mdTiketDoneConfirmWrap');
+      if (wrap) {
+        wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        wrap.style.borderColor = '#DC2626';
+        wrap.style.boxShadow = '0 0 0 3px rgba(220,38,38,0.22)';
+        setTimeout(function () {
+          wrap.style.borderColor = 'rgba(217,119,6,0.35)';
+          wrap.style.boxShadow = '';
+        }, 1800);
+      }
+      chk.focus();
+      return App.toast('Centang kotak konfirmasi di atas terlebih dahulu untuk memastikan kegiatan sudah selesai!', 'warn');
+    }
     const curT = (Store.data.tiket || []).find(x => x.no_tiket === noTiket);
     const pic = curT ? (curT.pic || '') : '';
     Store.mutate(function (s) {
