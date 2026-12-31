@@ -2418,7 +2418,10 @@ window.Views = window.Views || {};
               </div>
 
               <div class="form-group">
-                <label class="form-label">Uraian Tugas / Keterangan Tambahan</label>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+                  <label class="form-label" style="margin:0;">Uraian Tugas / Keterangan Tambahan</label>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="Views.formalizeStUraian()">✨ Rapikan Bahasa Institusional</button>
+                </div>
                 <textarea class="textarea" id="stUraian" rows="3" placeholder="Contoh: Melakukan peliputan foto/video, penataan audio visual, dan publikasi berita resmi kampus."></textarea>
               </div>
 
@@ -2506,6 +2509,25 @@ window.Views = window.Views || {};
     renderStPicChips_(getStPics_().filter(x => x.toLowerCase() !== String(name || '').toLowerCase()));
   };
 
+  function buildInstitutionalStDesc(rawText, kegiatan, lokasi) {
+    const clean = String(rawText || '').replace(/\s+/g, ' ').trim();
+    if (!clean) {
+      return 'Melaksanakan tugas kedinasan berupa dukungan teknis, dokumentasi, dan koordinasi pelayanan pada kegiatan "' + (kegiatan || 'kegiatan kampus') + '" dengan penuh tanggung jawab serta melaporkan hasil pelaksanaan kepada Kepala Bagian Media dan Humas.';
+    }
+    if (/^melaksanakan tugas kedinasan/i.test(clean)) return clean;
+    const cap = clean.charAt(0).toLowerCase() + clean.slice(1).replace(/\.+$/, '');
+    return 'Melaksanakan tugas kedinasan untuk ' + cap + (lokasi ? (' di ' + String(lokasi).replace(/\s*•\s*\d{4}-\d{2}-\d{2}.*$/, '').trim()) : '') + ' dengan penuh tanggung jawab serta melaporkan hasilnya kepada pimpinan unit.';
+  }
+
+  window.Views.formalizeStUraian = function () {
+    const keg = (document.getElementById('stKegiatan')?.value || '').trim();
+    const lok = (document.getElementById('stLokasi')?.value || '').trim();
+    const el = document.getElementById('stUraian');
+    if (!el) return;
+    el.value = buildInstitutionalStDesc(el.value, keg, lok);
+    App.toast('Bahasa uraian surat tugas dirapikan ke format institusional.', 'ok');
+  };
+
   window.Views.onStTiketPick = function (noTiket) {
     const t = (Store.data.tiket || []).find(x => String(x.no_tiket || '').trim() === String(noTiket || '').trim());
     if (!t) return;
@@ -2515,8 +2537,11 @@ window.Views = window.Views || {};
     const urEl = document.getElementById('stUraian');
     if (kegEl && t.judul) kegEl.value = t.judul;
     if (tglEl && t.target_selesai && /^\d{4}-\d{2}-\d{2}/.test(String(t.target_selesai))) tglEl.value = String(t.target_selesai).slice(0, 10);
-    if (lokEl && t.lokasi) lokEl.value = t.lokasi;
-    if (urEl && t.catatan_keputusan) urEl.value = t.catatan_keputusan;
+    if (lokEl && t.lokasi) lokEl.value = String(t.lokasi).trim();
+    if (urEl) {
+      const baseNote = t.catatan_keputusan || t.deskripsi || '';
+      urEl.value = buildInstitutionalStDesc(baseNote, t.judul, t.lokasi);
+    }
     const pics = String(t.pic || '').split(',').map(x => x.trim()).filter(x => x && x !== 'Belum Ditugaskan');
     if (pics.length) renderStPicChips_(pics);
   };
@@ -2530,7 +2555,8 @@ window.Views = window.Views || {};
     const kegiatan = (document.getElementById('stKegiatan')?.value || '').trim();
     const tanggal = (document.getElementById('stTanggal')?.value || '').trim();
     const lokasi = (document.getElementById('stLokasi')?.value || '').trim();
-    const uraian = (document.getElementById('stUraian')?.value || '').trim();
+    const rawUraian = (document.getElementById('stUraian')?.value || '').trim();
+    const uraian = buildInstitutionalStDesc(rawUraian, kegiatan, lokasi);
     const agendaId = 'ST-' + Date.now().toString(36).toUpperCase();
     const metaObj = { no_tiket: noTiket, pics: pics, lokasi: lokasi, uraian: uraian, penerbit: (Store.user && Store.user.nama) || 'Admin' };
     const item = {
@@ -2560,17 +2586,16 @@ window.Views = window.Views || {};
     Views.openSuratTugasPreview(agendaId);
   };
 
-  window.Views.openSuratTugasPreview = function (keyId) {
-    const a = (Store.data.arsip || []).find(x => x.no_agenda === keyId || x.no_surat === keyId);
-    if (!a) return;
+  function buildSuratTugasDocHtml_(a) {
     let meta = {};
     try { meta = JSON.parse(a.ringkasan || '{}'); } catch (_) {}
     const pics = Array.isArray(meta.pics) && meta.pics.length ? meta.pics : String(a.penerima || a.tujuan || '').split(',').map(x => x.trim()).filter(Boolean);
     const refTiket = meta.no_tiket || a.tiket_terkait || '';
-    const lokTugas = meta.lokasi || (a.organisasi && a.organisasi !== 'Bagian Media dan Humas' ? a.organisasi : '');
+    const rawLok = String(meta.lokasi || (a.organisasi && a.organisasi !== 'Bagian Media dan Humas' ? a.organisasi : '') || '');
+    const jamMatch = rawLok.match(/\(\s*(\d{1,2}[:.]\d{2}\s*-\s*\d{1,2}[:.]\d{2})\s*\)/);
+    const waktuStr = jamMatch ? (jamMatch[1].replace(/\./g, ':') + ' WIB') : '';
+    const cleanLok = rawLok.replace(/\s*•\s*\d{4}-\d{2}-\d{2}.*$/, '').replace(/\(\s*\d{1,2}[:.]\d{2}\s*-\s*\d{1,2}[:.]\d{2}\s*\)/, '').trim();
     const tglVal = a.tgl_terbit || a.tanggal || '';
-    const kampus = (Store.data.settings && Store.data.settings.NAMA_KAMPUS) || 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
-    const unit = (Store.data.settings && Store.data.settings.NAMA_UNIT) || 'Bagian Media, Humas & Sarana Prasarana';
     const codeVerif = String(a.no_surat || a.no_agenda || '');
     const baseUrl = (location.origin !== 'null' ? location.origin + location.pathname : 'https://simhumas.iaikahm.ac.id/');
     const verifyDocUrl = baseUrl + '#/verifikasi?kode=' + encodeURIComponent(codeVerif);
@@ -2578,32 +2603,35 @@ window.Views = window.Views || {};
     const qrFn = (window.UIHelpers && window.UIHelpers.qrSvg) || (typeof qrSvg === 'function' ? qrSvg : null);
     const makeQr = (url, sz) => qrFn ? qrFn(url, sz, '#0B2945') : '';
     const tglFmt = tglVal ? new Date(String(tglVal).slice(0, 10) + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : '-';
+    const tglTerbitFmt = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+    const uraianFix = meta.uraian ? buildInstitutionalStDesc(meta.uraian, a.perihal, cleanLok) : buildInstitutionalStDesc('', a.perihal, cleanLok);
 
-    App.openModal('Surat Tugas Resmi — ' + codeVerif, `
-      <div class="approval-letter-box" style="border:1px solid #CBD5E1;padding:24px;border-radius:12px;background:#FFFFFF;color:#0F2334;">
-        <div style="display:flex;align-items:center;gap:14px;border-bottom:3px double #0B2945;padding-bottom:12px;margin-bottom:16px;">
-          <img src="assets/logo-iaihm.jpg" alt="Logo IAIHM" style="width:56px;height:56px;object-fit:contain;flex-shrink:0;" onerror="this.style.display='none'"/>
-          <div style="min-width:0;flex:1;">
-            <strong style="font-size:15px;line-height:1.25;display:block;color:#0B2945;">${esc(kampus).replace(/\s+(KH\.\s*)/i, '<br/>$1')}</strong>
-            <small style="color:#4B5D6B;display:block;margin-top:2px;font-weight:700;">${esc(unit)}</small>
-            <small style="color:#64748B;font-size:10px;display:block;">Jl. Cengger Ayam No. 24 Tulusrejo, Lowokwaru, Kota Malang</small>
+    return `
+      <div class="st-a4-sheet" style="background:#FFFFFF;color:#0F2334;font-family:'Times New Roman',Georgia,serif;padding:24px 28px;border:1px solid #CBD5E1;border-radius:8px;max-width:794px;margin:0 auto;">
+        <div style="display:flex;align-items:center;gap:14px;border-bottom:3px double #0B2945;padding-bottom:10px;margin-bottom:16px;">
+          <img src="assets/logo-iaihm.jpg" alt="Logo IAIHM" style="width:66px;height:66px;object-fit:contain;flex-shrink:0;" onerror="this.style.display='none'"/>
+          <div style="min-width:0;flex:1;text-align:center;">
+            <div style="font-size:13.5px;font-weight:700;letter-spacing:0.06em;color:#0B2945;">INSTITUT AGAMA ISLAM</div>
+            <div style="font-size:18px;font-weight:900;letter-spacing:0.03em;color:#0B2945;line-height:1.15;">KH. AHMAD HASYIM MUZADI</div>
+            <div style="font-size:12px;font-weight:700;color:#1E3A5F;margin-top:2px;">Unit Media, Humas &amp; Sarana Prasarana</div>
+            <div style="font-size:10.5px;font-style:italic;color:#334155;margin-top:1px;">Surat Keputusan (SK) Kementerian Agama RI Nomor 1156 Tahun 2026</div>
+            <div style="font-size:10px;color:#475569;margin-top:2px;">Jl. Cengger Ayam No. 25 Malang 65141 Telp. 081259438226 • Website: www.iaikahm.ac.id, e-mail: 2003@staima-alhikam.ac.id</div>
           </div>
         </div>
 
         <div style="text-align:center;margin-bottom:16px;">
-          <strong style="font-size:16px;text-decoration:underline;letter-spacing:0.06em;display:block;color:#0B2945;">SURAT TUGAS</strong>
-          <small class="tabular" style="display:block;margin-top:2px;">Nomor: <strong>${esc(a.no_surat || a.no_agenda)}</strong></small>
-          ${refTiket ? `<small style="color:#475569;display:block;">Referensi Tiket: <strong>${esc(refTiket)}</strong></small>` : ''}
+          <div style="font-size:16px;font-weight:800;text-decoration:underline;letter-spacing:0.08em;color:#0B2945;">SURAT TUGAS</div>
+          <div style="font-size:12.5px;margin-top:3px;">Nomor: <strong>${esc(a.no_surat || a.no_agenda)}</strong></div>
         </div>
 
-        <div style="font-size:13px;line-height:1.6;margin-bottom:14px;">
-          <p style="margin:0 0 10px;">Yang bertanda tangan di bawah ini, <strong>Kepala Bagian Media dan Humas</strong> ${esc(kampus)}, menugaskan kepada nama-nama berikut:</p>
-          <table style="width:100%;border-collapse:collapse;margin-bottom:12px;font-size:12.5px;">
+        <div style="font-size:13px;line-height:1.65;margin-bottom:14px;font-family:Inter,system-ui,sans-serif;">
+          ${refTiket ? `<p style="margin:0 0 8px;">Berdasarkan permohonan layanan resmi dengan Nomor Tiket <strong>${esc(refTiket)}</strong>, Kepala Bagian Media dan Humas Institut Agama Islam KH. Ahmad Hasyim Muzadi dengan ini menugaskan kepada:</p>` : `<p style="margin:0 0 8px;">Yang bertanda tangan di bawah ini, <strong>Kepala Bagian Media dan Humas</strong> Institut Agama Islam KH. Ahmad Hasyim Muzadi, dengan ini menugaskan kepada:</p>`}
+          <table style="width:100%;border-collapse:collapse;margin:10px 0 14px;font-size:12.5px;">
             <thead>
-              <tr style="background:#F1F5F9;border-bottom:1px solid #CBD5E1;">
+              <tr style="background:#F1F5F9;border-top:1px solid #94A3B8;border-bottom:1px solid #94A3B8;">
                 <th style="padding:6px 8px;text-align:center;width:36px;">No</th>
                 <th style="padding:6px 8px;text-align:left;">Nama Staf / Petugas</th>
-                <th style="padding:6px 8px;text-align:left;">Peran Penugasan</th>
+                <th style="padding:6px 8px;text-align:left;">Kedudukan / Peran</th>
               </tr>
             </thead>
             <tbody>
@@ -2611,34 +2639,57 @@ window.Views = window.Views || {};
                 <tr style="border-bottom:1px solid #E2E8F0;">
                   <td style="padding:6px 8px;text-align:center;">${i + 1}</td>
                   <td style="padding:6px 8px;"><strong>${esc(nm)}</strong></td>
-                  <td style="padding:6px 8px;">${i === 0 ? '★ PIC Utama' : 'PIC Pendukung'}</td>
+                  <td style="padding:6px 8px;">${i === 0 ? '★ PIC Utama (Penanggung Jawab)' : 'PIC Pendukung'}</td>
                 </tr>
               `).join('')}
             </tbody>
           </table>
-          <div><strong>Kegiatan:</strong> ${esc(a.perihal || '-')}</div>
-          <div><strong>Hari / Tanggal:</strong> ${esc(tglFmt)}</div>
-          ${lokTugas ? `<div><strong>Lokasi:</strong> ${esc(lokTugas)}</div>` : ''}
-          ${meta.uraian ? `<div style="margin-top:8px;padding:10px;background:#F8FAFC;border-radius:8px;border:1px solid #E2E8F0;"><strong>Uraian Tugas:</strong><br/>${esc(meta.uraian)}</div>` : ''}
+          <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:10px;">
+            <tr><td style="width:130px;vertical-align:top;padding:3px 0;"><strong>Nama Kegiatan</strong></td><td style="width:14px;vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;"><strong>${esc(a.perihal || '-')}</strong></td></tr>
+            <tr><td style="vertical-align:top;padding:3px 0;"><strong>Hari / Tanggal</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(tglFmt)}</td></tr>
+            ${waktuStr ? `<tr><td style="vertical-align:top;padding:3px 0;"><strong>Waktu</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(waktuStr)}</td></tr>` : ''}
+            ${cleanLok ? `<tr><td style="vertical-align:top;padding:3px 0;"><strong>Tempat / Lokasi</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(cleanLok)}</td></tr>` : ''}
+            <tr><td style="vertical-align:top;padding:3px 0;"><strong>Uraian Tugas</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;text-align:justify;">${esc(uraianFix)}</td></tr>
+          </table>
+          <p style="margin:8px 0 0;">Demikian surat tugas ini diterbitkan untuk dilaksanakan dengan sebaik-baiknya dan penuh rasa tanggung jawab.</p>
         </div>
 
-        <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;padding-top:14px;border-top:1px solid #E2E8F0;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <div style="flex-shrink:0;">${makeQr(verifyDocUrl, 74)}</div>
-            <div style="font-size:10.5px;color:#475569;line-height:1.4;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;padding-top:14px;margin-top:12px;border-top:1px solid #E2E8F0;font-family:Inter,system-ui,sans-serif;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div style="flex-shrink:0;">${makeQr(verifyDocUrl, 52)}</div>
+            <div style="font-size:9.5px;color:#475569;line-height:1.35;">
               <strong>QR Verifikasi Surat Terbit</strong><br/>
               No: ${esc(codeVerif)}<br/>
               <span style="color:#15803D;font-weight:700;">Sah &amp; Tercatat di SIM-HUMAS</span>
             </div>
           </div>
-          <div style="text-align:center;min-width:170px;">
-            <div style="font-size:11px;color:#475569;margin-bottom:4px;">Kepala Bagian Media dan Humas</div>
-            <div style="display:inline-block;padding:4px;border:1px solid #E2E8F0;border-radius:8px;background:#fff;">${makeQr(ttdQrUrl, 68)}</div>
+          <div style="text-align:center;min-width:190px;">
+            <div style="font-size:11px;color:#334155;">Malang, ${esc(tglTerbitFmt)}</div>
+            <div style="font-size:11.5px;font-weight:700;color:#0B2945;margin:2px 0 6px;">Kepala Bagian Media dan Humas</div>
+            <div style="display:inline-block;">${makeQr(ttdQrUrl, 84)}</div>
             <div style="font-size:10.5px;font-weight:700;color:#0B2945;margin-top:4px;">Ditandatangani Secara Elektronik</div>
           </div>
         </div>
       </div>
-    `, `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button><button class="btn btn-gold btn-sm" onclick="window.print()">${icon('printer')} Cetak / Simpan PDF</button>`, 'modal-lg');
+    `;
+  }
+
+  window.Views.printSuratTugasA4 = function (keyId) {
+    const a = (Store.data.arsip || []).find(x => x.no_agenda === keyId || x.no_surat === keyId);
+    if (!a) return;
+    const win = window.open('', '_blank', 'width=860,height=1000');
+    if (!win) { window.print(); return; }
+    const html = buildSuratTugasDocHtml_(a);
+    const baseHref = location.origin !== 'null' ? (location.origin + '/') : '';
+    win.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">${baseHref ? `<base href="${baseHref}">` : ''}<title>Surat Tugas ${esc(a.no_surat || a.no_agenda)}</title><style>@page{size:A4 portrait;margin:14mm 16mm;}body{margin:0;padding:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;}.st-a4-sheet{border:none !important;border-radius:0 !important;padding:0 !important;max-width:100% !important;}</style></head><body>${html}<script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script></body></html>`);
+    win.document.close();
+  };
+
+  window.Views.openSuratTugasPreview = function (keyId) {
+    const a = (Store.data.arsip || []).find(x => x.no_agenda === keyId || x.no_surat === keyId);
+    if (!a) return;
+    const codeVerif = String(a.no_surat || a.no_agenda || '');
+    App.openModal('Surat Tugas Resmi (A4) — ' + codeVerif, buildSuratTugasDocHtml_(a), `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button><button class="btn btn-gold btn-sm" onclick="Views.printSuratTugasA4('${esc(a.no_agenda || a.no_surat)}')">${icon('printer')} Cetak / Simpan PDF (A4)</button>`, 'modal-lg');
   };
 
   window.Views.openAddArsipModal = function () {
