@@ -1649,7 +1649,14 @@
           }
         }
       };
-      Store.subscribe(function () { refreshBtnState(); updatePersonalAppBadge(); });
+      const perfEl = document.getElementById('perfFooter');
+      if (perfEl) perfEl.style.display = (Store.user && Store.user.darurat) ? '' : 'none';
+      Store.subscribe(function () {
+        const pf = document.getElementById('perfFooter');
+        if (pf) pf.style.display = (Store.user && Store.user.darurat) ? '' : 'none';
+        refreshBtnState();
+        updatePersonalAppBadge();
+      });
       setTimeout(function () {
         refreshBtnState();
         updatePersonalAppBadge();

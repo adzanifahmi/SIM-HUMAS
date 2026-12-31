@@ -30,6 +30,8 @@
       this.calls++;
       const el = document.getElementById('perfFooter');
       if (el) {
+        const isDarurat = Boolean(window.Store && Store.user && Store.user.darurat);
+        el.style.display = isDarurat ? '' : 'none';
         el.textContent = isLive
           ? '⚡ ' + this.lastTotalMs + 'ms (server ' + this.lastServerMs + 'ms)'
           : '⚡ Instan (<2ms lokal)';
