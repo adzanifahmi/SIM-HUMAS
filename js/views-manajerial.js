@@ -2340,7 +2340,7 @@ window.Views = window.Views || {};
   };
 
   window.Views['surat-tugas'] = function () {
-    const arsipList = (Store.data.arsip || []).filter(a => /surat tugas/i.test(String(a.jenis || '')));
+    const arsipList = (Store.data.arsip || []).filter(a => /surat tugas/i.test(String(a.jenis_surat || a.jenis || '')));
     const tikets = (Store.data.tiket || []).filter(t => !/ditolak|dibatalkan/i.test(String(t.status || '')));
     const staffRoles = ['Super Admin', 'Kepala Unit', 'Koordinator Media', 'Staf Media', 'Staf Humas', 'Staf Sarpras', 'Teknisi'];
     const picOpts = [];
@@ -2356,7 +2356,7 @@ window.Views = window.Views || {};
 
     const now = new Date();
     const romawi = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][now.getMonth()] || 'XII';
-    const nextNo = String(arsipList.length + 1).padStart(3, '0') + '/ST-MH/' + romawi + '/' + now.getFullYear();
+    const nextNo = String(arsipList.length + 1).padStart(3, '0') + '/ST/HUMAS-IAIKAHM/' + romawi + '/' + now.getFullYear();
     const todayStr = now.toISOString().slice(0, 10);
 
     return `
@@ -2394,7 +2394,8 @@ window.Views = window.Views || {};
                 <div id="stPicChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;"></div>
                 <div style="position:relative;">
                   <input type="text" class="input" id="stPicSearch" placeholder="Ketik nama staf atau koordinator..." autocomplete="off"
-                    oninput="Views.filterStPicSuggest(this.value)" onfocus="Views.filterStPicSuggest(this.value)" />
+                    oninput="Views.filterStPicSuggest(this.value)" onfocus="Views.filterStPicSuggest(this.value)"
+                    onblur="setTimeout(function(){var s=document.getElementById('stPicSuggest');if(s)s.style.display='none';},180)" />
                   <div id="stPicSuggest" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:50;background:var(--bg-card,#fff);border:1px solid var(--border-light);border-radius:10px;box-shadow:0 10px 25px rgba(15,23,42,0.12);max-height:165px;overflow-y:auto;"></div>
                 </div>
                 <script type="application/json" id="stPicPool">${JSON.stringify(picOpts).replace(/</g, '\\u003c')}</script>
@@ -2437,7 +2438,7 @@ window.Views = window.Views || {};
                     <span class="pill pill-ok" style="font-size:10px;">Terbit</span>
                   </div>
                   <div style="font-size:12.5px;font-weight:600;margin-bottom:2px;">${esc(a.perihal || '-')}</div>
-                  <small style="display:block;color:var(--text-muted);margin-bottom:6px;">👥 ${esc(a.tujuan || '-')} • 📅 ${esc(a.tanggal || '-')}</small>
+                  <small style="display:block;color:var(--text-muted);margin-bottom:6px;">👥 ${esc(a.penerima || a.tujuan || '-')} • 📅 ${esc(a.tgl_terbit || a.tanggal || '-')}</small>
                   <button type="button" class="btn btn-navy btn-xs" onclick="Views.openSuratTugasPreview('${esc(a.no_agenda || a.no_surat)}')">🖨️ Lihat / Cetak QR</button>
                 </div>
               `).join('') : '<small style="color:var(--text-muted);">Belum ada Surat Tugas yang diterbitkan.</small>'}
@@ -2483,7 +2484,7 @@ window.Views = window.Views || {};
     }).slice(0, 8);
     if (!hits.length) { sug.style.display = 'none'; sug.innerHTML = ''; return; }
     sug.innerHTML = hits.map(p => `
-      <button type="button" onclick="Views.addStPicTag('${esc(p.nama)}')" style="width:100%;text-align:left;padding:8px 12px;border:none;border-bottom:1px solid var(--border-light);background:transparent;cursor:pointer;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <button type="button" onmousedown="event.preventDefault();Views.addStPicTag('${esc(p.nama)}')" onclick="Views.addStPicTag('${esc(p.nama)}')" style="width:100%;text-align:left;padding:8px 12px;border:none;border-bottom:1px solid var(--border-light);background:transparent;cursor:pointer;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
         <strong>${esc(p.nama)}</strong>
         <small style="color:var(--text-muted);">${esc(p.peran)}</small>
       </button>
@@ -2535,11 +2536,16 @@ window.Views = window.Views || {};
     const item = {
       no_agenda: agendaId,
       no_surat: noSurat,
+      jenis_surat: 'Surat Tugas',
       jenis: 'Surat Tugas',
+      tiket_terkait: noTiket,
       perihal: kegiatan,
+      organisasi: lokasi || 'Bagian Media dan Humas',
+      penerima: pics.join(', '),
       tujuan: pics.join(', '),
+      tgl_terbit: tanggal,
       tanggal: tanggal,
-      kanal: 'Portal Kampus',
+      kanal: 'WhatsApp',
       status: 'Diterima',
       ringkasan: JSON.stringify(metaObj),
       created_at: new Date().toISOString()
@@ -2549,7 +2555,7 @@ window.Views = window.Views || {};
       s.arsip.unshift(item);
     });
     App.rerenderActive();
-    App.toast('Surat Tugas ' + noSurat + ' berhasil diterbitkan!', 'ok');
+    App.toast('Surat Tugas ' + noSurat + ' diterbitkan & notifikasi dikirim ke PIC!', 'ok');
     API.call('arsip.create', item).catch(function () {});
     Views.openSuratTugasPreview(agendaId);
   };
@@ -2559,7 +2565,10 @@ window.Views = window.Views || {};
     if (!a) return;
     let meta = {};
     try { meta = JSON.parse(a.ringkasan || '{}'); } catch (_) {}
-    const pics = Array.isArray(meta.pics) && meta.pics.length ? meta.pics : String(a.tujuan || '').split(',').map(x => x.trim()).filter(Boolean);
+    const pics = Array.isArray(meta.pics) && meta.pics.length ? meta.pics : String(a.penerima || a.tujuan || '').split(',').map(x => x.trim()).filter(Boolean);
+    const refTiket = meta.no_tiket || a.tiket_terkait || '';
+    const lokTugas = meta.lokasi || (a.organisasi && a.organisasi !== 'Bagian Media dan Humas' ? a.organisasi : '');
+    const tglVal = a.tgl_terbit || a.tanggal || '';
     const kampus = (Store.data.settings && Store.data.settings.NAMA_KAMPUS) || 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
     const unit = (Store.data.settings && Store.data.settings.NAMA_UNIT) || 'Bagian Media, Humas & Sarana Prasarana';
     const codeVerif = String(a.no_surat || a.no_agenda || '');
@@ -2568,7 +2577,7 @@ window.Views = window.Views || {};
     const ttdQrUrl = baseUrl + '#/verifikasi?ttd=' + encodeURIComponent('KABAG-MEDIA-HUMAS|' + codeVerif);
     const qrFn = (window.UIHelpers && window.UIHelpers.qrSvg) || (typeof qrSvg === 'function' ? qrSvg : null);
     const makeQr = (url, sz) => qrFn ? qrFn(url, sz, '#0B2945') : '';
-    const tglFmt = a.tanggal ? new Date(a.tanggal + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : '-';
+    const tglFmt = tglVal ? new Date(String(tglVal).slice(0, 10) + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : '-';
 
     App.openModal('Surat Tugas Resmi — ' + codeVerif, `
       <div class="approval-letter-box" style="border:1px solid #CBD5E1;padding:24px;border-radius:12px;background:#FFFFFF;color:#0F2334;">
@@ -2584,7 +2593,7 @@ window.Views = window.Views || {};
         <div style="text-align:center;margin-bottom:16px;">
           <strong style="font-size:16px;text-decoration:underline;letter-spacing:0.06em;display:block;color:#0B2945;">SURAT TUGAS</strong>
           <small class="tabular" style="display:block;margin-top:2px;">Nomor: <strong>${esc(a.no_surat || a.no_agenda)}</strong></small>
-          ${meta.no_tiket ? `<small style="color:#475569;display:block;">Referensi Tiket: <strong>${esc(meta.no_tiket)}</strong></small>` : ''}
+          ${refTiket ? `<small style="color:#475569;display:block;">Referensi Tiket: <strong>${esc(refTiket)}</strong></small>` : ''}
         </div>
 
         <div style="font-size:13px;line-height:1.6;margin-bottom:14px;">
@@ -2609,7 +2618,7 @@ window.Views = window.Views || {};
           </table>
           <div><strong>Kegiatan:</strong> ${esc(a.perihal || '-')}</div>
           <div><strong>Hari / Tanggal:</strong> ${esc(tglFmt)}</div>
-          ${meta.lokasi ? `<div><strong>Lokasi:</strong> ${esc(meta.lokasi)}</div>` : ''}
+          ${lokTugas ? `<div><strong>Lokasi:</strong> ${esc(lokTugas)}</div>` : ''}
           ${meta.uraian ? `<div style="margin-top:8px;padding:10px;background:#F8FAFC;border-radius:8px;border:1px solid #E2E8F0;"><strong>Uraian Tugas:</strong><br/>${esc(meta.uraian)}</div>` : ''}
         </div>
 

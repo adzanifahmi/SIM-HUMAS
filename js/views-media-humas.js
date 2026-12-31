@@ -1740,7 +1740,43 @@
             `;
           };
           const needCount = myProjects.filter(c => c.status === 'revision').length + collabProjects.filter(c => c.status === 'revision').length;
+          const mySuratTugas = (Store.data.arsip || []).filter(a => {
+            if (!/surat tugas/i.test(String(a.jenis_surat || a.jenis || ''))) return false;
+            const list = String(a.penerima || a.tujuan || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean);
+            return me && list.some(x => x === me || x.indexOf(me) !== -1 || me.indexOf(x) !== -1);
+          });
+          const mySuratTugasHtml = mySuratTugas.length ? `
+            <div class="card mb-24" style="border:1px solid rgba(11,41,69,0.22);background:linear-gradient(135deg,rgba(11,41,69,0.03),rgba(245,196,67,0.08));">
+              <div class="sec-head" style="flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                <div>
+                  <span class="pill pill-navy">SURAT TUGAS RESMI (${mySuratTugas.length})</span>
+                  <h2 style="margin:6px 0 2px;font-size:16px;">📜 Surat Tugas Saya</h2>
+                  <small style="color:var(--text-secondary);">Surat tugas resmi ber-QR yang diterbitkan untuk Anda.</small>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;max-height:220px;overflow-y:auto;">
+                ${mySuratTugas.map(a => {
+                  const pics = String(a.penerima || a.tujuan || '').split(',').map(x => x.trim()).filter(Boolean);
+                  const isMain = pics[0] && me && pics[0].toLowerCase() === me;
+                  return `
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-card,#fff);">
+                      <div style="min-width:180px;flex:1;">
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                          <strong style="font-size:13px;color:var(--navy);">${esc(a.no_surat || a.no_agenda)}</strong>
+                          <span class="pill ${isMain ? 'pill-navy' : 'pill-muted'}" style="font-size:10px;">${isMain ? '★ PIC Utama' : 'PIC Pendukung'}</span>
+                        </div>
+                        <div style="font-size:12.5px;font-weight:600;margin-top:2px;">${esc(a.perihal || '-')}</div>
+                        <small style="color:var(--text-muted);">📅 ${esc(a.tgl_terbit || a.tanggal || '-')}</small>
+                      </div>
+                      <button type="button" class="btn btn-gold btn-xs" onclick="if(window.Views && Views.openSuratTugasPreview) Views.openSuratTugasPreview('${esc(a.no_agenda || a.no_surat)}')">🖨️ Lihat / Unduh Surat (QR)</button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : '';
           return `
+            ${mySuratTugasHtml}
             <div class="card mb-24" style="border:1px solid ${needCount ? 'rgba(217,119,6,0.45)' : 'var(--border-light)'};">
               <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
                 <div>

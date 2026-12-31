@@ -4514,7 +4514,8 @@ window.Views = window.Views || {};
           </div>
           <div style="position:relative;">
             <input type="text" class="input" id="mdTiketPicSearch" placeholder="Ketik nama staf atau koordinator..." autocomplete="off"
-              oninput="Views.filterTiketPicSuggest(this.value)" onfocus="Views.filterTiketPicSuggest(this.value)" />
+              oninput="Views.filterTiketPicSuggest(this.value)" onfocus="Views.filterTiketPicSuggest(this.value)"
+              onblur="setTimeout(function(){var s=document.getElementById('mdTiketPicSuggest');if(s)s.style.display='none';},180)" />
             <div id="mdTiketPicSuggest" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:50;background:var(--bg-card,#fff);border:1px solid var(--border-light);border-radius:10px;box-shadow:0 10px 25px rgba(15,23,42,0.12);max-height:165px;overflow-y:auto;"></div>
           </div>
           <script type="application/json" id="mdTiketPicPool">${JSON.stringify(picOpts).replace(/</g, '\\u003c')}</script>
@@ -4624,7 +4625,7 @@ window.Views = window.Views || {};
       return;
     }
     sug.innerHTML = hits.map(p => `
-      <button type="button" onclick="Views.addTiketPicTag('${esc(p.nama)}')" style="width:100%;text-align:left;padding:8px 12px;border:none;border-bottom:1px solid var(--border-light);background:transparent;cursor:pointer;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <button type="button" onmousedown="event.preventDefault();Views.addTiketPicTag('${esc(p.nama)}')" onclick="Views.addTiketPicTag('${esc(p.nama)}')" style="width:100%;text-align:left;padding:8px 12px;border:none;border-bottom:1px solid var(--border-light);background:transparent;cursor:pointer;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
         <strong>${esc(p.nama)}</strong>
         <small style="color:var(--text-muted);">${esc(p.peran)}</small>
       </button>
