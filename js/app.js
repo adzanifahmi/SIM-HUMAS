@@ -1444,6 +1444,18 @@
         broadcastTestAll: async function () {
           App.toast('Mengirim tes notifikasi ke semua perangkat staf...', 'info');
           const res = await API.call('push.test', { broadcastAll: true });
+          const d = (res && res.data) || {};
+          const details = Array.isArray(d.details) ? d.details : [];
+          const el = document.getElementById('wpDevicesList');
+          if (el && details.length) {
+            const safeEsc = (window.UIHelpers && window.UIHelpers.esc) ? window.UIHelpers.esc : (s => String(s == null ? '' : s));
+            el.insertAdjacentHTML('afterbegin',
+              '<div style="margin-bottom:8px;padding:6px 8px;border-radius:6px;background:var(--bg-subtle);border:1px solid var(--border-light);">' +
+              '<strong>Hasil Tes Kirim (' + (d.sent || 0) + '/' + details.length + '):</strong><br/>' +
+              details.map(x => (x.ok ? '✅ ' : '❌ ') + safeEsc(x.nama) + ' <small>(' + safeEsc(x.host) + ' • HTTP ' + x.status + (x.err ? ': ' + safeEsc(x.err) : '') + ')</small>').join('<br/>') +
+              '</div>'
+            );
+          }
           App.toast((res && res.message) || 'Tes broadcast selesai.', res && res.success ? 'ok' : 'err');
         },
         openModal: async function () {
