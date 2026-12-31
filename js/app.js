@@ -1374,9 +1374,10 @@
           return { reg: null, sub: null };
         }
       }
-      function computePersonalBadgeCount() {
+      function computePersonalBadgeDetail() {
+        const out = { total: 0, konten: 0, tiket: 0, pengadaan: 0, kebersihan: 0 };
         try {
-          if (!Store.user || Store.role === 'Eksternal') return 0;
+          if (!Store.user || Store.role === 'Eksternal') return out;
           const u = Store.user || {};
           const role = Store.role || u.role || '';
           const meNm = String(u.nama || '').toLowerCase().trim();
@@ -1386,7 +1387,6 @@
             if (!s) return false;
             return (meNm && s.indexOf(meNm) !== -1) || (meEm && s.indexOf(meEm) !== -1);
           };
-          let count = 0;
 
           if (role === 'Petugas Kebersihan') {
             const zones = (function () {
@@ -1401,43 +1401,51 @@
               }
             });
             const keb = Array.isArray(Store.data.kebersihan) ? Store.data.kebersihan : [];
-            count += keb.filter(l => l.status === 'Perlu Perbaikan' && (hasMe(l.petugas_email) || hasMe(l.petugas_nama) || myZoneNames.has(String(l.zona || '').toLowerCase().trim()))).length;
-            return count;
+            out.kebersihan = keb.filter(l => l.status === 'Perlu Perbaikan' && (hasMe(l.petugas_email) || hasMe(l.petugas_nama) || myZoneNames.has(String(l.zona || '').toLowerCase().trim()))).length;
+            out.total = out.kebersihan;
+            return out;
           }
 
-          // Tiket yang terkait langsung (PIC / Kolaborator) dan belum selesai
+          // Tiket yang terkait langsung (PIC / Kolaborator) dan masih butuh tindakan
           const tikets = Array.isArray(Store.data.tiket) ? Store.data.tiket : [];
-          count += tikets.filter(t => {
-            if (/selesai|ditolak|closed/i.test(String(t.status || ''))) return false;
+          out.tiket = tikets.filter(t => {
+            const st = String(t.status || '');
+            if (/selesai|ditolak|closed/i.test(st)) return false;
             if (hasMe(t.pic) || hasMe(t.kolaborator)) return true;
-            if ((role === 'Kepala Unit' || role === 'Super Admin') && /menunggu/i.test(String(t.status || ''))) return true;
+            if ((role === 'Kepala Unit' || role === 'Super Admin') && /menunggu/i.test(st)) return true;
             return false;
           }).length;
 
-          // Konten media yang terkait langsung (PIC / Kolaborator) atau butuh review (Koordinator/Admin)
+          // Konten media yang masih butuh tindakan dirinya (Draft / In Progress / Revisi; Siap Review hanya untuk Koordinator/Admin)
           const contents = (Store.data.mediaData && Array.isArray(Store.data.mediaData.contents)) ? Store.data.mediaData.contents : [];
-          count += contents.filter(c => {
+          const isReviewer = (role === 'Koordinator Media' || role === 'Kepala Unit' || role === 'Super Admin');
+          out.konten = contents.filter(c => {
             const st = String(c.status || '');
-            if (/content done|published|selesai/i.test(st)) return false;
-            if (hasMe(c.pic) || hasMe(c.collab) || hasMe(c.kolaborator)) return true;
-            if ((role === 'Koordinator Media' || role === 'Kepala Unit' || role === 'Super Admin') && /siap review/i.test(st)) return true;
-            return false;
+            if (/content done|scheduled|published|selesai/i.test(st)) return false;
+            if (isReviewer && /siap review/i.test(st)) return true;
+            if (/siap review/i.test(st)) return false;
+            return hasMe(c.pic) || hasMe(c.collab) || hasMe(c.kolaborator);
           }).length;
 
           // Pengadaan barang (khusus Staf Sarpras / Kepala Unit / Admin saat perlu tindakan)
           if (role === 'Staf Sarpras' || role === 'Kepala Unit' || role === 'Super Admin') {
             const procs = Array.isArray(Store.data.pengadaan) ? Store.data.pengadaan : [];
-            count += procs.filter(p => {
+            out.pengadaan = procs.filter(p => {
               const st = String(p.status || '');
               if (/selesai|ditolak/i.test(st)) return false;
               if (role === 'Staf Sarpras') return /menunggu|verifikasi|disetujui|barang diterima/i.test(st);
               return /menunggu persetujuan/i.test(st);
             }).length;
           }
-          return count;
+          out.total = out.tiket + out.konten + out.pengadaan + out.kebersihan;
+          return out;
         } catch (_) {
-          return 0;
+          return out;
         }
+      }
+
+      function computePersonalBadgeCount() {
+        return computePersonalBadgeDetail().total;
       }
 
       function updatePersonalAppBadge() {
@@ -1545,6 +1553,12 @@
             const safeEsc = (window.UIHelpers && window.UIHelpers.esc) ? window.UIHelpers.esc : (s => String(s == null ? '' : s));
             const { sub } = await getRegAndSub();
             const active = Boolean(sub && perm === 'granted');
+            const bd = computePersonalBadgeDetail();
+            const bdParts = [];
+            if (bd.konten) bdParts.push(bd.konten + ' Konten');
+            if (bd.tiket) bdParts.push(bd.tiket + ' Tiket');
+            if (bd.pengadaan) bdParts.push(bd.pengadaan + ' Pengadaan');
+            if (bd.kebersihan) bdParts.push(bd.kebersihan + ' Audit Kebersihan');
             App.openModal('Notifikasi Push Desktop & HP', `
               <div style="padding:12px 14px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-light);margin-bottom:12px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -1553,6 +1567,7 @@
                 </div>
                 <small style="color:var(--text-muted);display:block;line-height:1.5;">
                   Akun: <strong>${safeEsc(u.nama || '-')}</strong> (${safeEsc(Store.role || '-')})<br/>
+                  Angka Badge Ikon App Anda: <strong>${bd.total}</strong>${bdParts.length ? ' (' + bdParts.join(', ') + ')' : ' (tidak ada tugas tertunda)'}<br/>
                   Jika aktif, Anda akan langsung menerima notifikasi di layar HP/Desktop ketika ada tiket baru, penugasan, konten siap review, atau audit kebersihan — meskipun aplikasi sedang ditutup.
                 </small>
               </div>
