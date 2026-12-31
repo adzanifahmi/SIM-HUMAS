@@ -1,6 +1,6 @@
 // SIM-HUMAS (HUMAS IAIHM) — Service Worker (Offline Ringan untuk App Shell & Inventaris)
-const SW_VERSION = 'humas-iaihm-v127';
-const SHELL_CACHE = 'simhumas-shell-v127';
+const SW_VERSION = 'humas-iaihm-v129';
+const SHELL_CACHE = 'simhumas-shell-v129';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -81,8 +81,8 @@ self.addEventListener('push', function (event) {
   const title = data.title || 'SIM-HUMAS IAIHM';
   const options = {
     body: data.body || 'Ada pembaruan atau tugas baru di SIM-HUMAS.',
-    icon: './assets/logo-iaihm.jpg',
-    badge: './assets/logo-iaihm.jpg',
+    icon: './assets/app-icon-192.png',
+    badge: './assets/app-icon-192.png',
     tag: data.tag || ('simhumas-' + Date.now()),
     renotify: true,
     vibrate: [150, 80, 150],

@@ -1360,9 +1360,19 @@
       }
       async function getRegAndSub() {
         if (!('serviceWorker' in navigator) || !('PushManager' in window)) return { reg: null, sub: null };
-        const reg = await navigator.serviceWorker.ready;
-        const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
-        return { reg, sub };
+        try {
+          let reg = await navigator.serviceWorker.getRegistration();
+          if (!reg) {
+            reg = await Promise.race([
+              navigator.serviceWorker.ready,
+              new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 1500); })
+            ]);
+          }
+          const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+          return { reg, sub };
+        } catch (_) {
+          return { reg: null, sub: null };
+        }
       }
       async function refreshBtnState() {
         const btn = document.getElementById('btnWebPush');
@@ -1432,26 +1442,31 @@
           App.toast((res && res.message) || 'Tes notifikasi dikirim.', res && res.success ? 'ok' : 'err');
         },
         openModal: async function () {
-          const { sub } = await getRegAndSub();
-          const perm = ('Notification' in window) ? Notification.permission : 'default';
-          const active = Boolean(sub && perm === 'granted');
-          const u = Store.user || {};
-          App.openModal('Notifikasi Push Desktop & HP', `
-            <div style="padding:12px 14px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-light);margin-bottom:12px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                <strong>Status Perangkat Ini</strong>
-                <span class="pill ${active ? 'pill-ok' : (perm === 'denied' ? 'pill-err' : 'pill-warn')}">${active ? '🟢 Aktif' : (perm === 'denied' ? '🔴 Diblokir Browser' : '🟡 Belum Aktif')}</span>
+          try {
+            const { sub } = await getRegAndSub();
+            const perm = ('Notification' in window) ? Notification.permission : 'default';
+            const active = Boolean(sub && perm === 'granted');
+            const u = Store.user || {};
+            const safeEsc = (window.UIHelpers && window.UIHelpers.esc) ? window.UIHelpers.esc : (s => String(s == null ? '' : s));
+            App.openModal('Notifikasi Push Desktop & HP', `
+              <div style="padding:12px 14px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-light);margin-bottom:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                  <strong>Status Perangkat Ini</strong>
+                  <span class="pill ${active ? 'pill-ok' : (perm === 'denied' ? 'pill-err' : 'pill-warn')}">${active ? '🟢 Aktif' : (perm === 'denied' ? '🔴 Diblokir Browser' : '🟡 Belum Aktif')}</span>
+                </div>
+                <small style="color:var(--text-muted);display:block;line-height:1.5;">
+                  Akun: <strong>${safeEsc(u.nama || '-')}</strong> (${safeEsc(Store.role || '-')})<br/>
+                  Jika aktif, Anda akan langsung menerima notifikasi di layar HP/Desktop ketika ada tiket baru, penugasan, konten siap review, atau audit kebersihan — meskipun aplikasi sedang ditutup.
+                </small>
               </div>
-              <small style="color:var(--text-muted);display:block;line-height:1.5;">
-                Akun: <strong>${esc(u.nama || '-')}</strong> (${esc(Store.role || '-')})<br/>
-                Jika aktif, Anda akan langsung menerima notifikasi di layar HP/Desktop ketika ada tiket baru, penugasan, konten siap review, atau audit kebersihan — meskipun aplikasi sedang ditutup.
-              </small>
-            </div>
-            <small style="color:var(--text-muted);display:block;">💡 Untuk HP (Android/iOS), disarankan pasang aplikasi lewat menu <strong>Pasang di Desktop / HP</strong> agar notifikasi berjalan optimal seperti aplikasi native.</small>
-          `, active
-            ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="App.WebPush.disable()">Nonaktifkan</button><div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline btn-sm" onclick="App.WebPush.sendTest()">🔔 Tes Kirim Notif</button><button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button></div>`
-            : `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Nanti</button><button type="button" class="btn btn-gold btn-sm" onclick="App.WebPush.enable()">🔔 Aktifkan Notifikasi Sekarang</button>`
-          );
+              <small style="color:var(--text-muted);display:block;">💡 Untuk HP (Android/iOS), disarankan pasang aplikasi lewat menu <strong>Pasang di Desktop / HP</strong> agar notifikasi berjalan optimal seperti aplikasi native.</small>
+            `, active
+              ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="App.WebPush.disable()">Nonaktifkan</button><div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline btn-sm" onclick="App.WebPush.sendTest()">🔔 Tes Kirim Notif</button><button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button></div>`
+              : `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Nanti</button><button type="button" class="btn btn-gold btn-sm" onclick="App.WebPush.enable()">🔔 Aktifkan Notifikasi Sekarang</button>`
+            );
+          } catch (err) {
+            App.toast((err && err.message) || 'Gagal membuka pengaturan notifikasi.', 'err');
+          }
         }
       };
       document.getElementById('btnWebPush')?.addEventListener('click', function () {
