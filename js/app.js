@@ -752,7 +752,15 @@
 
     const renderer = window.Views && window.Views[route];
     try {
-      node.innerHTML = renderer ? renderer(_activeParams) : '<div class="container"><div class="card">Halaman belum tersedia.</div></div>';
+      node.innerHTML = renderer ? renderer(_activeParams) : `
+        <div class="container">
+          <div class="card" style="max-width:520px;margin:24px auto;padding:20px;">
+            <strong style="display:block;font-size:15.5px;color:var(--navy);margin-bottom:6px;">Halaman sedang disinkronkan / belum termuat</strong>
+            <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px;">Skrip modul <code>${String(route || '').replace(/[<>&"]/g, '')}</code> belum termuat sempurna. Tekan tombol di bawah untuk memuat ulang versi terbaru.</p>
+            <button type="button" class="btn btn-gold btn-sm" onclick="location.replace(location.pathname+'?_upd='+Date.now()+(location.hash||''))">🔄 Muat Ulang Sekarang</button>
+          </div>
+        </div>
+      `;
     } catch (renderErr) {
       console.error('[SIM-HUMAS] Render error on route:', route, renderErr);
       node.innerHTML = `
