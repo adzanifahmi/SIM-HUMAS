@@ -1441,13 +1441,19 @@
           const res = await API.call('push.test', { endpoint: sub ? sub.endpoint : '', email: u.email || '' });
           App.toast((res && res.message) || 'Tes notifikasi dikirim.', res && res.success ? 'ok' : 'err');
         },
+        broadcastTestAll: async function () {
+          App.toast('Mengirim tes notifikasi ke semua perangkat staf...', 'info');
+          const res = await API.call('push.test', { broadcastAll: true });
+          App.toast((res && res.message) || 'Tes broadcast selesai.', res && res.success ? 'ok' : 'err');
+        },
         openModal: async function () {
           try {
-            const { sub } = await getRegAndSub();
             const perm = ('Notification' in window) ? Notification.permission : 'default';
-            const active = Boolean(sub && perm === 'granted');
             const u = Store.user || {};
+            const isAdminDarurat = Boolean(u.darurat || Store.role === 'Super Admin');
             const safeEsc = (window.UIHelpers && window.UIHelpers.esc) ? window.UIHelpers.esc : (s => String(s == null ? '' : s));
+            const { sub } = await getRegAndSub();
+            const active = Boolean(sub && perm === 'granted');
             App.openModal('Notifikasi Push Desktop & HP', `
               <div style="padding:12px 14px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-light);margin-bottom:12px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -1459,21 +1465,72 @@
                   Jika aktif, Anda akan langsung menerima notifikasi di layar HP/Desktop ketika ada tiket baru, penugasan, konten siap review, atau audit kebersihan — meskipun aplikasi sedang ditutup.
                 </small>
               </div>
+              ${isAdminDarurat ? `
+                <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-card,#fff);margin-bottom:12px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                    <strong style="font-size:12.5px;">🛡️ Kontrol Admin Darurat</strong>
+                    <button type="button" class="btn btn-navy btn-xs" onclick="App.WebPush.broadcastTestAll()">📢 Tes Notif ke Semua Staf</button>
+                  </div>
+                  <div id="wpDevicesList" style="font-size:11.5px;color:var(--text-muted);">Memuat daftar perangkat staf terdaftar...</div>
+                </div>
+              ` : ''}
               <small style="color:var(--text-muted);display:block;">💡 Untuk HP (Android/iOS), disarankan pasang aplikasi lewat menu <strong>Pasang di Desktop / HP</strong> agar notifikasi berjalan optimal seperti aplikasi native.</small>
             `, active
-              ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="App.WebPush.disable()">Nonaktifkan</button><div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline btn-sm" onclick="App.WebPush.sendTest()">🔔 Tes Kirim Notif</button><button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button></div>`
+              ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="App.WebPush.disable()">Nonaktifkan</button><div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline btn-sm" onclick="App.WebPush.sendTest()">🔔 Tes Perangkat Ini</button><button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button></div>`
               : `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Nanti</button><button type="button" class="btn btn-gold btn-sm" onclick="App.WebPush.enable()">🔔 Aktifkan Notifikasi Sekarang</button>`
             );
+            if (isAdminDarurat) {
+              API.call('push.list', {}).then(function (r) {
+                const el = document.getElementById('wpDevicesList');
+                if (!el) return;
+                const devs = (r && r.data && r.data.devices) || [];
+                const activeEmails = new Set(devs.map(d => String(d.email || '').toLowerCase().trim()).filter(Boolean));
+                const activeNames = new Set(devs.map(d => String(d.nama || '').toLowerCase().trim()).filter(Boolean));
+                const staffList = (Store.data.users || []).filter(st => st.status_aktif !== false && st.peran !== 'Eksternal');
+                if (!staffList.length) {
+                  el.innerHTML = devs.length
+                    ? ('<strong>' + devs.length + ' perangkat aktif:</strong> ' + devs.map(d => safeEsc(d.nama) + ' (' + safeEsc(d.role) + ')').join(', '))
+                    : 'Belum ada perangkat staf yang mengaktifkan Web Push.';
+                  return;
+                }
+                el.innerHTML = `
+                  <div style="margin-bottom:6px;"><strong>${devs.length} perangkat aktif</strong> • Status per Staf:</div>
+                  <div style="max-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;">
+                    ${staffList.map(st => {
+                      const em = String(st.email || '').toLowerCase().trim();
+                      const nm = String(st.nama || '').toLowerCase().trim();
+                      const isOn = (em && activeEmails.has(em)) || (nm && activeNames.has(nm));
+                      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 8px;border-radius:6px;background:var(--bg-subtle);">
+                        <span><strong>${safeEsc(st.nama || st.email)}</strong> <small style="color:var(--text-muted);">(${safeEsc(st.peran || '-')})</small></span>
+                        <span class="pill ${isOn ? 'pill-ok' : 'pill-muted'}" style="font-size:10.5px;">${isOn ? '🟢 Aktif' : '⚪ Belum Aktif'}</span>
+                      </div>`;
+                    }).join('')}
+                  </div>
+                `;
+              }).catch(function () {});
+            }
           } catch (err) {
             App.toast((err && err.message) || 'Gagal membuka pengaturan notifikasi.', 'err');
           }
         }
       };
-      document.getElementById('btnWebPush')?.addEventListener('click', function () {
-        App.WebPush.openModal();
-      });
       Store.subscribe(function () { refreshBtnState(); });
-      setTimeout(refreshBtnState, 600);
+      setTimeout(function () {
+        refreshBtnState();
+        (async function autoPromptStaffPush() {
+          try {
+            if (!Store.user || Store.role === 'Eksternal') return;
+            if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) return;
+            if (Notification.permission === 'denied') return;
+            if (sessionStorage.getItem('sim_push_prompted') === '1') return;
+            const { sub } = await getRegAndSub();
+            if (sub && Notification.permission === 'granted') return;
+            if (document.getElementById('modalBackdrop')?.classList.contains('open')) return;
+            sessionStorage.setItem('sim_push_prompted', '1');
+            window.App.WebPush.openModal();
+          } catch (_) {}
+        })();
+      }, 1500);
     })();
 
     // Segera tarik bootstrap terbaru dari GAS saat halaman pertama dimuat
