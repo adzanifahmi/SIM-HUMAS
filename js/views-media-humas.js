@@ -1742,8 +1742,8 @@
           const needCount = myProjects.filter(c => c.status === 'revision').length + collabProjects.filter(c => c.status === 'revision').length;
           const mySuratTugas = (Store.data.arsip || []).filter(a => {
             if (!/surat tugas/i.test(String(a.jenis_surat || a.jenis || ''))) return false;
-            const list = String(a.penerima || a.tujuan || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean);
-            return me && list.some(x => x === me || x.indexOf(me) !== -1 || me.indexOf(x) !== -1);
+            const list = String(a.penerima || a.tujuan || '').split(',').map(x => x.trim()).filter(Boolean);
+            return list.some(x => matchesMe(x));
           });
           const mySuratTugasHtml = mySuratTugas.length ? `
             <div class="card mb-24" style="border:1px solid rgba(11,41,69,0.22);background:linear-gradient(135deg,rgba(11,41,69,0.03),rgba(245,196,67,0.08));">
@@ -1757,7 +1757,7 @@
               <div style="display:flex;flex-direction:column;gap:8px;max-height:220px;overflow-y:auto;">
                 ${mySuratTugas.map(a => {
                   const pics = String(a.penerima || a.tujuan || '').split(',').map(x => x.trim()).filter(Boolean);
-                  const isMain = pics[0] && me && pics[0].toLowerCase() === me;
+                  const isMain = pics[0] && matchesMe(pics[0]);
                   return `
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-card,#fff);">
                       <div style="min-width:180px;flex:1;">
