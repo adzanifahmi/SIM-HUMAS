@@ -2689,6 +2689,8 @@ window.Views = window.Views || {};
     `;
   }
 
+  window.Views.buildSuratTugasDocHtml = buildSuratTugasDocHtml_;
+
   window.Views.printSuratTugasA4 = function (keyId) {
     const a = (Store.data.arsip || []).find(x => x.no_agenda === keyId || x.no_surat === keyId);
     if (!a) return;
