@@ -92,7 +92,17 @@
           signal: ctrl.signal
         });
         clearTimeout(timer);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) {
+          if (res.status === 401 && window.Store && Store.token) {
+            Store.clearSession();
+            if (window.App && typeof App.toast === 'function') {
+              App.toast('Sesi login telah berakhir. Silakan masuk kembali.', 'warn');
+            }
+            if (window.App && typeof App.closeModal === 'function') App.closeModal(true);
+            if (window.App && typeof App.go === 'function') App.go('login');
+          }
+          throw new Error('HTTP ' + res.status);
+        }
         const json = await res.json();
         Perf.record(performance.now() - t0, json.ms || 0);
         setConnUI('', isEdge ? 'Terhubung Edge' : 'Terhubung GAS', false);
