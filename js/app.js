@@ -1471,8 +1471,29 @@
           return { reg: null, sub: null };
         }
       }
+      function getReadSuratKey() {
+        const u = Store.user || {};
+        const id = String(u.email || u.nama || 'user').toLowerCase().trim();
+        return 'simhumas:read_surat:' + id;
+      }
+      function getReadSuratSet() {
+        try {
+          const raw = localStorage.getItem(getReadSuratKey());
+          const arr = raw ? JSON.parse(raw) : [];
+          return new Set(Array.isArray(arr) ? arr : []);
+        } catch (_) { return new Set(); }
+      }
+      function markSuratAsRead(keyId) {
+        if (!keyId) return;
+        try {
+          const set = getReadSuratSet();
+          set.add(String(keyId));
+          localStorage.setItem(getReadSuratKey(), JSON.stringify(Array.from(set).slice(-300)));
+        } catch (_) {}
+      }
+
       function computePersonalBadgeDetail() {
-        const out = { total: 0, konten: 0, tiket: 0, pengadaan: 0, kebersihan: 0, items: [] };
+        const out = { total: 0, konten: 0, tiket: 0, pengadaan: 0, kebersihan: 0, surat: 0, items: [] };
         try {
           if (!Store.user || Store.role === 'Eksternal') return out;
           const u = Store.user || {};
@@ -1569,7 +1590,25 @@
               }
             });
           }
-          out.total = out.tiket + out.konten + out.pengadaan + out.kebersihan;
+          // Surat Tugas & Undangan Rapat yang ditujukan kepadanya dan belum ditandai sudah dibaca
+          const readSuratSet = getReadSuratSet();
+          const arsipAll = Array.isArray(Store.data.arsip) ? Store.data.arsip : [];
+          arsipAll.forEach(a => {
+            if (!/(surat tugas|undangan)/i.test(String(a.jenis_surat || a.jenis || ''))) return;
+            if (!hasMe(a.penerima || a.tujuan)) return;
+            const stKey = String(a.no_agenda || a.no_surat || '').trim();
+            if (!stKey || readSuratSet.has(stKey)) return;
+            const isUnd = /undangan/i.test(String(a.jenis_surat || a.jenis || '')) || /\/UND\//i.test(String(a.no_surat || ''));
+            out.surat++;
+            out.items.push({
+              label: (isUnd ? '📩 Undangan: ' : '📄 Surat Tugas: ') + (a.perihal || a.no_surat || stKey),
+              status: isUnd ? 'Undangan Baru' : 'Surat Tugas',
+              route: 'media',
+              suratKey: stKey
+            });
+          });
+
+          out.total = out.tiket + out.konten + out.pengadaan + out.kebersihan + out.surat;
           return out;
         } catch (_) {
           return out;
@@ -1783,6 +1822,14 @@
           }
           App.toast((res && res.message) || 'Pesan motivasi terkirim ke semua staf!', res && res.success ? 'ok' : 'err');
         },
+        markSuratRead: function (stKey) {
+          markSuratAsRead(stKey);
+          updatePersonalAppBadge();
+          if (App.WebPush && typeof App.WebPush.openModal === 'function') {
+            App.WebPush.openModal();
+          }
+          App.toast('Surat ditandai sudah dibaca.', 'ok');
+        },
         openModal: async function () {
           try {
             const perm = ('Notification' in window) ? Notification.permission : 'default';
@@ -1795,6 +1842,7 @@
             const bdParts = [];
             if (bd.konten) bdParts.push(bd.konten + ' Konten');
             if (bd.tiket) bdParts.push(bd.tiket + ' Tiket');
+            if (bd.surat) bdParts.push(bd.surat + ' Surat');
             if (bd.pengadaan) bdParts.push(bd.pengadaan + ' Pengadaan');
             if (bd.kebersihan) bdParts.push(bd.kebersihan + ' Audit Kebersihan');
             App.openModal('Notifikasi Push Desktop & HP', `
@@ -1815,8 +1863,10 @@
                         ? `App.closeModal(); if(window.Views && Views.openTiketDetail){ Views.openTiketDetail('${safeEsc(it.noTiket)}'); } else { location.hash='#/tiket'; }`
                         : (it.contentId
                           ? `App.closeModal(); location.hash='#/konten'; setTimeout(function(){ if(window.Views && Views.openContentModal) Views.openContentModal('${safeEsc(it.contentId)}'); }, 180);`
-                          : `App.closeModal(); location.hash='#/${it.route}';`);
-                      return `<button type="button" onclick="${clickAct}" style="width:100%;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:var(--bg-card,#fff);border:1px solid var(--border-light);font-size:11.5px;color:var(--text-primary);"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${safeEsc(it.label)}</span><span class="pill pill-warn" style="font-size:10px;flex-shrink:0;">${safeEsc(it.status)} ↗</span></button>`;
+                          : (it.suratKey
+                            ? `App.closeModal(); location.hash='#/media?surat=${encodeURIComponent(it.suratKey)}'; setTimeout(function(){ if(window.Views && Views.openSuratTugasPreview) Views.openSuratTugasPreview('${safeEsc(it.suratKey)}'); }, 180);`
+                            : `App.closeModal(); location.hash='#/${it.route}';`));
+                      return `<div style="display:flex;align-items:center;gap:4px;"><button type="button" onclick="${clickAct}" style="flex:1;min-width:0;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:var(--bg-card,#fff);border:1px solid var(--border-light);font-size:11.5px;color:var(--text-primary);"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${safeEsc(it.label)}</span><span class="pill pill-warn" style="font-size:10px;flex-shrink:0;">${safeEsc(it.status)} ↗</span></button>${it.suratKey ? `<button type="button" class="btn btn-outline btn-xs" style="flex-shrink:0;padding:5px 7px;font-size:10.5px;white-space:nowrap;" onclick="App.WebPush.markSuratRead('${safeEsc(it.suratKey)}')" title="Tandai surat ini sudah dibaca">✓ Sudah Dibaca</button>` : ''}</div>`;
                     }).join('')}
                   </div>
                 ` : ''}
