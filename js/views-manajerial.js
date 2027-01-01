@@ -2846,9 +2846,9 @@ window.Views = window.Views || {};
       <style>
         .st-a4-preview-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:4px 0;}
         .st-a4-preview-wrap .st-a4-sheet{width:100%;max-width:794px;padding:46px 64px;min-height:760px;}
-        @media (max-width:840px){.st-a4-preview-wrap .st-a4-sheet{width:794px;min-height:1123px;padding:76px 102px;zoom:0.66;}}
-        @media (max-width:560px){.st-a4-preview-wrap .st-a4-sheet{width:794px;min-height:1123px;padding:76px 102px;zoom:0.42;}}
-        @media print{.st-a4-preview-wrap .st-a4-sheet,.st-a4-sheet{width:794px !important;min-height:1123px !important;padding:76px 102px !important;zoom:1 !important;}}
+        @media (max-width:840px){.st-a4-preview-wrap .st-a4-sheet{width:794px;min-height:1123px;padding:72px 86px;zoom:0.66;}}
+        @media (max-width:560px){.st-a4-preview-wrap .st-a4-sheet{width:794px;min-height:1123px;padding:72px 86px;zoom:0.42;}}
+        @media print{.st-a4-preview-wrap .st-a4-sheet,.st-a4-sheet{width:794px !important;min-height:1123px !important;padding:72px 86px !important;zoom:1 !important;}}
       </style>
       <div class="st-a4-preview-wrap">
       <div class="st-a4-sheet" style="background:#FFFFFF;color:#0F2334;font-family:'Times New Roman',Georgia,serif;border:1px solid #CBD5E1;border-radius:8px;margin:0 auto;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
@@ -2931,11 +2931,13 @@ window.Views = window.Views || {};
       const clone = sheet.cloneNode(true);
       clone.style.zoom = '1';
       clone.style.transform = 'none';
+      clone.style.webkitTextSizeAdjust = '100%';
+      clone.style.textSizeAdjust = '100%';
       clone.style.width = '794px';
       clone.style.minWidth = '794px';
       clone.style.maxWidth = '794px';
       clone.style.minHeight = '1123px';
-      clone.style.padding = '76px 102px';
+      clone.style.padding = '72px 86px';
       clone.style.border = 'none';
       clone.style.borderRadius = '0';
       clone.style.margin = '0';
@@ -2947,7 +2949,10 @@ window.Views = window.Views || {};
         useCORS: true,
         backgroundColor: '#ffffff',
         width: 794,
-        windowWidth: 1024,
+        height: Math.max(1123, clone.scrollHeight || 1123),
+        windowWidth: 1200,
+        scrollX: 0,
+        scrollY: 0,
         logging: false
       });
       const imgData = canvas.toDataURL('image/jpeg', 0.96);
