@@ -265,6 +265,7 @@
           if (writeRes && writeRes.success && action !== 'media.aiGenerate' && !isBgNonBlocking) {
             _lastSyncAt = Date.now();
             this._lastWriteAt = Date.now();
+            if (writeRes.edgeVer) this._lastVer = String(writeRes.edgeVer);
           }
           return writeRes;
         } catch (err) {
@@ -300,7 +301,7 @@
       if ((window.__pendingWrites || 0) > 0) return;
       const now = Date.now();
       if (this._lastWriteAt && (now - this._lastWriteAt) < 6000) return;
-      const syncCooldown = isEdge ? 4000 : 10000;
+      const syncCooldown = isEdge ? 2000 : 8000;
       if (this._lastVersionCheckAt && (now - this._lastVersionCheckAt) < syncCooldown) return;
       this._checkingSync = true;
       this._lastVersionCheckAt = now;
@@ -336,14 +337,14 @@
     revalidateIfStale: async function (force) {
       if (!isLive || !navigator.onLine) return;
       if ((window.__pendingWrites || 0) > 0) return;
-      if (this._lastWriteAt && (Date.now() - this._lastWriteAt) < 6000) return;
+      const bypassEdge = (force === 'bypassEdge');
+      if (!bypassEdge && this._lastWriteAt && (Date.now() - this._lastWriteAt) < 4000) return;
       const now = Date.now();
-      if (!force && (now - _lastSyncAt) < 5000) return;
+      if (!force && (now - _lastSyncAt) < 3000) return;
       _lastSyncAt = now;
       const epochAtStart = _writeEpoch;
       try {
         const act = Store.token ? 'app.bootstrap' : 'public.bootstrap';
-        const bypassEdge = (force === 'bypassEdge');
         const res = await this.call(act, bypassEdge ? { fresh: true } : {}, { silent: true });
         if (epochAtStart !== _writeEpoch || (window.__pendingWrites || 0) > 0) return;
         if (res && res.success && res.data) {
