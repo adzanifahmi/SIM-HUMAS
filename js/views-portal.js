@@ -4891,12 +4891,12 @@ window.Views = window.Views || {};
       : 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
 
     // 0. Verifikasi Tanda Tangan Elektronik / Surat Resmi (Surat Tugas & Undangan Rapat)
-    const renderSuratTugasVerif = function (stDoc, isTtdScan, codeVal, signerKeyHint) {
+    const renderSuratTugasVerif = function (stDoc, isTtdScan, codeVal, signerKeyHint, signerNameHint) {
       let meta = {};
       try { meta = JSON.parse((stDoc && stDoc.ringkasan) || '{}'); } catch (_) {}
       const isUnd = (stDoc && /undangan/i.test(String(stDoc.jenis_surat || stDoc.jenis || ''))) || codeVal.indexOf('/UND/') !== -1 || codeVal.indexOf('UND-') === 0;
       const docLabel = isUnd ? 'Surat Undangan Rapat Resmi' : 'Surat Tugas Staf Resmi';
-      const signerName = meta.signer_name || (signerKeyHint === 'KOOR-MEDIA-HUMAS' ? 'Koordinator Media dan Humas' : 'Fahmi Rahmatulloh Adzani, S.Pd.');
+      const signerName = meta.signer_name || signerNameHint || (signerKeyHint === 'KOOR-MEDIA-HUMAS' ? 'Koordinator Media dan Humas' : 'Fahmi Rahmatulloh Adzani, S.Pd.');
       const signerRole = meta.signer_role || (signerKeyHint === 'KOOR-MEDIA-HUMAS' ? 'Koordinator Media dan Humas' : 'Kepala Bagian Media dan Humas');
       const hmacSt = (isTtdScan ? 'TTD-HMAC-' : (isUnd ? 'UND-HMAC-' : 'ST-HMAC-')) + codeVal.replace(/[^A-Z0-9]/g, '').slice(0, 12) + '-VALID';
       const fullDocHtml = (!isTtdScan && stDoc && window.Views && typeof Views.buildSuratTugasDocHtml === 'function')
@@ -4925,23 +4925,26 @@ window.Views = window.Views || {};
     if (kode.indexOf('KABAG-MEDIA-HUMAS|') === 0 || kode.indexOf('KOOR-MEDIA-HUMAS|') === 0 || kode.indexOf('/ST/') !== -1 || kode.indexOf('/UND/') !== -1 || kode.indexOf('ST-') === 0 || kode.indexOf('UND-') === 0) {
       const isTtdScan = kode.indexOf('KABAG-MEDIA-HUMAS|') === 0 || kode.indexOf('KOOR-MEDIA-HUMAS|') === 0;
       const signerKeyHint = kode.indexOf('KOOR-MEDIA-HUMAS|') === 0 ? 'KOOR-MEDIA-HUMAS' : 'KABAG-MEDIA-HUMAS';
+      const rawKodeOrig = ((inp && inp.value) || _verifParamsKode || '').trim();
+      const rawParts = isTtdScan ? rawKodeOrig.split('|') : [];
       const docCode = isTtdScan ? (kode.split('|')[1] || '') : kode;
+      const signerNameHint = (rawParts[2] || '').trim();
       const stDoc = (Store.data.arsip || []).find(a => String(a.no_surat || '').toUpperCase() === docCode || String(a.no_agenda || '').toUpperCase() === docCode);
       if (stDoc) {
-        renderSuratTugasVerif(stDoc, isTtdScan, docCode, signerKeyHint);
+        renderSuratTugasVerif(stDoc, isTtdScan, docCode, signerKeyHint, signerNameHint);
         return;
       }
       if (API.isLive) {
         try {
           const vRes = await API.call('public.verifyArsip', { kode: docCode }, { silent: true });
           if (vRes && vRes.success && vRes.data) {
-            renderSuratTugasVerif(vRes.data, isTtdScan, docCode, signerKeyHint);
+            renderSuratTugasVerif(vRes.data, isTtdScan, docCode, signerKeyHint, signerNameHint);
             return;
           }
         } catch (_) {}
       }
       if (isTtdScan) {
-        renderSuratTugasVerif(null, true, docCode, signerKeyHint);
+        renderSuratTugasVerif(null, true, docCode, signerKeyHint, signerNameHint);
         return;
       }
     }

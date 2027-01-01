@@ -2761,7 +2761,7 @@ window.Views = window.Views || {};
     const signerKey = meta.signer_key === 'koor' ? 'KOOR-MEDIA-HUMAS' : 'KABAG-MEDIA-HUMAS';
     const signerRole = meta.signer_role || 'Kepala Bagian Media dan Humas';
     const signerName = meta.signer_name || 'Fahmi Rahmatulloh Adzani, S.Pd.';
-    const ttdQrUrl = baseUrl + '#/verifikasi?ttd=' + encodeURIComponent(signerKey + '|' + codeVerif);
+    const ttdQrUrl = baseUrl + '#/verifikasi?ttd=' + encodeURIComponent(signerKey + '|' + codeVerif + '|' + signerName);
     const qrFn = (window.UIHelpers && window.UIHelpers.qrSvg) || (typeof qrSvg === 'function' ? qrSvg : null);
     const makeQr = (url, sz) => qrFn ? qrFn(url, sz, '#0B2945', true) : '';
     const tglFmt = tglVal ? new Date(String(tglVal).slice(0, 10) + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : '-';
