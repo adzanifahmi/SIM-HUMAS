@@ -2775,101 +2775,109 @@ window.Views = window.Views || {};
     const uraianFix = meta.uraian ? buildInstitutionalStDesc(meta.uraian, a.perihal, cleanLok, isUndangan) : buildInstitutionalStDesc('', a.perihal, cleanLok, isUndangan);
 
     const bodyHtml = isUndangan ? `
-      <div style="text-align:center;margin-bottom:14px;">
-        <div style="font-size:16px;font-weight:800;text-decoration:underline;letter-spacing:0.08em;color:#0B2945;">SURAT UNDANGAN</div>
-        <div style="font-size:12.5px;margin-top:3px;">Nomor: <strong>${esc(a.no_surat || a.no_agenda)}</strong></div>
+      <div style="text-align:center;margin-bottom:20px;">
+        <div style="font-size:17px;font-weight:800;text-decoration:underline;letter-spacing:0.08em;color:#0B2945;">SURAT UNDANGAN</div>
+        <div style="font-size:13.5px;margin-top:4px;">Nomor: <strong>${esc(a.no_surat || a.no_agenda)}</strong></div>
       </div>
 
-      <div style="font-size:13px;line-height:1.65;margin-bottom:14px;font-family:Inter,system-ui,sans-serif;">
-        <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:12px;">
-          <tr><td style="width:92px;padding:2px 0;">Lampiran</td><td style="width:14px;">:</td><td>-</td></tr>
-          <tr><td style="padding:2px 0;">Perihal</td><td>:</td><td><strong>Undangan ${esc(a.perihal || 'Rapat Koordinasi Tim')}</strong></td></tr>
+      <div style="font-size:14px;line-height:1.75;margin-bottom:18px;font-family:Inter,system-ui,sans-serif;">
+        <table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:16px;">
+          <tr><td style="width:96px;padding:3px 0;">Lampiran</td><td style="width:16px;">:</td><td>-</td></tr>
+          <tr><td style="padding:3px 0;">Perihal</td><td>:</td><td><strong>Undangan ${esc(a.perihal || 'Rapat Koordinasi Tim')}</strong></td></tr>
         </table>
-        <p style="margin:0 0 10px;">Kepada Yth.<br/><strong>Bapak/Ibu/Saudara/i Tim Unit Media, Humas &amp; Sarana Prasarana</strong><br/>di Tempat</p>
-        <p style="margin:0 0 8px;"><em>Assalamu'alaikum Warahmatullahi Wabarakatuh</em></p>
-        <p style="margin:0 0 10px;text-align:justify;">Dengan hormat, sehubungan dengan agenda koordinasi dan penguatan program kerja pada Unit Media, Humas &amp; Sarana Prasarana Institut Agama Islam KH. Ahmad Hasyim Muzadi${refTiket ? (' (Ref. Tiket <strong>' + esc(refTiket) + '</strong>)') : ''}, bersama ini kami mengharap kehadiran Bapak/Ibu/Saudara/i pada:</p>
-        <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin:8px 0 12px 14px;">
-          <tr><td style="width:128px;vertical-align:top;padding:3px 0;"><strong>Hari / Tanggal</strong></td><td style="width:14px;vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(tglFmt)}</td></tr>
-          <tr><td style="vertical-align:top;padding:3px 0;"><strong>Waktu</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(waktuStr || '09:00 WIB - Selesai')}</td></tr>
-          <tr><td style="vertical-align:top;padding:3px 0;"><strong>Tempat</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(cleanLok || 'Lingkungan Kampus IAI KH. Ahmad Hasyim Muzadi')}</td></tr>
-          <tr><td style="vertical-align:top;padding:3px 0;"><strong>Agenda Rapat</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;"><strong>${esc(a.perihal || '-')}</strong></td></tr>
-          ${uraianFix ? `<tr><td style="vertical-align:top;padding:3px 0;"><strong>Pokok Bahasan</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;text-align:justify;">${esc(uraianFix)}</td></tr>` : ''}
+        <p style="margin:0 0 12px;">Kepada Yth.<br/><strong>Bapak/Ibu/Saudara/i Tim Unit Media, Humas &amp; Sarana Prasarana</strong><br/>di Tempat</p>
+        <p style="margin:0 0 10px;"><em>Assalamu'alaikum Warahmatullahi Wabarakatuh</em></p>
+        <p style="margin:0 0 14px;text-align:justify;">Dengan hormat, sehubungan dengan agenda koordinasi dan penguatan program kerja pada Unit Media, Humas &amp; Sarana Prasarana Institut Agama Islam KH. Ahmad Hasyim Muzadi${refTiket ? (' (Ref. Tiket <strong>' + esc(refTiket) + '</strong>)') : ''}, bersama ini kami mengharap kehadiran Bapak/Ibu/Saudara/i pada:</p>
+        <table style="width:100%;border-collapse:collapse;font-size:13.5px;margin:10px 0 16px 18px;">
+          <tr><td style="width:136px;vertical-align:top;padding:4px 0;"><strong>Hari / Tanggal</strong></td><td style="width:16px;vertical-align:top;padding:4px 0;">:</td><td style="padding:4px 0;">${esc(tglFmt)}</td></tr>
+          <tr><td style="vertical-align:top;padding:4px 0;"><strong>Waktu</strong></td><td style="vertical-align:top;padding:4px 0;">:</td><td style="padding:4px 0;">${esc(waktuStr || '09:00 WIB - Selesai')}</td></tr>
+          <tr><td style="vertical-align:top;padding:4px 0;"><strong>Tempat</strong></td><td style="vertical-align:top;padding:4px 0;">:</td><td style="padding:4px 0;">${esc(cleanLok || 'Lingkungan Kampus IAI KH. Ahmad Hasyim Muzadi')}</td></tr>
+          <tr><td style="vertical-align:top;padding:4px 0;"><strong>Agenda Rapat</strong></td><td style="vertical-align:top;padding:4px 0;">:</td><td style="padding:4px 0;"><strong>${esc(a.perihal || '-')}</strong></td></tr>
+          ${uraianFix ? `<tr><td style="vertical-align:top;padding:4px 0;"><strong>Pokok Bahasan</strong></td><td style="vertical-align:top;padding:4px 0;">:</td><td style="padding:4px 0;text-align:justify;">${esc(uraianFix)}</td></tr>` : ''}
         </table>
-        <p style="margin:10px 0 6px;text-align:justify;">Demikian surat undangan ini kami sampaikan. Mengingat pentingnya agenda dimaksud, dimohon hadir tepat pada waktunya. Atas perhatian dan kehadirannya kami ucapkan terima kasih.</p>
+        <p style="margin:14px 0 8px;text-align:justify;">Demikian surat undangan ini kami sampaikan. Mengingat pentingnya agenda dimaksud, dimohon hadir tepat pada waktunya. Atas perhatian dan kehadirannya kami ucapkan terima kasih.</p>
         <p style="margin:0;"><em>Wassalamu'alaikum Warahmatullahi Wabarakatuh</em></p>
       </div>
     ` : `
-      <div style="text-align:center;margin-bottom:16px;">
-        <div style="font-size:16px;font-weight:800;text-decoration:underline;letter-spacing:0.08em;color:#0B2945;">SURAT TUGAS</div>
-        <div style="font-size:12.5px;margin-top:3px;">Nomor: <strong>${esc(a.no_surat || a.no_agenda)}</strong></div>
+      <div style="text-align:center;margin-bottom:20px;">
+        <div style="font-size:17px;font-weight:800;text-decoration:underline;letter-spacing:0.08em;color:#0B2945;">SURAT TUGAS</div>
+        <div style="font-size:13.5px;margin-top:4px;">Nomor: <strong>${esc(a.no_surat || a.no_agenda)}</strong></div>
       </div>
 
-      <div style="font-size:13px;line-height:1.65;margin-bottom:14px;font-family:Inter,system-ui,sans-serif;">
-        ${refTiket ? `<p style="margin:0 0 8px;">Berdasarkan permohonan layanan resmi dengan Nomor Tiket <strong>${esc(refTiket)}</strong>, ${esc(signerRole)} Institut Agama Islam KH. Ahmad Hasyim Muzadi dengan ini menugaskan kepada:</p>` : `<p style="margin:0 0 8px;">Yang bertanda tangan di bawah ini, <strong>${esc(signerRole)}</strong> Institut Agama Islam KH. Ahmad Hasyim Muzadi, dengan ini menugaskan kepada:</p>`}
-        <table style="width:100%;border-collapse:collapse;margin:10px 0 14px;font-size:12.5px;">
+      <div style="font-size:14px;line-height:1.75;margin-bottom:18px;font-family:Inter,system-ui,sans-serif;">
+        ${refTiket ? `<p style="margin:0 0 10px;">Berdasarkan permohonan layanan resmi dengan Nomor Tiket <strong>${esc(refTiket)}</strong>, ${esc(signerRole)} Institut Agama Islam KH. Ahmad Hasyim Muzadi dengan ini menugaskan kepada:</p>` : `<p style="margin:0 0 10px;">Yang bertanda tangan di bawah ini, <strong>${esc(signerRole)}</strong> Institut Agama Islam KH. Ahmad Hasyim Muzadi, dengan ini menugaskan kepada:</p>`}
+        <table style="width:100%;border-collapse:collapse;margin:12px 0 16px;font-size:13.5px;">
           <thead>
             <tr style="background:#F1F5F9;border-top:1px solid #94A3B8;border-bottom:1px solid #94A3B8;">
-              <th style="padding:6px 8px;text-align:center;width:36px;">No</th>
-              <th style="padding:6px 8px;text-align:left;">Nama Staf / Petugas</th>
-              <th style="padding:6px 8px;text-align:left;">Kedudukan / Peran</th>
+              <th style="padding:7px 10px;text-align:center;width:40px;">No</th>
+              <th style="padding:7px 10px;text-align:left;">Nama Staf / Petugas</th>
+              <th style="padding:7px 10px;text-align:left;">Kedudukan / Peran</th>
             </tr>
           </thead>
           <tbody>
             ${pics.map((nm, i) => `
               <tr style="border-bottom:1px solid #E2E8F0;">
-                <td style="padding:6px 8px;text-align:center;">${i + 1}</td>
-                <td style="padding:6px 8px;"><strong>${esc(nm)}</strong></td>
-                <td style="padding:6px 8px;">${i === 0 ? '★ PIC Utama (Penanggung Jawab)' : 'PIC Pendukung'}</td>
+                <td style="padding:7px 10px;text-align:center;">${i + 1}</td>
+                <td style="padding:7px 10px;"><strong>${esc(nm)}</strong></td>
+                <td style="padding:7px 10px;">${i === 0 ? '★ PIC Utama (Penanggung Jawab)' : 'PIC Pendukung'}</td>
               </tr>
             `).join('')}
           </tbody>
         </table>
-        <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:10px;">
-          <tr><td style="width:130px;vertical-align:top;padding:3px 0;"><strong>Nama Kegiatan</strong></td><td style="width:14px;vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;"><strong>${esc(a.perihal || '-')}</strong></td></tr>
-          <tr><td style="vertical-align:top;padding:3px 0;"><strong>Hari / Tanggal</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(tglFmt)}</td></tr>
-          ${waktuStr ? `<tr><td style="vertical-align:top;padding:3px 0;"><strong>Waktu</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(waktuStr)}</td></tr>` : ''}
-          ${cleanLok ? `<tr><td style="vertical-align:top;padding:3px 0;"><strong>Tempat / Lokasi</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(cleanLok)}</td></tr>` : ''}
-          <tr><td style="vertical-align:top;padding:3px 0;"><strong>Uraian Tugas</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;text-align:justify;">${esc(uraianFix)}</td></tr>
+        <table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:14px;">
+          <tr><td style="width:136px;vertical-align:top;padding:4px 0;"><strong>Nama Kegiatan</strong></td><td style="width:16px;vertical-align:top;padding:4px 0;">:</td><td style="padding:4px 0;"><strong>${esc(a.perihal || '-')}</strong></td></tr>
+          <tr><td style="vertical-align:top;padding:4px 0;"><strong>Hari / Tanggal</strong></td><td style="vertical-align:top;padding:4px 0;">:</td><td style="padding:4px 0;">${esc(tglFmt)}</td></tr>
+          ${waktuStr ? `<tr><td style="vertical-align:top;padding:4px 0;"><strong>Waktu</strong></td><td style="vertical-align:top;padding:4px 0;">:</td><td style="padding:4px 0;">${esc(waktuStr)}</td></tr>` : ''}
+          ${cleanLok ? `<tr><td style="vertical-align:top;padding:4px 0;"><strong>Tempat / Lokasi</strong></td><td style="vertical-align:top;padding:4px 0;">:</td><td style="padding:4px 0;">${esc(cleanLok)}</td></tr>` : ''}
+          <tr><td style="vertical-align:top;padding:4px 0;"><strong>Uraian Tugas</strong></td><td style="vertical-align:top;padding:4px 0;">:</td><td style="padding:4px 0;text-align:justify;">${esc(uraianFix)}</td></tr>
         </table>
-        <p style="margin:8px 0 0;">Demikian surat tugas ini diterbitkan untuk dilaksanakan dengan sebaik-baiknya dan penuh rasa tanggung jawab.</p>
+        <p style="margin:12px 0 0;">Demikian surat tugas ini diterbitkan untuk dilaksanakan dengan sebaik-baiknya dan penuh rasa tanggung jawab.</p>
       </div>
     `;
 
     return `
-      <div class="st-a4-sheet" style="background:#FFFFFF;color:#0F2334;font-family:'Times New Roman',Georgia,serif;padding:24px 28px;border:1px solid #CBD5E1;border-radius:8px;max-width:794px;min-height:760px;margin:0 auto;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
+      <style>
+        .st-a4-preview-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:4px 0;}
+        @media (max-width:840px){.st-a4-sheet{zoom:0.66;}}
+        @media (max-width:560px){.st-a4-sheet{zoom:0.42;}}
+        @media print{.st-a4-sheet{zoom:1 !important;}}
+      </style>
+      <div class="st-a4-preview-wrap">
+      <div class="st-a4-sheet" style="background:#FFFFFF;color:#0F2334;font-family:'Times New Roman',Georgia,serif;padding:54px 62px;border:1px solid #CBD5E1;border-radius:8px;width:794px;min-height:1123px;margin:0 auto;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
         <div>
-          <div style="position:relative;border-bottom:3px double #0B2945;padding:4px 72px 10px;margin-bottom:18px;text-align:center;">
-            <img src="assets/logo-iaihm.jpg" alt="Logo IAIHM" style="position:absolute;left:0;top:50%;transform:translateY(-50%);width:64px;height:64px;object-fit:contain;" onerror="this.style.display='none'"/>
-            <div style="font-size:13.5px;font-weight:700;letter-spacing:0.06em;color:#0B2945;">INSTITUT AGAMA ISLAM</div>
-            <div style="font-size:18px;font-weight:900;letter-spacing:0.03em;color:#0B2945;line-height:1.15;">KH. AHMAD HASYIM MUZADI</div>
-            <div style="font-size:12px;font-weight:700;color:#1E3A5F;margin-top:2px;">Unit Media, Humas &amp; Sarana Prasarana</div>
-            <div style="font-size:10.5px;font-style:italic;color:#334155;margin-top:1px;">Surat Keputusan (SK) Kementerian Agama RI Nomor 1156 Tahun 2026</div>
-            <div style="font-size:9.8px;color:#475569;margin-top:2px;">Jl. Cengger Ayam No. 25 Malang 65141 Telp. 081259438226 • Website: www.iaikahm.ac.id, e-mail: 2003@staima-alhikam.ac.id</div>
+          <div style="position:relative;border-bottom:3px double #0B2945;padding:4px 76px 12px;margin-bottom:22px;text-align:center;">
+            <img src="assets/logo-iaihm.jpg" alt="Logo IAIHM" style="position:absolute;left:0;top:50%;transform:translateY(-50%);width:70px;height:70px;object-fit:contain;" onerror="this.style.display='none'"/>
+            <div style="font-size:14.5px;font-weight:700;letter-spacing:0.06em;color:#0B2945;">INSTITUT AGAMA ISLAM</div>
+            <div style="font-size:19px;font-weight:900;letter-spacing:0.03em;color:#0B2945;line-height:1.15;">KH. AHMAD HASYIM MUZADI</div>
+            <div style="font-size:12.5px;font-weight:700;color:#1E3A5F;margin-top:2px;">Unit Media, Humas &amp; Sarana Prasarana</div>
+            <div style="font-size:11px;font-style:italic;color:#334155;margin-top:2px;">Surat Keputusan (SK) Kementerian Agama RI Nomor 1156 Tahun 2026</div>
+            <div style="font-size:10.5px;color:#475569;margin-top:2px;">Jl. Cengger Ayam No. 25 Malang 65141 Telp. 081259438226 • Website: www.iaikahm.ac.id, e-mail: 2003@staima-alhikam.ac.id</div>
           </div>
 
           ${bodyHtml}
 
-          <div style="display:flex;justify-content:flex-end;margin-top:22px;font-family:Inter,system-ui,sans-serif;">
-            <div style="text-align:center;min-width:220px;">
-              <div style="font-size:11.5px;color:#334155;">Malang, ${esc(tglTerbitFmt)}</div>
-              <div style="font-size:12px;font-weight:700;color:#0B2945;margin:2px 0 8px;">${esc(signerRole)}</div>
-              <a href="${esc(ttdQrUrl)}" target="_blank" rel="noopener" title="Klik atau scan untuk verifikasi tanda tangan elektronik" style="display:inline-block;text-decoration:none;cursor:pointer;">${makeQr(ttdQrUrl, 84)}</a>
-              <div style="font-size:11.5px;font-weight:800;color:#0B2945;margin-top:6px;">${esc(signerName)}</div>
-              <div style="font-size:9.5px;color:#475569;">Ditandatangani Secara Elektronik</div>
+          <div style="display:flex;justify-content:flex-end;margin-top:28px;font-family:Inter,system-ui,sans-serif;">
+            <div style="text-align:center;min-width:240px;">
+              <div style="font-size:12.5px;color:#334155;">Malang, ${esc(tglTerbitFmt)}</div>
+              <div style="font-size:13px;font-weight:700;color:#0B2945;margin:2px 0 10px;">${esc(signerRole)}</div>
+              <a href="${esc(ttdQrUrl)}" target="_blank" rel="noopener" title="Klik atau scan untuk verifikasi tanda tangan elektronik" style="display:inline-block;text-decoration:none;cursor:pointer;">${makeQr(ttdQrUrl, 90)}</a>
+              <div style="font-size:12.5px;font-weight:800;color:#0B2945;margin-top:8px;">${esc(signerName)}</div>
+              <div style="font-size:10px;color:#475569;">Ditandatangani Secara Elektronik</div>
             </div>
           </div>
         </div>
 
-        <div style="display:flex;justify-content:flex-start;align-items:flex-end;padding-top:12px;margin-top:20px;font-family:Inter,system-ui,sans-serif;">
-          <a href="${esc(verifyDocUrl)}" target="_blank" rel="noopener" title="Klik atau scan untuk verifikasi surat lengkap" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:inherit;cursor:pointer;">
-            <div style="flex-shrink:0;">${makeQr(verifyDocUrl, 48)}</div>
-            <div style="font-size:9px;color:#475569;line-height:1.35;">
+        <div style="display:flex;justify-content:flex-start;align-items:flex-end;padding-top:16px;margin-top:24px;font-family:Inter,system-ui,sans-serif;">
+          <a href="${esc(verifyDocUrl)}" target="_blank" rel="noopener" title="Klik atau scan untuk verifikasi surat lengkap" style="display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:inherit;cursor:pointer;">
+            <div style="flex-shrink:0;">${makeQr(verifyDocUrl, 52)}</div>
+            <div style="font-size:9.5px;color:#475569;line-height:1.4;">
               <strong>QR Verifikasi Surat Terbit</strong><br/>
               No: ${esc(codeVerif)}<br/>
               <span style="color:#15803D;font-weight:700;">Sah &amp; Tercatat di SIM-HUMAS</span>
             </div>
           </a>
         </div>
+      </div>
       </div>
     `;
   }
@@ -2913,11 +2921,12 @@ window.Views = window.Views || {};
       offHost = document.createElement('div');
       offHost.style.cssText = 'position:fixed;left:-99999px;top:0;width:794px;background:#ffffff;z-index:-1;pointer-events:none;';
       const clone = sheet.cloneNode(true);
+      clone.style.zoom = '1';
       clone.style.width = '794px';
       clone.style.minWidth = '794px';
       clone.style.maxWidth = '794px';
       clone.style.minHeight = '1123px';
-      clone.style.padding = '60px 68px';
+      clone.style.padding = '54px 62px';
       clone.style.border = 'none';
       clone.style.borderRadius = '0';
       clone.style.margin = '0';
