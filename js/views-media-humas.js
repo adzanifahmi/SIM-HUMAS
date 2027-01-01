@@ -1414,7 +1414,7 @@
                         <button type="button" class="tab-btn ${period === 'semester' ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('semester')">6 Bulan</button>
                         <button type="button" class="tab-btn ${period === 'year' ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('year')">Tahun Ini</button>
                       </div>
-                      <select class="select" style="width:auto;height:32px;font-size:12px;padding:2px 8px;" onchange="if(this.value) Views.setMediaKpiPeriod(this.value)" title="Pilih bulan atau tahun sebelumnya">
+                      <select class="select" style="width:auto;height:32px;font-size:12px;padding:2px 32px 2px 10px;" onchange="if(this.value) Views.setMediaKpiPeriod(this.value)" title="Pilih bulan atau tahun sebelumnya">
                         <option value="">📅 Periode Lainnya...</option>
                         ${availYears.map(yr => `<option value="year:${esc(yr)}" ${period === ('year:' + yr) ? 'selected' : ''}>Tahun ${esc(yr)}</option>`).join('')}
                         ${availMonths.map(m => {
@@ -1509,7 +1509,7 @@
                       <button type="button" class="tab-btn ${period === 'month' ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('month')">Bulan Ini</button>
                       <button type="button" class="tab-btn ${period === 'year' ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('year')">Tahun Ini</button>
                     </div>
-                    <select class="select" style="width:auto;height:32px;font-size:12px;padding:2px 8px;" onchange="if(this.value) Views.setMediaKpiPeriod(this.value)" title="Pilih bulan atau tahun sebelumnya">
+                    <select class="select" style="width:auto;height:32px;font-size:12px;padding:2px 32px 2px 10px;" onchange="if(this.value) Views.setMediaKpiPeriod(this.value)" title="Pilih bulan atau tahun sebelumnya">
                       <option value="">📅 Periode Lainnya...</option>
                       ${availYears.map(yr => `<option value="year:${esc(yr)}" ${period === ('year:' + yr) ? 'selected' : ''}>Tahun ${esc(yr)}</option>`).join('')}
                       ${availMonths.map(m => {
