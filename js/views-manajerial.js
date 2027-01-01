@@ -2593,7 +2593,14 @@ window.Views = window.Views || {};
   };
 
   function buildInstitutionalStDesc(rawText, kegiatan, lokasi, isUndangan) {
-    const clean = String(rawText || '').replace(/\s+/g, ' ').trim();
+    let clean = String(rawText || '')
+      .replace(/^melaksanakan tugas kedinasan\s+(untuk|berupa)\s+/i, '')
+      .replace(/\[[^\]]*(Jumlah Peserta|Peralatan Tambahan|No\.?\s*Surat|Lampiran Surat|Ringkasan Surat)[^\]]*\]?/gi, ' ')
+      .replace(/\s*\|\s*(Jumlah Peserta|Peralatan Tambahan|No\.?\s*Surat|Lampiran Surat|Ringkasan Surat)\s*:[^|\]]*/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (/^(dengan penuh tanggung jawab|di\s+Lingkungan Kampus)/i.test(clean)) clean = '';
+    const lokClean = simplifyCampusLokasi_(lokasi);
     if (isUndangan) {
       if (!clean) return '';
       const agTitle = String(kegiatan || 'Rapat Koordinasi Tim').trim();
@@ -2601,12 +2608,12 @@ window.Views = window.Views || {};
       const capU = clean.charAt(0).toLowerCase() + clean.slice(1).replace(/\.+$/, '');
       return 'Dalam rangka agenda "' + agTitle + '", pembahasan difokuskan pada ' + capU + ', disertai penyelarasan langkah dan tindak lanjut pelaksanaan di lingkungan unit.';
     }
-    if (!clean) {
-      return 'Melaksanakan tugas kedinasan berupa dukungan teknis, dokumentasi, dan koordinasi pelayanan pada kegiatan "' + (kegiatan || 'kegiatan kampus') + '" dengan penuh tanggung jawab serta melaporkan hasil pelaksanaan kepada Kepala Bagian Media dan Humas.';
+    if (!clean || clean.length > 220) {
+      return 'Melaksanakan tugas kedinasan berupa dukungan teknis, dokumentasi, dan koordinasi pelayanan pada kegiatan "' + (kegiatan || 'kegiatan kampus') + '"' + (lokClean ? (' di ' + lokClean) : '') + ' dengan penuh tanggung jawab serta melaporkan hasil pelaksanaan kepada Kepala Bagian Media dan Humas.';
     }
     if (/^melaksanakan tugas kedinasan/i.test(clean)) return clean;
     const cap = clean.charAt(0).toLowerCase() + clean.slice(1).replace(/\.+$/, '');
-    return 'Melaksanakan tugas kedinasan untuk ' + cap + (lokasi ? (' di ' + String(lokasi).replace(/\s*•\s*\d{4}-\d{2}-\d{2}.*$/, '').trim()) : '') + ' dengan penuh tanggung jawab serta melaporkan hasilnya kepada pimpinan unit.';
+    return 'Melaksanakan tugas kedinasan untuk ' + cap + (lokClean ? (' di ' + lokClean) : '') + ' dengan penuh tanggung jawab serta melaporkan hasil pelaksanaan kepada Kepala Bagian Media dan Humas.';
   }
 
   window.Views.onStJenisChange = function (val) {
