@@ -2675,7 +2675,7 @@ window.Views = window.Views || {};
             <div style="text-align:center;min-width:220px;">
               <div style="font-size:11.5px;color:#334155;">Malang, ${esc(tglTerbitFmt)}</div>
               <div style="font-size:12px;font-weight:700;color:#0B2945;margin:2px 0 8px;">Kepala Bagian Media dan Humas</div>
-              <div style="display:inline-block;">${makeQr(ttdQrUrl, 84)}</div>
+              <a href="${esc(ttdQrUrl)}" target="_blank" rel="noopener" title="Klik atau scan untuk verifikasi tanda tangan elektronik" style="display:inline-block;text-decoration:none;cursor:pointer;">${makeQr(ttdQrUrl, 84)}</a>
               <div style="font-size:11.5px;font-weight:800;color:#0B2945;margin-top:6px;">Fahmi Rahmatulloh Adzani, S.Pd.</div>
               <div style="font-size:9.5px;color:#475569;">Ditandatangani Secara Elektronik</div>
             </div>
@@ -2683,14 +2683,14 @@ window.Views = window.Views || {};
         </div>
 
         <div style="display:flex;justify-content:flex-start;align-items:flex-end;padding-top:12px;margin-top:20px;font-family:Inter,system-ui,sans-serif;">
-          <div style="display:flex;align-items:center;gap:8px;">
+          <a href="${esc(verifyDocUrl)}" target="_blank" rel="noopener" title="Klik atau scan untuk verifikasi surat lengkap" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:inherit;cursor:pointer;">
             <div style="flex-shrink:0;">${makeQr(verifyDocUrl, 48)}</div>
             <div style="font-size:9px;color:#475569;line-height:1.35;">
               <strong>QR Verifikasi Surat Terbit</strong><br/>
               No: ${esc(codeVerif)}<br/>
               <span style="color:#15803D;font-weight:700;">Sah &amp; Tercatat di SIM-HUMAS</span>
             </div>
-          </div>
+          </a>
         </div>
       </div>
     `;
