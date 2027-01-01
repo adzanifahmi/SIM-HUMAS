@@ -1096,7 +1096,7 @@
     renderAuthArea();
 
     applyTheme(localStorage.getItem('simhumas:theme') || 'light');
-    applyLang(window.SimI18n ? window.SimI18n.getLang() : 'en', false);
+    applyLang(window.SimI18n ? window.SimI18n.getLang() : 'id', false);
 
     document.addEventListener('click', function (e) {
       if (!e.target.closest('.nav-dropdown') && !e.target.closest('.user-menu-wrap')) closeAllDropdowns();
@@ -1968,20 +1968,24 @@
                   Angka Badge Ikon App Anda: <strong>${bd.total}</strong>${bdParts.length ? ' (' + bdParts.join(', ') + ')' : ' (tidak ada tugas tertunda)'}<br/>
                   Jika aktif, Anda akan langsung menerima notifikasi di layar HP/Desktop ketika ada tiket baru, penugasan, konten siap review, atau audit kebersihan — meskipun aplikasi sedang ditutup.
                 </small>
-                ${bd.items.length ? `
+                ${bd.items.length ? ((!active && !isAdminDarurat) ? `
+                  <div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(245,196,67,0.14);border:1px solid rgba(217,119,6,0.3);font-size:11.5px;color:var(--warn-text,#92400E);font-weight:600;">
+                    🔒 Anda memiliki <strong>${bd.items.length}</strong> info/tugas baru. Aktifkan notifikasi terlebih dahulu di bawah ini untuk melihat dan membuka rinciannya.
+                  </div>
+                ` : `
                   <div style="margin-top:8px;max-height:130px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;">
                     ${bd.items.map(it => {
                       const clickAct = it.noTiket
-                        ? `App.closeModal(); if(window.Views && Views.openTiketDetail){ Views.openTiketDetail('${safeEsc(it.noTiket)}'); } else { location.hash='#/tiket'; }`
+                        ? `App.closeModal(true); if(window.Views && Views.openTiketDetail){ Views.openTiketDetail('${safeEsc(it.noTiket)}'); } else { location.hash='#/tiket'; }`
                         : (it.contentId
-                          ? `App.closeModal(); location.hash='#/konten'; setTimeout(function(){ if(window.Views && Views.openContentModal) Views.openContentModal('${safeEsc(it.contentId)}'); }, 180);`
+                          ? `App.closeModal(true); location.hash='#/konten'; setTimeout(function(){ if(window.Views && Views.openContentModal) Views.openContentModal('${safeEsc(it.contentId)}'); }, 180);`
                           : (it.suratKey
-                            ? `App.closeModal(); location.hash='#/media?surat=${encodeURIComponent(it.suratKey)}'; setTimeout(function(){ if(window.Views && Views.openSuratTugasPreview) Views.openSuratTugasPreview('${safeEsc(it.suratKey)}'); }, 180);`
-                            : `App.closeModal(); location.hash='#/${it.route}';`));
+                            ? `App.closeModal(true); location.hash='#/media?surat=${encodeURIComponent(it.suratKey)}'; setTimeout(function(){ if(window.Views && Views.openSuratTugasPreview) Views.openSuratTugasPreview('${safeEsc(it.suratKey)}'); }, 180);`
+                            : `App.closeModal(true); location.hash='#/${it.route}';`));
                       return `<div style="display:flex;align-items:center;gap:4px;"><button type="button" onclick="${clickAct}" style="flex:1;min-width:0;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:var(--bg-card,#fff);border:1px solid var(--border-light);font-size:11.5px;color:var(--text-primary);"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${safeEsc(it.label)}</span><span class="pill pill-warn" style="font-size:10px;flex-shrink:0;">${safeEsc(it.status)} ↗</span></button>${it.suratKey ? `<button type="button" class="btn btn-outline btn-xs" style="flex-shrink:0;padding:5px 7px;font-size:10.5px;white-space:nowrap;" onclick="App.WebPush.markSuratRead('${safeEsc(it.suratKey)}')" title="Tandai surat ini sudah dibaca">✓ Sudah Dibaca</button>` : ''}</div>`;
                     }).join('')}
                   </div>
-                ` : ''}
+                `) : ''}
               </div>
               ${isAdminDarurat ? `
                 <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-card,#fff);margin-bottom:12px;">

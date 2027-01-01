@@ -264,8 +264,8 @@
   function resolveInitialLang() {
     const saved = localStorage.getItem('simhumas:lang');
     const savedDate = localStorage.getItem('simhumas:lang_date');
-    if (saved === 'id' && savedDate === todayLocalKey()) return 'id';
-    return 'en';
+    if (saved === 'en' && savedDate === todayLocalKey()) return 'en';
+    return 'id';
   }
 
   let _lang = resolveInitialLang();
