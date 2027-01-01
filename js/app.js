@@ -1415,6 +1415,16 @@
           if (routePart) {
             location.hash = '#' + hashPart;
             App.go(routePart, pObj);
+            if (API.isLive && typeof API.revalidateIfStale === 'function') {
+              API.revalidateIfStale('bypassEdge').then(function () {
+                if (routePart === 'tiket' && pObj.no && window.Views && Views.openTiketDetail) {
+                  Views.openTiketDetail(pObj.no);
+                } else if (routePart === 'media' && pObj.surat && window.Views && Views.openSuratTugasPreview) {
+                  const f = (Store.data.arsip || []).find(x => x.no_agenda === pObj.surat || x.no_surat === pObj.surat);
+                  if (f) Views.openSuratTugasPreview(pObj.surat);
+                }
+              }).catch(function () {});
+            }
             if (routePart === 'tiket' && pObj.no && window.Views && Views.openTiketDetail) {
               setTimeout(function () { Views.openTiketDetail(pObj.no); }, 180);
             } else if (d.body) {

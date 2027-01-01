@@ -998,10 +998,30 @@
     }
   }
 
+  let _suratDeepLinkSyncKey = '';
+
   window.Views.media = function (params) {
     uppercaseExistingContentsIfNeeded();
     if (params && params.surat) {
       const targetSurat = String(params.surat).trim();
+      const foundLocal = targetSurat !== 'latest' && (Store.data.arsip || []).find(x => x.no_agenda === targetSurat || x.no_surat === targetSurat);
+      if (!foundLocal && API.isLive && typeof API.revalidateIfStale === 'function' && _suratDeepLinkSyncKey !== targetSurat) {
+        _suratDeepLinkSyncKey = targetSurat;
+        API.revalidateIfStale('bypassEdge').then(function () {
+          setTimeout(function () {
+            const card = document.getElementById('stafSuratTugasCard');
+            if (card) {
+              card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              card.style.boxShadow = '0 0 0 3px rgba(245,196,67,0.65)';
+              setTimeout(function () { if (card) card.style.boxShadow = ''; }, 2400);
+            }
+            if (targetSurat !== 'latest' && window.Views && typeof Views.openSuratTugasPreview === 'function') {
+              const f2 = (Store.data.arsip || []).find(x => x.no_agenda === targetSurat || x.no_surat === targetSurat);
+              if (f2) Views.openSuratTugasPreview(targetSurat);
+            }
+          }, 150);
+        }).catch(function () {});
+      }
       setTimeout(function () {
         const card = document.getElementById('stafSuratTugasCard');
         if (card) {
@@ -1009,9 +1029,8 @@
           card.style.boxShadow = '0 0 0 3px rgba(245,196,67,0.65)';
           setTimeout(function () { if (card) card.style.boxShadow = ''; }, 2400);
         }
-        if (targetSurat && targetSurat !== 'latest' && window.Views && typeof Views.openSuratTugasPreview === 'function') {
-          const found = (Store.data.arsip || []).find(x => x.no_agenda === targetSurat || x.no_surat === targetSurat);
-          if (found) Views.openSuratTugasPreview(targetSurat);
+        if (foundLocal && window.Views && typeof Views.openSuratTugasPreview === 'function') {
+          Views.openSuratTugasPreview(targetSurat);
         }
       }, 280);
     }
