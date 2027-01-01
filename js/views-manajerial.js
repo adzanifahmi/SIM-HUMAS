@@ -2766,6 +2766,25 @@ window.Views = window.Views || {};
       }
       const xOff = Math.max(0, (pageW - imgW) / 2);
       pdf.addImage(imgData, 'JPEG', xOff, 0, imgW, imgH);
+      const rootRect = clone.getBoundingClientRect();
+      if (rootRect.width > 0) {
+        const scaleMm = imgW / rootRect.width;
+        clone.querySelectorAll('a[href]').forEach(function (aEl) {
+          const href = aEl.getAttribute('href') || aEl.href;
+          if (!href || href.startsWith('javascript:')) return;
+          const absUrl = aEl.href || href;
+          const r = aEl.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) {
+            pdf.link(
+              xOff + (r.left - rootRect.left) * scaleMm,
+              (r.top - rootRect.top) * scaleMm,
+              r.width * scaleMm,
+              r.height * scaleMm,
+              { url: absUrl }
+            );
+          }
+        });
+      }
       const safeName = (fileName || 'Surat_Tugas_HUMAS.pdf').replace(/[^a-zA-Z0-9._-]+/g, '_');
       pdf.save(safeName.endsWith('.pdf') ? safeName : (safeName + '.pdf'));
       App.toast('PDF Surat Tugas (A4) berhasil disimpan.', 'ok');
