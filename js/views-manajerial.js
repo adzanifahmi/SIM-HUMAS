@@ -2594,11 +2594,14 @@ window.Views = window.Views || {};
 
   function buildInstitutionalStDesc(rawText, kegiatan, lokasi, isUndangan) {
     let clean = String(rawText || '')
-      .replace(/^melaksanakan tugas kedinasan\s+(untuk|berupa)\s+/i, '')
       .replace(/\[[^\]]*(Jumlah Peserta|Peralatan Tambahan|No\.?\s*Surat|Lampiran Surat|Ringkasan Surat)[^\]]*\]?/gi, ' ')
       .replace(/\s*\|\s*(Jumlah Peserta|Peralatan Tambahan|No\.?\s*Surat|Lampiran Surat|Ringkasan Surat)\s*:[^|\]]*/gi, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+    if (/^melaksanakan tugas kedinasan/i.test(clean) && /dengan penuh tanggung jawab/i.test(clean)) {
+      return clean;
+    }
+    clean = clean.replace(/^melaksanakan tugas kedinasan\s+(untuk|berupa)\s+/i, '').trim();
     if (/^(dengan penuh tanggung jawab|di\s+Lingkungan Kampus)/i.test(clean)) clean = '';
     const lokClean = simplifyCampusLokasi_(lokasi);
     if (isUndangan) {
@@ -2846,9 +2849,9 @@ window.Views = window.Views || {};
       <style>
         .st-a4-preview-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:4px 0;}
         .st-a4-preview-wrap .st-a4-sheet{width:100%;max-width:794px;padding:46px 64px;min-height:760px;}
-        @media (max-width:840px){.st-a4-preview-wrap .st-a4-sheet{width:794px;min-height:1123px;padding:72px 86px;zoom:0.66;}}
-        @media (max-width:560px){.st-a4-preview-wrap .st-a4-sheet{width:794px;min-height:1123px;padding:72px 86px;zoom:0.42;}}
-        @media print{.st-a4-preview-wrap .st-a4-sheet,.st-a4-sheet{width:794px !important;min-height:1123px !important;padding:72px 86px !important;zoom:1 !important;}}
+        @media (max-width:840px){.st-a4-preview-wrap .st-a4-sheet{width:794px;min-height:1123px;padding:60px 68px;zoom:0.66;}}
+        @media (max-width:560px){.st-a4-preview-wrap .st-a4-sheet{width:794px;min-height:1123px;padding:60px 68px;zoom:0.42;}}
+        @media print{.st-a4-preview-wrap .st-a4-sheet,.st-a4-sheet{width:794px !important;min-height:1123px !important;padding:60px 68px !important;zoom:1 !important;}}
       </style>
       <div class="st-a4-preview-wrap">
       <div class="st-a4-sheet" style="background:#FFFFFF;color:#0F2334;font-family:'Times New Roman',Georgia,serif;border:1px solid #CBD5E1;border-radius:8px;margin:0 auto;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
@@ -2937,7 +2940,7 @@ window.Views = window.Views || {};
       clone.style.minWidth = '794px';
       clone.style.maxWidth = '794px';
       clone.style.minHeight = '1123px';
-      clone.style.padding = '72px 86px';
+      clone.style.padding = '60px 68px';
       clone.style.border = 'none';
       clone.style.borderRadius = '0';
       clone.style.margin = '0';
