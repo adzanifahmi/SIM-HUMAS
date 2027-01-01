@@ -6444,6 +6444,8 @@ window.Views = window.Views || {};
     `;
   };
 
+  let _procAdvanceQueue = Promise.resolve();
+
   window.Views.advanceProc = function (id, nextTahap, nextStatus) {
     const tahap = nextTahap || '04 Pembelian';
     const status = nextStatus || 'Disetujui';
@@ -6459,6 +6461,13 @@ window.Views = window.Views || {};
         return App.toast('Hanya Kepala Unit atau Admin Darurat yang dapat menyetujui/menolak anggaran.', 'err');
       }
     }
+    const prevSnap = curItem ? {
+      tahap: curItem.tahap,
+      status: curItem.status,
+      updated_at: curItem.updated_at,
+      stage_logs: curItem.stage_logs,
+      perbandingan_json: curItem.perbandingan_json
+    } : null;
     const nowIso = new Date().toISOString();
     const nextCode = (String(tahap).match(/^0([1-6])/) || ['', ''])[1];
     const prevIdx = curItem ? ((function (p) {
@@ -6472,6 +6481,7 @@ window.Views = window.Views || {};
       return 1;
     })(curItem)) : 1;
     let updatedLogs = null;
+    let mergedMetaJson = '';
     Store.mutate(function (s) {
       const p = s.pengadaan.find(x => x.id === id);
       if (p) {
@@ -6483,12 +6493,42 @@ window.Views = window.Views || {};
         if (nextCode === '6' || status === 'Selesai') logs['06'] = nowIso;
         p.stage_logs = logs;
         updatedLogs = logs;
+        const baseMeta = parseProcMeta_(p);
+        baseMeta.stage_logs = logs;
+        mergedMetaJson = JSON.stringify(baseMeta);
+        p.perbandingan_json = mergedMetaJson;
       }
     });
     _selectedProcId = id;
     App.rerenderActive();
-    App.toast('Pengadaan ' + id + ' diperbarui: ' + tahap + ' (' + status + ').', 'ok');
-    API.call('procurement.advance', { id: id, tahap: tahap, status: status, updated_at: nowIso, perbandingan_json: JSON.stringify({ stage_logs: updatedLogs || {} }) }).catch(function () {});
+    App.toast('Menyimpan ' + id + ': ' + tahap + ' (' + status + ')...', 'info');
+    const rollbackProc = function (errMsg) {
+      if (prevSnap) {
+        Store.mutate(function (s) {
+          const p = (s.pengadaan || []).find(x => x.id === id);
+          if (p) Object.assign(p, prevSnap);
+        });
+        App.rerenderActive();
+      }
+      App.toast('Gagal menyimpan status ' + id + ' ke server: ' + (errMsg || 'Koneksi sibuk, silakan klik ulang.'), 'err');
+    };
+    _procAdvanceQueue = _procAdvanceQueue.then(function () {
+      return API.call('procurement.advance', {
+        id: id,
+        tahap: tahap,
+        status: status,
+        updated_at: nowIso,
+        perbandingan_json: mergedMetaJson || JSON.stringify({ stage_logs: updatedLogs || {} })
+      }).then(function (res) {
+        if (!res || !res.success) {
+          rollbackProc((res && res.message) || 'Respon server tidak valid');
+          return;
+        }
+        App.toast('Pengadaan ' + id + ' tersimpan permanen: ' + tahap + ' (' + status + ').', 'ok');
+      }).catch(function (err) {
+        rollbackProc(err && err.message ? err.message : 'Koneksi terputus');
+      });
+    });
   };
 
   window.Views.deleteProc = function (id) {
