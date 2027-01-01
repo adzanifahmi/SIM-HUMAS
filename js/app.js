@@ -2067,16 +2067,8 @@
       };
       const perfEl = document.getElementById('perfFooter');
       if (perfEl) perfEl.style.display = (Store.user && Store.user.darurat) ? '' : 'none';
-      Store.subscribe(function () {
-        const pf = document.getElementById('perfFooter');
-        if (pf) pf.style.display = (Store.user && Store.user.darurat) ? '' : 'none';
-        refreshBtnState();
-        updatePersonalAppBadge();
-      });
-      setTimeout(function () {
-        refreshBtnState();
-        updatePersonalAppBadge();
-        (async function autoPromptStaffPush() {
+      const maybePromptPushAfterLogin = async function (delayMs) {
+        setTimeout(async function () {
           try {
             if (!Store.user || Store.role === 'Eksternal') return;
             if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) return;
@@ -2096,14 +2088,34 @@
               }
               return;
             }
-            if (Store.user.darurat || Store.role === 'Super Admin') return;
+            const isMobileStandalone = /android|iphone|ipad|ipod/i.test(navigator.userAgent || '') && ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true);
+            if (!isMobileStandalone && (Store.user.darurat || Store.role === 'Super Admin')) return;
             if (sessionStorage.getItem('sim_push_prompted') === '1') return;
             if (document.getElementById('modalBackdrop')?.classList.contains('open')) return;
             sessionStorage.setItem('sim_push_prompted', '1');
             window.App.WebPush.openModal();
           } catch (_) {}
-        })();
-      }, 1500);
+        }, delayMs || 1200);
+      };
+      let _wasLoggedIn = Boolean(Store.user && Store.role !== 'Eksternal');
+      Store.subscribe(function () {
+        const pf = document.getElementById('perfFooter');
+        if (pf) pf.style.display = (Store.user && Store.user.darurat) ? '' : 'none';
+        refreshBtnState();
+        updatePersonalAppBadge();
+        const isNowLoggedIn = Boolean(Store.user && Store.role !== 'Eksternal');
+        if (isNowLoggedIn && !_wasLoggedIn) {
+          _wasLoggedIn = true;
+          maybePromptPushAfterLogin(700);
+        } else if (!isNowLoggedIn) {
+          _wasLoggedIn = false;
+        }
+      });
+      setTimeout(function () {
+        refreshBtnState();
+        updatePersonalAppBadge();
+        maybePromptPushAfterLogin(900);
+      }, 600);
     })();
 
     // Segera tarik bootstrap terbaru (via Cloudflare Edge KV cache terlebih dahulu agar super cepat)

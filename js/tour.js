@@ -17,6 +17,17 @@
     _deferredPrompt = e;
     const btn = document.getElementById('btnInstallPwaNav');
     if (btn) btn.style.display = 'inline-flex';
+    if (window.SimTour && typeof SimTour.checkMobilePwaGate === 'function' && document.getElementById('mobilePwaGate')) {
+      SimTour.checkMobilePwaGate();
+    }
+  });
+
+  window.addEventListener('appinstalled', function () {
+    _deferredPrompt = null;
+    try { localStorage.setItem('simhumas:pwa_installed', '1'); } catch (_) {}
+    if (window.SimTour && typeof SimTour.checkMobilePwaGate === 'function') {
+      SimTour.checkMobilePwaGate();
+    }
   });
 
   // Bersihkan parameter _upd dari URL setelah reload update PWA
@@ -26,7 +37,7 @@
     }
   } catch (_) {}
 
-  const CLIENT_SW_VER = 'humas-iaihm-v191';
+  const CLIENT_SW_VER = 'humas-iaihm-v192';
 
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     const hadController = !!navigator.serviceWorker.controller;
@@ -613,9 +624,17 @@
       const promptEvt = _deferredPrompt || window.__deferredPwaPrompt;
       if (promptEvt) {
         promptEvt.prompt();
-        try { await promptEvt.userChoice; } catch (e) {}
+        try {
+          const ch = await promptEvt.userChoice;
+          if (ch && ch.outcome === 'accepted') {
+            try { localStorage.setItem('simhumas:pwa_installed', '1'); } catch (_) {}
+          }
+        } catch (e) {}
         _deferredPrompt = null;
         window.__deferredPwaPrompt = null;
+        if (window.SimTour && typeof SimTour.checkMobilePwaGate === 'function') {
+          SimTour.checkMobilePwaGate();
+        }
         return;
       }
       const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone;
@@ -656,6 +675,92 @@
           `))}
         `, `<button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal()">Mengerti</button>`);
       }
+    },
+
+    markMobilePwaInstalled: function (val) {
+      try {
+        if (val) localStorage.setItem('simhumas:pwa_installed', '1');
+        else localStorage.removeItem('simhumas:pwa_installed');
+      } catch (_) {}
+      this.checkMobilePwaGate();
+    },
+
+    checkMobilePwaGate: function () {
+      try {
+        if (!/^https?:/i.test(location.protocol)) return;
+        const isMobileUa = /android|iphone|ipad|ipod/i.test(navigator.userAgent || '');
+        const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+        const isVerif = /^#\/verifikasi/i.test(location.hash || '');
+        const oldGate = document.getElementById('mobilePwaGate');
+        if (!isMobileUa || isStandalone || isVerif) {
+          if (oldGate) oldGate.remove();
+          return;
+        }
+        let installed = false;
+        try { installed = localStorage.getItem('simhumas:pwa_installed') === '1'; } catch (_) {}
+        const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+        const hasPrompt = Boolean(_deferredPrompt || window.__deferredPwaPrompt);
+        const iconUrl = (window.SimMoments && SimMoments.getActiveIconUrl(192)) || 'assets/app-icon-192.png';
+        const gate = oldGate || document.createElement('div');
+        gate.id = 'mobilePwaGate';
+        gate.style.cssText = 'position:fixed;inset:0;z-index:999998;background:linear-gradient(160deg,#07182B 0%,#0B2945 100%);color:#F8FAFC;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;font-family:Inter,system-ui,sans-serif;';
+        gate.innerHTML = `
+          <div style="width:100%;max-width:410px;background:#112031;border:1px solid rgba(255,255,255,0.14);border-radius:18px;padding:24px 20px;box-shadow:0 24px 60px rgba(0,0,0,0.45);text-align:center;">
+            <img src="${iconUrl}" alt="HUMAS IAIHM" style="width:72px;height:72px;border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,0.35);background:#0A0C10;margin-bottom:12px;" />
+            ${installed ? `
+              <div style="display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(22,163,74,0.2);color:#86EFAC;font-size:11px;font-weight:700;margin-bottom:8px;">✓ APLIKASI SUDAH TERPASANG</div>
+              <h2 style="margin:0 0 8px;font-size:19px;color:#FFFFFF;">Buka Lewat Aplikasi HUMAS IAIHM</h2>
+              <p style="margin:0 0 16px;font-size:13.5px;line-height:1.6;color:#CBD5E1;">
+                Untuk memastikan notifikasi tugas, surat, dan pembaruan berjalan real-time, akses melalui browser web di HP dinonaktifkan.<br/><br/>
+                Silakan tutup browser ini dan buka ikon aplikasi <strong>HUMAS IAIHM</strong> di Layar Utama (Home Screen) HP Anda.
+              </p>
+              <button type="button" onclick="SimTour.markMobilePwaInstalled(false)" style="background:none;border:none;color:#94A3B8;font-size:12px;text-decoration:underline;cursor:pointer;">Belum terpasang / Terhapus? Tampilkan panduan pasang</button>
+            ` : `
+              <div style="display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(245,196,67,0.18);color:#F5C443;font-size:11px;font-weight:700;margin-bottom:8px;">WAJIB PASANG APLIKASI (MOBILE)</div>
+              <h2 style="margin:0 0 6px;font-size:19px;color:#FFFFFF;">Pasang Aplikasi HUMAS IAIHM</h2>
+              <p style="margin:0 0 14px;font-size:13px;line-height:1.55;color:#CBD5E1;">
+                Pasang aplikasi ke Layar Utama HP Anda agar notifikasi push langsung masuk dan akses lebih cepat.
+              </p>
+              ${isIos ? `
+                <div style="text-align:left;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.65;color:#E2E8F0;margin-bottom:14px;">
+                  <strong>Cara Pasang di iPhone / iPad:</strong>
+                  <ol style="margin:6px 0 0;padding-left:18px;">
+                    <li>Pastikan membuka halaman ini di browser <strong>Safari</strong>.</li>
+                    <li>Ketuk ikon <strong>Bagikan (□↑)</strong> di bagian bawah/atas layar.</li>
+                    <li>Pilih <strong>"Tambahkan ke Layar Utama" (Add to Home Screen)</strong>.</li>
+                    <li>Ketuk <strong>Tambah</strong>, lalu buka aplikasi dari Layar Utama.</li>
+                  </ol>
+                </div>
+                <button type="button" class="btn btn-gold" style="width:100%;justify-content:center;font-weight:800;" onclick="SimTour.markMobilePwaInstalled(true)">✓ Saya Sudah Tambah ke Layar Utama</button>
+              ` : `
+                ${hasPrompt ? `<button type="button" class="btn btn-gold" style="width:100%;justify-content:center;font-weight:800;margin-bottom:12px;" onclick="SimTour.installPwa('mobile')">📲 Install Aplikasi Sekarang</button>` : ''}
+                <div style="text-align:left;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.6;color:#E2E8F0;margin-bottom:12px;">
+                  <strong>Cara Pasang di Android:</strong>
+                  <ol style="margin:6px 0 0;padding-left:18px;">
+                    <li>${hasPrompt ? 'Klik tombol <strong>Install Aplikasi Sekarang</strong> di atas, atau' : 'Ketuk menu titik tiga <strong>(⋮)</strong> di pojok kanan atas Chrome.'}</li>
+                    <li>Pilih <strong>"Install app" / "Tambahkan ke Layar utama"</strong>.</li>
+                    <li>Ketuk <strong>Install</strong>, lalu buka aplikasinya dari menu HP Anda.</li>
+                  </ol>
+                </div>
+                <button type="button" class="btn btn-outline" style="width:100%;justify-content:center;color:#F8FAFC;border-color:rgba(255,255,255,0.25);" onclick="SimTour.markMobilePwaInstalled(true)">✓ Saya Sudah Install Aplikasi</button>
+              `}
+            `}
+          </div>
+        `;
+        if (!oldGate) document.body.appendChild(gate);
+      } catch (_) {}
     }
   };
+  document.addEventListener('DOMContentLoaded', function () {
+    setTimeout(function () {
+      if (window.SimTour && typeof SimTour.checkMobilePwaGate === 'function') {
+        SimTour.checkMobilePwaGate();
+      }
+    }, 350);
+  });
+  window.addEventListener('hashchange', function () {
+    if (window.SimTour && typeof SimTour.checkMobilePwaGate === 'function') {
+      SimTour.checkMobilePwaGate();
+    }
+  });
 })();
