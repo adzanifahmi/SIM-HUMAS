@@ -2838,12 +2838,13 @@ window.Views = window.Views || {};
     return `
       <style>
         .st-a4-preview-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:4px 0;}
-        @media (max-width:840px){.st-a4-sheet{zoom:0.66;}}
-        @media (max-width:560px){.st-a4-sheet{zoom:0.42;}}
-        @media print{.st-a4-sheet{zoom:1 !important;}}
+        .st-a4-preview-wrap .st-a4-sheet{width:100%;max-width:794px;padding:36px 42px;min-height:760px;}
+        @media (max-width:840px){.st-a4-preview-wrap .st-a4-sheet{width:794px;min-height:1123px;padding:54px 62px;zoom:0.66;}}
+        @media (max-width:560px){.st-a4-preview-wrap .st-a4-sheet{width:794px;min-height:1123px;padding:54px 62px;zoom:0.42;}}
+        @media print{.st-a4-preview-wrap .st-a4-sheet,.st-a4-sheet{width:794px !important;min-height:1123px !important;padding:54px 62px !important;zoom:1 !important;}}
       </style>
       <div class="st-a4-preview-wrap">
-      <div class="st-a4-sheet" style="background:#FFFFFF;color:#0F2334;font-family:'Times New Roman',Georgia,serif;padding:54px 62px;border:1px solid #CBD5E1;border-radius:8px;width:794px;min-height:1123px;margin:0 auto;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
+      <div class="st-a4-sheet" style="background:#FFFFFF;color:#0F2334;font-family:'Times New Roman',Georgia,serif;border:1px solid #CBD5E1;border-radius:8px;margin:0 auto;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
         <div>
           <div style="position:relative;border-bottom:3px double #0B2945;padding:4px 76px 12px;margin-bottom:22px;text-align:center;">
             <img src="assets/logo-iaihm.jpg" alt="Logo IAIHM" style="position:absolute;left:0;top:50%;transform:translateY(-50%);width:70px;height:70px;object-fit:contain;" onerror="this.style.display='none'"/>
@@ -2922,6 +2923,7 @@ window.Views = window.Views || {};
       offHost.style.cssText = 'position:fixed;left:-99999px;top:0;width:794px;background:#ffffff;z-index:-1;pointer-events:none;';
       const clone = sheet.cloneNode(true);
       clone.style.zoom = '1';
+      clone.style.transform = 'none';
       clone.style.width = '794px';
       clone.style.minWidth = '794px';
       clone.style.maxWidth = '794px';
