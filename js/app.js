@@ -1000,18 +1000,25 @@
       App.go('servicedesk');
     },
 
-    openModal: function (title, bodyHtml, footHtml) {
+    openModal: function (title, bodyHtml, footHtml, opts) {
+      window.__modalLocked = (opts === 'locked');
       document.getElementById('modalTitle').textContent = title;
       document.getElementById('modalBody').innerHTML = bodyHtml;
       document.getElementById('modalFoot').innerHTML = footHtml || '';
       const bd = document.getElementById('modalBackdrop');
+      const closeBtn = bd ? bd.querySelector('.modal-close, [onclick*="closeModal"]') : null;
+      if (closeBtn) closeBtn.style.display = window.__modalLocked ? 'none' : '';
       bd.classList.add('open');
       bd.setAttribute('aria-hidden', 'false');
       if (window.__lenis) { try { window.__lenis.stop(); } catch (e) {} }
     },
 
-    closeModal: function () {
+    closeModal: function (force) {
+      if (window.__modalLocked && !force) return;
+      window.__modalLocked = false;
       const bd = document.getElementById('modalBackdrop');
+      const closeBtn = bd ? bd.querySelector('.modal-close, [onclick*="closeModal"]') : null;
+      if (closeBtn) closeBtn.style.display = '';
       bd.classList.remove('open');
       bd.setAttribute('aria-hidden', 'true');
       if (window.__lenis) { try { window.__lenis.start(); } catch (e) {} }
@@ -1820,7 +1827,7 @@
           });
           await refreshBtnState();
           App.toast('Notifikasi Push aktif di perangkat ini!', 'ok');
-          App.closeModal();
+          App.closeModal(true);
         },
         disable: async function () {
           const { sub } = await getRegAndSub();
@@ -1996,8 +2003,9 @@
               ` : ''}
               <small style="color:var(--text-muted);display:block;">💡 Untuk HP (Android/iOS), disarankan pasang aplikasi lewat menu <strong>Pasang di Desktop / HP</strong> agar notifikasi berjalan optimal seperti aplikasi native.</small>
             `, active
-              ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="App.WebPush.disable()">Nonaktifkan</button><div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline btn-sm" onclick="App.WebPush.sendTest()">🔔 Tes Perangkat Ini</button><button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button></div>`
-              : `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Nanti</button><button type="button" class="btn btn-gold btn-sm" onclick="App.WebPush.enable()">🔔 Aktifkan Notifikasi Sekarang</button>`
+              ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="App.WebPush.disable()">Nonaktifkan</button><div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline btn-sm" onclick="App.WebPush.sendTest()">🔔 Tes Perangkat Ini</button><button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal(true)">Tutup</button></div>`
+              : `<button type="button" class="btn btn-gold btn-sm" style="width:100%;justify-content:center;" onclick="App.WebPush.enable()">🔔 Aktifkan Notifikasi Sekarang</button>`,
+              (!active && !isAdminDarurat) ? 'locked' : ''
             );
             if (isAdminDarurat) {
               API.call('push.list', {}).then(function (r) {
