@@ -1771,7 +1771,7 @@
           };
           const needCount = myProjects.filter(c => c.status === 'revision').length + collabProjects.filter(c => c.status === 'revision').length;
           const mySuratTugas = (Store.data.arsip || []).filter(a => {
-            if (!/surat tugas/i.test(String(a.jenis_surat || a.jenis || ''))) return false;
+            if (!/(surat tugas|undangan)/i.test(String(a.jenis_surat || a.jenis || ''))) return false;
             const list = String(a.penerima || a.tujuan || '').split(',').map(x => x.trim()).filter(Boolean);
             return list.some(x => matchesMe(x));
           });

@@ -98,7 +98,7 @@
     { route: 'dam', group: 'Media & Humas', ico: 'images', bg: 'bg-teal-soft', title: 'Resources & DAM', sub: 'Notes, prompt, template & aset digital' },
     { route: 'analytics', group: 'Media & Humas', ico: 'trending-up', bg: 'bg-gold-soft', title: 'Media Analytics', sub: 'Metrik ER, tren, top 5 & laporan PDF' },
     { route: 'humas', group: 'Media & Humas', ico: 'megaphone', bg: 'bg-teal-soft', title: 'Humas Center', sub: 'Press release, mitra & relasi media', badgeFn: s => s.berita.filter(b => b.status !== 'Terbit').length },
-    { route: 'surat-tugas', group: 'Media & Humas', ico: 'file-text', bg: 'bg-gold-soft', title: 'Surat Tugas Staf', sub: 'Terbitkan template surat tugas ber-QR' },
+    { route: 'surat-tugas', group: 'Media & Humas', ico: 'file-text', bg: 'bg-gold-soft', title: 'Layanan Surat (ST & Undangan)', sub: 'Terbitkan Surat Tugas & Undangan Rapat ber-QR' },
 
     { route: 'inventaris', group: 'Sarana & Prasarana', ico: 'box', bg: 'bg-green-soft', title: 'Inventaris & QR Aset', sub: '250+ aset, kondisi & cetak label QR' },
     { route: 'booking', group: 'Sarana & Prasarana', ico: 'calendar-check', bg: 'bg-blue-soft', title: 'Kalender Jadwal Ruangan', sub: 'Kalender bulanan pemakaian ruangan' },

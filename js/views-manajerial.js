@@ -2344,39 +2344,73 @@ window.Views = window.Views || {};
   };
 
   window.Views['surat-tugas'] = function () {
-    const arsipList = (Store.data.arsip || []).filter(a => /surat tugas/i.test(String(a.jenis_surat || a.jenis || '')));
+    const arsipList = (Store.data.arsip || []).filter(a => /(surat tugas|undangan)/i.test(String(a.jenis_surat || a.jenis || '')));
     const tikets = (Store.data.tiket || []).filter(t => !/ditolak|dibatalkan/i.test(String(t.status || '')));
     const staffRoles = ['Super Admin', 'Kepala Unit', 'Koordinator Media', 'Staf Media', 'Staf Humas', 'Staf Sarpras', 'Teknisi'];
     const picOpts = [];
+    const signerOpts = [
+      { key: 'kabag', role: 'Kepala Bagian Media dan Humas', nama: 'Fahmi Rahmatulloh Adzani, S.Pd.' }
+    ];
     (Store.data.users || []).forEach(function (usr) {
       if (staffRoles.indexOf(usr.peran) > -1 && usr.status_aktif !== false) {
         const nm = String(usr.nama || '').trim();
         if (nm && !picOpts.some(p => p.nama.toLowerCase() === nm.toLowerCase())) {
           picOpts.push({ nama: nm, peran: usr.peran || '' });
         }
+        if ((usr.peran === 'Koordinator Media' || usr.peran === 'Kepala Unit') && nm && !signerOpts.some(s => s.nama.toLowerCase() === nm.toLowerCase())) {
+          signerOpts.push({
+            key: 'koor',
+            role: usr.peran === 'Koordinator Media' ? 'Koordinator Media dan Humas' : 'Kepala Unit Media & Humas',
+            nama: nm
+          });
+        }
       }
     });
+    if (!signerOpts.some(s => s.key === 'koor')) {
+      const curNm = (Store.user && Store.user.nama && Store.user.nama !== 'Admin Darurat') ? Store.user.nama : 'Koordinator Media dan Humas';
+      signerOpts.push({ key: 'koor', role: 'Koordinator Media dan Humas', nama: curNm });
+    }
     if (!picOpts.some(p => p.nama === 'Admin Darurat')) picOpts.push({ nama: 'Admin Darurat', peran: 'Super Admin' });
 
     const now = new Date();
     const romawi = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][now.getMonth()] || 'XII';
-    const nextNo = String(arsipList.length + 1).padStart(3, '0') + '/ST/HUMAS-IAIKAHM/' + romawi + '/' + now.getFullYear();
+    const stCount = arsipList.filter(a => !/undangan/i.test(String(a.jenis_surat || a.jenis || ''))).length;
+    const undCount = arsipList.filter(a => /undangan/i.test(String(a.jenis_surat || a.jenis || ''))).length;
+    const nextNoSt = String(stCount + 1).padStart(3, '0') + '/ST/HUMAS-IAIKAHM/' + romawi + '/' + now.getFullYear();
+    const nextNoUnd = String(undCount + 1).padStart(3, '0') + '/UND/HUMAS-IAIKAHM/' + romawi + '/' + now.getFullYear();
     const todayStr = now.toISOString().slice(0, 10);
+    const defaultSignerIdx = (Store.role === 'Koordinator Media') ? Math.max(0, signerOpts.findIndex(s => s.key === 'koor')) : 0;
 
     return `
       <div class="container">
         <div class="page-header">
           <div>
             <div class="page-eyebrow">MEDIA &amp; HUMAS • TEMPLATE RESMI BER-QR</div>
-            <h1 class="page-title">Penerbitan Surat Tugas Staf</h1>
-            <p class="page-sub">Terbitkan Surat Tugas resmi dengan kop kampus, tanda tangan QR Kepala Bagian Media dan Humas, serta QR verifikasi surat terbit.</p>
+            <h1 class="page-title">Layanan Surat Tugas &amp; Undangan</h1>
+            <p class="page-sub">Terbitkan Surat Tugas Staf atau Surat Undangan Rapat Tim / Koordinasi resmi dengan kop kampus, pilihan TTD QR Kepala Bagian / Koordinator, serta QR verifikasi surat terbit.</p>
           </div>
         </div>
 
         <div class="grid grid-2-1" style="align-items:start;">
           <div class="card">
-            <h2 class="sec-title mb-16">📝 Form Penerbitan Surat Tugas</h2>
+            <h2 class="sec-title mb-16">📝 Form Penerbitan Surat Resmi</h2>
             <form id="frmSuratTugas" onsubmit="Views.publishSuratTugas(event)">
+              <div class="grid grid-2">
+                <div class="form-group">
+                  <label class="form-label">Jenis Surat *</label>
+                  <select class="select" id="stJenisSurat" onchange="Views.onStJenisChange(this.value)">
+                    <option value="Surat Tugas">📄 Surat Tugas Staf</option>
+                    <option value="Surat Undangan Rapat">📩 Surat Undangan Rapat Tim / Koordinasi</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Penandatangan QR (TTD) *</label>
+                  <select class="select" id="stPenandatangan">
+                    ${signerOpts.map((s, idx) => `<option value="${esc(s.key + '|' + s.role + '|' + s.nama)}" ${idx === defaultSignerIdx ? 'selected' : ''}>${esc(s.role)} — ${esc(s.nama)}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+
               <div class="grid grid-2">
                 <div class="form-group">
                   <label class="form-label">Nomor Tiket Referensi (Opsional)</label>
@@ -2387,13 +2421,13 @@ window.Views = window.Views || {};
                   <small style="color:var(--text-muted);font-size:11px;">Pilih nomor tiket agar kegiatan, lokasi, &amp; PIC terisi otomatis.</small>
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Nomor Surat Tugas *</label>
-                  <input class="input" id="stNoSurat" required value="${esc(nextNo)}" />
+                  <label class="form-label" id="stNoSuratLbl">Nomor Surat Tugas *</label>
+                  <input class="input" id="stNoSurat" required value="${esc(nextNoSt)}" data-next-st="${esc(nextNoSt)}" data-next-und="${esc(nextNoUnd)}" />
                 </div>
               </div>
 
               <div class="form-group">
-                <label class="form-label">PIC / Staf yang Terlibat * <small style="color:var(--text-muted);font-weight:400;">(urutan ke-1 ★ PIC Utama, berikutnya PIC Pendukung)</small></label>
+                <label class="form-label" id="stPicsLbl">PIC / Staf yang Terlibat * <small style="color:var(--text-muted);font-weight:400;">(urutan ke-1 ★ PIC Utama, berikutnya PIC Pendukung)</small></label>
                 <input type="hidden" id="stPics" value="" />
                 <div id="stPicChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;"></div>
                 <div style="position:relative;">
@@ -2406,43 +2440,49 @@ window.Views = window.Views || {};
               </div>
 
               <div class="form-group">
-                <label class="form-label">Nama / Perihal Kegiatan *</label>
+                <label class="form-label" id="stKegiatanLbl">Nama / Perihal Kegiatan *</label>
                 <input class="input" id="stKegiatan" required placeholder="Contoh: Dokumentasi &amp; Publikasi Wisuda Sarjana ke-XII" />
               </div>
 
-              <div class="grid grid-2">
+              <div class="grid grid-3">
                 <div class="form-group">
                   <label class="form-label">Tanggal Pelaksanaan *</label>
                   <input type="date" class="input" id="stTanggal" required value="${esc(todayStr)}" />
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Lokasi / Tempat Tugas</label>
+                  <label class="form-label">Waktu / Pukul</label>
+                  <input class="input" id="stWaktu" placeholder="Contoh: 09:00 WIB - Selesai" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" id="stLokasiLbl">Lokasi / Tempat Tugas</label>
                   <input class="input" id="stLokasi" placeholder="Contoh: Auditorium Lt. 2 IAIHM" />
                 </div>
               </div>
 
               <div class="form-group">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
-                  <label class="form-label" style="margin:0;">Uraian Tugas / Keterangan Tambahan</label>
+                  <label class="form-label" id="stUraianLbl" style="margin:0;">Uraian Tugas / Keterangan Tambahan</label>
                   <button type="button" class="btn btn-outline btn-xs" onclick="Views.formalizeStUraian()">✨ Rapikan Bahasa Institusional</button>
                 </div>
                 <textarea class="textarea" id="stUraian" rows="3" placeholder="Contoh: Melakukan peliputan foto/video, penataan audio visual, dan publikasi berita resmi kampus."></textarea>
               </div>
 
               <div style="display:flex;justify-content:flex-end;gap:8px;">
-                <button type="submit" class="btn btn-gold">${icon('printer')} Terbitkan &amp; Cetak Surat Tugas (QR)</button>
+                <button type="submit" class="btn btn-gold" id="stSubmitBtn">${icon('printer')} Terbitkan &amp; Cetak Surat (QR)</button>
               </div>
             </form>
           </div>
 
           <div class="card">
-            <h2 class="sec-title mb-12">📜 Riwayat Surat Tugas (${arsipList.length})</h2>
-            <div style="display:flex;flex-direction:column;gap:8px;max-height:480px;overflow-y:auto;">
-              ${arsipList.length ? arsipList.map(a => `
+            <h2 class="sec-title mb-12">📜 Riwayat Surat Terbit (${arsipList.length})</h2>
+            <div style="display:flex;flex-direction:column;gap:8px;max-height:520px;overflow-y:auto;">
+              ${arsipList.length ? arsipList.map(a => {
+                const isUnd = /undangan/i.test(String(a.jenis_surat || a.jenis || '')) || /\/UND\//i.test(String(a.no_surat || ''));
+                return `
                 <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);">
                   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:4px;">
                     <strong style="font-size:12.5px;color:var(--navy);">${esc(a.no_surat || a.no_agenda)}</strong>
-                    <span class="pill pill-ok" style="font-size:10px;">Terbit</span>
+                    <span class="pill ${isUnd ? 'pill-navy' : 'pill-ok'}" style="font-size:10px;">${isUnd ? 'Undangan' : 'Surat Tugas'}</span>
                   </div>
                   <div style="font-size:12.5px;font-weight:600;margin-bottom:2px;">${esc(a.perihal || '-')}</div>
                   <small style="display:block;color:var(--text-muted);margin-bottom:6px;">👥 ${esc(a.penerima || a.tujuan || '-')} • 📅 ${esc(a.tgl_terbit || a.tanggal || '-')}</small>
@@ -2451,7 +2491,7 @@ window.Views = window.Views || {};
                     ${(Store.canDelete() || (Store.user && Store.user.darurat)) ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="Views.deleteSuratTugas('${esc(a.no_agenda || a.no_surat)}')">🗑️ Hapus</button>` : ''}
                   </div>
                 </div>
-              `).join('') : '<small style="color:var(--text-muted);">Belum ada Surat Tugas yang diterbitkan.</small>'}
+              `; }).join('') : '<small style="color:var(--text-muted);">Belum ada Surat Tugas / Undangan yang diterbitkan.</small>'}
             </div>
           </div>
         </div>
@@ -2516,8 +2556,16 @@ window.Views = window.Views || {};
     renderStPicChips_(getStPics_().filter(x => x.toLowerCase() !== String(name || '').toLowerCase()));
   };
 
-  function buildInstitutionalStDesc(rawText, kegiatan, lokasi) {
+  function buildInstitutionalStDesc(rawText, kegiatan, lokasi, isUndangan) {
     const clean = String(rawText || '').replace(/\s+/g, ' ').trim();
+    if (isUndangan) {
+      if (!clean) {
+        return 'Pembahasan agenda "' + (kegiatan || 'Rapat Koordinasi Tim') + '", evaluasi capaian program kerja, pembagian peran lintas bidang, serta penyelarasan jadwal tindak lanjut unit.';
+      }
+      if (/^(pembahasan|rapat koordinasi)/i.test(clean)) return clean;
+      const capU = clean.charAt(0).toUpperCase() + clean.slice(1).replace(/\.+$/, '');
+      return 'Pembahasan dan koordinasi strategis mengenai ' + capU + ', termasuk sinkronisasi jadwal pelaksanaan dan pembagian tugas tim.';
+    }
     if (!clean) {
       return 'Melaksanakan tugas kedinasan berupa dukungan teknis, dokumentasi, dan koordinasi pelayanan pada kegiatan "' + (kegiatan || 'kegiatan kampus') + '" dengan penuh tanggung jawab serta melaporkan hasil pelaksanaan kepada Kepala Bagian Media dan Humas.';
     }
@@ -2526,18 +2574,49 @@ window.Views = window.Views || {};
     return 'Melaksanakan tugas kedinasan untuk ' + cap + (lokasi ? (' di ' + String(lokasi).replace(/\s*•\s*\d{4}-\d{2}-\d{2}.*$/, '').trim()) : '') + ' dengan penuh tanggung jawab serta melaporkan hasilnya kepada pimpinan unit.';
   }
 
+  window.Views.onStJenisChange = function (val) {
+    const isUnd = /undangan/i.test(String(val || ''));
+    const noEl = document.getElementById('stNoSurat');
+    const noLbl = document.getElementById('stNoSuratLbl');
+    const picsLbl = document.getElementById('stPicsLbl');
+    const kegLbl = document.getElementById('stKegiatanLbl');
+    const kegEl = document.getElementById('stKegiatan');
+    const lokLbl = document.getElementById('stLokasiLbl');
+    const lokEl = document.getElementById('stLokasi');
+    const urLbl = document.getElementById('stUraianLbl');
+    const urEl = document.getElementById('stUraian');
+    if (noEl) {
+      const nextSt = noEl.getAttribute('data-next-st') || '';
+      const nextUnd = noEl.getAttribute('data-next-und') || '';
+      if (isUnd && nextUnd && (noEl.value === nextSt || !noEl.value)) noEl.value = nextUnd;
+      else if (!isUnd && nextSt && (noEl.value === nextUnd || !noEl.value)) noEl.value = nextSt;
+    }
+    if (noLbl) noLbl.textContent = isUnd ? 'Nomor Surat Undangan *' : 'Nomor Surat Tugas *';
+    if (picsLbl) picsLbl.innerHTML = isUnd
+      ? 'Peserta / Tim yang Diundang * <small style="color:var(--text-muted);font-weight:400;">(pilih anggota tim/koordinator yang diundang)</small>'
+      : 'PIC / Staf yang Terlibat * <small style="color:var(--text-muted);font-weight:400;">(urutan ke-1 ★ PIC Utama, berikutnya PIC Pendukung)</small>';
+    if (kegLbl) kegLbl.textContent = isUnd ? 'Agenda / Perihal Rapat *' : 'Nama / Perihal Kegiatan *';
+    if (kegEl) kegEl.placeholder = isUnd ? 'Contoh: Rapat Koordinasi Tim Media, Humas & Sarpras' : 'Contoh: Dokumentasi & Publikasi Wisuda Sarjana ke-XII';
+    if (lokLbl) lokLbl.textContent = isUnd ? 'Tempat / Ruang Rapat' : 'Lokasi / Tempat Tugas';
+    if (lokEl) lokEl.placeholder = isUnd ? 'Contoh: Ruang Rapat Lt. 2 IAIHM / Google Meet' : 'Contoh: Auditorium Lt. 2 IAIHM';
+    if (urLbl) urLbl.textContent = isUnd ? 'Pokok Bahasan / Catatan Rapat' : 'Uraian Tugas / Keterangan Tambahan';
+    if (urEl) urEl.placeholder = isUnd ? 'Contoh: Evaluasi target konten bulanan, pembagian jadwal liputan, dan persiapan agenda kampus.' : 'Contoh: Melakukan peliputan foto/video, penataan audio visual, dan publikasi berita resmi kampus.';
+  };
+
   window.Views.formalizeStUraian = function () {
+    const isUnd = /undangan/i.test(document.getElementById('stJenisSurat')?.value || '');
     const keg = (document.getElementById('stKegiatan')?.value || '').trim();
     const lok = (document.getElementById('stLokasi')?.value || '').trim();
     const el = document.getElementById('stUraian');
     if (!el) return;
-    el.value = buildInstitutionalStDesc(el.value, keg, lok);
-    App.toast('Bahasa uraian surat tugas dirapikan ke format institusional.', 'ok');
+    el.value = buildInstitutionalStDesc(el.value, keg, lok, isUnd);
+    App.toast('Bahasa surat dirapikan ke format institusional.', 'ok');
   };
 
   window.Views.onStTiketPick = function (noTiket) {
     const t = (Store.data.tiket || []).find(x => String(x.no_tiket || '').trim() === String(noTiket || '').trim());
     if (!t) return;
+    const isUnd = /undangan/i.test(document.getElementById('stJenisSurat')?.value || '');
     const kegEl = document.getElementById('stKegiatan');
     const tglEl = document.getElementById('stTanggal');
     const lokEl = document.getElementById('stLokasi');
@@ -2547,7 +2626,7 @@ window.Views = window.Views || {};
     if (lokEl && t.lokasi) lokEl.value = String(t.lokasi).trim();
     if (urEl) {
       const baseNote = t.catatan_keputusan || t.deskripsi || '';
-      urEl.value = buildInstitutionalStDesc(baseNote, t.judul, t.lokasi);
+      urEl.value = buildInstitutionalStDesc(baseNote, t.judul, t.lokasi, isUnd);
     }
     const pics = String(t.pic || '').split(',').map(x => x.trim()).filter(x => x && x !== 'Belum Ditugaskan');
     if (pics.length) renderStPicChips_(pics);
@@ -2556,21 +2635,38 @@ window.Views = window.Views || {};
   window.Views.publishSuratTugas = function (e) {
     e.preventDefault();
     const pics = getStPics_();
-    if (!pics.length) return App.toast('Pilih minimal 1 PIC yang ditugaskan.', 'warn');
+    const jenisSurat = (document.getElementById('stJenisSurat')?.value || 'Surat Tugas').trim();
+    const isUnd = /undangan/i.test(jenisSurat);
+    if (!pics.length) return App.toast(isUnd ? 'Pilih minimal 1 peserta/tim yang diundang.' : 'Pilih minimal 1 PIC yang ditugaskan.', 'warn');
+    const signerRaw = (document.getElementById('stPenandatangan')?.value || 'kabag|Kepala Bagian Media dan Humas|Fahmi Rahmatulloh Adzani, S.Pd.').split('|');
+    const signerKey = signerRaw[0] || 'kabag';
+    const signerRole = signerRaw[1] || 'Kepala Bagian Media dan Humas';
+    const signerName = signerRaw[2] || 'Fahmi Rahmatulloh Adzani, S.Pd.';
     const noTiket = (document.getElementById('stNoTiket')?.value || '').trim();
     const noSurat = (document.getElementById('stNoSurat')?.value || '').trim();
     const kegiatan = (document.getElementById('stKegiatan')?.value || '').trim();
     const tanggal = (document.getElementById('stTanggal')?.value || '').trim();
+    const waktu = (document.getElementById('stWaktu')?.value || '').trim();
     const lokasi = (document.getElementById('stLokasi')?.value || '').trim();
     const rawUraian = (document.getElementById('stUraian')?.value || '').trim();
-    const uraian = buildInstitutionalStDesc(rawUraian, kegiatan, lokasi);
-    const agendaId = 'ST-' + Date.now().toString(36).toUpperCase();
-    const metaObj = { no_tiket: noTiket, pics: pics, lokasi: lokasi, uraian: uraian, penerbit: (Store.user && Store.user.nama) || 'Admin' };
+    const uraian = buildInstitutionalStDesc(rawUraian, kegiatan, lokasi, isUnd);
+    const agendaId = (isUnd ? 'UND-' : 'ST-') + Date.now().toString(36).toUpperCase();
+    const metaObj = {
+      no_tiket: noTiket,
+      pics: pics,
+      waktu: waktu,
+      lokasi: lokasi,
+      uraian: uraian,
+      signer_key: signerKey,
+      signer_role: signerRole,
+      signer_name: signerName,
+      penerbit: (Store.user && Store.user.nama) || 'Admin'
+    };
     const item = {
       no_agenda: agendaId,
       no_surat: noSurat,
-      jenis_surat: 'Surat Tugas',
-      jenis: 'Surat Tugas',
+      jenis_surat: jenisSurat,
+      jenis: jenisSurat,
       tiket_terkait: noTiket,
       perihal: kegiatan,
       organisasi: lokasi || 'Bagian Media dan Humas',
@@ -2588,7 +2684,7 @@ window.Views = window.Views || {};
       s.arsip.unshift(item);
     });
     App.rerenderActive();
-    App.toast('Surat Tugas ' + noSurat + ' diterbitkan & notifikasi dikirim ke PIC!', 'ok');
+    App.toast(jenisSurat + ' ' + noSurat + ' diterbitkan & notifikasi dikirim!', 'ok');
     API.call('arsip.create', item).catch(function () {});
     Views.openSuratTugasPreview(agendaId);
   };
@@ -2607,22 +2703,107 @@ window.Views = window.Views || {};
   function buildSuratTugasDocHtml_(a) {
     let meta = {};
     try { meta = JSON.parse(a.ringkasan || '{}'); } catch (_) {}
+    const isUndangan = /undangan/i.test(String(a.jenis_surat || a.jenis || '')) || /\/UND\//i.test(String(a.no_surat || ''));
     const pics = Array.isArray(meta.pics) && meta.pics.length ? meta.pics : String(a.penerima || a.tujuan || '').split(',').map(x => x.trim()).filter(Boolean);
     const refTiket = meta.no_tiket || a.tiket_terkait || '';
     const rawLok = String(meta.lokasi || (a.organisasi && a.organisasi !== 'Bagian Media dan Humas' ? a.organisasi : '') || '');
     const jamMatch = rawLok.match(/\(\s*(\d{1,2}[:.]\d{2}\s*-\s*\d{1,2}[:.]\d{2})\s*\)/);
-    const waktuStr = jamMatch ? (jamMatch[1].replace(/\./g, ':') + ' WIB') : '';
+    const waktuStr = String(meta.waktu || (jamMatch ? (jamMatch[1].replace(/\./g, ':') + ' WIB') : '')).trim();
     const cleanLok = simplifyCampusLokasi_(rawLok);
     const tglVal = a.tgl_terbit || a.tanggal || '';
     const codeVerif = String(a.no_surat || a.no_agenda || '');
     const baseUrl = (location.origin !== 'null' ? location.origin + location.pathname : 'https://simhumas.iaikahm.ac.id/');
     const verifyDocUrl = baseUrl + '#/verifikasi?kode=' + encodeURIComponent(codeVerif);
-    const ttdQrUrl = baseUrl + '#/verifikasi?ttd=' + encodeURIComponent('KABAG-MEDIA-HUMAS|' + codeVerif);
+    const signerKey = meta.signer_key === 'koor' ? 'KOOR-MEDIA-HUMAS' : 'KABAG-MEDIA-HUMAS';
+    const signerRole = meta.signer_role || 'Kepala Bagian Media dan Humas';
+    const signerName = meta.signer_name || 'Fahmi Rahmatulloh Adzani, S.Pd.';
+    const ttdQrUrl = baseUrl + '#/verifikasi?ttd=' + encodeURIComponent(signerKey + '|' + codeVerif);
     const qrFn = (window.UIHelpers && window.UIHelpers.qrSvg) || (typeof qrSvg === 'function' ? qrSvg : null);
     const makeQr = (url, sz) => qrFn ? qrFn(url, sz, '#0B2945', true) : '';
     const tglFmt = tglVal ? new Date(String(tglVal).slice(0, 10) + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : '-';
     const tglTerbitFmt = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
-    const uraianFix = meta.uraian ? buildInstitutionalStDesc(meta.uraian, a.perihal, cleanLok) : buildInstitutionalStDesc('', a.perihal, cleanLok);
+    const uraianFix = meta.uraian ? buildInstitutionalStDesc(meta.uraian, a.perihal, cleanLok, isUndangan) : buildInstitutionalStDesc('', a.perihal, cleanLok, isUndangan);
+
+    const bodyHtml = isUndangan ? `
+      <div style="text-align:center;margin-bottom:14px;">
+        <div style="font-size:16px;font-weight:800;text-decoration:underline;letter-spacing:0.08em;color:#0B2945;">SURAT UNDANGAN</div>
+        <div style="font-size:12.5px;margin-top:3px;">Nomor: <strong>${esc(a.no_surat || a.no_agenda)}</strong></div>
+      </div>
+
+      <div style="font-size:13px;line-height:1.65;margin-bottom:14px;font-family:Inter,system-ui,sans-serif;">
+        <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:12px;">
+          <tr><td style="width:92px;padding:2px 0;">Lampiran</td><td style="width:14px;">:</td><td>-</td></tr>
+          <tr><td style="padding:2px 0;">Perihal</td><td>:</td><td><strong>Undangan ${esc(a.perihal || 'Rapat Koordinasi Tim')}</strong></td></tr>
+        </table>
+        <p style="margin:0 0 8px;"><em>Assalamu'alaikum Warahmatullahi Wabarakatuh</em></p>
+        <p style="margin:0 0 10px;text-align:justify;">Dengan hormat, sehubungan dengan agenda koordinasi dan penguatan program kerja pada Unit Media, Humas &amp; Sarana Prasarana Institut Agama Islam KH. Ahmad Hasyim Muzadi${refTiket ? (' (Ref. Tiket <strong>' + esc(refTiket) + '</strong>)') : ''}, bersama ini kami mengharap kehadiran Bapak/Ibu/Saudara/i pada:</p>
+        <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin:8px 0 12px 14px;">
+          <tr><td style="width:128px;vertical-align:top;padding:3px 0;"><strong>Hari / Tanggal</strong></td><td style="width:14px;vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(tglFmt)}</td></tr>
+          <tr><td style="vertical-align:top;padding:3px 0;"><strong>Waktu</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(waktuStr || '09:00 WIB - Selesai')}</td></tr>
+          <tr><td style="vertical-align:top;padding:3px 0;"><strong>Tempat</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(cleanLok || 'Lingkungan Kampus IAI KH. Ahmad Hasyim Muzadi')}</td></tr>
+          <tr><td style="vertical-align:top;padding:3px 0;"><strong>Agenda Rapat</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;"><strong>${esc(a.perihal || '-')}</strong></td></tr>
+          <tr><td style="vertical-align:top;padding:3px 0;"><strong>Pokok Bahasan</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;text-align:justify;">${esc(uraianFix)}</td></tr>
+        </table>
+        <div style="margin:10px 0 12px;">
+          <strong style="font-size:12.5px;display:block;margin-bottom:5px;">Daftar Peserta / Tim yang Diundang:</strong>
+          <table style="width:100%;border-collapse:collapse;font-size:12px;">
+            <thead>
+              <tr style="background:#F1F5F9;border-top:1px solid #94A3B8;border-bottom:1px solid #94A3B8;">
+                <th style="padding:5px 8px;text-align:center;width:36px;">No</th>
+                <th style="padding:5px 8px;text-align:left;">Nama Peserta / Tim</th>
+                <th style="padding:5px 8px;text-align:left;">Keterangan</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${pics.map((nm, i) => `
+                <tr style="border-bottom:1px solid #E2E8F0;">
+                  <td style="padding:5px 8px;text-align:center;">${i + 1}</td>
+                  <td style="padding:5px 8px;"><strong>${esc(nm)}</strong></td>
+                  <td style="padding:5px 8px;">Peserta Rapat Koordinasi</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        <p style="margin:8px 0 6px;text-align:justify;">Demikian surat undangan ini kami sampaikan. Mengingat pentingnya agenda dimaksud, dimohon hadir tepat pada waktunya. Atas perhatian dan kehadirannya kami ucapkan terima kasih.</p>
+        <p style="margin:0;"><em>Wassalamu'alaikum Warahmatullahi Wabarakatuh</em></p>
+      </div>
+    ` : `
+      <div style="text-align:center;margin-bottom:16px;">
+        <div style="font-size:16px;font-weight:800;text-decoration:underline;letter-spacing:0.08em;color:#0B2945;">SURAT TUGAS</div>
+        <div style="font-size:12.5px;margin-top:3px;">Nomor: <strong>${esc(a.no_surat || a.no_agenda)}</strong></div>
+      </div>
+
+      <div style="font-size:13px;line-height:1.65;margin-bottom:14px;font-family:Inter,system-ui,sans-serif;">
+        ${refTiket ? `<p style="margin:0 0 8px;">Berdasarkan permohonan layanan resmi dengan Nomor Tiket <strong>${esc(refTiket)}</strong>, ${esc(signerRole)} Institut Agama Islam KH. Ahmad Hasyim Muzadi dengan ini menugaskan kepada:</p>` : `<p style="margin:0 0 8px;">Yang bertanda tangan di bawah ini, <strong>${esc(signerRole)}</strong> Institut Agama Islam KH. Ahmad Hasyim Muzadi, dengan ini menugaskan kepada:</p>`}
+        <table style="width:100%;border-collapse:collapse;margin:10px 0 14px;font-size:12.5px;">
+          <thead>
+            <tr style="background:#F1F5F9;border-top:1px solid #94A3B8;border-bottom:1px solid #94A3B8;">
+              <th style="padding:6px 8px;text-align:center;width:36px;">No</th>
+              <th style="padding:6px 8px;text-align:left;">Nama Staf / Petugas</th>
+              <th style="padding:6px 8px;text-align:left;">Kedudukan / Peran</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${pics.map((nm, i) => `
+              <tr style="border-bottom:1px solid #E2E8F0;">
+                <td style="padding:6px 8px;text-align:center;">${i + 1}</td>
+                <td style="padding:6px 8px;"><strong>${esc(nm)}</strong></td>
+                <td style="padding:6px 8px;">${i === 0 ? '★ PIC Utama (Penanggung Jawab)' : 'PIC Pendukung'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:10px;">
+          <tr><td style="width:130px;vertical-align:top;padding:3px 0;"><strong>Nama Kegiatan</strong></td><td style="width:14px;vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;"><strong>${esc(a.perihal || '-')}</strong></td></tr>
+          <tr><td style="vertical-align:top;padding:3px 0;"><strong>Hari / Tanggal</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(tglFmt)}</td></tr>
+          ${waktuStr ? `<tr><td style="vertical-align:top;padding:3px 0;"><strong>Waktu</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(waktuStr)}</td></tr>` : ''}
+          ${cleanLok ? `<tr><td style="vertical-align:top;padding:3px 0;"><strong>Tempat / Lokasi</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(cleanLok)}</td></tr>` : ''}
+          <tr><td style="vertical-align:top;padding:3px 0;"><strong>Uraian Tugas</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;text-align:justify;">${esc(uraianFix)}</td></tr>
+        </table>
+        <p style="margin:8px 0 0;">Demikian surat tugas ini diterbitkan untuk dilaksanakan dengan sebaik-baiknya dan penuh rasa tanggung jawab.</p>
+      </div>
+    `;
 
     return `
       <div class="st-a4-sheet" style="background:#FFFFFF;color:#0F2334;font-family:'Times New Roman',Georgia,serif;padding:24px 28px;border:1px solid #CBD5E1;border-radius:8px;max-width:794px;min-height:760px;margin:0 auto;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
@@ -2636,47 +2817,14 @@ window.Views = window.Views || {};
             <div style="font-size:9.8px;color:#475569;margin-top:2px;">Jl. Cengger Ayam No. 25 Malang 65141 Telp. 081259438226 • Website: www.iaikahm.ac.id, e-mail: 2003@staima-alhikam.ac.id</div>
           </div>
 
-          <div style="text-align:center;margin-bottom:16px;">
-            <div style="font-size:16px;font-weight:800;text-decoration:underline;letter-spacing:0.08em;color:#0B2945;">SURAT TUGAS</div>
-            <div style="font-size:12.5px;margin-top:3px;">Nomor: <strong>${esc(a.no_surat || a.no_agenda)}</strong></div>
-          </div>
-
-          <div style="font-size:13px;line-height:1.65;margin-bottom:14px;font-family:Inter,system-ui,sans-serif;">
-            ${refTiket ? `<p style="margin:0 0 8px;">Berdasarkan permohonan layanan resmi dengan Nomor Tiket <strong>${esc(refTiket)}</strong>, Kepala Bagian Media dan Humas Institut Agama Islam KH. Ahmad Hasyim Muzadi dengan ini menugaskan kepada:</p>` : `<p style="margin:0 0 8px;">Yang bertanda tangan di bawah ini, <strong>Kepala Bagian Media dan Humas</strong> Institut Agama Islam KH. Ahmad Hasyim Muzadi, dengan ini menugaskan kepada:</p>`}
-            <table style="width:100%;border-collapse:collapse;margin:10px 0 14px;font-size:12.5px;">
-              <thead>
-                <tr style="background:#F1F5F9;border-top:1px solid #94A3B8;border-bottom:1px solid #94A3B8;">
-                  <th style="padding:6px 8px;text-align:center;width:36px;">No</th>
-                  <th style="padding:6px 8px;text-align:left;">Nama Staf / Petugas</th>
-                  <th style="padding:6px 8px;text-align:left;">Kedudukan / Peran</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${pics.map((nm, i) => `
-                  <tr style="border-bottom:1px solid #E2E8F0;">
-                    <td style="padding:6px 8px;text-align:center;">${i + 1}</td>
-                    <td style="padding:6px 8px;"><strong>${esc(nm)}</strong></td>
-                    <td style="padding:6px 8px;">${i === 0 ? '★ PIC Utama (Penanggung Jawab)' : 'PIC Pendukung'}</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-            <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:10px;">
-              <tr><td style="width:130px;vertical-align:top;padding:3px 0;"><strong>Nama Kegiatan</strong></td><td style="width:14px;vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;"><strong>${esc(a.perihal || '-')}</strong></td></tr>
-              <tr><td style="vertical-align:top;padding:3px 0;"><strong>Hari / Tanggal</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(tglFmt)}</td></tr>
-              ${waktuStr ? `<tr><td style="vertical-align:top;padding:3px 0;"><strong>Waktu</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(waktuStr)}</td></tr>` : ''}
-              ${cleanLok ? `<tr><td style="vertical-align:top;padding:3px 0;"><strong>Tempat / Lokasi</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(cleanLok)}</td></tr>` : ''}
-              <tr><td style="vertical-align:top;padding:3px 0;"><strong>Uraian Tugas</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;text-align:justify;">${esc(uraianFix)}</td></tr>
-            </table>
-            <p style="margin:8px 0 0;">Demikian surat tugas ini diterbitkan untuk dilaksanakan dengan sebaik-baiknya dan penuh rasa tanggung jawab.</p>
-          </div>
+          ${bodyHtml}
 
           <div style="display:flex;justify-content:flex-end;margin-top:22px;font-family:Inter,system-ui,sans-serif;">
             <div style="text-align:center;min-width:220px;">
               <div style="font-size:11.5px;color:#334155;">Malang, ${esc(tglTerbitFmt)}</div>
-              <div style="font-size:12px;font-weight:700;color:#0B2945;margin:2px 0 8px;">Kepala Bagian Media dan Humas</div>
+              <div style="font-size:12px;font-weight:700;color:#0B2945;margin:2px 0 8px;">${esc(signerRole)}</div>
               <a href="${esc(ttdQrUrl)}" target="_blank" rel="noopener" title="Klik atau scan untuk verifikasi tanda tangan elektronik" style="display:inline-block;text-decoration:none;cursor:pointer;">${makeQr(ttdQrUrl, 84)}</a>
-              <div style="font-size:11.5px;font-weight:800;color:#0B2945;margin-top:6px;">Fahmi Rahmatulloh Adzani, S.Pd.</div>
+              <div style="font-size:11.5px;font-weight:800;color:#0B2945;margin-top:6px;">${esc(signerName)}</div>
               <div style="font-size:9.5px;color:#475569;">Ditandatangani Secara Elektronik</div>
             </div>
           </div>

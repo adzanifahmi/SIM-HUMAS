@@ -4890,9 +4890,15 @@ window.Views = window.Views || {};
       ? Store.data.settings.NAMA_KAMPUS
       : 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
 
-    // 0. Verifikasi Tanda Tangan Elektronik / Surat Tugas Resmi (dari QR Surat Tugas)
-    const renderSuratTugasVerif = function (stDoc, isTtdScan, codeVal) {
-      const hmacSt = (isTtdScan ? 'TTD-HMAC-' : 'ST-HMAC-') + codeVal.replace(/[^A-Z0-9]/g, '').slice(0, 12) + '-VALID';
+    // 0. Verifikasi Tanda Tangan Elektronik / Surat Resmi (Surat Tugas & Undangan Rapat)
+    const renderSuratTugasVerif = function (stDoc, isTtdScan, codeVal, signerKeyHint) {
+      let meta = {};
+      try { meta = JSON.parse((stDoc && stDoc.ringkasan) || '{}'); } catch (_) {}
+      const isUnd = (stDoc && /undangan/i.test(String(stDoc.jenis_surat || stDoc.jenis || ''))) || codeVal.indexOf('/UND/') !== -1 || codeVal.indexOf('UND-') === 0;
+      const docLabel = isUnd ? 'Surat Undangan Rapat Resmi' : 'Surat Tugas Staf Resmi';
+      const signerName = meta.signer_name || (signerKeyHint === 'KOOR-MEDIA-HUMAS' ? 'Koordinator Media dan Humas' : 'Fahmi Rahmatulloh Adzani, S.Pd.');
+      const signerRole = meta.signer_role || (signerKeyHint === 'KOOR-MEDIA-HUMAS' ? 'Koordinator Media dan Humas' : 'Kepala Bagian Media dan Humas');
+      const hmacSt = (isTtdScan ? 'TTD-HMAC-' : (isUnd ? 'UND-HMAC-' : 'ST-HMAC-')) + codeVal.replace(/[^A-Z0-9]/g, '').slice(0, 12) + '-VALID';
       const fullDocHtml = (!isTtdScan && stDoc && window.Views && typeof Views.buildSuratTugasDocHtml === 'function')
         ? `<div style="margin-top:18px;text-align:left;overflow-x:auto;">${Views.buildSuratTugasDocHtml(stDoc)}</div>`
         : '';
@@ -4901,13 +4907,13 @@ window.Views = window.Views || {};
       box.innerHTML = `
         <div class="card" style="text-align:center;padding:28px 20px;">
           <div style="width:52px;height:52px;border-radius:999px;background:#ECFDF5;color:#059669;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 12px;">${icon('check')}</div>
-          <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">${isTtdScan ? 'TANDA TANGAN ELEKTRONIK SAH' : 'SURAT TUGAS RESMI TERVERIFIKASI'}</span></div>
-          <h2 style="margin:10px 0 6px;font-size:21px;">${isTtdScan ? 'Verifikasi Tanda Tangan Pimpinan' : 'Surat Tugas Staf Resmi'}</h2>
-          <p style="margin:0 0 14px;font-size:13px;color:var(--text-secondary);">${isTtdScan ? 'Tanda tangan QR ini sah diterbitkan secara elektronik oleh Kepala Bagian Media dan Humas.' : 'Dokumen Surat Tugas ini sah dan tercatat di sistem SIM-HUMAS.'}</p>
+          <div><span class="pill pill-ok" style="font-size:11px;letter-spacing:0.06em;">${isTtdScan ? 'TANDA TANGAN ELEKTRONIK SAH' : 'SURAT RESMI TERVERIFIKASI'}</span></div>
+          <h2 style="margin:10px 0 6px;font-size:21px;">${isTtdScan ? 'Verifikasi Tanda Tangan Pimpinan' : docLabel}</h2>
+          <p style="margin:0 0 14px;font-size:13px;color:var(--text-secondary);">${isTtdScan ? ('Tanda tangan QR ini sah diterbitkan secara elektronik oleh ' + esc(signerRole) + '.') : ('Dokumen ' + docLabel + ' ini sah dan tercatat di sistem SIM-HUMAS.')}</p>
           <div style="text-align:left;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:12px;padding:12px 15px;font-size:13px;line-height:1.7;">
-            <div><strong>Penandatangan:</strong> Fahmi Rahmatulloh Adzani, S.Pd. (Kepala Bagian Media dan Humas)</div>
-            <div><strong>Nomor Surat Tugas:</strong> ${esc((stDoc && (stDoc.no_surat || stDoc.no_agenda)) || codeVal)}</div>
-            ${stDoc ? `<div><strong>Kegiatan:</strong> ${esc(stDoc.perihal || '-')}</div><div><strong>PIC Ditugaskan:</strong> ${esc(stDoc.penerima || stDoc.tujuan || '-')}</div><div><strong>Tanggal Pelaksanaan:</strong> ${esc(stDoc.tgl_terbit || stDoc.tanggal || '-')}</div>` : ''}
+            <div><strong>Penandatangan:</strong> ${esc(signerName)} (${esc(signerRole)})</div>
+            <div><strong>Nomor Surat:</strong> ${esc((stDoc && (stDoc.no_surat || stDoc.no_agenda)) || codeVal)}</div>
+            ${stDoc ? `<div><strong>Perihal / Agenda:</strong> ${esc(stDoc.perihal || '-')}</div><div><strong>${isUnd ? 'Peserta Diundang' : 'PIC Ditugaskan'}:</strong> ${esc(stDoc.penerima || stDoc.tujuan || '-')}</div><div><strong>Tanggal Pelaksanaan:</strong> ${esc(stDoc.tgl_terbit || stDoc.tanggal || '-')}</div>` : ''}
             <div><strong>Kode Autentikasi:</strong> <code style="font-size:12px;">${esc(hmacSt)}</code></div>
           </div>
           ${fullDocHtml}
@@ -4916,25 +4922,26 @@ window.Views = window.Views || {};
       `;
     };
 
-    if (kode.indexOf('KABAG-MEDIA-HUMAS|') === 0 || kode.indexOf('/ST/') !== -1 || kode.indexOf('ST-') === 0) {
-      const isTtdScan = kode.indexOf('KABAG-MEDIA-HUMAS|') === 0;
+    if (kode.indexOf('KABAG-MEDIA-HUMAS|') === 0 || kode.indexOf('KOOR-MEDIA-HUMAS|') === 0 || kode.indexOf('/ST/') !== -1 || kode.indexOf('/UND/') !== -1 || kode.indexOf('ST-') === 0 || kode.indexOf('UND-') === 0) {
+      const isTtdScan = kode.indexOf('KABAG-MEDIA-HUMAS|') === 0 || kode.indexOf('KOOR-MEDIA-HUMAS|') === 0;
+      const signerKeyHint = kode.indexOf('KOOR-MEDIA-HUMAS|') === 0 ? 'KOOR-MEDIA-HUMAS' : 'KABAG-MEDIA-HUMAS';
       const docCode = isTtdScan ? (kode.split('|')[1] || '') : kode;
       const stDoc = (Store.data.arsip || []).find(a => String(a.no_surat || '').toUpperCase() === docCode || String(a.no_agenda || '').toUpperCase() === docCode);
       if (stDoc) {
-        renderSuratTugasVerif(stDoc, isTtdScan, docCode);
+        renderSuratTugasVerif(stDoc, isTtdScan, docCode, signerKeyHint);
         return;
       }
       if (API.isLive) {
         try {
           const vRes = await API.call('public.verifyArsip', { kode: docCode }, { silent: true });
           if (vRes && vRes.success && vRes.data) {
-            renderSuratTugasVerif(vRes.data, isTtdScan, docCode);
+            renderSuratTugasVerif(vRes.data, isTtdScan, docCode, signerKeyHint);
             return;
           }
         } catch (_) {}
       }
       if (isTtdScan) {
-        renderSuratTugasVerif(null, true, docCode);
+        renderSuratTugasVerif(null, true, docCode, signerKeyHint);
         return;
       }
     }
