@@ -4521,7 +4521,7 @@ window.Views = window.Views || {};
             <input type="text" class="input" id="mdTiketPicSearch" placeholder="Ketik nama staf atau koordinator..." autocomplete="off"
               oninput="Views.filterTiketPicSuggest(this.value)" onfocus="Views.filterTiketPicSuggest(this.value)"
               onblur="setTimeout(function(){var s=document.getElementById('mdTiketPicSuggest');if(s)s.style.display='none';},180)" />
-            <div id="mdTiketPicSuggest" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:50;background:var(--bg-card,#fff);border:1px solid var(--border-light);border-radius:10px;box-shadow:0 10px 25px rgba(15,23,42,0.12);max-height:165px;overflow-y:auto;"></div>
+            <div id="mdTiketPicSuggest" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:50;background:var(--bg-surface);border:1px solid var(--border-light);border-radius:10px;box-shadow:0 10px 25px rgba(15,23,42,0.12);max-height:165px;overflow-y:auto;"></div>
           </div>
           <script type="application/json" id="mdTiketPicPool">${JSON.stringify(picOpts).replace(/</g, '\\u003c')}</script>
         </div>

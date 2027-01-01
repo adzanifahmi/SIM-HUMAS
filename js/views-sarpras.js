@@ -6677,7 +6677,7 @@ window.Views = window.Views || {};
             <label class="form-label" style="margin:0;">Rincian Barang / Kebutuhan *</label>
             <span id="prTotalQtyBadge" class="pill pill-muted tabular" style="font-size:11px;">${defTotalQty} unit (${items.length} item)</span>
           </div>
-          <div style="border:1px solid var(--border-light);border-radius:10px;overflow-x:auto;background:var(--bg-card,#fff);">
+          <div style="border:1px solid var(--border-light);border-radius:10px;overflow-x:auto;background:var(--bg-surface);">
             <table style="width:100%;border-collapse:collapse;min-width:440px;">
               <thead>
                 <tr style="background:var(--bg-subtle);border-bottom:1px solid var(--border-light);font-size:11px;color:var(--text-secondary);text-align:left;">

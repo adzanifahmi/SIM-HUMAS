@@ -2108,13 +2108,13 @@
                           : (it.suratKey
                             ? `App.closeModal(true); location.hash='#/media?surat=${encodeURIComponent(it.suratKey)}'; setTimeout(function(){ if(window.Views && Views.openSuratTugasPreview) Views.openSuratTugasPreview('${safeEsc(it.suratKey)}'); }, 180);`
                             : `App.closeModal(true); location.hash='#/${it.route}';`));
-                      return `<div style="display:flex;align-items:center;gap:4px;"><button type="button" onclick="${clickAct}" style="flex:1;min-width:0;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:var(--bg-card,#fff);border:1px solid var(--border-light);font-size:11.5px;color:var(--text-primary);"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${safeEsc(it.label)}</span><span class="pill pill-warn" style="font-size:10px;flex-shrink:0;">${safeEsc(it.status)} ↗</span></button>${it.suratKey ? `<button type="button" class="btn btn-outline btn-xs" style="flex-shrink:0;padding:5px 7px;font-size:10.5px;white-space:nowrap;" onclick="App.WebPush.markSuratRead('${safeEsc(it.suratKey)}')" title="Tandai surat ini sudah dibaca">✓ Sudah Dibaca</button>` : ''}</div>`;
+                      return `<div style="display:flex;align-items:center;gap:4px;"><button type="button" onclick="${clickAct}" style="flex:1;min-width:0;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:var(--bg-surface);border:1px solid var(--border-light);font-size:11.5px;color:var(--text-primary);"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${safeEsc(it.label)}</span><span class="pill pill-warn" style="font-size:10px;flex-shrink:0;">${safeEsc(it.status)} ↗</span></button>${it.suratKey ? `<button type="button" class="btn btn-outline btn-xs" style="flex-shrink:0;padding:5px 7px;font-size:10.5px;white-space:nowrap;" onclick="App.WebPush.markSuratRead('${safeEsc(it.suratKey)}')" title="Tandai surat ini sudah dibaca">✓ Sudah Dibaca</button>` : ''}</div>`;
                     }).join('')}
                   </div>
                 `) : ''}
               </div>
               ${isAdminDarurat ? `
-                <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-card,#fff);margin-bottom:12px;">
+                <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-surface);margin-bottom:12px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
                     <strong style="font-size:12.5px;">🛡️ Kontrol Admin Darurat</strong>
                     <div style="display:flex;gap:6px;flex-wrap:wrap;">

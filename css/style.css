@@ -15,6 +15,7 @@
 
   --bg-canvas: #F3F6F8;
   --bg-surface: #FFFFFF;
+  --bg-card: #FFFFFF;
   --bg-subtle: #EDF4FB;
   --bg-muted: #E6EFF7;
 
@@ -48,6 +49,7 @@
 [data-theme="dark"] {
   --bg-canvas: #09131E;
   --bg-surface: #112031;
+  --bg-card: #112031;
   --bg-subtle: #182B41;
   --bg-muted: #1E354F;
   --text-primary: #F1F6FA;
