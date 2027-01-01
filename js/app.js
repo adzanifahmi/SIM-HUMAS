@@ -1798,43 +1798,59 @@
       window.App.WebPush = {
         refresh: refreshBtnState,
         enable: async function () {
-          if (!('Notification' in window) || !('PushManager' in window)) {
-            return App.toast('Browser/perangkat ini belum mendukung Web Push.', 'warn');
-          }
-          const perm = await Notification.requestPermission();
-          if (perm !== 'granted') {
-            refreshBtnState();
-            App.toast('Izin notifikasi masih diblokir oleh browser/HP. Ikuti panduan singkat di layar untuk mengizinkan.', 'warn');
-            if (window.App && App.WebPush && typeof App.WebPush.openModal === 'function') {
-              App.WebPush.openModal();
+          try {
+            if (!('Notification' in window) || !('PushManager' in window)) {
+              return App.toast('Browser/perangkat ini belum mendukung Web Push.', 'warn');
             }
-            return;
-          }
-          const reg = await navigator.serviceWorker.ready;
-          let sub = await reg.pushManager.getSubscription();
-          if (!sub) {
-            const pkRes = await API.call('push.publicKey', {});
-            const pubKey = pkRes && pkRes.data && pkRes.data.publicKey;
-            if (!pubKey) return App.toast('Gagal mengambil kunci VAPID dari server Edge.', 'err');
-            sub = await reg.pushManager.subscribe({
-              userVisibleOnly: true,
-              applicationServerKey: urlB64ToUint8Array(pubKey)
+            const perm = await Notification.requestPermission();
+            if (perm !== 'granted') {
+              refreshBtnState();
+              App.toast('Izin notifikasi masih diblokir oleh browser/HP. Ikuti panduan singkat di layar untuk mengizinkan.', 'warn');
+              if (window.App && App.WebPush && typeof App.WebPush.openModal === 'function') {
+                App.WebPush.openModal();
+              }
+              return;
+            }
+            const reg = await navigator.serviceWorker.ready;
+            let sub = await reg.pushManager.getSubscription();
+            if (!sub) {
+              const pkRes = await API.call('push.publicKey', {});
+              const pubKey = pkRes && pkRes.data && pkRes.data.publicKey;
+              if (!pubKey) return App.toast('Gagal mengambil kunci VAPID dari server Edge.', 'err');
+              try {
+                sub = await reg.pushManager.subscribe({
+                  userVisibleOnly: true,
+                  applicationServerKey: urlB64ToUint8Array(pubKey)
+                });
+              } catch (subErr) {
+                const oldSub = await reg.pushManager.getSubscription().catch(function () { return null; });
+                if (oldSub) await oldSub.unsubscribe().catch(function () {});
+                sub = await reg.pushManager.subscribe({
+                  userVisibleOnly: true,
+                  applicationServerKey: urlB64ToUint8Array(pubKey)
+                });
+              }
+            }
+            const u = Store.user || {};
+            const subRes = await API.call('push.subscribe', {
+              subscription: sub.toJSON ? sub.toJSON() : sub,
+              email: u.email || '',
+              nama: u.nama || '',
+              role: Store.role || u.role || '',
+              unit: u.unit || ''
             });
+            if (!subRes || !subRes.success) {
+              return App.toast((subRes && subRes.message) || 'Gagal mendaftarkan perangkat ke server notifikasi.', 'err');
+            }
+            await refreshBtnState();
+            App.toast('Notifikasi Push aktif di perangkat ini!', 'ok');
+            App.closeModal(true);
+            setTimeout(function () {
+              if (window.SimTour && typeof SimTour.autoCheck === 'function') SimTour.autoCheck();
+            }, 450);
+          } catch (err) {
+            App.toast('Gagal mengaktifkan notifikasi: ' + ((err && err.message) || 'Silakan coba tekan lagi'), 'err');
           }
-          const u = Store.user || {};
-          await API.call('push.subscribe', {
-            subscription: sub.toJSON ? sub.toJSON() : sub,
-            email: u.email || '',
-            nama: u.nama || '',
-            role: Store.role || u.role || '',
-            unit: u.unit || ''
-          });
-          await refreshBtnState();
-          App.toast('Notifikasi Push aktif di perangkat ini!', 'ok');
-          App.closeModal(true);
-          setTimeout(function () {
-            if (window.SimTour && typeof SimTour.autoCheck === 'function') SimTour.autoCheck();
-          }, 450);
         },
         disable: async function () {
           const { sub } = await getRegAndSub();

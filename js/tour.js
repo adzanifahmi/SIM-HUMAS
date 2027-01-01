@@ -37,7 +37,7 @@
     }
   } catch (_) {}
 
-  const CLIENT_SW_VER = 'humas-iaihm-v197';
+  const CLIENT_SW_VER = 'humas-iaihm-v198';
 
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     const hadController = !!navigator.serviceWorker.controller;
@@ -705,6 +705,7 @@
         let installed = false;
         try { installed = localStorage.getItem('simhumas:pwa_installed') === '1'; } catch (_) {}
         const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+        const isIosNonSafari = isIos && /CriOS|FxiOS|EdgiOS|OPiOS/i.test(navigator.userAgent || '');
         const hasPrompt = Boolean(_deferredPrompt || window.__deferredPwaPrompt);
         const iconUrl = (window.SimMoments && SimMoments.getActiveIconUrl(192)) || 'assets/app-icon-192.png';
         const gate = oldGate || document.createElement('div');
@@ -728,8 +729,9 @@
                 Pasang aplikasi ke Layar Utama HP Anda agar notifikasi push langsung masuk dan akses lebih cepat.
               </p>
               ${isIos ? `
+                ${isIosNonSafari ? `<div style="margin-bottom:10px;padding:10px 12px;border-radius:10px;background:rgba(220,38,38,0.22);border:1px solid rgba(248,113,113,0.45);color:#FECACA;font-size:12px;text-align:left;line-height:1.5;"><strong>⚠️ Terdeteksi Chrome / Browser Lain di iPhone:</strong><br/>Di iPhone/iPad, jika dipasang dari Chrome, ikonnya akan kembali membuka Chrome. Salin alamat <strong>simhumas.iaikahm.ac.id</strong> lalu pasang lewat <strong>Safari</strong>.</div>` : ''}
                 <div style="text-align:left;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.65;color:#E2E8F0;margin-bottom:14px;">
-                  <strong>Cara Pasang di iPhone / iPad:</strong>
+                  <strong>Cara Pasang di iPhone / iPad (Wajib Safari):</strong>
                   <ol style="margin:6px 0 0;padding-left:18px;">
                     <li>Pastikan membuka halaman ini di browser <strong>Safari</strong>.</li>
                     <li>Ketuk ikon <strong>Bagikan (□↑)</strong> di bagian bawah/atas layar.</li>
@@ -741,11 +743,11 @@
               ` : `
                 ${hasPrompt ? `<button type="button" class="btn btn-gold" style="width:100%;justify-content:center;font-weight:800;margin-bottom:12px;" onclick="SimTour.installPwa('mobile')">📲 Install Aplikasi Sekarang</button>` : ''}
                 <div style="text-align:left;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.6;color:#E2E8F0;margin-bottom:12px;">
-                  <strong>Cara Pasang di Android:</strong>
+                  <strong>Cara Pasang di Android (Wajib "Install app", Bukan Pintasan):</strong>
                   <ol style="margin:6px 0 0;padding-left:18px;">
-                    <li>${hasPrompt ? 'Klik tombol <strong>Install Aplikasi Sekarang</strong> di atas, atau' : 'Ketuk menu titik tiga <strong>(⋮)</strong> di pojok kanan atas Chrome.'}</li>
-                    <li>Pilih <strong>"Install app" / "Tambahkan ke Layar utama"</strong>.</li>
-                    <li>Ketuk <strong>Install</strong>, lalu buka aplikasinya dari menu HP Anda.</li>
+                    <li>${hasPrompt ? 'Klik tombol <strong>Install Aplikasi Sekarang</strong> di atas, atau' : 'Buka di <strong>Google Chrome</strong> (bukan browser dalam WA/IG), lalu ketuk titik tiga <strong>(⋮)</strong> di pojok kanan atas.'}</li>
+                    <li>Pilih <strong>"Install app" / "Instal aplikasi"</strong> (jika muncul pilihan <em>Buat pintasan / Create shortcut</em>, pilih <strong>Instal aplikasi</strong> agar tidak membuka Chrome lagi).</li>
+                    <li>Ketuk <strong>Install</strong>, tunggu 5 detik hingga ikon muncul, lalu buka aplikasinya dari menu HP Anda.</li>
                   </ol>
                 </div>
                 <button type="button" class="btn btn-outline" style="width:100%;justify-content:center;color:#F8FAFC;border-color:rgba(255,255,255,0.25);" onclick="SimTour.markMobilePwaInstalled(true)">✓ Saya Sudah Install Aplikasi</button>
