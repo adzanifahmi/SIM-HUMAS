@@ -1804,7 +1804,11 @@
           const perm = await Notification.requestPermission();
           if (perm !== 'granted') {
             refreshBtnState();
-            return App.toast('Izin notifikasi ditolak. Aktifkan izin notifikasi di pengaturan browser.', 'warn');
+            App.toast('Izin notifikasi masih diblokir oleh browser/HP. Ikuti panduan singkat di layar untuk mengizinkan.', 'warn');
+            if (window.App && App.WebPush && typeof App.WebPush.openModal === 'function') {
+              App.WebPush.openModal();
+            }
+            return;
           }
           const reg = await navigator.serviceWorker.ready;
           let sub = await reg.pushManager.getSubscription();
@@ -1968,6 +1972,16 @@
                   Angka Badge Ikon App Anda: <strong>${bd.total}</strong>${bdParts.length ? ' (' + bdParts.join(', ') + ')' : ' (tidak ada tugas tertunda)'}<br/>
                   Jika aktif, Anda akan langsung menerima notifikasi di layar HP/Desktop ketika ada tiket baru, penugasan, konten siap review, atau audit kebersihan — meskipun aplikasi sedang ditutup.
                 </small>
+                ${perm === 'denied' ? (() => {
+                  const isIosDev = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+                  return `<div style="margin-top:8px;padding:9px 11px;border-radius:8px;background:rgba(220,38,38,0.1);border:1px solid rgba(220,38,38,0.3);font-size:11.5px;line-height:1.55;color:var(--err-text,#991B1B);">
+                    <strong>⚠️ Izin Notifikasi Sempat Ditolak (Diblokir Sistem)</strong><br/>
+                    Browser/HP tidak memunculkan pop-up ulang otomatis setelah ditolak. Cara mengaktifkan kembali:<br/>
+                    ${isIosDev
+                      ? '1. Buka <strong>Pengaturan (Settings) HP</strong> → <strong>Pemberitahuan (Notifications)</strong>.<br/>2. Pilih aplikasi <strong>HUMAS IAIHM</strong> → nyalakan <strong>Izinkan Pemberitahuan (Allow Notifications)</strong>.<br/>3. Kembali ke aplikasi ini lalu klik tombol di bawah.'
+                      : '1. Ketuk ikon <strong>Gembok / Setelan (ⓘ)</strong> di sebelah alamat situs atau di <strong>Info Aplikasi HUMAS IAIHM</strong>.<br/>2. Pilih <strong>Izin / Notifikasi</strong> → ubah ke <strong>Izinkan (Allow)</strong>.<br/>3. Klik tombol di bawah untuk mengecek ulang.'}
+                  </div>`;
+                })() : ''}
                 ${bd.items.length ? ((!active && !isAdminDarurat) ? `
                   <div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(245,196,67,0.14);border:1px solid rgba(217,119,6,0.3);font-size:11.5px;color:var(--warn-text,#92400E);font-weight:600;">
                     🔒 Anda memiliki <strong>${bd.items.length}</strong> info/tugas baru. Aktifkan notifikasi terlebih dahulu di bawah ini untuk melihat dan membuka rinciannya.
@@ -2087,7 +2101,8 @@
           try {
             if (!Store.user || Store.role === 'Eksternal') return;
             if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) return;
-            if (Notification.permission === 'denied') return;
+            const isMobileStandalone = /android|iphone|ipad|ipod/i.test(navigator.userAgent || '') && ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true);
+            if (!isMobileStandalone && Notification.permission === 'denied') return;
             const { sub } = await getRegAndSub();
             if (sub && Notification.permission === 'granted') {
               if (sessionStorage.getItem('sim_push_synced') !== '1' && API.isLive) {
@@ -2103,7 +2118,6 @@
               }
               return;
             }
-            const isMobileStandalone = /android|iphone|ipad|ipod/i.test(navigator.userAgent || '') && ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true);
             if (!isMobileStandalone && (Store.user.darurat || Store.role === 'Super Admin')) return;
             if (sessionStorage.getItem('sim_push_prompted') === '1') return;
             if (document.getElementById('modalBackdrop')?.classList.contains('open')) return;
