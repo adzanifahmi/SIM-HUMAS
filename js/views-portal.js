@@ -5061,7 +5061,7 @@ window.Views = window.Views || {};
         const pedRep = Views.buildPedomanPublikData();
         box.innerHTML = `
           <style>${pedRep.styles}</style>
-          <div class="card" style="padding:22px;background:#fff;overflow-x:auto;">
+          <div class="card" style="padding:22px;background:#fff;color:#0F2334;overflow-x:auto;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
               <span class="pill pill-ok" style="font-size:11px;">PEDOMAN PUBLIK RESMI &amp; TERVERIFIKASI</span>
               <button type="button" class="btn btn-navy btn-sm" onclick="Views.downloadPedomanPublikPdf()">${icon('printer')} Cetak / Simpan PDF</button>
@@ -5117,7 +5117,7 @@ window.Views = window.Views || {};
         const rep = Views.buildStafKpiReportData(matchedUser || stafName, periodMode, qp.s || qp.sum || '');
         box.innerHTML = `
           <style>${rep.styles}</style>
-          <div class="card" style="padding:22px;background:#fff;overflow-x:auto;">
+          <div class="card" style="padding:22px;background:#fff;color:#0F2334;overflow-x:auto;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #E2E8F0;">
               <span class="pill pill-ok" style="font-size:11px;">LAPORAN KINERJA STAF RESMI &amp; TERVERIFIKASI</span>
               <button type="button" class="btn btn-navy btn-sm" onclick="Views.openPrintableDoc({titleLabel:'${esc(rep.titleLabel)}',docNomor:'${esc(rep.docNomor)}',fullQrSvg:'',styles:document.querySelector('#verifResultBox style').textContent,bodyHtml:document.querySelector('#verifStafRepBody').innerHTML})">${icon('printer')} Cetak / Simpan PDF</button>

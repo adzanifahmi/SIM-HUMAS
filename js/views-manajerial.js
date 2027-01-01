@@ -2556,7 +2556,7 @@ window.Views = window.Views || {};
     sug.style.display = 'block';
     sug.style.maxHeight = '220px';
     sug.innerHTML = hits.map(p => `
-      <button type="button" onmousedown="event.preventDefault();Views.addStPicTag('${esc(p.nama)}')" onclick="Views.addStPicTag('${esc(p.nama)}')" style="width:100%;text-align:left;padding:8px 12px;border:none;border-bottom:1px solid var(--border-light);background:transparent;cursor:pointer;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <button type="button" onmousedown="event.preventDefault();Views.addStPicTag('${esc(p.nama)}')" onclick="Views.addStPicTag('${esc(p.nama)}')" style="width:100%;text-align:left;padding:8px 12px;border:none;border-bottom:1px solid var(--border-light);background:transparent;color:var(--text-primary);cursor:pointer;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
         <strong>${esc(p.nama)}</strong>
         <small style="color:var(--text-muted);">${esc(p.peran)}</small>
       </button>

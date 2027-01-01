@@ -90,6 +90,8 @@
 [data-theme="dark"] .adm-sub-badge { background: var(--bg-subtle); color: var(--text-secondary); border-color: var(--border); }
 [data-theme="dark"] .btn-navy { background: #1E3A5F; color: #FFFFFF !important; border-color: #2E5280; }
 [data-theme="dark"] .btn-navy:hover { background: #264A78; }
+[data-theme="dark"] .card [style*="color:var(--navy)"] { color: #E2E8F0 !important; }
+[data-theme="dark"] #stPicSuggest { background: #112031 !important; border-color: var(--border) !important; }
 [data-theme="dark"] .pill-navy { background: #1E3A5F; color: #E2E8F0; }
 [data-theme="dark"] .pv-tab.active,
 [data-theme="dark"] .tab-btn.active { background: #1E3A5F; color: #F5C443 !important; border-color: #3B6699; }
