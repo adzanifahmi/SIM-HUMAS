@@ -383,7 +383,15 @@
             }
             return;
           }
-          Store.mergeBootstrap(res.data);
+          const changed = Store.mergeBootstrap(res.data);
+          if (changed && window.App && typeof App.rerenderActive === 'function') {
+            const ae = document.activeElement;
+            const isTyping = ae && /^(INPUT|TEXTAREA|SELECT)$/i.test(ae.tagName);
+            const modalOpen = Boolean(document.getElementById('modalBackdrop') && document.getElementById('modalBackdrop').classList.contains('open'));
+            if (!isTyping && !modalOpen) {
+              App.rerenderActive();
+            }
+          }
         }
       } catch (e) {
         // Diam di background; cache lokal tetap aktif
