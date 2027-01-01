@@ -1908,21 +1908,52 @@
                     : 'Belum ada perangkat staf yang mengaktifkan Web Push.';
                   return;
                 }
+                const groups = [
+                  { title: '🛠️ Staf, Koordinator & Tim Internal', roles: ['Super Admin', 'Kepala Unit', 'Koordinator Media', 'Staf Media', 'Staf Humas', 'Staf Sarpras', 'Teknisi', 'Petugas Kebersihan', 'Driver'] },
+                  { title: '🏛️ Pimpinan', roles: ['Pimpinan', 'Pimpinan Kampus'] },
+                  { title: '🎓 Dosen & Tendik', roles: ['Dosen & Tendik'] },
+                  { title: '🧑‍🎓 Mahasiswa', roles: ['Mahasiswa'] }
+                ];
+                const renderRow = (st) => {
+                  const em = String(st.email || '').toLowerCase().trim();
+                  const nm = String(st.nama || '').toLowerCase().trim();
+                  const isOn = (em && activeEmails.has(em)) || (nm && activeNames.has(nm));
+                  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 8px;border-radius:6px;background:var(--bg-subtle);">
+                    <span><strong>${safeEsc(st.nama || st.email)}</strong> <small style="color:var(--text-muted);">(${safeEsc(st.peran || '-')})</small></span>
+                    <span class="pill ${isOn ? 'pill-ok' : 'pill-muted'}" style="font-size:10.5px;">${isOn ? '🟢 Aktif' : '⚪ Belum Aktif'}</span>
+                  </div>`;
+                };
+                const usedSet = new Set();
+                const groupBlocks = groups.map(g => {
+                  const members = staffList.filter(st => g.roles.indexOf(st.peran) !== -1);
+                  if (!members.length) return '';
+                  members.forEach(st => usedSet.add(st));
+                  const onCount = members.filter(st => {
+                    const em = String(st.email || '').toLowerCase().trim();
+                    const nm = String(st.nama || '').toLowerCase().trim();
+                    return (em && activeEmails.has(em)) || (nm && activeNames.has(nm));
+                  }).length;
+                  return `<div style="margin-top:6px;">
+                    <div style="font-size:11px;font-weight:700;color:var(--text-secondary);margin-bottom:3px;display:flex;justify-content:space-between;">
+                      <span>${g.title}</span><span>${onCount}/${members.length} aktif</span>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:3px;">${members.map(renderRow).join('')}</div>
+                  </div>`;
+                }).filter(Boolean);
+                const others = staffList.filter(st => !usedSet.has(st));
+                if (others.length) {
+                  groupBlocks.push(`<div style="margin-top:6px;"><div style="font-size:11px;font-weight:700;color:var(--text-secondary);margin-bottom:3px;">📋 Lainnya (${others.length})</div><div style="display:flex;flex-direction:column;gap:3px;">${others.map(renderRow).join('')}</div></div>`);
+                }
                 el.innerHTML = `
-                  <div style="margin-bottom:6px;"><strong>${devs.length} perangkat aktif</strong> • Status per Staf:</div>
-                  <div style="max-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;">
-                    ${staffList.map(st => {
-                      const em = String(st.email || '').toLowerCase().trim();
-                      const nm = String(st.nama || '').toLowerCase().trim();
-                      const isOn = (em && activeEmails.has(em)) || (nm && activeNames.has(nm));
-                      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 8px;border-radius:6px;background:var(--bg-subtle);">
-                        <span><strong>${safeEsc(st.nama || st.email)}</strong> <small style="color:var(--text-muted);">(${safeEsc(st.peran || '-')})</small></span>
-                        <span class="pill ${isOn ? 'pill-ok' : 'pill-muted'}" style="font-size:10.5px;">${isOn ? '🟢 Aktif' : '⚪ Belum Aktif'}</span>
-                      </div>`;
-                    }).join('')}
+                  <div style="margin-bottom:4px;"><strong>${devs.length} perangkat aktif</strong> • Status per Kategori:</div>
+                  <div style="max-height:190px;overflow-y:auto;padding-right:2px;">
+                    ${groupBlocks.join('')}
                   </div>
                 `;
-              }).catch(function () {});
+              }).catch(function (err) {
+                const el = document.getElementById('wpDevicesList');
+                if (el) el.innerHTML = '<small style="color:var(--err-text,#DC2626);">Gagal memuat daftar perangkat: ' + safeEsc((err && err.message) || 'Koneksi sibuk') + '</small>';
+              });
             }
           } catch (err) {
             App.toast((err && err.message) || 'Gagal membuka pengaturan notifikasi.', 'err');
