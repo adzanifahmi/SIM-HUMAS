@@ -1002,6 +1002,19 @@
 
   window.Views.media = function (params) {
     uppercaseExistingContentsIfNeeded();
+    if (params && params.konten) {
+      const targetKonten = String(params.konten).trim();
+      const foundK = ((Store.data.mediaData && Store.data.mediaData.contents) || []).find(c => String(c.id || '') === targetKonten);
+      if (foundK && typeof Views.openContentModal === 'function') {
+        setTimeout(function () { Views.openContentModal(targetKonten); }, 220);
+      } else if (API.isLive && typeof API.revalidateIfStale === 'function') {
+        API.revalidateIfStale('bypassEdge').then(function () {
+          setTimeout(function () {
+            if (typeof Views.openContentModal === 'function') Views.openContentModal(targetKonten);
+          }, 150);
+        }).catch(function () {});
+      }
+    }
     if (params && params.surat) {
       const targetSurat = String(params.surat).trim();
       const foundLocal = targetSurat !== 'latest' && (Store.data.arsip || []).find(x => x.no_agenda === targetSurat || x.no_surat === targetSurat);

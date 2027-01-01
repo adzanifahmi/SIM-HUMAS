@@ -1422,6 +1422,8 @@
                 } else if (routePart === 'media' && pObj.surat && window.Views && Views.openSuratTugasPreview) {
                   const f = (Store.data.arsip || []).find(x => x.no_agenda === pObj.surat || x.no_surat === pObj.surat);
                   if (f) Views.openSuratTugasPreview(pObj.surat);
+                } else if ((routePart === 'media' || routePart === 'konten') && pObj.konten && window.Views && Views.openContentModal) {
+                  Views.openContentModal(pObj.konten);
                 }
               }).catch(function () {});
             }
@@ -1544,7 +1546,7 @@
             const match = isMine || (isReviewer && /content_done|siap review|revision/i.test(st));
             if (match) {
               out.konten++;
-              out.items.push({ label: '🎬 ' + (c.title || c.judul || 'Konten'), status: statusLblMap[st] || c.status || 'Draft', route: 'konten' });
+              out.items.push({ label: '🎬 ' + (c.title || c.judul || 'Konten'), status: statusLblMap[st] || c.status || 'Draft', route: 'konten', contentId: c.id || '' });
             }
           });
 
@@ -1796,7 +1798,9 @@
                     ${bd.items.map(it => {
                       const clickAct = it.noTiket
                         ? `App.closeModal(); if(window.Views && Views.openTiketDetail){ Views.openTiketDetail('${safeEsc(it.noTiket)}'); } else { location.hash='#/tiket'; }`
-                        : `App.closeModal(); location.hash='#/${it.route}';`;
+                        : (it.contentId
+                          ? `App.closeModal(); location.hash='#/konten'; setTimeout(function(){ if(window.Views && Views.openContentModal) Views.openContentModal('${safeEsc(it.contentId)}'); }, 180);`
+                          : `App.closeModal(); location.hash='#/${it.route}';`);
                       return `<button type="button" onclick="${clickAct}" style="width:100%;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:var(--bg-card,#fff);border:1px solid var(--border-light);font-size:11.5px;color:var(--text-primary);"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${safeEsc(it.label)}</span><span class="pill pill-warn" style="font-size:10px;flex-shrink:0;">${safeEsc(it.status)} ↗</span></button>`;
                     }).join('')}
                   </div>
