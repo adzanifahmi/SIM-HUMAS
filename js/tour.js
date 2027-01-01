@@ -37,7 +37,7 @@
     }
   } catch (_) {}
 
-  const CLIENT_SW_VER = 'humas-iaihm-v200';
+  const CLIENT_SW_VER = 'humas-iaihm-v203';
 
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     const hadController = !!navigator.serviceWorker.controller;
@@ -97,6 +97,10 @@
           }).then(function (txt) {
             const m = txt && txt.match(/SW_VERSION\s*=\s*['"]([^'"]+)['"]/);
             if (m && m[1] && m[1] !== CLIENT_SW_VER) {
+              try {
+                if (sessionStorage.getItem('simhumas_sw_ver_reloaded') === m[1]) return;
+                sessionStorage.setItem('simhumas_sw_ver_reloaded', m[1]);
+              } catch (_) {}
               triggerSwReload();
             }
           }).catch(function () {});
