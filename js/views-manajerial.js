@@ -2595,12 +2595,11 @@ window.Views = window.Views || {};
   function buildInstitutionalStDesc(rawText, kegiatan, lokasi, isUndangan) {
     const clean = String(rawText || '').replace(/\s+/g, ' ').trim();
     if (isUndangan) {
-      if (!clean) {
-        return 'Pembahasan agenda "' + (kegiatan || 'Rapat Koordinasi Tim') + '", evaluasi capaian program kerja, pembagian peran lintas bidang, serta penyelarasan jadwal tindak lanjut unit.';
-      }
-      if (/^(pembahasan|rapat koordinasi)/i.test(clean)) return clean;
-      const capU = clean.charAt(0).toUpperCase() + clean.slice(1).replace(/\.+$/, '');
-      return 'Pembahasan dan koordinasi strategis mengenai ' + capU + ', termasuk sinkronisasi jadwal pelaksanaan dan pembagian tugas tim.';
+      if (!clean) return '';
+      const agTitle = String(kegiatan || 'Rapat Koordinasi Tim').trim();
+      if (/^dalam rangka agenda\s+"/i.test(clean)) return clean;
+      const capU = clean.charAt(0).toLowerCase() + clean.slice(1).replace(/\.+$/, '');
+      return 'Dalam rangka agenda "' + agTitle + '", pembahasan difokuskan pada ' + capU + ', disertai penyelarasan langkah dan tindak lanjut pelaksanaan di lingkungan unit.';
     }
     if (!clean) {
       return 'Melaksanakan tugas kedinasan berupa dukungan teknis, dokumentasi, dan koordinasi pelayanan pada kegiatan "' + (kegiatan || 'kegiatan kampus') + '" dengan penuh tanggung jawab serta melaporkan hasil pelaksanaan kepada Kepala Bagian Media dan Humas.';
@@ -2643,12 +2642,7 @@ window.Views = window.Views || {};
 
   window.Views.pickStAgendaPreset = function (title) {
     const kegEl = document.getElementById('stKegiatan');
-    const urEl = document.getElementById('stUraian');
-    const lok = (document.getElementById('stLokasi')?.value || '').trim();
     if (kegEl) kegEl.value = title;
-    if (urEl && !urEl.value.trim()) {
-      urEl.value = buildInstitutionalStDesc('', title, lok, true);
-    }
   };
 
   window.Views.formalizeStUraian = function () {
@@ -2785,6 +2779,7 @@ window.Views = window.Views || {};
           <tr><td style="width:92px;padding:2px 0;">Lampiran</td><td style="width:14px;">:</td><td>-</td></tr>
           <tr><td style="padding:2px 0;">Perihal</td><td>:</td><td><strong>Undangan ${esc(a.perihal || 'Rapat Koordinasi Tim')}</strong></td></tr>
         </table>
+        <p style="margin:0 0 10px;">Kepada Yth.<br/><strong>Bapak/Ibu/Saudara/i Tim Unit Media, Humas &amp; Sarana Prasarana</strong><br/>di Tempat</p>
         <p style="margin:0 0 8px;"><em>Assalamu'alaikum Warahmatullahi Wabarakatuh</em></p>
         <p style="margin:0 0 10px;text-align:justify;">Dengan hormat, sehubungan dengan agenda koordinasi dan penguatan program kerja pada Unit Media, Humas &amp; Sarana Prasarana Institut Agama Islam KH. Ahmad Hasyim Muzadi${refTiket ? (' (Ref. Tiket <strong>' + esc(refTiket) + '</strong>)') : ''}, bersama ini kami mengharap kehadiran Bapak/Ibu/Saudara/i pada:</p>
         <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin:8px 0 12px 14px;">
@@ -2792,30 +2787,9 @@ window.Views = window.Views || {};
           <tr><td style="vertical-align:top;padding:3px 0;"><strong>Waktu</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(waktuStr || '09:00 WIB - Selesai')}</td></tr>
           <tr><td style="vertical-align:top;padding:3px 0;"><strong>Tempat</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;">${esc(cleanLok || 'Lingkungan Kampus IAI KH. Ahmad Hasyim Muzadi')}</td></tr>
           <tr><td style="vertical-align:top;padding:3px 0;"><strong>Agenda Rapat</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;"><strong>${esc(a.perihal || '-')}</strong></td></tr>
-          <tr><td style="vertical-align:top;padding:3px 0;"><strong>Pokok Bahasan</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;text-align:justify;">${esc(uraianFix)}</td></tr>
+          ${uraianFix ? `<tr><td style="vertical-align:top;padding:3px 0;"><strong>Pokok Bahasan</strong></td><td style="vertical-align:top;padding:3px 0;">:</td><td style="padding:3px 0;text-align:justify;">${esc(uraianFix)}</td></tr>` : ''}
         </table>
-        <div style="margin:10px 0 12px;">
-          <strong style="font-size:12.5px;display:block;margin-bottom:5px;">Daftar Peserta / Tim yang Diundang:</strong>
-          <table style="width:100%;border-collapse:collapse;font-size:12px;">
-            <thead>
-              <tr style="background:#F1F5F9;border-top:1px solid #94A3B8;border-bottom:1px solid #94A3B8;">
-                <th style="padding:5px 8px;text-align:center;width:36px;">No</th>
-                <th style="padding:5px 8px;text-align:left;">Nama Peserta / Tim</th>
-                <th style="padding:5px 8px;text-align:left;">Keterangan</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${pics.map((nm, i) => `
-                <tr style="border-bottom:1px solid #E2E8F0;">
-                  <td style="padding:5px 8px;text-align:center;">${i + 1}</td>
-                  <td style="padding:5px 8px;"><strong>${esc(nm)}</strong></td>
-                  <td style="padding:5px 8px;">Peserta Rapat Koordinasi</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-        <p style="margin:8px 0 6px;text-align:justify;">Demikian surat undangan ini kami sampaikan. Mengingat pentingnya agenda dimaksud, dimohon hadir tepat pada waktunya. Atas perhatian dan kehadirannya kami ucapkan terima kasih.</p>
+        <p style="margin:10px 0 6px;text-align:justify;">Demikian surat undangan ini kami sampaikan. Mengingat pentingnya agenda dimaksud, dimohon hadir tepat pada waktunya. Atas perhatian dan kehadirannya kami ucapkan terima kasih.</p>
         <p style="margin:0;"><em>Wassalamu'alaikum Warahmatullahi Wabarakatuh</em></p>
       </div>
     ` : `
@@ -3012,9 +2986,10 @@ window.Views = window.Views || {};
         host.id = 'stInPagePrintHost';
         document.body.appendChild(host);
       }
+      host.setAttribute('data-lenis-prevent', '');
       host.innerHTML = `
         <style id="stInPagePrintCss">
-          #stInPagePrintHost{position:fixed;inset:0;z-index:999999;pointer-events:auto;background:#f1f5f9;overflow:auto;display:block;}
+          #stInPagePrintHost{position:fixed;inset:0;z-index:999999;pointer-events:auto;background:#f1f5f9;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-x pan-y;display:block;}
           .st-ip-bar{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;background:#0B2945;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,0.2);}
           .st-ip-sheet-wrap{padding:12px;overflow-x:auto;}
           @media print{
