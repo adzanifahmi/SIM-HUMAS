@@ -26,7 +26,7 @@
     }
   } catch (_) {}
 
-  const CLIENT_SW_VER = 'humas-iaihm-v175';
+  const CLIENT_SW_VER = 'humas-iaihm-v176';
 
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     const hadController = !!navigator.serviceWorker.controller;

@@ -1471,10 +1471,33 @@
           const role = Store.role || u.role || '';
           const meNm = String(u.nama || '').toLowerCase().trim();
           const meEm = String(u.email || '').toLowerCase().trim();
+          const cleanTokens = (nm) => String(nm || '')
+            .toLowerCase()
+            .replace(/[.,]/g, ' ')
+            .replace(/\b(s\s*pd|s\s*kom|m\s*pd|s\s*sos|s\s*ag|s\s*e|s\s*h|m\s*m|m\s*ag|dr|hj|h)\b/g, ' ')
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean);
+          const meTok = cleanTokens(meNm);
+          const isMeToken = (cand) => {
+            const c = String(cand || '').toLowerCase().trim();
+            if (!c) return false;
+            if (meEm && c === meEm) return true;
+            if (!meNm) return false;
+            if (c === meNm || c.indexOf(meNm) !== -1 || (c.length >= 4 && meNm.indexOf(c) !== -1 && meNm.split(/\s+/).length === 1)) return true;
+            const cTok = cleanTokens(c);
+            if (!cTok.length || !meTok.length) return false;
+            if (cTok.join(' ') === meTok.join(' ')) return true;
+            const minL = Math.min(cTok.length, meTok.length);
+            if (minL >= 2 && cTok[0] === meTok[0] && cTok[1] === meTok[1]) return true;
+            if (cTok.length >= 2 && meTok.length >= 2 && cTok.every(t => meTok.indexOf(t) !== -1)) return true;
+            if (meTok.length >= 2 && cTok.length >= 2 && meTok.every(t => cTok.indexOf(t) !== -1)) return true;
+            return false;
+          };
           const hasMe = (val) => {
-            const s = String(val || '').toLowerCase();
-            if (!s) return false;
-            return (meNm && s.indexOf(meNm) !== -1) || (meEm && s.indexOf(meEm) !== -1);
+            if (!val) return false;
+            if (Array.isArray(val)) return val.some(v => isMeToken(v));
+            return String(val).split(',').some(v => isMeToken(v));
           };
 
           if (role === 'Petugas Kebersihan') {
@@ -1510,16 +1533,18 @@
             }
           });
 
-          // Konten media yang masih butuh tindakan dirinya (Draft / In Progress / Revisi; Siap Review hanya untuk Koordinator/Admin)
+          // Konten media yang masih dalam proses (Draft / In Progress / Revisi / Content Done — termasuk kolaborator)
           const contents = (Store.data.mediaData && Array.isArray(Store.data.mediaData.contents)) ? Store.data.mediaData.contents : [];
           const isReviewer = (role === 'Koordinator Media' || role === 'Kepala Unit' || role === 'Super Admin');
+          const statusLblMap = { draft: 'Draft', in_progress: 'In Progress', content_done: 'Siap Review', revision: 'Revisi' };
           contents.forEach(c => {
-            const st = String(c.status || '');
-            if (/content done|scheduled|published|selesai/i.test(st)) return;
-            const match = (isReviewer && /siap review/i.test(st)) || (!/siap review/i.test(st) && (hasMe(c.pic) || hasMe(c.collab) || hasMe(c.kolaborator)));
+            const st = String(c.status || '').toLowerCase().trim();
+            if (/^(scheduled|published|selesai)$/i.test(st)) return;
+            const isMine = hasMe(c.pic) || hasMe(c.assign) || hasMe(c.collaborators) || hasMe(c.collab) || hasMe(c.kolaborator);
+            const match = isMine || (isReviewer && /content_done|siap review|revision/i.test(st));
             if (match) {
               out.konten++;
-              out.items.push({ label: '🎬 ' + (c.title || c.judul || 'Konten'), status: st || 'Draft', route: 'konten' });
+              out.items.push({ label: '🎬 ' + (c.title || c.judul || 'Konten'), status: statusLblMap[st] || c.status || 'Draft', route: 'konten' });
             }
           });
 
