@@ -2838,10 +2838,10 @@ window.Views = window.Views || {};
     return `
       <style>
         .st-a4-preview-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:4px 0;}
-        .st-a4-preview-wrap .st-a4-sheet{width:100%;max-width:794px;padding:36px 42px;min-height:760px;}
-        @media (max-width:840px){.st-a4-preview-wrap .st-a4-sheet{width:794px;min-height:1123px;padding:54px 62px;zoom:0.66;}}
-        @media (max-width:560px){.st-a4-preview-wrap .st-a4-sheet{width:794px;min-height:1123px;padding:54px 62px;zoom:0.42;}}
-        @media print{.st-a4-preview-wrap .st-a4-sheet,.st-a4-sheet{width:794px !important;min-height:1123px !important;padding:54px 62px !important;zoom:1 !important;}}
+        .st-a4-preview-wrap .st-a4-sheet{width:100%;max-width:794px;padding:46px 64px;min-height:760px;}
+        @media (max-width:840px){.st-a4-preview-wrap .st-a4-sheet{width:794px;min-height:1123px;padding:76px 102px;zoom:0.66;}}
+        @media (max-width:560px){.st-a4-preview-wrap .st-a4-sheet{width:794px;min-height:1123px;padding:76px 102px;zoom:0.42;}}
+        @media print{.st-a4-preview-wrap .st-a4-sheet,.st-a4-sheet{width:794px !important;min-height:1123px !important;padding:76px 102px !important;zoom:1 !important;}}
       </style>
       <div class="st-a4-preview-wrap">
       <div class="st-a4-sheet" style="background:#FFFFFF;color:#0F2334;font-family:'Times New Roman',Georgia,serif;border:1px solid #CBD5E1;border-radius:8px;margin:0 auto;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
@@ -2928,7 +2928,7 @@ window.Views = window.Views || {};
       clone.style.minWidth = '794px';
       clone.style.maxWidth = '794px';
       clone.style.minHeight = '1123px';
-      clone.style.padding = '54px 62px';
+      clone.style.padding = '76px 102px';
       clone.style.border = 'none';
       clone.style.borderRadius = '0';
       clone.style.margin = '0';
