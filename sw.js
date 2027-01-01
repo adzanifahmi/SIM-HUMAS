@@ -1,6 +1,6 @@
 // SIM-HUMAS (HUMAS IAIHM) — Service Worker (Offline Ringan untuk App Shell & Inventaris)
-const SW_VERSION = 'humas-iaihm-v187';
-const SHELL_CACHE = 'simhumas-shell-v187';
+const SW_VERSION = 'humas-iaihm-v188';
+const SHELL_CACHE = 'simhumas-shell-v188';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -114,15 +114,25 @@ self.addEventListener('push', function (event) {
       url: data.url || '/#/',
       title: title,
       body: data.body || '',
-      isPopup: Boolean(data.isPopup || (data.url && String(data.url).indexOf('notif_body=') !== -1))
+      isPopup: Boolean(data.isPopup || (data.url && String(data.url).indexOf('notif_body=') !== -1)),
+      item: data.item || null
     }
   };
   applySwBadge((typeof data.badgeCount === 'number' ? data.badgeCount : (_swBadgeCount + 1)));
   event.waitUntil(Promise.all([
     self.registration.showNotification(title, options),
+    self.registration.update().catch(function () {}),
+    (data.item ? caches.open('simhumas-push-cache').then(function (cache) {
+      return cache.match('/_push_pending_items.json').then(function (r) {
+        return r ? r.json().catch(function () { return []; }) : [];
+      }).then(function (arr) {
+        const list = [data.item].concat(Array.isArray(arr) ? arr : []).slice(0, 12);
+        return cache.put('/_push_pending_items.json', new Response(JSON.stringify(list), { headers: { 'Content-Type': 'application/json' } }));
+      });
+    }).catch(function () {}) : Promise.resolve()),
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
       clientList.forEach(function (c) {
-        try { c.postMessage({ type: 'PUSH_RECEIVED', url: data.url || '/#/', title: title }); } catch (_) {}
+        try { c.postMessage({ type: 'PUSH_RECEIVED', url: data.url || '/#/', title: title, item: data.item || null }); } catch (_) {}
       });
     })
   ]));
@@ -144,7 +154,8 @@ self.addEventListener('notificationclick', function (event) {
               url: targetPath,
               title: nd.title || 'Notifikasi SIM-HUMAS',
               body: nd.body || '',
-              isPopup: Boolean(nd.isPopup)
+              isPopup: Boolean(nd.isPopup),
+              item: nd.item || null
             });
           } catch (_) {}
           if (!nd.isPopup) {

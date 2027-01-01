@@ -238,7 +238,7 @@
     },
 
     call: async function (action, data, opts) {
-      const isRead = /^(public\.bootstrap|public\.version|public\.trackTiket|public\.cekTiket|auth\.config|app\.|get|list|read|push\.list|push\.publicKey|admin\.secrets|admin\.logs|admin\.verifyKartu|migrasi\.scan)/i.test(action);
+      const isRead = /^(public\.bootstrap|public\.version|public\.trackTiket|public\.cekTiket|auth\.config|app\.|get|list|read|push\.list|push\.publicKey|security\.events|admin\.secrets|admin\.logs|admin\.verifyKartu|migrasi\.scan)/i.test(action);
       const silentBg = Boolean((opts && opts.silent) || action === 'media.aiGenerate');
       if (!isRead && action !== 'auth.pingVisit' && !/^auth\./i.test(action) && window.Store && Store.isReadOnlyPimpinan && Store.isReadOnlyPimpinan()) {
         if (window.App && typeof window.App.toast === 'function') {

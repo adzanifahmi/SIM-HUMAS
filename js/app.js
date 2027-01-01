@@ -1387,6 +1387,39 @@
         showPushMessagePopup(init.params.notif_title || '✨ Pesan Tim SIM-HUMAS', init.params.notif_body);
       }, 300);
     }
+    function ingestPushedItem(item) {
+      if (!item || typeof item !== 'object') return false;
+      const key = String(item.no_agenda || item.no_surat || '').trim();
+      if (!key) return false;
+      let changed = false;
+      Store.mutate(function (s) {
+        if (!Array.isArray(s.arsip)) s.arsip = [];
+        const idx = s.arsip.findIndex(x => String(x.no_agenda || '') === key || String(x.no_surat || '') === key);
+        if (idx >= 0) {
+          s.arsip[idx] = Object.assign({}, s.arsip[idx], item);
+        } else {
+          s.arsip.unshift(item);
+        }
+        changed = true;
+      });
+      if (changed) App.rerenderActive();
+      return changed;
+    }
+
+    if ('caches' in window) {
+      caches.open('simhumas-push-cache').then(function (cache) {
+        return cache.match('/_push_pending_items.json').then(function (r) {
+          if (!r) return;
+          return r.json().then(function (arr) {
+            if (Array.isArray(arr) && arr.length) {
+              arr.slice().reverse().forEach(ingestPushedItem);
+            }
+            cache.delete('/_push_pending_items.json').catch(function () {});
+          });
+        });
+      }).catch(function () {});
+    }
+
     if (navigator.serviceWorker) {
       navigator.serviceWorker.addEventListener('message', function (ev) {
         const d = ev.data || {};
@@ -1395,12 +1428,14 @@
           return;
         }
         if (d.type === 'PUSH_RECEIVED') {
+          if (d.item) ingestPushedItem(d.item);
           if (API.isLive && typeof API.revalidateIfStale === 'function') {
             API.revalidateIfStale('bypassEdge').catch(function () {});
           }
           return;
         }
         if (d.type === 'PUSH_CLICK_ACTION') {
+          if (d.item) ingestPushedItem(d.item);
           if (d.isPopup && d.body) {
             showPushMessagePopup(d.title, d.body);
             return;
@@ -1830,6 +1865,51 @@
           }
           App.toast('Surat ditandai sudah dibaca.', 'ok');
         },
+        openSecurityReport: async function () {
+          const safeEsc = (window.UIHelpers && window.UIHelpers.esc) ? window.UIHelpers.esc : (s => String(s == null ? '' : s));
+          App.openModal('🛡️ Laporan Keamanan & Percobaan Retas (Edge)', '<div style="padding:16px;text-align:center;color:var(--text-muted);">Memeriksa log keamanan Cloudflare Edge...</div>', '<button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button>', 'modal-lg');
+          try {
+            const res = await API.call('security.events', {});
+            const events = (res && res.data && Array.isArray(res.data.events)) ? res.data.events : [];
+            const typeBadge = function (t) {
+              if (t === 'PROBE') return '<span class="pill pill-err" style="font-size:10px;">🚨 PROBE / SCAN</span>';
+              if (t === 'FORBIDDEN_403') return '<span class="pill pill-err" style="font-size:10px;">⛔ AKSES DILARANG (403)</span>';
+              if (t === 'UNAUTHORIZED_401') return '<span class="pill pill-warn" style="font-size:10px;">🔒 TANPA IZIN (401)</span>';
+              if (t === 'LOGIN_FAIL') return '<span class="pill pill-warn" style="font-size:10px;">🔑 GAGAL LOGIN</span>';
+              return '<span class="pill pill-muted" style="font-size:10px;">' + safeEsc(t) + '</span>';
+            };
+            const html = events.length ? `
+              <div style="margin-bottom:10px;font-size:12.5px;color:var(--text-secondary);">
+                Tercatat <strong>${events.length}</strong> aktivitas mencurigakan / percobaan akses tidak sah dalam 7 hari terakhir (otomatis diblokir oleh Cloudflare Edge):
+              </div>
+              <div style="max-height:380px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
+                ${events.map(ev => `
+                  <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-subtle);font-size:12px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                      <div>${typeBadge(ev.type)} <strong style="margin-left:4px;">${safeEsc(ev.action || '-')}</strong></div>
+                      <small style="color:var(--text-muted);">${ev.ts ? new Date(ev.ts).toLocaleString('id-ID') : '-'}</small>
+                    </div>
+                    <div style="color:var(--text-primary);margin-bottom:4px;">${safeEsc(ev.reason || '-')}</div>
+                    <div style="font-size:11px;color:var(--text-muted);line-height:1.5;">
+                      🌐 <strong>IP:</strong> <code>${safeEsc(ev.ip || '-')}</code> • <strong>Lokasi:</strong> ${safeEsc(ev.loc || '-')} • <strong>ISP/ASN:</strong> ${safeEsc(ev.isp || '-')}<br/>
+                      💻 <strong>Perangkat / Browser:</strong> ${safeEsc(ev.ua || '-')}<br/>
+                      🔗 <strong>Asal (Origin):</strong> ${safeEsc(ev.origin || '-')}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `
+              <div style="padding:24px 16px;text-align:center;border-radius:10px;background:var(--ok-bg,#ECFDF5);color:var(--ok-text,#065F46);">
+                <div style="font-size:28px;margin-bottom:6px;">🛡️</div>
+                <strong>Aman! Tidak Ada Percobaan Peretasan</strong>
+                <div style="font-size:12px;margin-top:4px;">Belum ada aktivitas 401/403, probe, atau gagal login mencurigakan dalam 7 hari terakhir.</div>
+              </div>
+            `;
+            App.openModal('🛡️ Laporan Keamanan & Percobaan Retas (Edge)', html, '<button type="button" class="btn btn-outline btn-sm" onclick="App.WebPush.openModal()">← Kembali</button><button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button>', 'modal-lg');
+          } catch (err) {
+            App.openModal('🛡️ Laporan Keamanan & Percobaan Retas (Edge)', '<div style="padding:16px;color:var(--err-text,#DC2626);">Gagal memuat log keamanan: ' + safeEsc((err && err.message) || 'Koneksi sibuk') + '</div>', '<button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal()">Tutup</button>');
+          }
+        },
         openModal: async function () {
           try {
             const perm = ('Notification' in window) ? Notification.permission : 'default';
@@ -1875,7 +1955,10 @@
                 <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-card,#fff);margin-bottom:12px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
                     <strong style="font-size:12.5px;">🛡️ Kontrol Admin Darurat</strong>
-                    <button type="button" class="btn btn-navy btn-xs" onclick="App.WebPush.broadcastTestAll()">📢 Tes Notif ke Semua Staf</button>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                      <button type="button" class="btn btn-outline btn-xs" onclick="App.WebPush.openSecurityReport()">🚨 Laporan Keamanan</button>
+                      <button type="button" class="btn btn-navy btn-xs" onclick="App.WebPush.broadcastTestAll()">📢 Tes Notif ke Semua Staf</button>
+                    </div>
                   </div>
                   <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--border-light);margin-bottom:8px;">
                     <strong style="display:block;font-size:12px;color:var(--navy);margin-bottom:6px;">✨ Kirim Kata Motivasi / Pesan ke Semua Tim</strong>
