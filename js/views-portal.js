@@ -4808,11 +4808,13 @@ window.Views = window.Views || {};
   // VERIFIKASI E-SIMHUMAS CARD VIA SCAN QR (KHUSUS ADMIN / PETUGAS INTERNAL)
   // ==========================================================================
   let _verifParamsKode = '';
+  let _verifParamsRawKode = '';
   let _verifParamsView = '';
 
   window.Views.verifikasi = function (params) {
     window._verifQueryParams = params || {};
-    _verifParamsKode = (params && (params.kode || params.ttd)) ? String(params.kode || params.ttd).trim().toUpperCase() : '';
+    _verifParamsRawKode = (params && (params.kode || params.ttd)) ? String(params.kode || params.ttd).trim() : '';
+    _verifParamsKode = _verifParamsRawKode.toUpperCase();
     _verifParamsView = (params && params.view) ? String(params.view).trim().toLowerCase() : '';
 
     // Jika dibuka dari scan QR (?kode=...), tampilkan kartu Verifikasi Dokumen/Kartu Resmi publik (ala E-Sujiva)
@@ -4891,13 +4893,22 @@ window.Views = window.Views || {};
       : 'Institut Agama Islam KH. Ahmad Hasyim Muzadi';
 
     // 0. Verifikasi Tanda Tangan Elektronik / Surat Resmi (Surat Tugas & Undangan Rapat)
-    const renderSuratTugasVerif = function (stDoc, isTtdScan, codeVal, signerKeyHint, signerNameHint) {
+    const renderSuratTugasVerif = function (stDoc, isTtdScan, codeVal, signerKeyHint, signerNameHint, signerRoleHint) {
       let meta = {};
       try { meta = JSON.parse((stDoc && stDoc.ringkasan) || '{}'); } catch (_) {}
       const isUnd = (stDoc && /undangan/i.test(String(stDoc.jenis_surat || stDoc.jenis || ''))) || codeVal.indexOf('/UND/') !== -1 || codeVal.indexOf('UND-') === 0;
       const docLabel = isUnd ? 'Surat Undangan Rapat Resmi' : 'Surat Tugas Staf Resmi';
       const signerName = meta.signer_name || signerNameHint || (signerKeyHint === 'KOOR-MEDIA-HUMAS' ? 'Koordinator Media dan Humas' : 'Fahmi Rahmatulloh Adzani, S.Pd.');
-      const signerRole = meta.signer_role || (signerKeyHint === 'KOOR-MEDIA-HUMAS' ? 'Koordinator Media dan Humas' : 'Kepala Bagian Media dan Humas');
+      const signerRole = meta.signer_role || signerRoleHint || (signerKeyHint === 'KOOR-MEDIA-HUMAS' ? 'Koordinator Media dan Humas' : 'Kepala Bagian Media dan Humas');
+      if (stDoc && !meta.signer_name && (signerNameHint || signerRoleHint)) {
+        stDoc = Object.assign({}, stDoc, {
+          ringkasan: JSON.stringify(Object.assign({}, meta, {
+            signer_key: signerKeyHint === 'KOOR-MEDIA-HUMAS' ? 'koor' : 'kabag',
+            signer_name: signerName,
+            signer_role: signerRole
+          }))
+        });
+      }
       const hmacSt = (isTtdScan ? 'TTD-HMAC-' : (isUnd ? 'UND-HMAC-' : 'ST-HMAC-')) + codeVal.replace(/[^A-Z0-9]/g, '').slice(0, 12) + '-VALID';
       const fullDocHtml = (!isTtdScan && stDoc && window.Views && typeof Views.buildSuratTugasDocHtml === 'function')
         ? `<div style="margin-top:18px;text-align:left;overflow-x:auto;">${Views.buildSuratTugasDocHtml(stDoc)}</div>`
@@ -4924,27 +4935,30 @@ window.Views = window.Views || {};
 
     if (kode.indexOf('KABAG-MEDIA-HUMAS|') === 0 || kode.indexOf('KOOR-MEDIA-HUMAS|') === 0 || kode.indexOf('/ST/') !== -1 || kode.indexOf('/UND/') !== -1 || kode.indexOf('ST-') === 0 || kode.indexOf('UND-') === 0) {
       const isTtdScan = kode.indexOf('KABAG-MEDIA-HUMAS|') === 0 || kode.indexOf('KOOR-MEDIA-HUMAS|') === 0;
-      const signerKeyHint = kode.indexOf('KOOR-MEDIA-HUMAS|') === 0 ? 'KOOR-MEDIA-HUMAS' : 'KABAG-MEDIA-HUMAS';
-      const rawKodeOrig = ((inp && inp.value) || _verifParamsKode || '').trim();
+      const qpSigner = String((window._verifQueryParams && window._verifQueryParams.signer) || '').trim();
+      const qpParts = qpSigner ? qpSigner.split('|') : [];
+      const signerKeyHint = kode.indexOf('KOOR-MEDIA-HUMAS|') === 0 ? 'KOOR-MEDIA-HUMAS' : (qpParts[0] || 'KABAG-MEDIA-HUMAS');
+      const rawKodeOrig = ((inp && inp.value) || _verifParamsRawKode || '').trim();
       const rawParts = isTtdScan ? rawKodeOrig.split('|') : [];
       const docCode = isTtdScan ? (kode.split('|')[1] || '') : kode;
-      const signerNameHint = (rawParts[2] || '').trim();
+      const signerNameHint = (rawParts[2] || qpParts[1] || '').trim();
+      const signerRoleHint = (qpParts[2] || '').trim();
       const stDoc = (Store.data.arsip || []).find(a => String(a.no_surat || '').toUpperCase() === docCode || String(a.no_agenda || '').toUpperCase() === docCode);
       if (stDoc) {
-        renderSuratTugasVerif(stDoc, isTtdScan, docCode, signerKeyHint, signerNameHint);
+        renderSuratTugasVerif(stDoc, isTtdScan, docCode, signerKeyHint, signerNameHint, signerRoleHint);
         return;
       }
       if (API.isLive) {
         try {
           const vRes = await API.call('public.verifyArsip', { kode: docCode }, { silent: true });
           if (vRes && vRes.success && vRes.data) {
-            renderSuratTugasVerif(vRes.data, isTtdScan, docCode, signerKeyHint, signerNameHint);
+            renderSuratTugasVerif(vRes.data, isTtdScan, docCode, signerKeyHint, signerNameHint, signerRoleHint);
             return;
           }
         } catch (_) {}
       }
       if (isTtdScan) {
-        renderSuratTugasVerif(null, true, docCode, signerKeyHint, signerNameHint);
+        renderSuratTugasVerif(null, true, docCode, signerKeyHint, signerNameHint, signerRoleHint);
         return;
       }
     }
