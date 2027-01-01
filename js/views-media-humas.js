@@ -998,8 +998,23 @@
     }
   }
 
-  window.Views.media = function () {
+  window.Views.media = function (params) {
     uppercaseExistingContentsIfNeeded();
+    if (params && params.surat) {
+      const targetSurat = String(params.surat).trim();
+      setTimeout(function () {
+        const card = document.getElementById('stafSuratTugasCard');
+        if (card) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          card.style.boxShadow = '0 0 0 3px rgba(245,196,67,0.65)';
+          setTimeout(function () { if (card) card.style.boxShadow = ''; }, 2400);
+        }
+        if (targetSurat && targetSurat !== 'latest' && window.Views && typeof Views.openSuratTugasPreview === 'function') {
+          const found = (Store.data.arsip || []).find(x => x.no_agenda === targetSurat || x.no_surat === targetSurat);
+          if (found) Views.openSuratTugasPreview(targetSurat);
+        }
+      }, 280);
+    }
     const d = md();
     const u = Store.user || { nama: 'Tim Media' };
     const today = todayIso();
@@ -1776,12 +1791,12 @@
             return list.some(x => matchesMe(x));
           });
           const mySuratTugasHtml = mySuratTugas.length ? `
-            <div class="card mb-24" style="border:1px solid rgba(11,41,69,0.22);background:linear-gradient(135deg,rgba(11,41,69,0.03),rgba(245,196,67,0.08));">
+            <div class="card mb-24" id="stafSuratTugasCard" style="border:1px solid rgba(11,41,69,0.22);background:linear-gradient(135deg,rgba(11,41,69,0.03),rgba(245,196,67,0.08));transition:box-shadow .25s ease;">
               <div class="sec-head" style="flex-wrap:wrap;gap:8px;margin-bottom:10px;">
                 <div>
-                  <span class="pill pill-navy">SURAT TUGAS RESMI (${mySuratTugas.length})</span>
-                  <h2 style="margin:6px 0 2px;font-size:16px;">📜 Surat Tugas Saya</h2>
-                  <small style="color:var(--text-secondary);">Surat tugas resmi ber-QR yang diterbitkan untuk Anda.</small>
+                  <span class="pill pill-navy">SURAT TUGAS &amp; UNDANGAN (${mySuratTugas.length})</span>
+                  <h2 style="margin:6px 0 2px;font-size:16px;">📜 Surat Tugas &amp; Undangan Saya</h2>
+                  <small style="color:var(--text-secondary);">Surat tugas / undangan rapat resmi ber-QR yang diterbitkan untuk Anda.</small>
                 </div>
               </div>
               <div style="display:flex;flex-direction:column;gap:10px;">
