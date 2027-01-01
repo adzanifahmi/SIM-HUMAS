@@ -1387,21 +1387,43 @@
         showPushMessagePopup(init.params.notif_title || '✨ Pesan Tim SIM-HUMAS', init.params.notif_body);
       }, 300);
     }
-    function ingestPushedItem(item) {
-      if (!item || typeof item !== 'object') return false;
-      const key = String(item.no_agenda || item.no_surat || '').trim();
-      if (!key) return false;
+    function ingestPushedItem(itemOrWrap, typeHint) {
+      if (!itemOrWrap || typeof itemOrWrap !== 'object') return false;
+      const itemType = itemOrWrap.itemType || typeHint || 'arsip';
+      const item = itemOrWrap.item && typeof itemOrWrap.item === 'object' ? itemOrWrap.item : itemOrWrap;
       let changed = false;
-      Store.mutate(function (s) {
-        if (!Array.isArray(s.arsip)) s.arsip = [];
-        const idx = s.arsip.findIndex(x => String(x.no_agenda || '') === key || String(x.no_surat || '') === key);
-        if (idx >= 0) {
-          s.arsip[idx] = Object.assign({}, s.arsip[idx], item);
-        } else {
-          s.arsip.unshift(item);
-        }
-        changed = true;
-      });
+      if (itemType === 'content') {
+        const cid = String(item.id || '').trim();
+        if (!cid) return false;
+        Store.mutate(function (s) {
+          if (!s.mediaData) s.mediaData = {};
+          if (!Array.isArray(s.mediaData.contents)) s.mediaData.contents = [];
+          const idx = s.mediaData.contents.findIndex(x => String(x.id || '') === cid);
+          if (idx >= 0) s.mediaData.contents[idx] = Object.assign({}, s.mediaData.contents[idx], item);
+          else s.mediaData.contents.unshift(item);
+          changed = true;
+        });
+      } else if (itemType === 'tiket') {
+        const tk = String(item.no_tiket || item.id || '').trim();
+        if (!tk) return false;
+        Store.mutate(function (s) {
+          if (!Array.isArray(s.tiket)) s.tiket = [];
+          const idx = s.tiket.findIndex(x => String(x.no_tiket || '') === tk || String(x.id || '') === tk);
+          if (idx >= 0) s.tiket[idx] = Object.assign({}, s.tiket[idx], item);
+          else s.tiket.unshift(item);
+          changed = true;
+        });
+      } else {
+        const key = String(item.no_agenda || item.no_surat || '').trim();
+        if (!key) return false;
+        Store.mutate(function (s) {
+          if (!Array.isArray(s.arsip)) s.arsip = [];
+          const idx = s.arsip.findIndex(x => String(x.no_agenda || '') === key || String(x.no_surat || '') === key);
+          if (idx >= 0) s.arsip[idx] = Object.assign({}, s.arsip[idx], item);
+          else s.arsip.unshift(item);
+          changed = true;
+        });
+      }
       if (changed) App.rerenderActive();
       return changed;
     }
@@ -1428,14 +1450,14 @@
           return;
         }
         if (d.type === 'PUSH_RECEIVED') {
-          if (d.item) ingestPushedItem(d.item);
+          if (d.item) ingestPushedItem(d.item, d.itemType);
           if (API.isLive && typeof API.revalidateIfStale === 'function') {
             API.revalidateIfStale('bypassEdge').catch(function () {});
           }
           return;
         }
         if (d.type === 'PUSH_CLICK_ACTION') {
-          if (d.item) ingestPushedItem(d.item);
+          if (d.item) ingestPushedItem(d.item, d.itemType);
           if (d.isPopup && d.body) {
             showPushMessagePopup(d.title, d.body);
             return;

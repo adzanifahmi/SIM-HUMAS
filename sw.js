@@ -1,6 +1,6 @@
 // SIM-HUMAS (HUMAS IAIHM) — Service Worker (Offline Ringan untuk App Shell & Inventaris)
-const SW_VERSION = 'humas-iaihm-v189';
-const SHELL_CACHE = 'simhumas-shell-v189';
+const SW_VERSION = 'humas-iaihm-v190';
+const SHELL_CACHE = 'simhumas-shell-v190';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -115,6 +115,7 @@ self.addEventListener('push', function (event) {
       title: title,
       body: data.body || '',
       isPopup: Boolean(data.isPopup || (data.url && String(data.url).indexOf('notif_body=') !== -1)),
+      itemType: data.itemType || 'arsip',
       item: data.item || null
     }
   };
@@ -126,13 +127,13 @@ self.addEventListener('push', function (event) {
       return cache.match('/_push_pending_items.json').then(function (r) {
         return r ? r.json().catch(function () { return []; }) : [];
       }).then(function (arr) {
-        const list = [data.item].concat(Array.isArray(arr) ? arr : []).slice(0, 12);
+        const list = [{ itemType: data.itemType || 'arsip', item: data.item }].concat(Array.isArray(arr) ? arr : []).slice(0, 12);
         return cache.put('/_push_pending_items.json', new Response(JSON.stringify(list), { headers: { 'Content-Type': 'application/json' } }));
       });
     }).catch(function () {}) : Promise.resolve()),
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
       clientList.forEach(function (c) {
-        try { c.postMessage({ type: 'PUSH_RECEIVED', url: data.url || '/#/', title: title, item: data.item || null }); } catch (_) {}
+        try { c.postMessage({ type: 'PUSH_RECEIVED', url: data.url || '/#/', title: title, itemType: data.itemType || 'arsip', item: data.item || null }); } catch (_) {}
       });
     })
   ]));
@@ -155,6 +156,7 @@ self.addEventListener('notificationclick', function (event) {
               title: nd.title || 'Notifikasi SIM-HUMAS',
               body: nd.body || '',
               isPopup: Boolean(nd.isPopup),
+              itemType: nd.itemType || 'arsip',
               item: nd.item || null
             });
           } catch (_) {}
