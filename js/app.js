@@ -1213,7 +1213,8 @@
     function isEmergencyAdmin() {
       const u = Store.user;
       if (!u) return false;
-      return !!(u.darurat || u.id === 'DARURAT' || String(u.email || '').toLowerCase() === 'darurat@simhumas.local' || Store.role === 'Super Admin');
+      const persistentRoles = ['Super Admin', 'Kepala Unit', 'Koordinator Media', 'Staf Media', 'Staf Humas', 'Staf Sarpras', 'Teknisi', 'Petugas Kebersihan', 'Driver', 'Pimpinan', 'Pimpinan Kampus'];
+      return !!(u.darurat || u.id === 'DARURAT' || String(u.email || '').toLowerCase() === 'darurat@simhumas.local' || Store.isInternal() || persistentRoles.indexOf(Store.role) !== -1);
     }
 
     let _idleChecking = false;
@@ -1369,6 +1370,30 @@
       });
     })();
     mountAndShow(init.route, init.params);
+
+    // Pop-up pesan motivasi / pengumuman saat staf mengetuk notifikasi push
+    function showPushMessagePopup(title, body) {
+      if (!body) return;
+      const safeEsc = (window.UIHelpers && window.UIHelpers.esc) ? window.UIHelpers.esc : (s => String(s == null ? '' : s));
+      App.openModal(title || '✨ Pesan Tim SIM-HUMAS', `
+        <div style="padding:16px 18px;border-radius:12px;background:linear-gradient(135deg,rgba(11,41,69,0.05),rgba(245,196,67,0.14));border:1px solid rgba(245,196,67,0.45);text-align:center;">
+          <div style="font-size:28px;margin-bottom:8px;">✨</div>
+          <p style="margin:0;font-size:15px;line-height:1.65;font-weight:600;color:var(--navy);">${safeEsc(body)}</p>
+        </div>
+      `, `<button type="button" class="btn btn-gold btn-sm" onclick="App.closeModal()">Siap, Terima Kasih!</button>`);
+    }
+    if (init.params && init.params.notif_body) {
+      setTimeout(function () {
+        showPushMessagePopup(init.params.notif_title || '✨ Pesan Tim SIM-HUMAS', init.params.notif_body);
+      }, 300);
+    }
+    if (navigator.serviceWorker) {
+      navigator.serviceWorker.addEventListener('message', function (ev) {
+        if (ev.data && ev.data.type === 'PUSH_CLICK_POPUP' && ev.data.body) {
+          showPushMessagePopup(ev.data.title, ev.data.body);
+        }
+      });
+    }
 
     // Web Push Notification Manager (Desktop & Mobile PWA)
     (function setupWebPush() {

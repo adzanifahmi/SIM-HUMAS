@@ -1,6 +1,6 @@
 // SIM-HUMAS (HUMAS IAIHM) — Service Worker (Offline Ringan untuk App Shell & Inventaris)
-const SW_VERSION = 'humas-iaihm-v151';
-const SHELL_CACHE = 'simhumas-shell-v151';
+const SW_VERSION = 'humas-iaihm-v152';
+const SHELL_CACHE = 'simhumas-shell-v152';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -110,7 +110,12 @@ self.addEventListener('push', function (event) {
     tag: data.tag || ('simhumas-' + Date.now()),
     renotify: true,
     vibrate: [150, 80, 150],
-    data: { url: data.url || '/#/dasbor' }
+    data: {
+      url: data.url || '/#/',
+      title: title,
+      body: data.body || '',
+      isPopup: Boolean(data.isPopup || (data.url && String(data.url).indexOf('notif_body=') !== -1))
+    }
   };
   applySwBadge((typeof data.badgeCount === 'number' ? data.badgeCount : (_swBadgeCount + 1)));
   event.waitUntil(self.registration.showNotification(title, options));
@@ -118,14 +123,19 @@ self.addEventListener('push', function (event) {
 
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
-  const targetPath = (event.notification && event.notification.data && event.notification.data.url) || '/#/dasbor';
+  const nd = (event.notification && event.notification.data) || {};
+  const targetPath = nd.url || '/#/';
   const targetUrl = new URL(targetPath, self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
       for (let i = 0; i < clientList.length; i++) {
         const c = clientList[i];
         if (c.url && c.url.indexOf(self.location.origin) === 0 && 'focus' in c) {
-          c.navigate(targetUrl).catch(function () {});
+          if (nd.isPopup && nd.body) {
+            try { c.postMessage({ type: 'PUSH_CLICK_POPUP', title: nd.title || 'Pesan SIM-HUMAS', body: nd.body }); } catch (_) {}
+          } else {
+            c.navigate(targetUrl).catch(function () {});
+          }
           return c.focus();
         }
       }
