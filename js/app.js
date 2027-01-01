@@ -1828,6 +1828,9 @@
           await refreshBtnState();
           App.toast('Notifikasi Push aktif di perangkat ini!', 'ok');
           App.closeModal(true);
+          setTimeout(function () {
+            if (window.SimTour && typeof SimTour.autoCheck === 'function') SimTour.autoCheck();
+          }, 450);
         },
         disable: async function () {
           const { sub } = await getRegAndSub();

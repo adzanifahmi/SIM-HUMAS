@@ -37,7 +37,7 @@
     }
   } catch (_) {}
 
-  const CLIENT_SW_VER = 'humas-iaihm-v194';
+  const CLIENT_SW_VER = 'humas-iaihm-v195';
 
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     const hadController = !!navigator.serviceWorker.controller;
@@ -588,6 +588,12 @@
     autoCheck: function () {
       if (!window.Store) return;
       if (/^#\/(verifikasi|kir|login)/i.test(String(location.hash || ''))) return;
+      if (document.getElementById('mobilePwaGate')) return;
+      if (window.__modalLocked || document.getElementById('modalBackdrop')?.classList.contains('open')) return;
+      const pushSupported = ('Notification' in window) && ('PushManager' in window) && ('serviceWorker' in navigator);
+      if (pushSupported && Store.user && Store.role !== 'Eksternal' && !(Store.user.darurat || Store.role === 'Super Admin') && Notification.permission !== 'granted' && Notification.permission !== 'denied') {
+        return;
+      }
       if (_activeTour && _activeTour.id === 'public' && Store.isInternal()) {
         this.close(false);
       }
