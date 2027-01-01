@@ -1801,15 +1801,20 @@
               </div>
               <div style="display:flex;flex-direction:column;gap:10px;">
                 ${mySuratTugas.map((a, stIdx) => {
+                  const isUnd = /undangan/i.test(String(a.jenis_surat || a.jenis || '')) || /\/UND\//i.test(String(a.no_surat || ''));
                   const pics = String(a.penerima || a.tujuan || '').split(',').map(x => x.trim()).filter(Boolean);
                   const isMain = pics[0] && matchesMe(pics[0]);
                   const stKey = a.no_agenda || a.no_surat || String(stIdx);
+                  const cardStyle = isUnd
+                    ? 'border:1px solid rgba(217,119,6,0.35);border-left:4px solid #D97706;background:rgba(245,196,67,0.12);'
+                    : 'border:1px solid rgba(11,41,69,0.22);border-left:4px solid #0B2945;background:rgba(11,41,69,0.03);';
                   return `
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-card,#fff);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:10px;${cardStyle}">
                       <div style="min-width:190px;flex:1 1 200px;">
                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                          <span class="pill ${isUnd ? 'pill-warn' : 'pill-navy'}" style="font-size:10px;">${isUnd ? '📩 Undangan Rapat' : '📄 Surat Tugas'}</span>
                           <strong style="font-size:13px;color:var(--navy);">${esc(a.no_surat || a.no_agenda)}</strong>
-                          <span class="pill ${isMain ? 'pill-navy' : 'pill-muted'}" style="font-size:10px;">${isMain ? '★ PIC Utama' : 'PIC Pendukung'}</span>
+                          ${!isUnd ? `<span class="pill ${isMain ? 'pill-navy' : 'pill-muted'}" style="font-size:10px;">${isMain ? '★ PIC Utama' : 'PIC Pendukung'}</span>` : ''}
                         </div>
                         <div style="font-size:13px;font-weight:700;margin-top:3px;">${esc(a.perihal || '-')}</div>
                         <small style="color:var(--text-muted);">📅 ${esc(a.tgl_terbit || a.tanggal || '-')}</small>
