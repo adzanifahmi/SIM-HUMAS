@@ -1839,6 +1839,7 @@
         (async function autoPromptStaffPush() {
           try {
             if (!Store.user || Store.role === 'Eksternal') return;
+            if (Store.user.darurat || Store.role === 'Super Admin') return;
             if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) return;
             if (Notification.permission === 'denied') return;
             if (sessionStorage.getItem('sim_push_prompted') === '1') return;
