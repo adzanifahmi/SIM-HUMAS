@@ -2721,6 +2721,7 @@ window.Views = window.Views || {};
       btnEl.disabled = true;
       btnEl.innerHTML = '⏳ Membuat PDF...';
     }
+    let offHost = null;
     try {
       if (typeof window.html2canvas !== 'function') {
         await loadScriptOnce_('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
@@ -2731,10 +2732,26 @@ window.Views = window.Views || {};
       if (typeof window.html2canvas !== 'function' || !window.jspdf || !window.jspdf.jsPDF) {
         throw new Error('Library PDF belum siap.');
       }
-      const canvas = await window.html2canvas(sheet, {
+      offHost = document.createElement('div');
+      offHost.style.cssText = 'position:fixed;left:-99999px;top:0;width:794px;background:#ffffff;z-index:-1;pointer-events:none;';
+      const clone = sheet.cloneNode(true);
+      clone.style.width = '794px';
+      clone.style.minWidth = '794px';
+      clone.style.maxWidth = '794px';
+      clone.style.minHeight = '1123px';
+      clone.style.padding = '60px 68px';
+      clone.style.border = 'none';
+      clone.style.borderRadius = '0';
+      clone.style.margin = '0';
+      clone.style.boxSizing = 'border-box';
+      offHost.appendChild(clone);
+      document.body.appendChild(offHost);
+      const canvas = await window.html2canvas(clone, {
         scale: 2,
         useCORS: true,
         backgroundColor: '#ffffff',
+        width: 794,
+        windowWidth: 1024,
         logging: false
       });
       const imgData = canvas.toDataURL('image/jpeg', 0.96);
@@ -2751,11 +2768,12 @@ window.Views = window.Views || {};
       pdf.addImage(imgData, 'JPEG', xOff, 0, imgW, imgH);
       const safeName = (fileName || 'Surat_Tugas_HUMAS.pdf').replace(/[^a-zA-Z0-9._-]+/g, '_');
       pdf.save(safeName.endsWith('.pdf') ? safeName : (safeName + '.pdf'));
-      App.toast('PDF Surat Tugas berhasil disimpan.', 'ok');
+      App.toast('PDF Surat Tugas (A4) berhasil disimpan.', 'ok');
     } catch (err) {
       App.toast('Gagal membuat PDF langsung, membuka dialog cetak...', 'warn');
       try { window.print(); } catch (_) {}
     } finally {
+      if (offHost && offHost.parentNode) offHost.parentNode.removeChild(offHost);
       if (btnEl) {
         btnEl.disabled = false;
         btnEl.innerHTML = origHtml || '📥 Simpan PDF';
