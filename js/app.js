@@ -1797,7 +1797,10 @@
       }
       window.App.WebPush = {
         refresh: refreshBtnState,
-        enable: async function () {
+        enable: async function (btnEl) {
+          const btn = btnEl || document.querySelector('#modalFoot .btn-gold');
+          const origBtnHtml = btn ? btn.innerHTML : '';
+          if (btn) { btn.disabled = true; btn.innerHTML = '⏳ Mengaktifkan...'; }
           try {
             if (!('Notification' in window) || !('PushManager' in window)) {
               return App.toast('Browser/perangkat ini belum mendukung Web Push.', 'warn');
@@ -1805,13 +1808,27 @@
             const perm = await Notification.requestPermission();
             if (perm !== 'granted') {
               refreshBtnState();
-              App.toast('Izin notifikasi masih diblokir oleh browser/HP. Ikuti panduan singkat di layar untuk mengizinkan.', 'warn');
+              App.toast('Izin notifikasi belum diberikan (' + perm + '). Pastikan notifikasi Chrome & aplikasi HUMAS IAIHM diizinkan.', 'warn');
               if (window.App && App.WebPush && typeof App.WebPush.openModal === 'function') {
                 App.WebPush.openModal();
               }
               return;
             }
-            const reg = await navigator.serviceWorker.ready;
+            if (!('serviceWorker' in navigator)) {
+              return App.toast('Service Worker tidak tersedia di browser ini.', 'err');
+            }
+            let reg = await navigator.serviceWorker.getRegistration('./').catch(function () { return null; });
+            if (!reg) reg = await navigator.serviceWorker.getRegistration().catch(function () { return null; });
+            if (!reg || !reg.active) {
+              try { await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }); } catch (_) {}
+              reg = await Promise.race([
+                navigator.serviceWorker.ready,
+                new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 4000); })
+              ]);
+            }
+            if (!reg || !reg.pushManager) {
+              return App.toast('Layanan aplikasi (Service Worker) belum siap. Tutup aplikasi lalu buka ulang sekali lagi.', 'warn');
+            }
             let sub = await reg.pushManager.getSubscription();
             if (!sub) {
               const pkRes = await API.call('push.publicKey', {});
@@ -1850,6 +1867,8 @@
             }, 450);
           } catch (err) {
             App.toast('Gagal mengaktifkan notifikasi: ' + ((err && err.message) || 'Silakan coba tekan lagi'), 'err');
+          } finally {
+            if (btn) { btn.disabled = false; btn.innerHTML = origBtnHtml || '🔔 Aktifkan Notifikasi Sekarang'; }
           }
         },
         disable: async function () {
