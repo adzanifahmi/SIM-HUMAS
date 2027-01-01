@@ -721,10 +721,14 @@ window.Views = window.Views || {};
               <h2 class="sec-title">Laporan KPI Bulanan &amp; Tahunan (Otomatis)</h2>
               <small style="color:var(--text-muted);">Target wajib Media/bulan: <strong>IG Kampus (8)</strong>, <strong>IG PMB (8)</strong>, <strong>Reels (4)</strong>. Berita &amp; Desain Non-Sosmed tercatat tanpa target.</small>
             </div>
-            <button type="button" class="btn btn-navy btn-sm" onclick="Views.downloadKpiPdf('yearly', '${curYear}')">${icon('printer')} Download KPI Tahunan (${curYear})</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              ${Array.from(new Set([curYear].concat(sortedMonths.map(m => String(m || '').slice(0, 4)).filter(Boolean)))).sort((a, b) => b.localeCompare(a)).map(yr => `
+                <button type="button" class="btn ${yr === curYear ? 'btn-navy' : 'btn-outline'} btn-sm" onclick="Views.downloadKpiPdf('yearly', '${esc(yr)}')">${icon('printer')} Download KPI Tahunan (${esc(yr)})</button>
+              `).join('')}
+            </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:10px;">
-            ${sortedMonths.map(ym => {
+            ${sortedMonths.slice().sort((a, b) => b.localeCompare(a)).map(ym => {
               const mk = calcMediaMonthKpi(ym);
               const blnDt = new Date(ym + '-01T00:00:00');
               const blnLbl = isNaN(blnDt.getTime()) ? ym : blnDt.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });

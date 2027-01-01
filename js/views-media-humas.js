@@ -1192,29 +1192,42 @@
           const period = isStafOnly
             ? (window._stafKpiPeriod || (function () {
                 try {
-                  const v = localStorage.getItem('simhumas:staf_kpi_period');
-                  return (v === 'year' || v === 'semester') ? v : 'semester';
+                  return localStorage.getItem('simhumas:staf_kpi_period') || 'semester';
                 } catch (_) { return 'semester'; }
               })())
             : (window._mediaKpiPeriod || (function () {
                 try {
-                  const v = localStorage.getItem('simhumas:media_kpi_period');
-                  return (v === 'year' || v === 'month') ? v : 'month';
+                  return localStorage.getItem('simhumas:media_kpi_period') || 'month';
                 } catch (_) { return 'month'; }
               })());
           if (isStafOnly) window._stafKpiPeriod = period;
           else window._mediaKpiPeriod = period;
 
-          const isYear = period === 'year';
+          const availMonthSet = new Set([ym]);
+          contents.forEach(c => {
+            const dt = String(c.date || c.deadline || c.updated_at || '').slice(0, 7);
+            if (/^\d{4}-\d{2}$/.test(dt)) availMonthSet.add(dt);
+          });
+          (Store.data.berita || []).forEach(b => {
+            const dt = String(resolveBeritaDate(b) || '').slice(0, 7);
+            if (/^\d{4}-\d{2}$/.test(dt)) availMonthSet.add(dt);
+          });
+          const availMonths = Array.from(availMonthSet).sort((a, b) => b.localeCompare(a));
+          const availYears = Array.from(new Set([ym.slice(0, 4)].concat(availMonths.map(m => m.slice(0, 4))))).sort((a, b) => b.localeCompare(a));
+
+          const isCustomYear = String(period).indexOf('year:') === 0;
+          const isCustomMonth = /^\d{4}-\d{2}$/.test(String(period));
+          const isYear = period === 'year' || isCustomYear;
           const isSem = isStafOnly && period === 'semester';
-          const curYr = ym.slice(0, 4);
-          const curMo = Number(ym.slice(5, 7)) || 1;
+          const curYr = isCustomYear ? String(period).slice(5, 9) : (isCustomMonth ? String(period).slice(0, 4) : ym.slice(0, 4));
+          const targetYm = isCustomMonth ? String(period) : ym;
+          const curMo = Number(targetYm.slice(5, 7)) || 1;
           const semHalf = curMo <= 6 ? 1 : 2;
           const periodLabel = isYear
             ? ('Tahun ' + curYr)
             : (isSem
               ? ('6 Bulan • ' + (semHalf === 1 ? 'Jan–Jun ' : 'Jul–Des ') + curYr)
-              : new Date(ym + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }));
+              : new Date(targetYm + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }));
           const matchPeriod = function (dt) {
             const s = String(dt || '');
             if (isYear) return s.startsWith(curYr);
@@ -1223,7 +1236,7 @@
               const m = Number(s.slice(5, 7));
               return semHalf === 1 ? (m >= 1 && m <= 6) : (m >= 7 && m <= 12);
             }
-            return s.startsWith(ym);
+            return s.startsWith(targetYm);
           };
           const pCont = contents.filter(c => matchPeriod(c.date || c.deadline || c.updated_at || ''));
           const isPub = c => c.status === 'published';
@@ -1351,9 +1364,17 @@
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                       <div class="tab-bar">
-                        <button type="button" class="tab-btn ${!isYear ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('semester')">6 Bulan</button>
-                        <button type="button" class="tab-btn ${isYear ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('year')">Tahun Ini</button>
+                        <button type="button" class="tab-btn ${period === 'semester' ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('semester')">6 Bulan</button>
+                        <button type="button" class="tab-btn ${period === 'year' ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('year')">Tahun Ini</button>
                       </div>
+                      <select class="select" style="width:auto;height:32px;font-size:12px;padding:2px 8px;" onchange="if(this.value) Views.setMediaKpiPeriod(this.value)" title="Pilih bulan atau tahun sebelumnya">
+                        <option value="">📅 Periode Lainnya...</option>
+                        ${availYears.map(yr => `<option value="year:${esc(yr)}" ${period === ('year:' + yr) ? 'selected' : ''}>Tahun ${esc(yr)}</option>`).join('')}
+                        ${availMonths.map(m => {
+                          const mLbl = new Date(m + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+                          return `<option value="${esc(m)}" ${period === m ? 'selected' : ''}>${esc(mLbl)}</option>`;
+                        }).join('')}
+                      </select>
                       <button type="button" class="btn btn-gold btn-xs" onclick="Views.openMediaKpiAnalysisModal()" title="Analisis perkembangan akun &amp; langkah agar capai target ≥ 85%">📊 Analisis</button>
                       <button type="button" class="btn btn-navy btn-xs" onclick="Views.exportStafKpiPdf()" title="Unduh Laporan Kinerja PDF (${esc(periodLabel)})">${icon('file-text')} Export PDF</button>
                     </div>
@@ -1438,9 +1459,18 @@
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                     <span class="pill pill-info" style="font-size:11px;">Target KPI: 80%</span>
                     <div class="tab-bar">
-                      <button type="button" class="tab-btn ${!isYear ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('month')">Bulan Ini</button>
-                      <button type="button" class="tab-btn ${isYear ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('year')">Tahun Ini</button>
+                      <button type="button" class="tab-btn ${period === 'month' ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('month')">Bulan Ini</button>
+                      <button type="button" class="tab-btn ${period === 'year' ? 'active' : ''}" onclick="Views.setMediaKpiPeriod('year')">Tahun Ini</button>
                     </div>
+                    <select class="select" style="width:auto;height:32px;font-size:12px;padding:2px 8px;" onchange="if(this.value) Views.setMediaKpiPeriod(this.value)" title="Pilih bulan atau tahun sebelumnya">
+                      <option value="">📅 Periode Lainnya...</option>
+                      ${availYears.map(yr => `<option value="year:${esc(yr)}" ${period === ('year:' + yr) ? 'selected' : ''}>Tahun ${esc(yr)}</option>`).join('')}
+                      ${availMonths.map(m => {
+                        const mLbl = new Date(m + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+                        return `<option value="${esc(m)}" ${period === m ? 'selected' : ''}>${esc(mLbl)}</option>`;
+                      }).join('')}
+                    </select>
+                    ${typeof Views.downloadKpiPdf === 'function' ? `<button type="button" class="btn btn-navy btn-xs" onclick="Views.downloadKpiPdf('${isYear ? 'yearly' : 'monthly'}', '${esc(isYear ? curYr : targetYm)}')">${icon('download')} Download KPI (${esc(periodLabel)})</button>` : ''}
                   </div>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:14px;">
@@ -3690,6 +3720,7 @@
 
     const sortedByEr = pub.slice().sort((a, b) => erOf(b) - erOf(a));
     const sortedByViews = pub.slice().sort((a, b) => (Number(b.reach) || 0) - (Number(a.reach) || 0));
+    const recentFirst = pub.slice().sort((a, b) => String(b.date || b.created_at || '').localeCompare(String(a.date || a.created_at || '')) || (Number(b.reach) || 0) - (Number(a.reach) || 0));
     const recentPub = pub.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
     const top5 = sortedByEr.slice(0, 5);
     const bottom5 = sortedByEr.slice().reverse().slice(0, 5);
@@ -3866,7 +3897,7 @@
             <a href="#/media-kalender" class="btn btn-outline btn-xs">Lihat Semua Konten</a>
           </div>
           <div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;">
-            ${sortedByViews.slice(0, 8).map(c => {
+            ${recentFirst.slice(0, 8).map(c => {
               const hasMetrics = !!(c.metrics_updated_at || Number(c.reach || 0) > 0 || Number(c.likes || 0) > 0);
               const daysSince = c.date ? Math.floor((Date.now() - new Date(c.date + 'T00:00:00').getTime()) / 86400000) : 0;
               const isOverdueH7 = !hasMetrics && c.date && daysSince >= 7;
@@ -4537,11 +4568,13 @@
   };
 
   window.Views.setMediaKpiPeriod = function (p) {
+    const val = String(p || '');
+    const isValidCustom = /^year:\d{4}$/.test(val) || /^\d{4}-\d{2}$/.test(val);
     if (Store.role === 'Staf Media') {
-      window._stafKpiPeriod = p === 'year' ? 'year' : 'semester';
+      window._stafKpiPeriod = isValidCustom ? val : (val === 'year' ? 'year' : 'semester');
       try { localStorage.setItem('simhumas:staf_kpi_period', window._stafKpiPeriod); } catch (_) {}
     } else {
-      window._mediaKpiPeriod = p === 'year' ? 'year' : 'month';
+      window._mediaKpiPeriod = isValidCustom ? val : (val === 'year' ? 'year' : 'month');
       try { localStorage.setItem('simhumas:media_kpi_period', window._mediaKpiPeriod); } catch (_) {}
     }
     App.rerenderActive();
