@@ -2729,7 +2729,13 @@ window.Views = window.Views || {};
     });
     App.rerenderActive();
     App.toast(jenisSurat + ' ' + noSurat + ' diterbitkan & notifikasi dikirim!', 'ok');
-    API.call('arsip.create', item).catch(function () {});
+    API.call('arsip.create', item).then(function (res) {
+      if (!res || !res.success) {
+        App.toast('Gagal menyimpan surat ke server: ' + ((res && res.message) || 'Coba lagi'), 'err');
+      }
+    }).catch(function (err) {
+      App.toast('Gagal mengirim surat ke server: ' + (err && err.message ? err.message : 'Koneksi terputus'), 'err');
+    });
     Views.openSuratTugasPreview(agendaId);
   };
 

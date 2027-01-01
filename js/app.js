@@ -1839,12 +1839,25 @@
         (async function autoPromptStaffPush() {
           try {
             if (!Store.user || Store.role === 'Eksternal') return;
-            if (Store.user.darurat || Store.role === 'Super Admin') return;
             if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) return;
             if (Notification.permission === 'denied') return;
-            if (sessionStorage.getItem('sim_push_prompted') === '1') return;
             const { sub } = await getRegAndSub();
-            if (sub && Notification.permission === 'granted') return;
+            if (sub && Notification.permission === 'granted') {
+              if (sessionStorage.getItem('sim_push_synced') !== '1' && API.isLive) {
+                sessionStorage.setItem('sim_push_synced', '1');
+                const u = Store.user || {};
+                API.call('push.subscribe', {
+                  subscription: sub.toJSON ? sub.toJSON() : sub,
+                  email: u.email || '',
+                  nama: u.nama || '',
+                  role: Store.role || u.role || '',
+                  unit: u.unit || ''
+                }, { silent: true }).catch(function () {});
+              }
+              return;
+            }
+            if (Store.user.darurat || Store.role === 'Super Admin') return;
+            if (sessionStorage.getItem('sim_push_prompted') === '1') return;
             if (document.getElementById('modalBackdrop')?.classList.contains('open')) return;
             sessionStorage.setItem('sim_push_prompted', '1');
             window.App.WebPush.openModal();
