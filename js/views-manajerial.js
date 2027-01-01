@@ -2700,10 +2700,41 @@ window.Views = window.Views || {};
 
   window.Views.printSuratTugasA4 = function (keyId) {
     const a = (Store.data.arsip || []).find(x => x.no_agenda === keyId || x.no_surat === keyId);
-    if (!a) return;
-    const win = window.open('', '_blank', 'width=860,height=1000');
-    if (!win) { window.print(); return; }
+    if (!a) return App.toast('Data Surat Tugas tidak ditemukan.', 'warn');
     const html = buildSuratTugasDocHtml_(a);
+    const isStandaloneOrMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '') || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    const win = !isStandaloneOrMobile ? window.open('', '_blank', 'width=860,height=1000') : null;
+    if (!win) {
+      let host = document.getElementById('stInPagePrintHost');
+      if (!host) {
+        host = document.createElement('div');
+        host.id = 'stInPagePrintHost';
+        document.body.appendChild(host);
+      }
+      host.innerHTML = `
+        <style id="stInPagePrintCss">
+          #stInPagePrintHost{position:fixed;inset:0;z-index:99999;background:#f1f5f9;overflow:auto;display:block;}
+          .st-ip-bar{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;background:#0B2945;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,0.2);}
+          .st-ip-sheet-wrap{padding:12px;overflow-x:auto;}
+          @media print{
+            @page{size:A4 portrait;margin:0;}
+            body>*:not(#stInPagePrintHost){display:none !important;}
+            #stInPagePrintHost{position:static !important;background:#fff !important;overflow:visible !important;}
+            .st-ip-bar{display:none !important;}
+            .st-ip-sheet-wrap{padding:0 !important;}
+            .st-a4-sheet{border:none !important;border-radius:0 !important;padding:16mm 18mm !important;width:210mm !important;min-height:297mm !important;max-width:none !important;margin:0 !important;}
+          }
+        </style>
+        <div class="st-ip-bar">
+          <button type="button" class="btn btn-outline btn-sm" style="background:#fff;color:#0B2945;border:none;" onclick="document.getElementById('stInPagePrintHost').remove()">← Kembali</button>
+          <span style="font-size:12px;font-weight:700;">Surat Tugas A4</span>
+          <button type="button" class="btn btn-gold btn-sm" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
+        </div>
+        <div class="st-ip-sheet-wrap">${html}</div>
+      `;
+      setTimeout(function () { window.print(); }, 250);
+      return;
+    }
     const baseHref = location.origin !== 'null' ? (location.origin + '/') : '';
     win.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">${baseHref ? `<base href="${baseHref}">` : ''}<title>&nbsp;</title><style>@page{size:A4 portrait;margin:0;}html,body{margin:0;padding:0;background:#f1f5f9;-webkit-print-color-adjust:exact;print-color-adjust:exact;}.st-print-bar{position:sticky;top:0;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;background:#0B2945;color:#fff;font-family:Inter,system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,0.18);}.st-print-btn{border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;}.st-btn-back{background:#fff;color:#0B2945;}.st-btn-pdf{background:#F5C443;color:#0B2945;}.st-a4-sheet{border:none !important;border-radius:0 !important;padding:16mm 18mm !important;width:210mm !important;min-height:297mm !important;max-width:100% !important;box-sizing:border-box !important;margin:0 auto !important;background:#fff !important;}@media print{.st-print-bar{display:none !important;}html,body{background:#fff !important;}}</style></head><body><div class="st-print-bar"><button type="button" class="st-print-btn st-btn-back" onclick="window.close();setTimeout(function(){if(!window.closed)history.back();},120);">← Kembali</button><span style="font-size:12.5px;font-weight:700;">Pratinjau Cetak A4</span><button type="button" class="st-print-btn st-btn-pdf" onclick="window.print()">🖨️ Cetak / Simpan PDF</button></div>${html}<script>window.onload=function(){setTimeout(function(){window.print();},350);};<\/script></body></html>`);
     win.document.close();
