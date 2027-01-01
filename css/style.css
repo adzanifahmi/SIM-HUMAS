@@ -92,6 +92,47 @@
 [data-theme="dark"] .btn-navy:hover { background: #264A78; }
 [data-theme="dark"] .card [style*="color:var(--navy)"] { color: #E2E8F0 !important; }
 [data-theme="dark"] #stPicSuggest { background: #112031 !important; border-color: var(--border) !important; }
+[data-theme="dark"] .card .st-a4-sheet,
+[data-theme="dark"] .modal-body .st-a4-sheet,
+[data-theme="dark"] .st-a4-sheet,
+[data-theme="dark"] .card .st-a4-sheet strong,
+[data-theme="dark"] .modal-body .st-a4-sheet strong,
+[data-theme="dark"] .st-a4-sheet strong,
+[data-theme="dark"] .st-a4-sheet h1,
+[data-theme="dark"] .st-a4-sheet h2,
+[data-theme="dark"] .st-a4-sheet h3,
+[data-theme="dark"] .card .approval-letter-box,
+[data-theme="dark"] .modal-body .approval-letter-box,
+[data-theme="dark"] .approval-letter-box strong,
+[data-theme="dark"] .card .kpi-doc strong,
+[data-theme="dark"] .modal-body .kpi-doc strong,
+[data-theme="dark"] .kpi-doc strong,
+[data-theme="dark"] .card .sop-doc strong,
+[data-theme="dark"] .modal-body .sop-doc strong,
+[data-theme="dark"] .sop-doc strong,
+[data-theme="dark"] .card .ped-doc strong,
+[data-theme="dark"] .modal-body .ped-doc strong,
+[data-theme="dark"] .ped-doc strong,
+[data-theme="dark"] .card [style*="background:#fff"] strong,
+[data-theme="dark"] .modal-body [style*="background:#fff"] strong,
+[data-theme="dark"] .card [style*="background:#FFFFFF"] strong,
+[data-theme="dark"] .modal-body [style*="background:#FFFFFF"] strong,
+[data-theme="dark"] .card [style*="background: #fff"] strong,
+[data-theme="dark"] .modal-body [style*="background: #fff"] strong {
+  color: #0F2334 !important;
+}
+[data-theme="dark"] .st-a4-sheet th,
+[data-theme="dark"] .st-a4-sheet td,
+[data-theme="dark"] .approval-letter-box th,
+[data-theme="dark"] .approval-letter-box td,
+[data-theme="dark"] .kpi-doc th,
+[data-theme="dark"] .kpi-doc td,
+[data-theme="dark"] .sop-doc th,
+[data-theme="dark"] .sop-doc td,
+[data-theme="dark"] .ped-doc th,
+[data-theme="dark"] .ped-doc td {
+  color: #0F2334;
+}
 [data-theme="dark"] .pill-navy { background: #1E3A5F; color: #E2E8F0; }
 [data-theme="dark"] .pv-tab.active,
 [data-theme="dark"] .tab-btn.active { background: #1E3A5F; color: #F5C443 !important; border-color: #3B6699; }
