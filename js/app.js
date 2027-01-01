@@ -1493,6 +1493,79 @@
         } catch (_) {}
       }
 
+      const MOTIVASI_OPENINGS = [
+        'Bismillah, semangat berkarya hari ini!',
+        'Assalamu’alaikum tim hebat IAIHM,',
+        'Kerja ikhlas, kerja cerdas, kerja tuntas!',
+        'Setiap amanah kecil yang kita kerjakan rapi adalah amal jariyah.',
+        'Kolaborasi yang solid selalu melahirkan karya terbaik.',
+        'Jangan tunggu sempurna untuk mulai, sempurnakan sambil berjalan.',
+        'Pelayanan terbaik lahir dari hati yang tulus dan tim yang kompak.',
+        'Hari baru, energi baru untuk memberi dampak positif bagi kampus.',
+        'Tetap konsisten meski lelah, karena hasil terbaik butuh ketekunan.',
+        'Satu langkah kecil hari ini menentukan kualitas layanan kita esok.',
+        'Amanah yang dijalankan dengan sepenuh hati tak pernah mengkhianati hasil.',
+        'Kekuatan tim Media, Humas & Sarpras ada pada saling dukung satu sama lain.',
+        'Kreativitas tumbuh saat kita berani mencoba dan saling menguatkan.',
+        'Jaga niat, jaga kualitas, dan jaga kekompakan tim selalu.',
+        'Setiap konten, surat, dan fasilitas yang terawat adalah wajah baik kampus kita.'
+      ];
+      const MOTIVASI_CORES = [
+        'Mari tuntaskan agenda hari ini dengan penuh tanggung jawab dan ketelitian.',
+        'Cek kembali daftar tugas masing-masing agar tidak ada amanah yang terlewat.',
+        'Pastikan setiap layanan yang masuk kita respon cepat, ramah, dan solutif.',
+        'Saling ingatkan dalam kebaikan dan bantu rekan yang sedang butuh dukungan.',
+        'Fokus pada kualitas hasil kerja, bukan sekadar cepat selesai.',
+        'Jadikan setiap pekerjaan sebagai bukti profesionalitas dan dedikasi kita.',
+        'Tetap jaga komunikasi yang hangat antar-anggota tim di setiap lini.',
+        'Berikan sentuhan terbaik di setiap detail tugas yang sedang kita pegang.',
+        'Terus bertumbuh, belajar hal baru, dan hadirkan standar kerja yang membanggakan.',
+        'Luangkan fokus terbaik untuk menyelesaikan prioritas utama hari ini.',
+        'Kerja sama yang rapi hari ini akan meringankan langkah tim di hari berikutnya.',
+        'Mari hadirkan energi positif yang menular bagi seluruh civitas kampus.'
+      ];
+      const MOTIVASI_CLOSINGS = [
+        'Barakallahu fiikum, selamat bertugas!',
+        'Semangat terus, tim hebat!',
+        'Semoga Allah mudahkan setiap urusan kita hari ini.',
+        'Terus menyala dan menginspirasi!',
+        'Satu visi, satu aksi, satu prestasi untuk IAIHM!',
+        'Jazakumullahu khairan atas dedikasi terbaiknya!',
+        'Keep solid & stay productive!',
+        'Semoga hari ini penuh keberkahan dan kelancaran.'
+      ];
+      function getUsedMotivasiSet() {
+        try {
+          const raw = localStorage.getItem('simhumas:motivasi_used');
+          const arr = raw ? JSON.parse(raw) : [];
+          return new Set(Array.isArray(arr) ? arr : []);
+        } catch (_) { return new Set(); }
+      }
+      function markMotivasiUsed(text) {
+        try {
+          const set = getUsedMotivasiSet();
+          set.add(String(text || '').trim());
+          localStorage.setItem('simhumas:motivasi_used', JSON.stringify(Array.from(set).slice(-2000)));
+        } catch (_) {}
+      }
+      function generateUniqueMotivasi() {
+        const used = getUsedMotivasiSet();
+        for (let attempt = 0; attempt < 80; attempt++) {
+          const o = MOTIVASI_OPENINGS[Math.floor(Math.random() * MOTIVASI_OPENINGS.length)];
+          const c = MOTIVASI_CORES[Math.floor(Math.random() * MOTIVASI_CORES.length)];
+          const e = MOTIVASI_CLOSINGS[Math.floor(Math.random() * MOTIVASI_CLOSINGS.length)];
+          const candidate = o + ' ' + c + ' ' + e;
+          if (!used.has(candidate)) {
+            used.add(candidate);
+            try { localStorage.setItem('simhumas:motivasi_used', JSON.stringify(Array.from(used).slice(-2000))); } catch (_) {}
+            return candidate;
+          }
+        }
+        const fallback = MOTIVASI_OPENINGS[0] + ' ' + MOTIVASI_CORES[0] + ' (' + new Date().toLocaleDateString('id-ID') + ' #' + Math.floor(100 + Math.random() * 899) + ')';
+        markMotivasiUsed(fallback);
+        return fallback;
+      }
+
       async function refreshBtnState() {
         const btn = document.getElementById('btnWebPush');
         const dot = document.getElementById('webPushDot');
@@ -1577,6 +1650,30 @@
           }
           App.toast((res && res.message) || 'Tes broadcast selesai.', res && res.success ? 'ok' : 'err');
         },
+        generateMotivasi: function () {
+          const box = document.getElementById('wpMotivasiBody');
+          if (box) box.value = generateUniqueMotivasi();
+        },
+        sendMotivasiAll: async function () {
+          const title = (document.getElementById('wpMotivasiTitle')?.value || '').trim() || '✨ Semangat Tim SIM-HUMAS IAIHM';
+          const msg = (document.getElementById('wpMotivasiBody')?.value || '').trim();
+          if (!msg) return App.toast('Isi pesan motivasi terlebih dahulu atau klik Generate.', 'warn');
+          markMotivasiUsed(msg);
+          App.toast('Mengirim pesan motivasi ke semua tim/staf...', 'info');
+          const res = await API.call('push.test', { broadcastAll: true, title: title, message: msg });
+          const d = (res && res.data) || {};
+          const details = Array.isArray(d.details) ? d.details : [];
+          const el = document.getElementById('wpDevicesList');
+          if (el && details.length) {
+            const safeEsc = (window.UIHelpers && window.UIHelpers.esc) ? window.UIHelpers.esc : (s => String(s == null ? '' : s));
+            el.insertAdjacentHTML('afterbegin',
+              '<div style="margin-bottom:8px;padding:6px 8px;border-radius:6px;background:rgba(22,163,74,0.08);border:1px solid rgba(22,163,74,0.28);">' +
+              '<strong>📤 Motivasi Terkirim (' + (d.sent || 0) + '/' + details.length + ' perangkat)</strong>' +
+              '</div>'
+            );
+          }
+          App.toast((res && res.message) || 'Pesan motivasi terkirim ke semua staf!', res && res.success ? 'ok' : 'err');
+        },
         openModal: async function () {
           try {
             const perm = ('Notification' in window) ? Notification.permission : 'default';
@@ -1615,9 +1712,18 @@
               </div>
               ${isAdminDarurat ? `
                 <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-light);background:var(--bg-card,#fff);margin-bottom:12px;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
                     <strong style="font-size:12.5px;">🛡️ Kontrol Admin Darurat</strong>
                     <button type="button" class="btn btn-navy btn-xs" onclick="App.WebPush.broadcastTestAll()">📢 Tes Notif ke Semua Staf</button>
+                  </div>
+                  <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--border-light);margin-bottom:8px;">
+                    <strong style="display:block;font-size:12px;color:var(--navy);margin-bottom:6px;">✨ Kirim Kata Motivasi / Pesan ke Semua Tim</strong>
+                    <input type="text" class="input" id="wpMotivasiTitle" value="✨ Semangat Tim HUMAS IAIHM!" placeholder="Judul notifikasi..." style="padding:6px 9px;font-size:12px;margin-bottom:6px;" />
+                    <textarea class="textarea" id="wpMotivasiBody" rows="3" placeholder="Tulis kata-kata sendiri atau klik Generate untuk membuat kata motivasi unik..." style="font-size:12px;padding:7px 9px;margin-bottom:6px;">${safeEsc(generateUniqueMotivasi())}</textarea>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <button type="button" class="btn btn-outline btn-xs" onclick="App.WebPush.generateMotivasi()">🎲 Generate Kata Lain</button>
+                      <button type="button" class="btn btn-gold btn-xs" onclick="App.WebPush.sendMotivasiAll()">📤 Kirim ke Semua Staf</button>
+                    </div>
                   </div>
                   <div id="wpDevicesList" style="font-size:11.5px;color:var(--text-muted);">Memuat daftar perangkat staf terdaftar...</div>
                 </div>
