@@ -1394,6 +1394,12 @@
           showPushMessagePopup(d.title, d.body);
           return;
         }
+        if (d.type === 'PUSH_RECEIVED') {
+          if (API.isLive && typeof API.revalidateIfStale === 'function') {
+            API.revalidateIfStale('bypassEdge').catch(function () {});
+          }
+          return;
+        }
         if (d.type === 'PUSH_CLICK_ACTION') {
           if (d.isPopup && d.body) {
             showPushMessagePopup(d.title, d.body);
@@ -1577,6 +1583,15 @@
       function updatePersonalAppBadge() {
         try {
           const n = computePersonalBadgeCount();
+          const cntEl = document.getElementById('webPushCount');
+          if (cntEl) {
+            if (n > 0) {
+              cntEl.textContent = n > 99 ? '99+' : String(n);
+              cntEl.style.display = 'inline-block';
+            } else {
+              cntEl.style.display = 'none';
+            }
+          }
           if (navigator.setAppBadge) {
             if (n > 0) navigator.setAppBadge(n).catch(function () {});
             else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {});
@@ -1913,7 +1928,7 @@
         if (document.visibilityState === 'visible') {
           API.checkRealtimeSync();
         }
-      }, 45000);
+      }, 12000);
       window.addEventListener('focus', function () { API.checkRealtimeSync(); });
       window.addEventListener('online', function () { API.checkRealtimeSync(); });
       document.addEventListener('visibilitychange', function () {
