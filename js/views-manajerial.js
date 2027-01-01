@@ -2427,7 +2427,12 @@ window.Views = window.Views || {};
               </div>
 
               <div class="form-group">
-                <label class="form-label" id="stPicsLbl">PIC / Staf yang Terlibat * <small style="color:var(--text-muted);font-weight:400;">(urutan ke-1 ★ PIC Utama, berikutnya PIC Pendukung)</small></label>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                  <label class="form-label" id="stPicsLbl" style="margin:0;">PIC / Staf yang Terlibat * <small style="color:var(--text-muted);font-weight:400;">(urutan ke-1 ★ PIC Utama, berikutnya PIC Pendukung)</small></label>
+                  <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--navy);cursor:pointer;user-select:none;">
+                    <input type="checkbox" id="stSelectAllPics" onchange="Views.toggleSelectAllStPics(this.checked)" /> Pilih / Undang Semua
+                  </label>
+                </div>
                 <input type="hidden" id="stPics" value="" />
                 <div id="stPicChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;"></div>
                 <div style="position:relative;">
@@ -2531,8 +2536,10 @@ window.Views = window.Views || {};
       if (!needle) return true;
       const hay = (p.nama + ' ' + p.peran).toLowerCase();
       return hay.indexOf(needle) !== -1 || needle.split(/\s+/).every(tok => hay.indexOf(tok) !== -1);
-    }).slice(0, 8);
+    });
     if (!hits.length) { sug.style.display = 'none'; sug.innerHTML = ''; return; }
+    sug.style.display = 'block';
+    sug.style.maxHeight = '220px';
     sug.innerHTML = hits.map(p => `
       <button type="button" onmousedown="event.preventDefault();Views.addStPicTag('${esc(p.nama)}')" onclick="Views.addStPicTag('${esc(p.nama)}')" style="width:100%;text-align:left;padding:8px 12px;border:none;border-bottom:1px solid var(--border-light);background:transparent;cursor:pointer;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
         <strong>${esc(p.nama)}</strong>
@@ -2540,6 +2547,18 @@ window.Views = window.Views || {};
       </button>
     `).join('');
     sug.style.display = 'block';
+  };
+
+  window.Views.toggleSelectAllStPics = function (checked) {
+    if (!checked) {
+      renderStPicChips_([]);
+      return;
+    }
+    const poolEl = document.getElementById('stPicPool');
+    let pool = [];
+    try { pool = JSON.parse(poolEl ? (poolEl.textContent || '[]') : '[]'); } catch (_) {}
+    const allNames = pool.map(p => p.nama).filter(nm => nm && nm !== 'Admin Darurat');
+    renderStPicChips_(allNames.length ? allNames : pool.map(p => p.nama).filter(Boolean));
   };
 
   window.Views.addStPicTag = function (name) {
@@ -2553,6 +2572,8 @@ window.Views = window.Views || {};
   };
 
   window.Views.removeStPicTag = function (name) {
+    const cb = document.getElementById('stSelectAllPics');
+    if (cb) cb.checked = false;
     renderStPicChips_(getStPics_().filter(x => x.toLowerCase() !== String(name || '').toLowerCase()));
   };
 
