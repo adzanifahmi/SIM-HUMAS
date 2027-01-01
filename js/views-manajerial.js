@@ -2447,6 +2447,16 @@ window.Views = window.Views || {};
               <div class="form-group">
                 <label class="form-label" id="stKegiatanLbl">Nama / Perihal Kegiatan *</label>
                 <input class="input" id="stKegiatan" required placeholder="Contoh: Dokumentasi &amp; Publikasi Wisuda Sarjana ke-XII" />
+                <div id="stAgendaPresets" style="display:none;flex-wrap:wrap;gap:5px;margin-top:6px;">
+                  ${[
+                    'Koordinasi Tim Media Kampus',
+                    'Koordinasi Tim Media PMB',
+                    'Evaluasi Target Konten & KPI Bulanan',
+                    'Koordinasi Peliputan & Dokumentasi Agenda Kampus',
+                    'Koordinasi Sarana Prasarana & Kebersihan',
+                    'Briefing & Pembagian Tugas Tim'
+                  ].map(ag => `<button type="button" class="btn btn-outline btn-xs" style="font-size:11px;padding:3px 8px;" onclick="Views.pickStAgendaPreset('${esc(ag)}')">+ ${esc(ag)}</button>`).join('')}
+                </div>
               </div>
 
               <div class="grid grid-3">
@@ -2456,7 +2466,12 @@ window.Views = window.Views || {};
                 </div>
                 <div class="form-group">
                   <label class="form-label">Waktu / Pukul</label>
-                  <input class="input" id="stWaktu" placeholder="Contoh: 09:00 WIB - Selesai" />
+                  <select class="select" id="stWaktu">
+                    ${['07:00', '07:30', '08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '13:00', '13:30', '14:00', '14:30', '15:00', '15:30', '16:00', '18:30', '19:00', '19:30', '20:00'].map(jam => {
+                      const lbl = jam + ' WIB - Selesai';
+                      return `<option value="${lbl}" ${jam === '09:00' ? 'selected' : ''}>${lbl}</option>`;
+                    }).join('')}
+                  </select>
                 </div>
                 <div class="form-group">
                   <label class="form-label" id="stLokasiLbl">Lokasi / Tempat Tugas</label>
@@ -2606,6 +2621,8 @@ window.Views = window.Views || {};
     const lokEl = document.getElementById('stLokasi');
     const urLbl = document.getElementById('stUraianLbl');
     const urEl = document.getElementById('stUraian');
+    const preEl = document.getElementById('stAgendaPresets');
+    if (preEl) preEl.style.display = isUnd ? 'flex' : 'none';
     if (noEl) {
       const nextSt = noEl.getAttribute('data-next-st') || '';
       const nextUnd = noEl.getAttribute('data-next-und') || '';
@@ -2622,6 +2639,16 @@ window.Views = window.Views || {};
     if (lokEl) lokEl.placeholder = isUnd ? 'Contoh: Ruang Rapat Lt. 2 IAIHM / Google Meet' : 'Contoh: Auditorium Lt. 2 IAIHM';
     if (urLbl) urLbl.textContent = isUnd ? 'Pokok Bahasan / Catatan Rapat' : 'Uraian Tugas / Keterangan Tambahan';
     if (urEl) urEl.placeholder = isUnd ? 'Contoh: Evaluasi target konten bulanan, pembagian jadwal liputan, dan persiapan agenda kampus.' : 'Contoh: Melakukan peliputan foto/video, penataan audio visual, dan publikasi berita resmi kampus.';
+  };
+
+  window.Views.pickStAgendaPreset = function (title) {
+    const kegEl = document.getElementById('stKegiatan');
+    const urEl = document.getElementById('stUraian');
+    const lok = (document.getElementById('stLokasi')?.value || '').trim();
+    if (kegEl) kegEl.value = title;
+    if (urEl && !urEl.value.trim()) {
+      urEl.value = buildInstitutionalStDesc('', title, lok, true);
+    }
   };
 
   window.Views.formalizeStUraian = function () {
@@ -2642,6 +2669,8 @@ window.Views = window.Views || {};
     const tglEl = document.getElementById('stTanggal');
     const lokEl = document.getElementById('stLokasi');
     const urEl = document.getElementById('stUraian');
+    const preEl = document.getElementById('stAgendaPresets');
+    if (preEl) preEl.style.display = isUnd ? 'flex' : 'none';
     if (kegEl && t.judul) kegEl.value = t.judul;
     if (tglEl && t.target_selesai && /^\d{4}-\d{2}-\d{2}/.test(String(t.target_selesai))) tglEl.value = String(t.target_selesai).slice(0, 10);
     if (lokEl && t.lokasi) lokEl.value = String(t.lokasi).trim();
