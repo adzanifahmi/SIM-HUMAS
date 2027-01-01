@@ -2619,7 +2619,7 @@ window.Views = window.Views || {};
     const verifyDocUrl = baseUrl + '#/verifikasi?kode=' + encodeURIComponent(codeVerif);
     const ttdQrUrl = baseUrl + '#/verifikasi?ttd=' + encodeURIComponent('KABAG-MEDIA-HUMAS|' + codeVerif);
     const qrFn = (window.UIHelpers && window.UIHelpers.qrSvg) || (typeof qrSvg === 'function' ? qrSvg : null);
-    const makeQr = (url, sz) => qrFn ? qrFn(url, sz, '#0B2945') : '';
+    const makeQr = (url, sz) => qrFn ? qrFn(url, sz, '#0B2945', true) : '';
     const tglFmt = tglVal ? new Date(String(tglVal).slice(0, 10) + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : '-';
     const tglTerbitFmt = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
     const uraianFix = meta.uraian ? buildInstitutionalStDesc(meta.uraian, a.perihal, cleanLok) : buildInstitutionalStDesc('', a.perihal, cleanLok);

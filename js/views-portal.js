@@ -53,14 +53,19 @@ window.Views = window.Views || {};
     } catch (e) { return null; }
   }
 
-  function qrSvg(text, px, fg) {
+  function qrSvg(text, px, fg, noLink) {
     const m = qrMatrix(text);
     if (!m) return '';
     const n = m.length, q = 2;
     let d = '';
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (m[r][c]) d += 'M' + (c + q) + ' ' + (r + q) + 'h1v1h-1z';
     const size = n + q * 2;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" ${px ? `width="${px}" height="${px}"` : ''} shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#fff"/><path d="${d}" fill="${fg || '#0B2945'}"/></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" ${px ? `width="${px}" height="${px}"` : ''} shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#fff"/><path d="${d}" fill="${fg || '#0B2945'}"/></svg>`;
+    const raw = String(text || '').trim();
+    if (!noLink && /^(https?:\/\/|#\/)/i.test(raw)) {
+      return `<a href="${esc(raw)}" target="_blank" rel="noopener" title="Klik atau scan QR untuk verifikasi / buka halaman" style="display:inline-block;line-height:0;text-decoration:none;cursor:pointer;">${svg}</a>`;
+    }
+    return svg;
   }
 
   function makeTicketQrSvg(code, sz) {
