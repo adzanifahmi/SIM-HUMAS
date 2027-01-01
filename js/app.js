@@ -1683,6 +1683,82 @@
         return computePersonalBadgeDetail().total;
       }
 
+      let _lastFaviconBadgeText = null;
+      let _faviconBaseImg = null;
+      let _faviconBaseLoading = false;
+
+      function updateTabFaviconBadge(n) {
+        try {
+          const linkFav = document.querySelector('link[rel="icon"]');
+          if (!linkFav) return;
+          const label = n > 0 ? (n > 99 ? '99+' : String(n)) : '';
+          if (label === _lastFaviconBadgeText && (!label || linkFav.dataset.badged === '1')) return;
+
+          if (!label) {
+            _lastFaviconBadgeText = '';
+            delete linkFav.dataset.badged;
+            if (linkFav.getAttribute('href') !== 'assets/logo-simhumas.png') {
+              linkFav.href = 'assets/logo-simhumas.png';
+            }
+            return;
+          }
+
+          const renderBadge = function (img) {
+            try {
+              const size = 64;
+              const canvas = document.createElement('canvas');
+              canvas.width = size;
+              canvas.height = size;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) return;
+              ctx.clearRect(0, 0, size, size);
+              ctx.drawImage(img, 0, 0, size, size);
+
+              const cx = 46;
+              const cy = 46;
+              const r = label.length >= 3 ? 18 : 16;
+
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(cx, cy, r, 0, Math.PI * 2);
+              ctx.fillStyle = '#ffffff';
+              ctx.fill();
+              ctx.lineWidth = 2;
+              ctx.strokeStyle = '#374151';
+              ctx.stroke();
+
+              ctx.fillStyle = '#374151';
+              ctx.font = '800 ' + (label.length >= 3 ? '17px' : (label.length === 2 ? '21px' : '24px')) + ' system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(label, cx, cy + 1);
+              ctx.restore();
+
+              _lastFaviconBadgeText = label;
+              linkFav.dataset.badged = '1';
+              linkFav.href = canvas.toDataURL('image/png');
+            } catch (_) {}
+          };
+
+          if (_faviconBaseImg && _faviconBaseImg.complete && _faviconBaseImg.naturalWidth > 0) {
+            renderBadge(_faviconBaseImg);
+            return;
+          }
+          if (_faviconBaseLoading) return;
+          _faviconBaseLoading = true;
+          const img = new Image();
+          img.onload = function () {
+            _faviconBaseLoading = false;
+            _faviconBaseImg = img;
+            updateTabFaviconBadge(computePersonalBadgeCount());
+          };
+          img.onerror = function () {
+            _faviconBaseLoading = false;
+          };
+          img.src = 'assets/logo-simhumas.png';
+        } catch (_) {}
+      }
+
       function updatePersonalAppBadge() {
         try {
           const n = computePersonalBadgeCount();
@@ -1695,6 +1771,7 @@
               cntEl.style.display = 'none';
             }
           }
+          updateTabFaviconBadge(n);
           if (navigator.setAppBadge) {
             if (n > 0) navigator.setAppBadge(n).catch(function () {});
             else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {});

@@ -1893,8 +1893,14 @@ html.lenis, html.lenis body { height: auto; min-height: 100vh; }
   height: 30px; width: auto; max-width: 36px; object-fit: contain; display: block;
   transition: filter 0.2s ease;
 }
+html[data-theme="light"] .brand-logo {
+  background-color: #0090B7;
+  -webkit-mask: url('../assets/logo-simhumas.png') center / contain no-repeat;
+  mask: url('../assets/logo-simhumas.png') center / contain no-repeat;
+}
 html[data-theme="light"] .brand-logo-img {
-  filter: brightness(0) saturate(100%) invert(22%) sepia(72%) saturate(1350%) hue-rotate(192deg) brightness(92%) contrast(96%);
+  opacity: 0;
+  filter: none;
 }
 html[data-theme="dark"] .brand-logo-img {
   filter: none;
