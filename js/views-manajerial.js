@@ -2698,10 +2698,76 @@ window.Views = window.Views || {};
 
   window.Views.buildSuratTugasDocHtml = buildSuratTugasDocHtml_;
 
+  function loadScriptOnce_(src) {
+    return new Promise(function (resolve, reject) {
+      if (document.querySelector('script[src="' + src + '"]')) {
+        setTimeout(resolve, 50);
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = resolve;
+      s.onerror = function () { reject(new Error('Gagal memuat ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+
+  window.Views.downloadSuratTugasPdfDirect = async function (btnEl, fileName) {
+    const sheet = document.querySelector('#stInPagePrintHost .st-a4-sheet') || document.querySelector('.modal-body .st-a4-sheet') || document.querySelector('.st-a4-sheet');
+    if (!sheet) return App.toast('Pratinjau Surat Tugas tidak ditemukan.', 'warn');
+    const origHtml = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.innerHTML = '⏳ Membuat PDF...';
+    }
+    try {
+      if (typeof window.html2canvas !== 'function') {
+        await loadScriptOnce_('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
+      }
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        await loadScriptOnce_('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+      }
+      if (typeof window.html2canvas !== 'function' || !window.jspdf || !window.jspdf.jsPDF) {
+        throw new Error('Library PDF belum siap.');
+      }
+      const canvas = await window.html2canvas(sheet, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+        logging: false
+      });
+      const imgData = canvas.toDataURL('image/jpeg', 0.96);
+      const pdf = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageW = 210;
+      const pageH = 297;
+      let imgW = pageW;
+      let imgH = (canvas.height * imgW) / canvas.width;
+      if (imgH > pageH) {
+        imgH = pageH;
+        imgW = (canvas.width * imgH) / canvas.height;
+      }
+      const xOff = Math.max(0, (pageW - imgW) / 2);
+      pdf.addImage(imgData, 'JPEG', xOff, 0, imgW, imgH);
+      const safeName = (fileName || 'Surat_Tugas_HUMAS.pdf').replace(/[^a-zA-Z0-9._-]+/g, '_');
+      pdf.save(safeName.endsWith('.pdf') ? safeName : (safeName + '.pdf'));
+      App.toast('PDF Surat Tugas berhasil disimpan.', 'ok');
+    } catch (err) {
+      App.toast('Gagal membuat PDF langsung, membuka dialog cetak...', 'warn');
+      try { window.print(); } catch (_) {}
+    } finally {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.innerHTML = origHtml || '📥 Simpan PDF';
+      }
+    }
+  };
+
   window.Views.printSuratTugasA4 = function (keyId) {
     const a = (Store.data.arsip || []).find(x => x.no_agenda === keyId || x.no_surat === keyId);
     if (!a) return App.toast('Data Surat Tugas tidak ditemukan.', 'warn');
     const html = buildSuratTugasDocHtml_(a);
+    const pdfName = 'Surat_Tugas_' + String(a.no_surat || a.no_agenda || 'HUMAS').replace(/[^a-zA-Z0-9._-]+/g, '_') + '.pdf';
     const isStandaloneOrMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '') || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
     const win = !isStandaloneOrMobile ? window.open('', '_blank', 'width=860,height=1000') : null;
     if (!win) {
@@ -2713,8 +2779,8 @@ window.Views = window.Views || {};
       }
       host.innerHTML = `
         <style id="stInPagePrintCss">
-          #stInPagePrintHost{position:fixed;inset:0;z-index:99999;background:#f1f5f9;overflow:auto;display:block;}
-          .st-ip-bar{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;background:#0B2945;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,0.2);}
+          #stInPagePrintHost{position:fixed;inset:0;z-index:999999;pointer-events:auto;background:#f1f5f9;overflow:auto;display:block;}
+          .st-ip-bar{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;background:#0B2945;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,0.2);}
           .st-ip-sheet-wrap{padding:12px;overflow-x:auto;}
           @media print{
             @page{size:A4 portrait;margin:0;}
@@ -2728,11 +2794,14 @@ window.Views = window.Views || {};
         <div class="st-ip-bar">
           <button type="button" class="btn btn-outline btn-sm" style="background:#fff;color:#0B2945;border:none;" onclick="document.getElementById('stInPagePrintHost').remove()">← Kembali</button>
           <span style="font-size:12px;font-weight:700;">Surat Tugas A4</span>
-          <button type="button" class="btn btn-gold btn-sm" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button type="button" class="btn btn-outline btn-sm" style="background:#fff;color:#0B2945;border:none;" onclick="window.print()">🖨️ Cetak</button>
+            <button type="button" class="btn btn-gold btn-sm" onclick="Views.downloadSuratTugasPdfDirect(this, '${esc(pdfName)}')">📥 Simpan PDF</button>
+          </div>
         </div>
         <div class="st-ip-sheet-wrap">${html}</div>
       `;
-      setTimeout(function () { window.print(); }, 250);
+      if (!isStandaloneOrMobile) setTimeout(function () { window.print(); }, 250);
       return;
     }
     const baseHref = location.origin !== 'null' ? (location.origin + '/') : '';
@@ -2757,7 +2826,8 @@ window.Views = window.Views || {};
     const a = (Store.data.arsip || []).find(x => x.no_agenda === keyId || x.no_surat === keyId);
     if (!a) return;
     const codeVerif = String(a.no_surat || a.no_agenda || '');
-    App.openModal('Surat Tugas Resmi (A4) — ' + codeVerif, buildSuratTugasDocHtml_(a), `<button class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button><button class="btn btn-gold btn-sm" onclick="Views.printSuratTugasA4('${esc(a.no_agenda || a.no_surat)}')">${icon('printer')} Cetak / Simpan PDF (A4)</button>`, 'modal-lg');
+    const pdfName = 'Surat_Tugas_' + codeVerif.replace(/[^a-zA-Z0-9._-]+/g, '_') + '.pdf';
+    App.openModal('Surat Tugas Resmi (A4) — ' + codeVerif, buildSuratTugasDocHtml_(a), `<button type="button" class="btn btn-outline btn-sm" onclick="App.closeModal()">Tutup</button><button type="button" class="btn btn-outline btn-sm" onclick="Views.printSuratTugasA4('${esc(a.no_agenda || a.no_surat)}')">${icon('printer')} Cetak (A4)</button><button type="button" class="btn btn-gold btn-sm" onclick="Views.downloadSuratTugasPdfDirect(this, '${esc(pdfName)}')">📥 Simpan PDF</button>`, 'modal-lg');
   };
 
   window.Views.openAddArsipModal = function () {
