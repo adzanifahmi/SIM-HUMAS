@@ -1006,7 +1006,7 @@
       document.getElementById('modalBody').innerHTML = bodyHtml;
       document.getElementById('modalFoot').innerHTML = footHtml || '';
       const bd = document.getElementById('modalBackdrop');
-      const closeBtn = bd ? bd.querySelector('.modal-close, [onclick*="closeModal"]') : null;
+      const closeBtn = document.getElementById('modalCloseBtn');
       if (closeBtn) closeBtn.style.display = window.__modalLocked ? 'none' : '';
       bd.classList.add('open');
       bd.setAttribute('aria-hidden', 'false');
@@ -1017,7 +1017,7 @@
       if (window.__modalLocked && !force) return;
       window.__modalLocked = false;
       const bd = document.getElementById('modalBackdrop');
-      const closeBtn = bd ? bd.querySelector('.modal-close, [onclick*="closeModal"]') : null;
+      const closeBtn = document.getElementById('modalCloseBtn');
       if (closeBtn) closeBtn.style.display = '';
       bd.classList.remove('open');
       bd.setAttribute('aria-hidden', 'true');
@@ -2003,7 +2003,7 @@
               ` : ''}
               <small style="color:var(--text-muted);display:block;">💡 Untuk HP (Android/iOS), disarankan pasang aplikasi lewat menu <strong>Pasang di Desktop / HP</strong> agar notifikasi berjalan optimal seperti aplikasi native.</small>
             `, active
-              ? `<button type="button" class="btn btn-danger-outline btn-sm" onclick="App.WebPush.disable()">Nonaktifkan</button><div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline btn-sm" onclick="App.WebPush.sendTest()">🔔 Tes Perangkat Ini</button><button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal(true)">Tutup</button></div>`
+              ? `<div style="display:flex;gap:8px;width:100%;justify-content:flex-end;"><button type="button" class="btn btn-outline btn-sm" onclick="App.WebPush.sendTest()">🔔 Tes Perangkat Ini</button><button type="button" class="btn btn-navy btn-sm" onclick="App.closeModal(true)">Tutup</button></div>`
               : `<button type="button" class="btn btn-gold btn-sm" style="width:100%;justify-content:center;" onclick="App.WebPush.enable()">🔔 Aktifkan Notifikasi Sekarang</button>`,
               (!active && !isAdminDarurat) ? 'locked' : ''
             );
