@@ -105,7 +105,7 @@
     { route: 'kelola-fasilitas', group: 'Sarana & Prasarana', ico: 'building', bg: 'bg-navy-soft', title: 'Kelola Fasilitas & Stok', sub: 'Blokir pemeliharaan & stok unit AV' },
     { route: 'maintenance', group: 'Sarana & Prasarana', ico: 'wrench', bg: 'bg-rose-soft', title: 'Papan Pemeliharaan', sub: 'Kanban perbaikan & penugasan teknisi', badgeFn: s => s.perbaikan.filter(p => p.status !== 'Selesai').length },
     { route: 'procurement', group: 'Sarana & Prasarana', ico: 'shopping-cart', bg: 'bg-gold-soft', title: 'Procurement Barang', sub: 'Alur 6 tahap & komparasi vendor', badgeFn: s => (s.pengadaan || []).filter(p => p.status !== 'Selesai' && p.status !== 'Disetujui' && p.status !== 'Ditolak' && String(p.tahap || '').indexOf('06') !== 0).length },
-    { route: 'kebersihan', group: 'Sarana & Prasarana', ico: 'sparkles', bg: 'bg-teal-soft', title: 'Kebersihan Kampus', sub: 'Kontrol 3 sesi, tugas berkala & audit' },
+    { route: 'kebersihan', group: 'Sarana & Prasarana', ico: 'broom', bg: 'bg-teal-soft', title: 'Kebersihan Kampus', sub: 'Kontrol 3 sesi, tugas berkala & audit' },
 
     { route: 'manajemen', group: 'Manajerial & Sistem', ico: 'check-square', bg: 'bg-green-soft', title: 'Tugas, Anggaran & KPI', sub: 'Distribusi tugas staf & serapan RKA' },
     { route: 'arsip', group: 'Manajerial & Sistem', ico: 'folder-archive', bg: 'bg-teal-soft', title: 'E-Arsip & Surat Keluar', sub: 'Distribusi surat & hash konfirmasi' },

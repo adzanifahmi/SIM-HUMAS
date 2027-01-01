@@ -459,7 +459,7 @@
         `;
       } else if (u && u.role === 'Petugas Kebersihan') {
         desktopNav.innerHTML = `
-          <a href="#/kebersihan" class="nav-item" data-nav="kebersihan">${icon('sparkles')} Kebersihan Kampus</a>
+          <a href="#/kebersihan" class="nav-item" data-nav="kebersihan">${icon('broom')} Kebersihan Kampus</a>
           <a href="#/profil" class="nav-item" data-nav="profil">${icon('user')} Profil Akun</a>
         `;
       } else if (!isInternal) {
@@ -663,7 +663,7 @@
         `;
       } else if (u && u.role === 'Petugas Kebersihan') {
         bottomNav.innerHTML = `
-          <a href="#/kebersihan" class="mb-item" data-nav="kebersihan">${icon('sparkles')}<span>Kebersihan</span></a>
+          <a href="#/kebersihan" class="mb-item" data-nav="kebersihan">${icon('broom')}<span>Kebersihan</span></a>
           <a href="#/profil" class="mb-item" data-nav="profil">${icon('user')}<span>Profil</span></a>
         `;
       } else if (!isInternal) {
