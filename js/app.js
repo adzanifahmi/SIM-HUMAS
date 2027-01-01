@@ -1389,8 +1389,40 @@
     }
     if (navigator.serviceWorker) {
       navigator.serviceWorker.addEventListener('message', function (ev) {
-        if (ev.data && ev.data.type === 'PUSH_CLICK_POPUP' && ev.data.body) {
-          showPushMessagePopup(ev.data.title, ev.data.body);
+        const d = ev.data || {};
+        if (d.type === 'PUSH_CLICK_POPUP' && d.body) {
+          showPushMessagePopup(d.title, d.body);
+          return;
+        }
+        if (d.type === 'PUSH_CLICK_ACTION') {
+          if (d.isPopup && d.body) {
+            showPushMessagePopup(d.title, d.body);
+            return;
+          }
+          const rawUrl = String(d.url || '/#/');
+          const hashIdx = rawUrl.indexOf('#/');
+          const hashPart = hashIdx >= 0 ? rawUrl.slice(hashIdx + 1) : '/';
+          const qIdx = hashPart.indexOf('?');
+          const routePart = (qIdx >= 0 ? hashPart.slice(0, qIdx) : hashPart).replace(/^\/+/, '');
+          const qStr = qIdx >= 0 ? hashPart.slice(qIdx + 1) : '';
+          const pObj = {};
+          if (qStr) {
+            qStr.split('&').forEach(function (kv) {
+              const eq = kv.indexOf('=');
+              if (eq > 0) pObj[decodeURIComponent(kv.slice(0, eq))] = decodeURIComponent(kv.slice(eq + 1));
+            });
+          }
+          if (routePart) {
+            location.hash = '#' + hashPart;
+            App.go(routePart, pObj);
+            if (routePart === 'tiket' && pObj.no && window.Views && Views.openTiketDetail) {
+              setTimeout(function () { Views.openTiketDetail(pObj.no); }, 180);
+            } else if (d.body) {
+              App.toast((d.title ? d.title + ' — ' : '') + d.body, 'info');
+            }
+          } else if (d.body) {
+            showPushMessagePopup(d.title, d.body);
+          }
         }
       });
     }
